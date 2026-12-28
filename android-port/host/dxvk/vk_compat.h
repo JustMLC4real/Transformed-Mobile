@@ -67,7 +67,8 @@ namespace dxvk::vkcompat
 	//
 	// stencilMask, SASRT_STENCILMASK: Arm before 43, as in ANGLE's useNonZeroStencilWriteMaskStaticState.
 	//
-	// lateFormats, SASRT_LATEFORMATS: Mali before Valhall, such as the G52, by Arm's guide to its compression (AFBC).
+	// lateFormats, SASRT_LATEFORMATS: Mali before Valhall, such as the G52, by Arm's guide to its compression (AFBC). And
+	// Adreno 740: on a player's phone the graphics chip was done in an eighth less time.
 	//
 	// Careful is for a chip that hung although it was drawn on the plain way, and from the first start for an
 	// Adreno 740 with a driver before 512.676.69: each step waits for all before it, depth is kept as D32 instead of
