@@ -9,6 +9,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import java.util.ArrayList;
 import java.util.List;
+import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.common.PadMotors;
 import nl.sasrt.common.PadState;
 import nl.sasrt.settings.PadChoice;
@@ -20,6 +21,8 @@ import nl.sasrt.settings.PadChoice;
 final class GamePads {
   private static final int MOST = 4;
   private static final int NONE = -1;
+  /** What the game calls the phone itself when it is to shake: the place after the pads (host/windows/input.cpp). */
+  private static final int DEVICE = MOST;
   /** Milliseconds; it is told to stop long before. */
   private static final int LONGEST_SHAKE = 10000;
 
@@ -33,10 +36,12 @@ final class GamePads {
 
   private final List<Pad> pads = new ArrayList<>();
   private Context context;
+  private DeviceMotor motor;
 
   /** Tells the game which pads there are, from here on also when one comes or goes. */
   void watch(Context game) {
     context = game;
+    motor = new DeviceMotor(game);
     InputManager manager = context.getSystemService(InputManager.class);
     manager.registerInputDeviceListener(new InputManager.InputDeviceListener() {
       @Override
@@ -69,6 +74,10 @@ final class GamePads {
 
   /** heavy, light: how strong its motors go from now on, 0 to 255. */
   private void shake(int slot, int heavy, int light) {
+    if (slot == DEVICE) {
+      motor.shake(Math.max(heavy, light), LONGEST_SHAKE);
+      return;
+    }
     InputDevice device = slot < pads.size() ? InputDevice.getDevice(pads.get(slot).device) : null;
     if (device != null) {
       PadMotors.shake(device, heavy, light, LONGEST_SHAKE);

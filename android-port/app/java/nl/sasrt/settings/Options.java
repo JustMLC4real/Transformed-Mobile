@@ -35,12 +35,15 @@ public final class Options {
   private static final String TILT = "SART_TILT=";
   /** What tells the game to open everything, and GameActivity to give it another save. */
   public static final String ALL_UNLOCKED = "SART_UNLOCKALL=1";
-  /** Among them when the player wants to see how many frames a second there are. */
-  public static final String SHOWS_RATE = "SASRT_SHOWFPS=1";
+  /** Among them, with one of READOUTS, when the player wants to see numbers over the picture (Readout). */
+  public static final String READOUT = "SASRT_SHOWFPS=";
 
   private static final String QUICK_START_KEY = "quickstart";
   private static final String UNLOCK_ALL_KEY = "unlockall";
-  private static final String SHOW_RATE_KEY = "showfps";
+  /** Up to version 1.15: whether the frames a second are shown. */
+  private static final String OLD_READOUT_KEY = "showfps";
+  private static final String READOUT_KEY = "readout";
+  private static final String TOUCH_SHAKE_KEY = "touchshake";
   private static final String SHAKE_KEY = "shake";
   private static final String TEST_OFFERED_KEY = "asked";
 
@@ -184,12 +187,12 @@ public final class Options {
     if (hasTiltSensor() && store.getBoolean(TILT_KEY, oldTilt(context).exists())) {
       return Controls.TILT;
     }
-    return art.lacksTouch() || store.getBoolean(CONTROLS_KEY, false) ? Controls.WINDOWS : Controls.MOBILE;
+    return art.isOnlyWindows() || store.getBoolean(CONTROLS_KEY, false) ? Controls.WINDOWS : Controls.MOBILE;
   }
 
   private Controls controlsBeside(int way) {
     List<Controls> all = new ArrayList<>(List.of(Controls.values()));
-    if (art.lacksTouch()) {
+    if (art.isOnlyWindows()) {
       all.remove(Controls.MOBILE);
     }
     if (!hasTiltSensor()) {
@@ -247,9 +250,9 @@ public final class Options {
     }
   }
 
-  /** Also with a player's iOS version of which the app can't make the mobile buttons, race screen and pause menu. */
+  /** Also without an iOS version, or with one of which the app can't make the mobile buttons and screens. */
   private boolean looksLikeWindows() {
-    return art.lacksTouch() || controls() == Controls.WINDOWS;
+    return art.isOnlyWindows() || controls() == Controls.WINDOWS;
   }
 
   /** Of the touch controls that are chosen. */
@@ -282,14 +285,63 @@ public final class Options {
     store.edit().putBoolean(UNLOCK_ALL_KEY, on).apply();
   }
 
-  // ---- how many frames a second there are, over the picture (FrameCounter)
+  // ---- numbers over the picture (Readout): nothing, or with each step one more of them
 
-  public boolean showsRate() {
-    return store.getBoolean(SHOW_RATE_KEY, false);
+  private static final String[] READOUTS = {"Off", "FPS", "FPS, memory", "FPS, memory, heat"};
+
+  public int readout() {
+    return store.getInt(READOUT_KEY, store.getBoolean(OLD_READOUT_KEY, false) ? 1 : 0);
   }
 
-  public void setShowsRate(boolean on) {
-    store.edit().putBoolean(SHOW_RATE_KEY, on).apply();
+  public String readoutLabel() {
+    return Words.say(READOUTS[readout()]);
+  }
+
+  public boolean canStepReadout(int way) {
+    int wanted = readout() + way;
+    return wanted >= 0 && wanted < READOUTS.length;
+  }
+
+  /** False at the end. */
+  public boolean stepReadout(int way) {
+    if (!canStepReadout(way)) {
+      return false;
+    }
+    store.edit().putInt(READOUT_KEY, readout() + way).apply();
+    return true;
+  }
+
+  // ---- how strongly the phone itself shakes when the player steers by touch
+
+  private static final int[] TOUCH_SHAKES = {0, 50, 100, 150}; // percent
+  private static final String[] TOUCH_SHAKE_NAMES = {"Off", "Weak", "Normal", "Strong"};
+  private static final int NORMAL_SHAKE = 2;
+
+  private int touchShakeStep() {
+    return store.getInt(TOUCH_SHAKE_KEY, NORMAL_SHAKE);
+  }
+
+  /** A percentage of what the game asks for; 0: not at all. */
+  public int touchShake() {
+    return TOUCH_SHAKES[touchShakeStep()];
+  }
+
+  public String touchShakeLabel() {
+    return Words.say(TOUCH_SHAKE_NAMES[touchShakeStep()]);
+  }
+
+  public boolean canStepTouchShake(int way) {
+    int wanted = touchShakeStep() + way;
+    return wanted >= 0 && wanted < TOUCH_SHAKES.length;
+  }
+
+  /** False at the end. */
+  public boolean stepTouchShake(int way) {
+    if (!canStepTouchShake(way)) {
+      return false;
+    }
+    store.edit().putInt(TOUCH_SHAKE_KEY, touchShakeStep() + way).apply();
+    return true;
   }
 
   // ---- how strong a controller shakes
@@ -335,8 +387,11 @@ public final class Options {
     if (hasAllUnlocked()) {
       text.append(ALL_UNLOCKED).append(' ');
     }
-    if (showsRate()) {
-      text.append(SHOWS_RATE).append(' ');
+    if (readout() > 0) {
+      text.append(READOUT).append(readout()).append(' ');
+    }
+    if (touchShake() > 0) {
+      text.append("SASRT_SHAKEDEVICE=").append(touchShake()).append(' '); // (host/windows/input.cpp, as the next)
     }
     if (shakeStrength() != 100) {
       text.append("SASRT_SHAKE=").append(shakeStrength()).append(' '); // (host/windows/input.cpp)

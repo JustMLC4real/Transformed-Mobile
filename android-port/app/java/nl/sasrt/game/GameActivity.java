@@ -35,6 +35,7 @@ import nl.sasrt.common.Lying;
 import nl.sasrt.common.SystemBars;
 import nl.sasrt.files.Art;
 import nl.sasrt.files.GameFiles;
+import nl.sasrt.files.GamePlace;
 import nl.sasrt.files.RunLogs;
 import nl.sasrt.files.SaveFile;
 import nl.sasrt.menu.ExitButton;
@@ -56,6 +57,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   /** Another one, for measuring: the screen at its own rate. */
   private static final String FULL_RATE = "SASRT_FULLHZ=1";
   private static final Pattern RESULT_FILE = Pattern.compile(TEST_RESULT + "(\\S+)");
+  private static final Pattern READOUT = Pattern.compile(Options.READOUT + "([1-3])");
   private static final Pattern FRAME_CAP = Pattern.compile("SART_FRAMECAP=(\\d+)");
   private static final int USUAL_FRAME_RATE = 60;
 
@@ -84,7 +86,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   }
 
   private static native void start(
-      String game, String save, String cache, String image, String library, String options);
+      String game, String save, String logs, String image, String options);
 
   private static native void surface(Surface surface, int width, int height, float refresh);
 
@@ -131,7 +133,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     super.onCreate(state);
     Lying.ask(this);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    gameFolder = getExternalFilesDir(null);
+    gameFolder = new GamePlace(this).folder();
     if (getIntent().hasExtra(OPTIONS) && new GameFiles(this).isReady()) {
       showGame();
       return;
@@ -296,8 +298,8 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     try {
       if (isTest()) {
         addTestBar(picture);
-      } else if (allOptions().contains(Options.SHOWS_RATE)) {
-        addFrameCounter(picture);
+      } else {
+        addReadout(picture);
       }
     } catch (IOException e) {
       throw new RuntimeException(e);
@@ -307,9 +309,13 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     tellTurned();
   }
 
-  private void addFrameCounter(FrameLayout picture) throws IOException {
-    FrameCounter counter = new FrameCounter(this, GameActivity::frames, pictureHeight(), isTurned);
-    picture.addView(counter, counter.place());
+  private void addReadout(FrameLayout picture) throws IOException {
+    Matcher wanted = READOUT.matcher(allOptions());
+    if (wanted.find()) {
+      Readout readout =
+          new Readout(this, GameActivity::frames, Integer.parseInt(wanted.group(1)), pictureHeight(), isTurned);
+      picture.addView(readout, readout.place());
+    }
   }
 
   private void addTestBar(FrameLayout picture) throws IOException {
@@ -425,9 +431,9 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     try {
       File image = GameParts.unpack(this, gameFolder);
       File save = saveFolder();
-      new RunLogs(gameFolder).keepLast(TEST_RESULT);
-      start(gameFolder.getPath(), save.getPath(), getCacheDir().getPath(), image.getPath(),
-          getApplicationInfo().nativeLibraryDir, allOptions());
+      File logs = GamePlace.inside(this);
+      new RunLogs(logs).keepLast(TEST_RESULT);
+      start(gameFolder.getPath(), save.getPath(), logs.getPath(), image.getPath(), allOptions());
       pads.watch(this);
     } catch (IOException | PackageManager.NameNotFoundException e) {
       throw new RuntimeException(e);
@@ -458,7 +464,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   private String allOptions() {
     String options = getIntent().getStringExtra(OPTIONS);
     String chosen = options == null ? "" : options;
-    File standing = new File(getExternalFilesDir(null), "options.txt");
+    File standing = new File(GamePlace.inside(this), "options.txt");
     if (!standing.exists()) {
       return chosen;
     }

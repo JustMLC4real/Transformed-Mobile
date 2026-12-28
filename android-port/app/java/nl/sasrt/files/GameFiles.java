@@ -34,9 +34,13 @@ public final class GameFiles {
   private static final String[] SPEECH = {"Eng", "Fra", "Ger", "Ita", "Spa"};
 
   private final Context context;
+  public final GamePlace place;
   public final File folder;
   public final Art art;
   private final List<Supply> open = new ArrayList<>();
+
+  /** The player's own copies go once all of them is here. */
+  public boolean deletesCopies;
 
   /** What was chosen and still has to be taken, by the name it gets here; null when there is none. */
   Map<String, SuppliedFile> pc;
@@ -45,7 +49,8 @@ public final class GameFiles {
 
   public GameFiles(Context context) {
     this.context = context;
-    folder = context.getExternalFilesDir(null);
+    place = new GamePlace(context);
+    folder = place.folder();
     art = new Art(context);
     try {
       for (String pack : PcVersion.PACKS) {
@@ -81,12 +86,12 @@ public final class GameFiles {
 
   /** Whether the game can start. */
   public boolean isReady() {
-    return missing() == null && art.hasMenu() && (art.hasTouch() || art.lacksTouch());
+    return missing() == null && art.hasMenu() && (art.hasTouch() || art.lacksTouch() || !art.hasIos());
   }
 
-  /** Whether all of the player's files are here, though an update wants to make something of them again. */
+  /** Whether the player's files are here, though an update may want to make something of them again. */
   public boolean isComplete() {
-    return missing() == null && art.hasIos();
+    return missing() == null;
   }
 
   /** Whether the speech in a language is there (by the game's number of it); the game can do with the English. */
@@ -115,7 +120,7 @@ public final class GameFiles {
 
   /** Whether there is something to copy, and nothing is lacking after that. */
   public boolean canCopy() {
-    return (pc != null || ios != null) && (pc != null || missing() == null) && (ios != null || art.hasIos());
+    return pc != null || ios != null && missing() == null;
   }
 
   /** Looks for either version, or both, in a folder or a file; says what is wrong, or null. */
@@ -156,7 +161,7 @@ public final class GameFiles {
 
   /** Takes over what is good of the two; says what is wrong with the other, or null. */
   private String choose(Map<String, SuppliedFile> pcFound, Map<String, SuppliedFile> iosFound) throws IOException {
-    String pcProblem = pcFound == null ? null : PcVersion.problem(context, pcFound);
+    String pcProblem = pcFound == null ? null : PcVersion.problem(context, pcFound, folder);
     boolean isPcGood = pcFound != null && pcProblem == null;
     if (isPcGood) {
       pc = pcFound;
@@ -170,14 +175,50 @@ public final class GameFiles {
     return pcProblem != null ? pcProblem : iosProblem;
   }
 
-  /** Forgets what was chosen. */
-  void drop() {
+  /** What was chosen is not read any more. */
+  void closeChosen() {
     for (Supply supply : open) {
       supply.close();
     }
     open.clear();
+  }
+
+  /** Forgets what was chosen. */
+  void drop() {
+    closeChosen();
     pc = null;
     ios = null;
+  }
+
+  // ---- another place for them
+
+  /** Whether the player can choose a place: there is a card, or the game is on one. */
+  public boolean hasOtherPlace() {
+    return place.isOnCard() || place.card() != null;
+  }
+
+  /** How much the game takes where it is now; 0 when it isn't there. */
+  public long sizeHere() {
+    return GameMover.size(folder);
+  }
+
+  /**
+   * Moves the game to the other place, a card or the device itself, or has it come there when there is none yet. Says
+   * what went wrong, or null. After it this object is of no use any more: make a new one.
+   */
+  public String moveToOtherPlace(Progress progress) {
+    drop();
+    try {
+      File to = place.isOnCard() ? null : place.card();
+      if (!place.isGone()) {
+        GameMover.copy(folder, to == null ? GamePlace.inside(context) : to, progress);
+      }
+      place.keep(to);
+      GameMover.clear(folder);
+      return null;
+    } catch (IOException | RuntimeException e) {
+      return Words.say("Moving failed: %s", e.getMessage());
+    }
   }
 
   // ---- taking it

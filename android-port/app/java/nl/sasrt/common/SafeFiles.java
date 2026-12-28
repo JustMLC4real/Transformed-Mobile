@@ -59,7 +59,7 @@ public final class SafeFiles {
   }
 
   /** Deletes a file, or a folder with all that is in it. */
-  static void wipe(File file) {
+  public static void wipe(File file) {
     File[] inside = file.listFiles();
     if (inside != null) {
       for (File each : inside) {

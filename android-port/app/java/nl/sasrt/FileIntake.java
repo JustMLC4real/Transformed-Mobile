@@ -40,16 +40,42 @@ final class FileIntake {
   }
 
   void copy() {
-    MenuStatus status = launcher.menu().status;
-    status.problem = null;
-    status.copied = 0;
-    status.copying = Words.say("Getting ready...");
-    launcher.menu().show(MenuView.Page.FILES);
-    launcher.keepScreenOn(true);
+    showStart(false);
     new Thread(() -> {
       String problem = launcher.files().take(new CopyProgress());
       launcher.later.post(() -> finish(problem));
     }).start();
+  }
+
+  /** Brings the game to its other place. */
+  void move() {
+    showStart(true);
+    new Thread(() -> {
+      String problem = launcher.files().moveToOtherPlace(new CopyProgress());
+      launcher.later.post(() -> finishMove(problem));
+    }).start();
+  }
+
+  private void showStart(boolean isMoving) {
+    MenuStatus status = launcher.menu().status;
+    status.problem = null;
+    status.isMoving = isMoving;
+    status.copied = 0;
+    status.copying = Words.say("Getting ready...");
+    launcher.menu().show(MenuView.Page.FILES);
+    launcher.keepScreenOn(true);
+  }
+
+  private void finishMove(String problem) {
+    if (launcher.isDestroyed()) {
+      return;
+    }
+    launcher.keepScreenOn(false);
+    launcher.lookForFiles();
+    MenuView menu = launcher.menu();
+    menu.rest();
+    menu.status.problem = problem;
+    menu.show(MenuView.Page.FILES);
   }
 
   /** Is told of the progress on the copying's thread, and shows it on the screen's. */

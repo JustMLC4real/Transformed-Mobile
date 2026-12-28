@@ -103,6 +103,11 @@ public final class Art {
     return mark(TOUCH_LACKS, VERSION).isFile();
   }
 
+  /** There is no iOS version, or not one that they can be made of. */
+  public boolean isOnlyWindows() {
+    return !hasIos() || lacksTouch();
+  }
+
   /** Whether the iOS version was taken; an older one may not have all of the files. */
   public boolean hasIos() {
     return iosTaken().isFile();

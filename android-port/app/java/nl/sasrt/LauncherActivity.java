@@ -74,6 +74,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   private String menuMadeFor; // its language and screen
   private Release update; // a newer version of the app, or null
   private boolean isInFront;
+  private boolean isGameGone; // with its SD card
   private boolean isTesting;
 
   // ---- for the classes around this one
@@ -130,8 +131,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     super.onCreate(state);
     Lying.ask(this);
     HomePage.repeatEntrance();
-    files = new GameFiles(this);
-    makeMenu();
+    lookForFiles();
     if (Build.VERSION.SDK_INT >= 33) {
       getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
           OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
@@ -190,6 +190,13 @@ public class LauncherActivity extends Activity implements MenuView.Host {
    */
   void takeIconOr(Runnable otherwise) {
     new IconTaker(this, installPermission).takeOr(otherwise);
+  }
+
+  /** Sees what there is of the game, and where, and makes the start screen for that. */
+  void lookForFiles() {
+    files = new GameFiles(this);
+    isGameGone = files.place.isGone();
+    makeMenu();
   }
 
   /** Makes the start screen, in the chosen language. */
@@ -280,6 +287,10 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   protected void onResume() {
     super.onResume();
     isInFront = true;
+    if (isGameGone != files.place.isGone() && menu.status.copying == null) { // the card went or came meanwhile
+      lookForFiles();
+      menu.show(files.isReady() ? MenuView.Page.HOME : MenuView.Page.FILES);
+    }
     if (isTesting && !gameStarter.isStarting()) {
       isTesting = false;
       showTestResult();
@@ -420,13 +431,22 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   // ---- the files, the progress and new versions
 
+  /** Who chooses the game again, does without the card that is gone. */
+  private void leaveGoneCard() {
+    if (files.place.isGone()) {
+      goToOtherPlace();
+    }
+  }
+
   @Override
   public void chooseFolder() {
+    leaveGoneCard();
     openChooser(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), CHOOSE_FOLDER);
   }
 
   @Override
   public void chooseFile() {
+    leaveGoneCard();
     openChooser(anyFile(), CHOOSE_FILE);
   }
 
@@ -440,6 +460,30 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     } else {
       fileIntake.copy();
     }
+  }
+
+  private void goToOtherPlace() {
+    String problem = files.moveToOtherPlace(null);
+    lookForFiles();
+    menu.status.problem = problem;
+    menu.show(MenuView.Page.FILES);
+  }
+
+  @Override
+  public void changePlace() {
+    if (menu.status.copying != null || menu.status.looking != null) {
+      return;
+    }
+    if (files.sizeHere() == 0) { // nothing to move: it only comes there
+      goToOtherPlace();
+      return;
+    }
+    long size = files.sizeHere() >> 20;
+    menu.ask(say("MOVE THE GAME?"),
+        files.place.isOnCard()
+            ? say("The game's files (%s MB) go from the SD card back to this device.", size)
+            : say("The game's files (%s MB) go to the SD card. The game can only be played with that card in the device.", size),
+        new String[] {say("MOVE"), say("BACK")}, fileIntake::move);
   }
 
   @Override

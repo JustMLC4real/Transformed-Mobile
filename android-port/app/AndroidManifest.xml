@@ -8,6 +8,8 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+  <!-- a phone that shakes along when the player is hit -->
+  <uses-permission android:name="android.permission.VIBRATE"/>
   <application android:label="Sonic Transformed" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="false"
                android:hasCode="true" android:extractNativeLibs="false" android:largeHeap="false" android:resizeableActivity="false">
     <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config"/>

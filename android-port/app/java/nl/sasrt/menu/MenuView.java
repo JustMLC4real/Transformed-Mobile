@@ -33,6 +33,9 @@ public final class MenuView extends View {
 
     void copyFiles();
 
+    /** Brings the game to an SD card, or back to the device. */
+    void changePlace();
+
     void lookForUpdate();
 
     void leave();

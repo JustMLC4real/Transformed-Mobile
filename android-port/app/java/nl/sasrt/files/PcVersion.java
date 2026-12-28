@@ -1,6 +1,7 @@
 package nl.sasrt.files;
 
 import android.content.Context;
+import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,10 +87,14 @@ public final class PcVersion {
     return files.get(PROGRAM).readAll(LARGEST_PROGRAM);
   }
 
-  /** What is wrong with the files that were found, for the player to read; or null. */
-  static String problem(Context context, Map<String, SuppliedFile> files) throws IOException {
+  /**
+   * What is wrong with the files that were found, for the player to read; or null. What is in the folder already may be
+   * missing (Packs.lacking).
+   */
+  static String problem(Context context, Map<String, SuppliedFile> files, File folder) throws IOException {
     for (String name : NEEDED) {
-      if (!files.containsKey(name) || files.get(name).size == 0) {
+      boolean isCopied = !files.containsKey(name) && new File(folder, name).isFile();
+      if (!isCopied && (!files.containsKey(name) || files.get(name).size == 0)) {
         return isCutOff(name);
       }
     }
@@ -97,7 +102,7 @@ public final class PcVersion {
       return null; // (to look into an archive's files all of it has to be unpacked: FileCopier sees to that)
     }
     for (String pack : PACKS) {
-      String lacking = Packs.lacking(files, pack);
+      String lacking = Packs.lacking(files, pack, folder);
       if (lacking != null) {
         return isCutOff(lacking);
       }

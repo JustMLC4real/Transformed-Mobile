@@ -22,6 +22,11 @@ final class FileCopier {
   private static final List<String> FIRST =
       List.of(PcVersion.FRONTEND_LIST, PcVersion.FRONTEND_PART, PcVersion.PROGRAM, Sounds.BANKS, Sounds.STREAMS);
   private static final long SPACE_TO_LEAVE = 200L << 20;
+  /**
+   * Originals this large go as soon as each is copied, to make room for the next. The others go at the end: the player
+   * has to be able to choose them again when the copying was broken off, and by the lists the app knows the game.
+   */
+  private static final long GOES_AT_ONCE = 16 << 20;
   /** After how many bytes it tells again how far it is. */
   private static final long STEP_SHOWN = 8 << 20;
 
@@ -32,6 +37,8 @@ final class FileCopier {
   private final byte[] block = new byte[1 << 20];
 
   private final List<String> left = new ArrayList<>();
+  /** All that the player chose, for when the originals are to go. */
+  private final List<SuppliedFile> chosen = new ArrayList<>();
   private long bytesDone;
   private long bytesInAll;
   private long bytesShown;
@@ -51,15 +58,21 @@ final class FileCopier {
   /** Does all of it. Gives what is wrong with the player's files, or null; other problems come as an exception. */
   String run() throws IOException {
     listWhatIsLeft();
-    if (files.folder.getUsableSpace() < bytesInAll + SPACE_TO_LEAVE) {
+    chosen.addAll(files.pc == null ? List.of() : files.pc.values());
+    chosen.addAll(files.ios == null ? List.of() : files.ios.values());
+    if (files.folder.getUsableSpace() < roomNeeded() + SPACE_TO_LEAVE) {
       throw new IOException(Words.say("there is not enough free space on the device."));
     }
     boolean iosComesLast = areBothInOneArchive();
     makeWhatCan(!iosComesLast);
     while (!left.isEmpty()) {
       String name = left.get(0);
-      copy(name, files.pc.get(name));
+      SuppliedFile original = files.pc.get(name);
+      copy(name, original);
       left.remove(0);
+      if (goesAtOnce(original)) {
+        original.document.delete();
+      }
       String problem = problemOfCopied(name);
       if (problem != null) {
         return problem;
@@ -70,7 +83,35 @@ final class FileCopier {
       makeWhatCan(!iosComesLast);
     }
     makeWhatCan(true);
+    if (files.deletesCopies && files.missing() == null) {
+      files.closeChosen();
+      for (SuppliedFile original : chosen) {
+        original.document.delete();
+      }
+    }
     return null;
+  }
+
+  // ---- the player's own copies
+
+  /** Only a file by itself: of what is packed, each file is needed until the last. */
+  private boolean goesAtOnce(SuppliedFile original) {
+    return files.deletesCopies && !original.isPacked && original.size >= GOES_AT_ONCE;
+  }
+
+  /** The most that the copies take beside what is there now, while originals go that were on the same disk. */
+  private long roomNeeded() {
+    long taken = 0;
+    long most = 0;
+    for (String name : left) {
+      SuppliedFile original = files.pc.get(name);
+      taken += original.size;
+      most = Math.max(most, taken);
+      if (goesAtOnce(original) && original.document.isOnDiskOf(files.folder)) {
+        taken -= original.size;
+      }
+    }
+    return most;
   }
 
   // ---- copying
@@ -124,11 +165,11 @@ final class FileCopier {
         }
       }
     }
-    if (copied != from.size) {
+    SafeFiles.settle(unfinished);
+    if (copied != from.size || unfinished.length() != from.size) {
       unfinished.delete();
       throw new IOException(name);
     }
-    SafeFiles.settle(unfinished);
     if (!unfinished.renameTo(to)) {
       throw new IOException(name);
     }

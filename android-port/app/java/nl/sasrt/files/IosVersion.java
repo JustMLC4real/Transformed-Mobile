@@ -67,7 +67,7 @@ final class IosVersion {
 
   /** What is wrong with the files that were found, for the player to read; or null. */
   static String problem(Map<String, SuppliedFile> files) throws IOException {
-    String lacking = Packs.lacking(files, PACK);
+    String lacking = Packs.lacking(files, PACK, null);
     return lacking == null ? null : Words.say("This iOS version is not complete: %s is missing or cut off.", lacking);
   }
 

@@ -46,6 +46,22 @@ abstract class MenuPage {
         right - left - 28, Letters.ROUND_X, Color.WHITE);
   }
 
+  /** A setting as a button: its name, and in a bar what it is now. A press goes to the next. */
+  protected void choice(Canvas canvas, float left, float top, float right, float bottom, String name, String value,
+      float valueWide, String help, Runnable action) {
+    MenuItem item = items.add(left, top, right, bottom, help, action);
+    painter.drawButton(canvas, item.area, false, items.isDown(item));
+    if (items.isAimed(item)) {
+      painter.drawEdge(canvas, item.area);
+    }
+    float valueLeft = right - 8 - valueWide;
+    float y = (top + bottom) / 2 + 6;
+    painter.parts.value(canvas, valueLeft, top + 7, right - 8, bottom - 7);
+    painter.drawFitted(canvas, painter.bold, name, left + 18, y, 15, valueLeft - left - 30, Letters.FROM_X, Color.WHITE);
+    painter.drawFitted(
+        canvas, painter.din, value, (valueLeft + right - 8) / 2, y, 16, valueWide - 16, Letters.ROUND_X, Color.WHITE);
+  }
+
   /** What a level is for. */
   protected static String aboutLevel(int level) {
     return say(new String[] {"The fastest one: a coarse picture, the cars without shadows. For devices on which Low is too slow",

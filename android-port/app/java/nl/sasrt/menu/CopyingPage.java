@@ -27,12 +27,16 @@ final class CopyingPage extends MenuPage {
   }
 
   private String title() {
-    return status.isTakingIcon ? say("NEW ICON") : status.isFetchingUpdate ? say("UPDATE") : say("COPYING");
+    return status.isTakingIcon ? say("NEW ICON") : status.isFetchingUpdate ? say("UPDATE")
+        : status.isMoving ? say("MOVING") : say("COPYING");
   }
 
   private String advice() {
     if (status.isTakingIcon) {
       return say("The app now gets the icon of your iOS version. It closes for that. Open it again afterwards.");
+    }
+    if (status.isMoving) {
+      return say("Moving the game. Keep the app open and the card in.");
     }
     return status.isFetchingUpdate ? say("Downloading. Keep the app open.") : say("Copying. Keep the app open.");
   }

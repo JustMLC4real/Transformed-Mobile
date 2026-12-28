@@ -1,5 +1,6 @@
 package nl.sasrt.files;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
@@ -19,16 +20,21 @@ final class Packs {
     return files.get(pack + LIST).readAll(LARGEST_LIST);
   }
 
-  /** The first part of a pack that is not there or is too short, by what its list says; or null. */
-  static String lacking(Map<String, SuppliedFile> files, String pack) throws IOException {
+  /**
+   * The first part of a pack that is not there or is too short, by what its list says; or null. A part that was copied
+   * before may be missing, as its original may have been deleted then; folder is where such copies are, or null.
+   */
+  static String lacking(Map<String, SuppliedFile> files, String pack, File folder) throws IOException {
     long[] sizes = Art.sizes(readList(files, pack));
     if (sizes == null) {
       return pack + LIST;
     }
     for (int i = 0; i < sizes.length; i++) {
-      SuppliedFile part = files.get(partName(pack, i));
-      if (sizes[i] > 0 && (part == null || part.size < sizes[i])) {
-        return partName(pack, i);
+      String name = partName(pack, i);
+      SuppliedFile part = files.get(name);
+      boolean isCopied = part == null && folder != null && new File(folder, name).length() >= sizes[i];
+      if (sizes[i] > 0 && !isCopied && (part == null || part.size < sizes[i])) {
+        return name;
       }
     }
     return null;

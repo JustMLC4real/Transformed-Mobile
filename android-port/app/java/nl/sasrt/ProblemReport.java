@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.List;
 import nl.sasrt.common.Web;
 import nl.sasrt.common.Words;
+import nl.sasrt.files.GamePlace;
 import nl.sasrt.files.RunLogs;
 import nl.sasrt.install.Release;
 import nl.sasrt.install.Updater;
@@ -62,7 +63,7 @@ final class ProblemReport {
 
   private void lookForKnown(Question looking) {
     new Thread(() -> {
-      String driver = new RunLogs(launcher.getExternalFilesDir(null)).driver();
+      String driver = new RunLogs(GamePlace.inside(launcher)).driver();
       List<KnownProblem> known = List.of();
       try {
         known = KnownProblem.of(driver, Web.read(Updater.manifestText(launcher, KNOWN)));

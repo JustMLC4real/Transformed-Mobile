@@ -6,6 +6,7 @@
 #include "user.h"
 #include "windows/pad_buttons.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <mutex>
@@ -234,6 +235,13 @@ namespace
 		return number < kPads && g_pads[number].isThere;
 	}
 
+	std::atomic<bool> g_isPadUsed;
+
+	void h_PadUsed(int isUsed)
+	{
+		g_isPadUsed = isUsed != 0;
+	}
+
 	// XINPUT_VIBRATION
 	struct PadMotors
 	{
@@ -260,6 +268,7 @@ namespace
 		USER_EXPORT(XInputSetState),
 		{"_h_PadThere", (void*)&h_PadThere},
 		{"_h_PadDrives", (void*)&h_PadDrives},
+		{"_h_PadUsed", (void*)&h_PadUsed},
 	};
 	EXPORTS(input);
 } // namespace
@@ -268,34 +277,53 @@ namespace
 {
 	std::mutex g_shakeLock;
 	std::condition_variable g_shakeChanged;
-	int g_shakesWanted[kPads], g_shakesTold[kPads]; // the heavy motor << 8 | the light one
+	const int kDevice = kPads;	  // the phone or tablet itself, after the pads (GamePads.java)
+	const int kShakers = kPads + 1;
+	int g_shakesWanted[kShakers], g_shakesTold[kShakers]; // the heavy motor << 8 | the light one
 
-	// what the player made of the strength in the launcher (Options.shakeStrength): 1 is as on PC
-	float ShakeShare()
+	// what the player made of a strength in the launcher, in percent (Options.java)
+	float ShareFrom(const char* variable, float otherwise)
 	{
-		static const char* const s_percent = getenv("SASRT_SHAKE");
-		static const float s_share = s_percent != nullptr ? float(atof(s_percent)) / 100 : 1.0f;
-		return s_share;
+		const char* const percent = getenv(variable);
+		return percent != nullptr ? float(atof(percent)) / 100 : otherwise;
+	}
+
+	// In steps: each other one takes a message to the motors, and nobody feels the difference. A phone starts its motor
+	// anew for each, so it gets fewer.
+	int ShakeLevel(int shaker, float strength)
+	{
+		const int steps = shaker == kDevice ? 8 : 31;
+		return int(lroundf(std::clamp(strength, 0.0f, 1.0f) * float(steps))) * 255 / steps;
+	}
+
+	void Shake(int shaker, float heavy, float light)
+	{
+		const int wanted = ShakeLevel(shaker, heavy) << 8 | ShakeLevel(shaker, light);
+		{
+			std::lock_guard<std::mutex> hold(g_shakeLock);
+			if (g_shakesWanted[shaker] == wanted)
+			{
+				return;
+			}
+			g_shakesWanted[shaker] = wanted;
+		}
+		g_shakeChanged.notify_one();
 	}
 } // namespace
 
+// The first player feels it in the device itself while playing by touch: not on PC or iOS, and off in the launcher as wanted.
 void HostShake(int number, float heavy, float light)
 {
-	// In 32 steps: each other one takes a message to the pad, and nobody feels the difference.
-	const auto level = [](float strength)
+	static const float s_padShare = ShareFrom("SASRT_SHAKE", 1);
+	static const float s_deviceShare = ShareFrom("SASRT_SHAKEDEVICE", 0);
+	const bool isByTouch = number == 0 && !g_isPadUsed;
+	const float padShare = isByTouch ? 0 : s_padShare;
+	Shake(number, heavy * padShare, light * padShare);
+	if (number == 0)
 	{
-		return int(lroundf(std::clamp(strength * ShakeShare(), 0.0f, 1.0f) * 31)) * 255 / 31;
-	};
-	const int wanted = level(heavy) << 8 | level(light);
-	{
-		std::lock_guard<std::mutex> hold(g_shakeLock);
-		if (g_shakesWanted[number] == wanted)
-		{
-			return;
-		}
-		g_shakesWanted[number] = wanted;
+		const float deviceShare = isByTouch ? s_deviceShare : 0;
+		Shake(kDevice, heavy * deviceShare, light * deviceShare);
 	}
-	g_shakeChanged.notify_one();
 }
 
 int HostNextShake()
@@ -304,7 +332,7 @@ int HostNextShake()
 	std::unique_lock<std::mutex> hold(g_shakeLock);
 	while (true)
 	{
-		for (int i = 0; i < kPads; ++i)
+		for (int i = 0; i < kShakers; ++i)
 		{
 			if (g_shakesTold[i] != g_shakesWanted[i])
 			{
@@ -313,7 +341,7 @@ int HostNextShake()
 				if (IsPadLogged() || !s_hasShaken)
 				{
 					s_hasShaken = true; // (the first time always: whether the game asks for it at all)
-					Log("pad %d shakes: %d %d", i, g_shakesTold[i] >> 8, g_shakesTold[i] & 0xff);
+					Log("%s %d shakes: %d %d", i == kDevice ? "device" : "pad", i, g_shakesTold[i] >> 8, g_shakesTold[i] & 0xff);
 				}
 				return i << 16 | g_shakesTold[i];
 			}

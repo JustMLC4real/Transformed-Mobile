@@ -8,6 +8,8 @@ public final class MenuStatus {
   public String copying;
   /** How far all of it is, from 0 to 1. */
   public float copied;
+  /** Or the game goes to another place. */
+  public boolean isMoving;
   /** All is copied, and the app is replaced by the one with the icon of the player's iOS version (IconTaker). */
   public boolean isTakingIcon;
   /** What the button for that does; null as long as it goes by itself. */

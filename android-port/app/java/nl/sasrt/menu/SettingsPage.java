@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.RectF;
 import android.view.HapticFeedbackConstants;
 import java.util.Locale;
+import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.FrameRates;
 import nl.sasrt.settings.LanguageChoice;
@@ -28,11 +29,12 @@ final class SettingsPage extends MenuPage {
   private static final int GAME_LANGUAGE = 1;
   private static final int CONTROLS = 2;
   private static final int TOUCH_BUTTONS = 3;
-  private static final int PAD_BUTTONS = 4;
-  private static final int QUICK_START = 5;
-  private static final int SHOW_RATE = 6;
-  private static final int UNLOCK_ALL = 7;
-  private static final int GENERAL_COUNT = 8;
+  private static final int TOUCH_SHAKE = 4;
+  private static final int PAD_BUTTONS = 5;
+  private static final int QUICK_START = 6;
+  private static final int READOUT = 7;
+  private static final int UNLOCK_ALL = 8;
+  private static final int GENERAL_COUNT = 9;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -69,9 +71,11 @@ final class SettingsPage extends MenuPage {
   private final RectF edged = new RectF();
   /** The row that is drawn, filled in anew for each. */
   private final Row row = new Row();
+  private final DeviceMotor motor;
 
   SettingsPage(MenuView menu) {
     super(menu);
+    motor = new DeviceMotor(menu.getContext());
   }
 
   void showGeneral(boolean on) {
@@ -311,8 +315,10 @@ final class SettingsPage extends MenuPage {
       fillPadButtonsRow();
     } else if (number == QUICK_START) {
       fillQuickStartRow();
-    } else if (number == SHOW_RATE) {
-      fillShowRateRow();
+    } else if (number == READOUT) {
+      fillReadoutRow();
+    } else if (number == TOUCH_SHAKE) {
+      fillTouchShakeRow();
     } else if (number == UNLOCK_ALL) {
       fillUnlockAllRow();
     } else {
@@ -334,6 +340,7 @@ final class SettingsPage extends MenuPage {
   private void fillControlsRow() {
     row.name = say("Touch controls");
     row.help = say(menu.files.art.lacksTouch() ? FilesPage.NO_TOUCH
+        : menu.files.art.isOnlyWindows() ? FilesPage.NO_IOS
         : "The buttons, race screen and pause menu of the mobile game or of the Windows version, or steering by tilting your device. A controller always gets the Windows ones.");
     row.label = options.controlsLabel();
     row.canGoLower = options.canStepControls(-1);
@@ -366,14 +373,24 @@ final class SettingsPage extends MenuPage {
     row.step = this::stepQuickStart;
   }
 
-  private void fillShowRateRow() {
-    boolean isOn = options.showsRate();
-    row.name = say("Show FPS");
-    row.help = say("Shows at the top of the screen how many frames a second the game draws.");
-    row.label = say(isOn ? "On" : "Off");
-    row.canGoLower = isOn;
-    row.canGoHigher = !isOn;
-    row.step = this::stepShowRate;
+  private void fillReadoutRow() {
+    row.name = say("Show numbers");
+    row.help = say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the battery is.");
+    row.label = options.readoutLabel();
+    row.canGoLower = options.canStepReadout(-1);
+    row.canGoHigher = options.canStepReadout(1);
+    row.step = options::stepReadout;
+  }
+
+  private void fillTouchShakeRow() {
+    boolean canShake = motor.isThere();
+    row.name = say("Touch vibration");
+    row.help = say(canShake ? "Your device vibrates when you are hit, land or get a boost. Controllers have their own, at Controller buttons."
+                            : "This device has nothing to vibrate with.");
+    row.label = canShake ? options.touchShakeLabel() : say("Not possible");
+    row.canGoLower = canShake && options.canStepTouchShake(-1);
+    row.canGoHigher = canShake && options.canStepTouchShake(1);
+    row.step = this::stepTouchShake;
   }
 
   private void fillUnlockAllRow() {
@@ -396,12 +413,12 @@ final class SettingsPage extends MenuPage {
     return true;
   }
 
-  private boolean stepShowRate(int way) {
-    boolean on = way > 0;
-    if (on == options.showsRate()) {
+  /** Lets the player feel it. */
+  private boolean stepTouchShake(int way) {
+    if (!motor.isThere() || !options.stepTouchShake(way)) {
       return false;
     }
-    options.setShowsRate(on);
+    motor.tryOut(options.touchShake());
     return true;
   }
 

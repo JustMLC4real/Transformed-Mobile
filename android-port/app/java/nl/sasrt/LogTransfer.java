@@ -13,6 +13,7 @@ import java.util.Date;
 import java.util.Locale;
 import nl.sasrt.common.SafeFiles;
 import nl.sasrt.common.Words;
+import nl.sasrt.files.GamePlace;
 import nl.sasrt.files.RunLogs;
 import nl.sasrt.install.Updater;
 
@@ -31,7 +32,7 @@ final class LogTransfer {
   }
 
   private RunLogs logs() {
-    return new RunLogs(launcher.getExternalFilesDir(null));
+    return new RunLogs(GamePlace.inside(launcher));
   }
 
   void offer() {

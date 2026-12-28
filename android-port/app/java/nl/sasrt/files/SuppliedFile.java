@@ -16,6 +16,9 @@ abstract class SuppliedFile {
    */
   final int order;
   private byte[] kept; // (going back in an archive takes long)
+  /** What the player chose: this file itself, or what it is packed in. */
+  ChosenDocument document;
+  boolean isPacked;
 
   SuppliedFile(String path, long size) {
     this(path, size, ANY_ORDER);

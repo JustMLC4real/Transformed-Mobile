@@ -69,7 +69,7 @@ final class Supply implements Closeable {
     }
     Supply supply = new Supply(context);
     try {
-      supply.addPacked(supply.open(file, -1), "");
+      supply.addPacked(supply.open(file, -1), "", new ChosenDocument(context, file));
     } catch (IOException | RuntimeException e) {
       supply.close();
       throw e;
@@ -128,7 +128,7 @@ final class Supply implements Closeable {
   }
 
   private SuppliedFile fileInFolder(Uri file, String path, long size) {
-    return new SuppliedFile(path, size) {
+    SuppliedFile supplied = new SuppliedFile(path, size) {
       @Override
       InputStream open() throws IOException {
         InputStream in = context.getContentResolver().openInputStream(file);
@@ -143,6 +143,8 @@ final class Supply implements Closeable {
         return Supply.this.open(file, size);
       }
     };
+    supplied.document = new ChosenDocument(context, file);
+    return supplied;
   }
 
   // ---- reading from any place
@@ -190,12 +192,17 @@ final class Supply implements Closeable {
 
   // ---- something packed
 
-  private void addPacked(FileZone zone, String path) throws IOException {
+  private void addPacked(FileZone zone, String path, ChosenDocument document) throws IOException {
+    int before = files.size();
     List<SuppliedFile> zipped = ZipReader.isZip(zone) ? ZipReader.list(zone, path) : null;
     if (zipped != null) {
       files.addAll(zipped);
     } else {
       addArchive(zone, path);
+    }
+    for (SuppliedFile file : files.subList(before, files.size())) {
+      file.document = document;
+      file.isPacked = true;
     }
   }
 
@@ -235,7 +242,7 @@ final class Supply implements Closeable {
       }
       try {
         FileZone zone = file.zone();
-        addPacked(zone != null ? zone : copy(file.open(), file.size), file.path + "/");
+        addPacked(zone != null ? zone : copy(file.open(), file.size), file.path + "/", file.document);
       } catch (IOException e) {
         problem = e;
       }

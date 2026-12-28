@@ -146,13 +146,13 @@ bool HostInFront()
 
 #define JAVA(type, name) extern "C" JNIEXPORT type JNICALL Java_nl_sasrt_game_GameActivity_##name
 
-JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring /* cache */, jstring image,
-	jstring /* library */, jstring options)
+JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring logs, jstring image,
+	jstring options)
 {
 	Seconds(); // the log counts from here
 	g_gameFolder = TextOf(env, game);
 	setenv("SASRT_SAVE", TextOf(env, save).c_str(), 1);
-	LogToFile(g_gameFolder + "/run.log");
+	LogToFile(TextOf(env, logs) + "/run.log");
 	const std::string wanted = TextOf(env, options);
 	Log("options: %s", wanted.c_str());
 	const std::vector<std::string> arguments = ReadOptions(wanted);
