@@ -16,6 +16,7 @@ u64 (*g_gpuIdleTime)();
 u32 (*g_measurePasses)(u32 frames);
 void (*g_showEvery)(u32 milliseconds);
 static u32 (*g_blendsTwo)();
+static u32 (*g_hangsOnMarks)();
 
 namespace d3d9
 {
@@ -124,6 +125,7 @@ namespace d3d9
 			g_measurePasses = (u32 (*)(u32))dlsym(library, "SasrtMeasurePasses");
 			g_showEvery = (void (*)(u32))dlsym(library, "SasrtShowEvery");
 			g_blendsTwo = (u32 (*)())dlsym(library, "SasrtBlendsTwo");
+			g_hangsOnMarks = (u32 (*)())dlsym(library, "SasrtHangsOnMarks");
 			if (void* const vulkan = HostVulkan())
 			{
 				((void (*)(void*))dlsym(library, "SasrtUseVulkan"))(vulkan);
@@ -156,7 +158,17 @@ namespace d3d9
 			return g_blendsTwo ? g_blendsTwo() : 0;
 		}
 
-		const Export direct3D9[] = {{"_Direct3DCreate9", (void*)&Create}, {"_h_BlendsTwo", (void*)&h_BlendsTwo}};
+		// Whether the graphics chip hangs on marks in the stencil while the depth beside them is read.
+		u32 h_HangsOnMarks()
+		{
+			return g_hangsOnMarks ? g_hangsOnMarks() : 0;
+		}
+
+		const Export direct3D9[] = {
+			{"_Direct3DCreate9", (void*)&Create},
+			{"_h_BlendsTwo", (void*)&h_BlendsTwo},
+			{"_h_HangsOnMarks", (void*)&h_HangsOnMarks},
+		};
 		EXPORTS(direct3D9);
 	} // namespace
 } // namespace d3d9

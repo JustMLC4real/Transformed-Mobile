@@ -12,10 +12,10 @@ index fb69151..59d6af1 100644
  #include "wsi/native_sdl3.h"
  #elif DXVK_WSI_SDL2
 diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
-index bbfaee0..b32aa65 100644
+index bbfaee0..ba35766 100644
 --- a/src/d3d9/d3d9.sym
 +++ b/src/d3d9/d3d9.sym
-@@ -1,5 +1,10 @@
+@@ -1,5 +1,11 @@
  {
    global:
 +    SasrtGpuIdle;
@@ -23,6 +23,7 @@ index bbfaee0..b32aa65 100644
 +    SasrtMeasurePasses;
 +    SasrtShowEvery;
 +    SasrtBlendsTwo;
++    SasrtHangsOnMarks;
      Direct3DCreate9;
      Direct3DCreate9Ex;
      D3DPERF_BeginEvent;

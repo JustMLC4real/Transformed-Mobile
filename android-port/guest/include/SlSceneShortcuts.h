@@ -12,7 +12,10 @@ namespace SlSceneShortcut
 		kFourTexelsARead = 1u << 2,     // SlScenePSSMMaskTask.cpp: FOUR
 		kTargetsCleared = 1u << 3,      // a target cleared where all of it is about to be drawn over
 		kPassesJoined = 1u << 4,        // a depth target given to a pass that doesn't use it, so that it joins the next
-		kAll = (1u << 5) - 1,
+		// Only on a graphics chip that hangs on them: no marks in the stencil for the pixels within a lamp's reach. Its
+		// program gives those outside it nothing. (guest/src/scene/SlSceneLamps.cpp)
+		kLampsUnmarked = 1u << 5,
+		kAll = (1u << 6) - 1,
 
 		// The original's own, for a test: a track's list of what is to be seen from each part of it (SlAlwaysDrawn.h).
 		// Without it all is drawn, or half of what it hides: with n << kHalfShift the things with bit n - 1 in their number.

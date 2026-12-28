@@ -163,6 +163,8 @@ namespace dxvk::vkcompat
 			Choose("SASRT_ROUGHDEPTH", isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 8"));
 		g_missing.stencilMask =
 			Choose("SASRT_STENCILMASK", isArm && chip.driverVersion < VK_MAKE_VERSION(43, 0, 0));
+		g_missing.stencilMarks = Choose("SASRT_NOMARKS",
+			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 6")) || (hang.isKnown && hang.wasPlain));
 		g_missing.lateFormats = Choose("SASRT_LATEFORMATS", is740 || (isArm && IsBeforeValhall(chip.deviceName)));
 	}
 
@@ -556,6 +558,12 @@ namespace dxvk::vkcompat
 		return kept ? kept : chosen;
 	}
 } // namespace dxvk::vkcompat
+
+// Whether the game has to do without marks in the stencil (Missing::stencilMarks).
+extern "C" __attribute__((visibility("default"))) uint32_t SasrtHangsOnMarks()
+{
+	return dxvk::vkcompat::g_missing.stencilMarks;
+}
 
 extern "C" __attribute__((visibility("default"))) uint32_t SasrtBlendsTwo()
 {

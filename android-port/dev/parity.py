@@ -45,7 +45,7 @@ RACE = 'SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_F
 PHONE_FOLDER = f'/sdcard/Android/data/{APP}/files'
 SECONDS_TO_LOAD = 45  # at most, before the race starts
 LIMITS = (2, 8, 32)   # differences of a colour, of 255, that are counted
-ALL_SHORTCUTS = '31'  # SlSceneShortcut::kAll (guest/include/SlSceneShortcuts.h)
+ALL_SHORTCUTS = '63'  # SlSceneShortcut::kAll (guest/include/SlSceneShortcuts.h)
 
 
 def read_arguments():
