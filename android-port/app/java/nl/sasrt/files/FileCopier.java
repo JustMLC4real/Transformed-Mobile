@@ -70,12 +70,12 @@ final class FileCopier {
       SuppliedFile original = files.pc.get(name);
       copy(name, original);
       left.remove(0);
-      if (goesAtOnce(original)) {
-        original.document.delete();
-      }
       String problem = problemOfCopied(name);
       if (problem != null) {
         return problem;
+      }
+      if (goesAtOnce(original)) {
+        original.document.delete();
       }
       if (name.startsWith(PcVersion.FRONTEND)) {
         isFrontendNew = true;

@@ -38,10 +38,10 @@ final class FilesPage extends MenuPage {
     float half = Math.min(middle - layout.left, 560);
     drawVersion(canvas, middle - half, middle - 11, say("PC VERSION"),
         say("The folder of Sonic & All-Stars Racing Transformed from your PC, or a .zip, .7z or .rar of it. About 8 GB."),
-        files.isPcChosen(), hasPc, say("Still needed"));
+        files.isPcChosen(), hasPc, true);
     drawVersion(canvas, middle + 11, middle + half, say("IOS VERSION"),
         say("Gives you the iOS touch buttons and pause menu, but the game works without. The .ipa, or a .zip, .7z or .rar with it."),
-        files.isIosChosen(), hasIos, say("Not needed"));
+        files.isIosChosen(), hasIos, false);
     if (!isLooking) {
       drawChoices(canvas, middle, half, isSomethingToCopy);
     }
@@ -86,7 +86,7 @@ final class FilesPage extends MenuPage {
       return;
     }
     menu.ask(say("DELETE YOUR COPY?"),
-        say("What you chose is deleted once all of it is copied. If you ever remove this app, you need a copy of the game again."),
+        say("What you chose is deleted while it is copied. If you ever remove this app, you need a copy of the game again."),
         new String[] {say("DELETE IT"), say("KEEP IT")}, () -> {
           files.deletesCopies = true;
           menu.invalidate();
@@ -123,7 +123,7 @@ final class FilesPage extends MenuPage {
 
   /** One of the two versions, with whether it is there and the buttons to choose it. */
   private void drawVersion(
-      Canvas canvas, float left, float right, String name, String about, boolean isChosen, boolean isThere, String lacking) {
+      Canvas canvas, float left, float right, String name, String about, boolean isChosen, boolean isThere, boolean isNeeded) {
     painter.drawPanel(canvas, left, TOP, right, BOTTOM, name);
     painter.setTextColour(Color.WHITE);
     painter.wrap(canvas, about, left + 26, 204, right - left - 52, 17, 28, Letters.FROM_X);
@@ -131,11 +131,11 @@ final class FilesPage extends MenuPage {
     if (isGood) {
       painter.drawTick(canvas, left + 38, 348, 13);
     }
-    String state = isChosen ? say("Found") : isThere ? say("On the device") : lacking;
+    String state = isChosen ? say("Found") : isThere ? say("On the device") : say(isNeeded ? "Still needed" : "Not needed");
     painter.drawText(canvas, state, left + (isGood ? 62 : 26), 354, 18, Letters.FROM_X,
-        isGood ? MenuPainter.GREEN : MenuPainter.GOLD);
+        isGood ? MenuPainter.GREEN : isNeeded ? MenuPainter.GOLD : Color.WHITE);
     float middle = (left + right) / 2;
-    boolean isLit = !isGood && status.looking == null && files.missing() != null;
+    boolean isLit = isNeeded && !isGood && status.looking == null;
     button(canvas, left + 20, 380, middle - 7, 436, say("CHOOSE FILE"), isLit, say("Choose a file on the device"),
         () -> chooseWith(menu.host::chooseFile));
     button(canvas, middle + 7, 380, right - 20, 436, say("CHOOSE FOLDER"), isLit, say("Choose a folder on the device"),
