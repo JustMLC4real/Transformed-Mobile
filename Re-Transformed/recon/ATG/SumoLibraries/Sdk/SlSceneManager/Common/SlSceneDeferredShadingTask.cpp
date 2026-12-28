@@ -177,6 +177,9 @@ void SlSceneDeferredShadingTask::OnRefCount0()
 	m_cone = SlResPtr<SlPrimitive>();
 }
 
+// Not in the original: whether the lamps are drawn without the marks in the stencil (SlSceneShortcuts.h)
+bool SlSceneLamps_AreUnmarked();
+
 void SlSceneDeferredShadingTask::RenderPointLight(SlRenderContext& context, SlSceneManager* scene, const SlSceneLight* light)
 {
 	if (!m_point.IsValid())
@@ -227,11 +230,15 @@ void SlSceneDeferredShadingTask::RenderPointLight(SlRenderContext& context, SlSc
 	state.m_masks[1] = 0x3F800;
 	state.m_masks[2] = 0x7FFFFE01;
 	state.m_masks[3] = 0x3F;
-	SlRenderStateManager::PushState(context, state, 1);
-	m_point->Set(context, 0, 0);
-	m_sphere->Draw(context);
-	m_point->Unset(context);
-	SlRenderStateManager::PopState(context, 1);
+	const bool isMarked = !SlSceneLamps_AreUnmarked();
+	if (isMarked)  // (not in the original: always)
+	{
+		SlRenderStateManager::PushState(context, state, 1);
+		m_point->Set(context, 0, 0);
+		m_sphere->Draw(context);
+		m_point->Unset(context);
+		SlRenderStateManager::PopState(context, 1);
+	}
 
 	// pass 2: light the marked pixels behind the sphere's back faces
 	state.m_bits.m_cullEnable = 1;
@@ -244,7 +251,7 @@ void SlSceneDeferredShadingTask::RenderPointLight(SlRenderContext& context, SlSc
 	state.m_bits2.m_depthEnable = 0;
 	state.m_bits.m_depthFunc = SlCompareFunc_Greater;
 	state.m_bits2.m_depthFunc = 0;
-	state.m_bits.m_stencilEnable = 1;
+	state.m_bits.m_stencilEnable = isMarked ? 1 : 0;
 	state.m_bits2.m_stencilEnable = 0;
 	state.m_bits.m_stencilFunc = SlCompareFunc_Equal;
 	state.m_bits2.m_stencilFunc = 0;
@@ -338,11 +345,15 @@ void SlSceneDeferredShadingTask::RenderSpotLight(SlRenderContext& context, SlSce
 	state.m_masks[1] = 0x3F800;
 	state.m_masks[2] = 0x7FFFFE01;
 	state.m_masks[3] = 0x3F;
-	SlRenderStateManager::PushState(context, state, 1);
-	m_spot->Set(context, 0, 0);
-	m_cone->Draw(context);
-	m_spot->Unset(context);
-	SlRenderStateManager::PopState(context, 1);
+	const bool isMarked = !SlSceneLamps_AreUnmarked();
+	if (isMarked)  // (not in the original: always)
+	{
+		SlRenderStateManager::PushState(context, state, 1);
+		m_spot->Set(context, 0, 0);
+		m_cone->Draw(context);
+		m_spot->Unset(context);
+		SlRenderStateManager::PopState(context, 1);
+	}
 	// pass 2: light the marked pixels behind the cone's back faces
 	state.m_bits.m_cullEnable = 1;
 	state.m_bits2.m_cullEnable = 0;
@@ -354,7 +365,7 @@ void SlSceneDeferredShadingTask::RenderSpotLight(SlRenderContext& context, SlSce
 	state.m_bits2.m_depthEnable = 0;
 	state.m_bits.m_depthFunc = SlCompareFunc_Greater;
 	state.m_bits2.m_depthFunc = 0;
-	state.m_bits.m_stencilEnable = 1;
+	state.m_bits.m_stencilEnable = isMarked ? 1 : 0;
 	state.m_bits2.m_stencilEnable = 0;
 	state.m_bits.m_stencilFunc = SlCompareFunc_Equal;
 	state.m_bits2.m_stencilFunc = 0;
