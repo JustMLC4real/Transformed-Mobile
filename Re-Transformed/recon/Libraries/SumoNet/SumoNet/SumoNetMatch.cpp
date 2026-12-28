@@ -1111,10 +1111,15 @@ namespace SumoNet
 		SumoNet::NetInPacket part;
 		while (packet->RemovePacket(type, part))
 		{
+			if (m_pMyPeer == 0)  // not in the original: the test, after a packet that removed my peer
+			{
+				packet->Discard();
+				return false;
+			}
 			if (m_pMyPeer->m_status == SumoNet::NetMatchPeer::kStatus_None && type != SumoNet::NetPacket::Type_JoinAccepted && type != SumoNet::NetPacket::Type_Kick)
 			{
 				SumoNet::NetMatchPeer* const host = m_pHostPeer;
-				if (host->m_address == *sender)
+				if (host != 0 && host->m_address == *sender)  // not in the original: the test for none
 				{
 					SumoNet::NetSizedOutPacket<4> request;
 					RaceNetDebugPrintf("NetMatch warning: received a packet as if we are already joined, telling the host to kick me (Packet was %d)\n", type);
@@ -1410,6 +1415,10 @@ namespace SumoNet
 				else
 				{
 					peer = AddPeer();
+					if (peer == 0)  // not in the original: the host's list can name more peers than there are slots
+					{
+						return;
+					}
 					peer->m_address.m_valid = address.m_valid;
 					peer->m_address.m_id.m_steamId = address.m_id.m_steamId;
 					peer->SetId(id);
@@ -1427,11 +1436,17 @@ namespace SumoNet
 		}
 	}
 
-	// a peer removed from the peer list: its peer (by the id's machine part) dropped
+	// a peer removed from the peer list: its peer (by the id's machine part) dropped. Not in the original: my peer and the
+	// host's (this machine dropped by the host) are only marked and stay until Update ends the match, as the
+	// packet being read and the game use both without a test.
 	void NetMatch::OnDeadPeer(const SumoNet::NetId& id)
 	{
 		SumoNet::NetMatchPeer* const peer = GetPeer(id);
-		if (peer != 0)
+		if (peer != 0 && (peer == m_pMyPeer || peer == m_pHostPeer))
+		{
+			peer->m_status = SumoNet::NetMatchPeer::kStatus_Kicked;
+		}
+		else if (peer != 0)
 		{
 			RemovePeer(peer);
 		}
@@ -1520,6 +1535,10 @@ namespace SumoNet
 	// leaving (6). False for a type a client should not get, or once my peer or the host's has gone (peer status 4, 5).
 	bool NetMatch::client_got_packet(SumoNet::NetPacket::Type type, SumoNet::NetInPacket& packet)
 	{
+		if (m_pMyPeer == 0 || m_pHostPeer == 0)  // not in the original: the test
+		{
+			return false;
+		}
 		const int myStatus = m_pMyPeer->m_status;
 		if (myStatus == SumoNet::NetMatchPeer::kStatus_Kicked || myStatus == SumoNet::NetMatchPeer::kStatus_Gone)
 		{

@@ -434,6 +434,11 @@ void NetCollisionManager::OnNetMessage_PhantomRacerCollision(NetMessage_RacerCol
 	{
 	case NetCollidable::NET_COLLIDABLE_PHANTOM_WEAPON_POD:
 	{
+		// not in the original: the tests (only the pod's own message has a weapon)
+		if (object->m_pListener == 0 || message->m_type != RaceNetMessageFactory::kMessage_RacerWeaponPodCollision)
+		{
+			break;
+		}
 		WeaponPodInstanceNode* const pod = static_cast<WeaponPodCollisionListener*>(object->m_pListener)->m_pPod;
 		const NetMessage_RacerWeaponPodCollision* const podMessage = static_cast<NetMessage_RacerWeaponPodCollision*>(message);
 		const unsigned __int64 high = static_cast<unsigned int>(podMessage->m_weaponCount);
@@ -451,9 +456,21 @@ void NetCollisionManager::OnNetMessage_PhantomRacerCollision(NetMessage_RacerCol
 		break;
 	}
 	case NetCollidable::NET_COLLIDABLE_PHANTOM_TRIGGER:
-		static_cast<TriggerPhantomCollisionListener*>(object->m_pListener)->m_pObject->SendTransformMessages(racer);
+	{
+		const TriggerPhantomCollisionListener* const listener = static_cast<TriggerPhantomCollisionListener*>(object->m_pListener);
+		if (listener != 0 && listener->m_pObject != 0)  // not in the original: the tests
+		{
+			listener->m_pObject->SendTransformMessages(racer);
+		}
 		break;
 	}
+	}
+}
+
+// whether a message names a weapon pod; not in the original, which takes any object for one
+static bool IsPod(const NetCollidable::NetCollidableObject* object)
+{
+	return object != 0 && object->m_type == NetCollidable::NET_COLLIDABLE_PHANTOM_WEAPON_POD && object->m_pListener != 0;
 }
 
 void NetCollisionManager::OnNetMessage_BeginWeaponPodAttract(NetMessage_RacerCollision* message)
@@ -464,7 +481,7 @@ void NetCollisionManager::OnNetMessage_BeginWeaponPodAttract(NetMessage_RacerCol
 	if (RaceHandler::m_ppCar != 0 && racerIndex >= 0 && racerIndex < RaceHandler::m_iNumCarsInRace)
 	{
 		Racer* const racer = RaceHandler::m_ppCar[racerIndex];
-		if (racer != 0 && object != 0)
+		if (racer != 0 && IsPod(object))
 		{
 			static_cast<WeaponPodCollisionListener*>(object->m_pListener)->m_pPod->OnBeginAttract(racer);
 		}
@@ -475,7 +492,7 @@ void NetCollisionManager::OnNetMessage_BeginWeaponPodAttract(NetMessage_RacerCol
 void NetCollisionManager::OnNetMessage_EndWeaponPodAttract(NetMessage_GenericCollidable* message)
 {
 	NetCollidable::NetCollidableObject* const object = message->GetObject();
-	if (object != 0)
+	if (IsPod(object))
 	{
 		static_cast<WeaponPodCollisionListener*>(object->m_pListener)->m_pPod->OnEndAttract();
 	}

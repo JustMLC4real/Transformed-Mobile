@@ -49,7 +49,7 @@ SlStringT<char> g_SaveableName("Saveable");  // 0x00BC42B0
 
 // The class mutex and the parent of a node whose parent is
 // not resolved yet (always empty).
-SlMutex SeGraphNode::m_ClassMutex;  // 0x00BC4270
+SlSceneLock SeGraphNode::m_ClassMutex;  // 0x00BC4270
 SePtr<SeGraphNode> SeGraphNode::ms_EmptyParent;
 
 void SeGraphNode::OnDelete()
@@ -496,11 +496,11 @@ void SeGraphNode::AddChildTail(const SePtr<SeGraphNode>& child)
 // reference to itself while it does this.
 long SeGraphNode::RemoveFromGraph(unsigned int recursive)
 {
+	SlMutexLock lock(m_ClassMutex);  // (the original took it after the test)
 	if ((m_nodeFlags & SeNodeBaseFlag_InGraph) != 0)
 	{
 		SeGraphNode_FlagForUpdate(this);
 	}
-	SlMutexLock lock(m_ClassMutex);
 	m_refCount.Increment();
 	SeGraphNode* last = 0;
 	SeGraphNode* const parent = GetParent().Get();
