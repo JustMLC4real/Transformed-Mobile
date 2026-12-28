@@ -135,6 +135,11 @@ void HostFrameShown()
 
 void HostFrameWait() {}
 
+void* HostVulkan()
+{
+	return nullptr;
+}
+
 bool HostInFront()
 {
 	return true;

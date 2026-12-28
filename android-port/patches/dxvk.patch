@@ -12,13 +12,14 @@ index fb69151..59d6af1 100644
  #include "wsi/native_sdl3.h"
  #elif DXVK_WSI_SDL2
 diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
-index bbfaee0..6dfda98 100644
+index bbfaee0..b32aa65 100644
 --- a/src/d3d9/d3d9.sym
 +++ b/src/d3d9/d3d9.sym
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,10 @@
  {
    global:
 +    SasrtGpuIdle;
++    SasrtUseVulkan;
 +    SasrtMeasurePasses;
 +    SasrtShowEvery;
 +    SasrtBlendsTwo;
@@ -2914,10 +2915,10 @@ index 9de9003..f5e86b0 100644
      args.srcOffset = srcRect.offset;
      args.srcExtent = srcRect.extent;
 diff --git a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
-index a9d8ffb..a234195 100644
+index a9d8ffb..96c37ed 100644
 --- a/src/vulkan/vulkan_loader.cpp
 +++ b/src/vulkan/vulkan_loader.cpp
-@@ -7,6 +7,10 @@
+@@ -7,9 +7,27 @@
  #include "../util/util_string.h"
  #include "../util/util_win32_compat.h"
  
@@ -2927,8 +2928,25 @@ index a9d8ffb..a234195 100644
 +
  namespace dxvk::vk {
  
++#ifdef DXVK_WSI_ANDROID
++  // Of a driver that the app loaded itself; else null.
++  static PFN_vkGetInstanceProcAddr g_sasrtVulkan = nullptr;
++
++  extern "C" __attribute__((visibility("default"))) void SasrtUseVulkan(void* getInstanceProcAddr) {
++    g_sasrtVulkan = reinterpret_cast<PFN_vkGetInstanceProcAddr>(getInstanceProcAddr);
++  }
++#endif
++
    static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
-@@ -83,7 +87,11 @@ namespace dxvk::vk {
++#ifdef DXVK_WSI_ANDROID
++    if (g_sasrtVulkan)
++      return std::make_pair(nullptr, g_sasrtVulkan);
++#endif
++
+     static const std::array dllNames = {
+ #ifdef _WIN32
+       "winevulkan.dll",
+@@ -83,7 +101,11 @@ namespace dxvk::vk {
    
    
    PFN_vkVoidFunction DeviceLoader::sym(const char* name) const {

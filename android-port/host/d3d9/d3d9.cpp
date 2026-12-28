@@ -104,7 +104,9 @@ namespace d3d9
 			}
 			setenv("DXVK_CONFIG", options.c_str(), 1);
 			setenv("DXVK_LOG_PATH", "none", 0);
-			setenv("XDG_CACHE_HOME", (g_saveFolder + "/../cache").c_str(), 0); // for the programs of the video chip
+			// for the programs of the video chip, which each driver makes in its own way
+			const char* const cache = getenv("SASRT_DRIVER") ? "/../cache_player_driver" : "/../cache";
+			setenv("XDG_CACHE_HOME", (g_saveFolder + cache).c_str(), 0);
 			setenv("HOME", g_saveFolder.c_str(), 0);
 		}
 
@@ -122,6 +124,10 @@ namespace d3d9
 			g_measurePasses = (u32 (*)(u32))dlsym(library, "SasrtMeasurePasses");
 			g_showEvery = (void (*)(u32))dlsym(library, "SasrtShowEvery");
 			g_blendsTwo = (u32 (*)())dlsym(library, "SasrtBlendsTwo");
+			if (void* const vulkan = HostVulkan())
+			{
+				((void (*)(void*))dlsym(library, "SasrtUseVulkan"))(vulkan);
+			}
 			const auto create = (IDirect3D9 * (*)(UINT)) dlsym(library, "Direct3DCreate9");
 			IDirect3D9* const direct3D = create(D3D_SDK_VERSION);
 			const UINT adapters = direct3D ? direct3D->GetAdapterCount() : 0;

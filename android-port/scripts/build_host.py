@@ -16,6 +16,8 @@ DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 JXRLIB = HOST / 'libraries/jxr'
 LIBARCHIVE = HOST / 'libraries/libarchive'
 LIBLZMA = HOST / 'libraries/liblzma'
+ADRENOTOOLS = HOST / 'libraries/adrenotools'
+LINKER = ADRENOTOOLS / 'linkernsbypass'
 
 SHARED = ('.', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/ that both are made of
 ONLY_IN_THE_APP = ('app', 'art')
@@ -48,11 +50,39 @@ def library_flags(source):
     return ['-DHAVE_CONFIG_H', *include(LIBARCHIVE, LIBLZMA / 'api')]
 
 
+def compile_adrenotools(source):
+    """What loads a graphics driver of the player's own."""
+    compiler, *standard = (CLANGXX, '-std=c++20') if source.suffix == '.cpp' else (CLANG,)
+    result = run(compiler, ANDROID_TARGET, *LIBRARY_FLAGS, *standard, *include(ADRENOTOOLS / 'include', ADRENOTOOLS, LINKER),
+                 '-c', source, '-o', object_file(source))
+    return source, result.returncode, result.stderr
+
+
+def link_hooks():
+    """The two small libraries that take the place of functions of Android's while such a driver is loaded. They have to be
+    apart, with just these names, and the second one's functions come before all others (-z global)."""
+    shared = ('-shared', '-Wl,-z,max-page-size=16384', '-Wl,--no-undefined')
+    first = [object_file(source) for source in (ADRENOTOOLS / 'src/hook/hook_impl.cpp', *LINKER.glob('*.cpp'))]
+    commands = (
+        (CLANGXX, *shared, '-static-libstdc++', '-Wl,--exclude-libs,ALL', '-Wl,-soname,libhook_impl.so', *first, '-llog', '-ldl',
+         '-o', OUT / 'libhook_impl.so'),
+        (CLANG, *shared, '-Wl,-z,global', '-Wl,-soname,libmain_hook.so', object_file(ADRENOTOOLS / 'src/hook/main_hook.c'),
+         f'-L{OUT}', '-lhook_impl', '-o', OUT / 'libmain_hook.so'))
+    for compiler, *arguments in commands:
+        result = run(compiler, ANDROID_TARGET, *arguments)
+        print(result.stderr or f'{arguments[-1].name} linked')
+        if result.returncode:
+            return False
+    return True
+
+
 def own_flags(source):
     if source.parent.name == 'art':
         return ART_FLAGS
     if source.name == 'archive.cpp':
         return include(LIBARCHIVE)
+    if source.name == 'player_driver.cpp':
+        return include(ADRENOTOOLS / 'include')
     return []
 
 
@@ -102,11 +132,14 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
     own = [*shared, *only_app, *only_program]
+    loader = [ADRENOTOOLS / 'src/driver.cpp', *LINKER.glob('*.cpp')]
+    hooks = [*(ADRENOTOOLS / 'src/hook').glob('*.c*')]
     libraries = [*jxrlib_sources(), *sorted(LIBARCHIVE.glob('*.c')), *sorted(LIBLZMA.rglob('*.c'))]
 
     failed = False
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
-        results = [*pool.map(compile_own, own), *pool.map(compile_library, libraries)]
+        results = [*pool.map(compile_own, own), *pool.map(compile_library, libraries),
+                   *pool.map(compile_adrenotools, [*loader, *hooks])]
     for source, code, messages in results:
         failed = failed or code != 0
         if messages:
@@ -116,9 +149,9 @@ def main():
     print(len(own), 'files of the port and', len(libraries), 'of the libraries ok')
 
     program_linked = link('sasrt', map(object_file, [*shared, *only_program]))
-    app_linked = link('libsasrt.so', map(object_file, [*shared, *only_app, *libraries]), '-shared',
+    app_linked = link('libsasrt.so', map(object_file, [*shared, *only_app, *libraries, *loader]), '-shared',
                       '-Wl,-soname,libsasrt.so', '-Wl,-z,max-page-size=16384', '-Wl,--no-undefined', '-Wl,--exclude-libs,ALL', '-llog', '-landroid')
-    if not (program_linked and app_linked):
+    if not (program_linked and app_linked and link_hooks()):
         sys.exit(1)
     if missing := missing_functions(OUT / 'libsasrt.so'):
         sys.exit('THE GAME ASKS FOR FUNCTIONS THAT THE HOST DOES NOT HAVE: ' + ' '.join(missing))

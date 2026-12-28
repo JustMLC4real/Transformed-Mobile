@@ -21,7 +21,7 @@ from common import BUILD
 BELONGS = re.compile(
     r'AndroidManifest\.xml|classes\.dex|resources\.arsc|META-INF/[\w./-]+'
     r'|res/(xml|drawable|mipmap-anydpi-v26)/[\w-]+\.xml|res/drawable-nodpi-v4/own_icon\.png'
-    r'|lib/arm64-v8a/(libsasrt|libdxvk_d3d9)\.so'
+    r'|lib/arm64-v8a/(libsasrt|libdxvk_d3d9|libhook_impl|libmain_hook)\.so'
     r'|assets/(own_manifest\.bin|licenses\.txt|credits\.txt|game\.macho|game\.macho\.map|holes\.bin|signatures/[0-9a-f]{64}|own/shaders/[0-9a-f]{16}\.cso)')
 MADE_BY_THE_APP = ('touch_ios.tex', 'hud_ios.bin', 'intro_ios.bin', 'pause_ios.bin', 'music/Data/sound/SoundBanks.pck',
                    'music/Data/sound/StreamsMulti.pck', 'music/Data/sound/books.bin')
@@ -129,12 +129,16 @@ def find_originals(inside):
 
     found, compared, pieces = {}, 0, 0
     for original in originals():
-        wanted, _ = piece_sums(original.data, original.step)
+        wanted, wanted_places = piece_sums(original.data, original.step)
         compared += len(original.data)
         pieces += len(wanted)
         nearest = np.minimum(np.searchsorted(sums, wanted), len(sums) - 1)
-        for at in nearest[sums[nearest] == wanted]:
-            found.setdefault((original.name, names[files[at]]), []).append(int(places[at]))
+        same = sums[nearest] == wanted
+        for at, start in zip(nearest[same], wanted_places[same]):
+            name, place = names[files[at]], int(places[at])
+            # (pieces that are mostly zeros can have the same number and differ)
+            if inside[name][place:place + PIECE] == original.data[start:start + PIECE]:
+                found.setdefault((original.name, name), []).append(place)
     size = sum(map(len, inside.values()))
     print(f'{len(inside)} files in the apk, {size / 1e6:.1f} MB, held against {pieces} pieces of {compared / 1e9:.1f} GB')
     return found

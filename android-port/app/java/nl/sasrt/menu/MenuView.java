@@ -45,6 +45,9 @@ public final class MenuView extends View {
     /** Plays the music that belongs to the page. */
     void turnMusic();
 
+    /** Lets the player choose another graphics driver. */
+    void chooseDriver();
+
     void exportSave();
 
     void importSave();

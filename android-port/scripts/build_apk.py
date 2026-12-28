@@ -162,6 +162,8 @@ def licenses():
         'jxrlib': PORT / 'host/libraries/jxr/LICENSE',
         'libarchive': PORT / 'host/libraries/libarchive/COPYING',
         'liblzma': PORT / 'host/libraries/liblzma/COPYING.0BSD',
+        'libadrenotools': PORT / 'host/libraries/adrenotools/LICENSE',
+        'linkernsbypass': PORT / 'host/libraries/adrenotools/linkernsbypass/LICENSE',
     }
     texts = [f'{"=" * 20} {name}\n\n{path.read_text(encoding="utf-8", errors="replace").strip()}' for name, path in parts.items()]
     return '\n\n'.join(texts) + '\n'
@@ -174,7 +176,8 @@ def add_contents(apk, own_manifest_data):
             archive.write(path, name, zipfile.ZIP_DEFLATED)
 
         packed(compile_java(), 'classes.dex')
-        for library in (BUILD / 'host/libsasrt.so', BUILD / 'dxvk/libdxvk_d3d9.so'):
+        for library in (BUILD / 'host/libsasrt.so', BUILD / 'dxvk/libdxvk_d3d9.so', BUILD / 'host/libhook_impl.so',
+                        BUILD / 'host/libmain_hook.so'):
             stripped = WORK / library.name
             must(TOOLCHAIN / 'bin/llvm-strip.exe', '--strip-unneeded', '-o', stripped, library)
             archive.write(stripped, f'lib/arm64-v8a/{library.name}', zipfile.ZIP_STORED)

@@ -6,6 +6,7 @@ import android.graphics.RectF;
 import android.view.HapticFeedbackConstants;
 import java.util.Locale;
 import nl.sasrt.common.DeviceMotor;
+import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.FrameRates;
 import nl.sasrt.settings.LanguageChoice;
@@ -31,10 +32,11 @@ final class SettingsPage extends MenuPage {
   private static final int TOUCH_BUTTONS = 3;
   private static final int TOUCH_SHAKE = 4;
   private static final int PAD_BUTTONS = 5;
-  private static final int QUICK_START = 6;
-  private static final int READOUT = 7;
-  private static final int UNLOCK_ALL = 8;
-  private static final int GENERAL_COUNT = 9;
+  private static final int GRAPHICS_DRIVER = 6;
+  private static final int QUICK_START = 7;
+  private static final int READOUT = 8;
+  private static final int UNLOCK_ALL = 9;
+  private static final int GENERAL_COUNT = 10;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -313,6 +315,8 @@ final class SettingsPage extends MenuPage {
       fillTouchButtonsRow();
     } else if (number == PAD_BUTTONS) {
       fillPadButtonsRow();
+    } else if (number == GRAPHICS_DRIVER) {
+      fillDriverRow();
     } else if (number == QUICK_START) {
       fillQuickStartRow();
     } else if (number == READOUT) {
@@ -361,6 +365,16 @@ final class SettingsPage extends MenuPage {
     row.help = say("Choose which button of your controller does what in a race.");
     row.label = say("Edit");
     row.open = () -> menu.show(MenuView.Page.PADS);
+  }
+
+  private void fillDriverRow() {
+    PlayerDriver driver = options.playerDriver;
+    row.name = say("Graphics driver");
+    row.help = say(PlayerDriver.isPossible() ? "What draws the game. You can choose a file with another driver, such as Turnip for a Snapdragon."
+                                             : "On this Android version the game only runs with the device's own driver.");
+    row.label = driver.isUsed() ? driver.name() : say("This device's own");
+    row.isChanged = driver.isUsed();
+    row.open = PlayerDriver.isPossible() ? menu.host::chooseDriver : () -> {};
   }
 
   private void fillQuickStartRow() {

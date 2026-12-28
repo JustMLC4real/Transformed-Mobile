@@ -3,6 +3,7 @@
 // its own.
 #include "device_test.h"
 #include "frame_cost.h"
+#include "player_driver.h"
 #include "run.h"
 #include "tilt.h"
 #include <android/native_window_jni.h>
@@ -119,6 +120,7 @@ void HostFrameShown()
 	++g_frames;
 	HintFrame();
 	TestFrame();
+	PlayerDriverFrame();
 }
 
 // The game's thread stops here while the app is away or has no window, so nothing is drawn or counted meanwhile.

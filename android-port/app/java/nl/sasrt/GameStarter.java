@@ -25,6 +25,11 @@ final class GameStarter {
     return isStarting;
   }
 
+  /** Also when it is not in front, or on its way. */
+  boolean isRunning() {
+    return isStarting || runningGame() != null;
+  }
+
   void start(String settings) {
     if (isStarting) {
       return;

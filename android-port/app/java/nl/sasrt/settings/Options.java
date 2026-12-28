@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.Art;
+import nl.sasrt.files.PlayerDriver;
 
 /**
  * What the player can set: five levels of the picture, each with changes of the player's own, the languages, the
@@ -55,6 +56,7 @@ public final class Options {
   public final FrameRates frameRates = new FrameRates(this);
   private final Context context;
   private final Art art;
+  public final PlayerDriver playerDriver;
   private final SharedPreferences store;
   private final File testResult;
   /** Of a test that still runs, or was left: the last result stays until there is a new one. */
@@ -65,6 +67,7 @@ public final class Options {
     this.context = context;
     store = store(context);
     art = new Art(context);
+    playerDriver = new PlayerDriver(context);
     testResult = new File(context.getFilesDir(), "test.txt");
     newTestResult = new File(context.getFilesDir(), "newtest.txt");
     settings = SettingList.forScreen(display);
@@ -381,6 +384,7 @@ public final class Options {
       text.append(TILT).append(controls() == Controls.TILT ? 1 : 0).append(' ');
     }
     text.append(buttonPlaces().environment());
+    text.append(playerDriver.environment());
     if (hasQuickStart()) {
       text.append("SART_SKIPINTRO=1 ");
     }

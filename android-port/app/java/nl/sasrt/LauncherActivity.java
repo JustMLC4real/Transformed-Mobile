@@ -43,6 +43,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   static final int EXPORT_SAVE = 4;
   static final int IMPORT_SAVE = 5;
   static final int SAVE_LOG = 6;
+  static final int CHOOSE_DRIVER = 7;
 
   /** Where Android's own screen for choosing files opens. */
   private static final Uri DOWNLOADS =
@@ -68,6 +69,10 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   private final UpdateOffer updateOffer = new UpdateOffer(this, installPermission);
   private final LogTransfer logTransfer = new LogTransfer(this, new ProblemReport(this, updateOffer));
 
+  private DriverChoice driverChoice;
+  /** The app is opened, and not made again behind the game. */
+  private boolean isOpened;
+  private boolean hasBegun;
   private Options options;
   private GameFiles files;
   private MenuView menu;
@@ -131,6 +136,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     super.onCreate(state);
     Lying.ask(this);
     HomePage.repeatEntrance();
+    driverChoice = new DriverChoice(this);
     lookForFiles();
     if (Build.VERSION.SDK_INT >= 33) {
       getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -140,9 +146,16 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     if (state != null) {
       isTesting = state.getBoolean(IS_TESTING);
     }
-    if (isDriverTooOld()) {
+    isOpened = state == null;
+    begin();
+  }
+
+  /** What the app does by itself at its start: at once, or as soon as there is a graphics driver that can run the game. */
+  void begin() {
+    if (driverChoice.isOwnTooOld() || hasBegun) {
       return;
     }
+    hasBegun = true;
     if (files.isReady()) {
       takeIconOr(this::offerFirstTest);
     } else {
@@ -151,25 +164,16 @@ public class LauncherActivity extends Activity implements MenuView.Host {
         copyFiles(); // (an update makes some of it anew, out of what is here)
       }
     }
-    lookQuietlyForUpdate(state == null);
+    lookQuietlyForUpdate();
   }
 
-  /** The game cannot run then, so nothing is copied or offered either: all there is to do is to close the app. */
-  private boolean isDriverTooOld() {
-    String version = VideoDriver.tooOld(this);
-    if (version == null) {
-      return false;
-    }
-    String text = version.isEmpty()
-        ? say("The game needs Vulkan 1.3, and the graphics driver of this device does not have Vulkan. So it cannot run here.")
-        : say("The game needs Vulkan 1.3. The graphics driver of this device only has Vulkan %s, so it cannot run here.",
-            version);
-    menu.ask(say("DEVICE NOT SUPPORTED"), text, new String[] {say("OK")}, this::finish);
-    return true;
+  /** Also when it is behind this screen, or on its way. */
+  boolean isGameRunning() {
+    return gameStarter.isRunning();
   }
 
-  /** Tells nothing when there is none. The app is opened, or is it made again behind the game? */
-  private void lookQuietlyForUpdate(boolean isOpened) {
+  /** Tells nothing when there is none. */
+  private void lookQuietlyForUpdate() {
     Updater.look(getApplicationContext(), found -> later.post(() -> {
       setUpdate(found);
       if (isOpened) {
@@ -295,6 +299,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       isTesting = false;
       showTestResult();
     }
+    driverChoice.tellFailure();
     music.onResume(); // (after that, as the test's page has music of its own)
     menu.invalidate();
   }
@@ -315,7 +320,9 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     if (chosen == null) {
       return;
     }
-    if (request == EXPORT_SAVE) {
+    if (request == CHOOSE_DRIVER) {
+      driverChoice.take(chosen);
+    } else if (request == EXPORT_SAVE) {
       saveTransfer.exportTo(chosen);
     } else if (request == IMPORT_SAVE) {
       saveTransfer.importFrom(chosen);
@@ -330,6 +337,9 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   @Override
   public void play() {
+    if (driverChoice.tellFailure() || driverChoice.isOwnTooOld()) {
+      return;
+    }
     if (files.isReady()) {
       isTesting = false;
       gameStarter.start(options.environment(options.chosenLevel()));
@@ -484,6 +494,11 @@ public class LauncherActivity extends Activity implements MenuView.Host {
             ? say("The game's files (%s MB) go from the SD card back to this device.", size)
             : say("The game's files (%s MB) go to the SD card. The game can only be played with that card in the device.", size),
         new String[] {say("MOVE"), say("BACK")}, fileIntake::move);
+  }
+
+  @Override
+  public void chooseDriver() {
+    driverChoice.ask();
   }
 
   @Override

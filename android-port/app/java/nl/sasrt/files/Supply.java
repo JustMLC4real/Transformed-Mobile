@@ -77,7 +77,7 @@ final class Supply implements Closeable {
     return supply;
   }
 
-  private static String nameOf(Context context, Uri file) {
+  static String nameOf(Context context, Uri file) {
     String[] columns = {OpenableColumns.DISPLAY_NAME};
     try (Cursor found = context.getContentResolver().query(file, columns, null, null, null)) {
       if (found != null && found.moveToNext() && found.getString(0) != null) {

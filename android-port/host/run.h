@@ -52,3 +52,4 @@ extern void (*g_showEvery)(u32 milliseconds); // shows a frame only so long afte
 void HostFrameWait();  // before a frame is shown, on the game's drawing thread: stays there while the app is away
 void HostFrameShown(); // after it
 bool HostInFront();    // whether the app is on the screen
+void* HostVulkan();    // vkGetInstanceProcAddr of a driver that the player chose, or nullptr: the device's own
