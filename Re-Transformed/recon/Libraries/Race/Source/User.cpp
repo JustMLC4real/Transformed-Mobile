@@ -39,6 +39,7 @@
 // the host's
 extern "C" void h_WantTilt();  // the sensor runs only while the player steers with it
 extern "C" int h_PadThere(unsigned int pad);
+extern "C" void h_PadUsed(int isUsed);  // else the device itself shakes
 
 static bool s_isPadInUse;
 
@@ -78,6 +79,7 @@ void UserControlOptions::FollowControl(bool isDriving)
 		s_isPadInUse = false;
 	}
 	s_wasThere = isThere;
+	h_PadUsed(s_isPadInUse);
 }
 #endif
 // the tutorials' names by index (their icon and screen names)
