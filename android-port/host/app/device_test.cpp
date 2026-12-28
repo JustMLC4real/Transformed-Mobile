@@ -3,13 +3,15 @@
 // Every level draws the very same frames. The race drives by itself at the lowest level, which needs the least memory;
 // at some heavy places the world is held still (guest/src/test/DeviceTest.cpp) and is drawn at each level in turn, from
 // the lowest up, until one is too slow. The race is the same on every device, and so are the places. What the game's own
-// work costs, which stands still then, is measured while driving.
+// work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the highest level
+// that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below it, and so on.
 //
 //   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>, milliseconds
 //                            a frame. trying=<name>: the game ended while that level was drawn.
 //   SASRT_TESTLEVELS=<name>:<VAR>=<value>,<VAR>=<value>;<name>:...    the levels, the lowest first
 //   SASRT_TESTSTOP=<ms>      no level is tried above one that takes the video chip longer
 //   SASRT_TESTSPOTS=<n>,...  other places: updates (60 a second) since the race began
+//   SASRT_TESTTRIAL=1        for testing: the trials begin at the highest level, whatever was measured
 //
 // At the end the time of each step of drawing goes to the log, for the highest level tried; then the game ends.
 #include "device_test.h"
@@ -39,10 +41,16 @@ namespace
 	// make all levels that are faster than the screen look the same.
 	const u32 kShowEvery = 100; // ms
 	const double kPassesMeasured = 4, kMostPassesMeasured = 8;
+
+	// The trial: what holds a device back when each frame goes to its screen can't be seen while the picture stands still.
+	const double kSettleTrial = 2, kTrial = 6;
+	const double kTrialFrame = 1000 / 60.0; // the limit during it, in ms
+	const double kMissed = 1.1;				// so much longer than that, a level doesn't keep to it
+	const double kHotVideoChip = 1.4, kHotProcessor = 1.2; // as FrameRates.java
 	const double kLastPicture = .6; // with the bar full
 
 	// The parts of the test's bar.
-	const double kLoadingPart = .25, kPassesPart = .05, kUsualLoading = 12;
+	const double kLoadingPart = .25, kTrialPart = .1, kPassesPart = .05, kUsualLoading = 12;
 	const double kDrivingPart = .35; // of the way to a spot and what is done there
 
 	// A level is still tried when the processor takes about as long as this: a higher level is as fast then.
@@ -71,6 +79,8 @@ namespace
 		std::vector<std::pair<std::string, std::string>> settings;
 		Cost sum;
 		int times = 0; // that it was measured
+
+		double VideoChip() const { return sum.videoChip / times; }
 	};
 
 	std::vector<std::string> Split(const std::string& text, char separator)
@@ -198,7 +208,7 @@ namespace
 		bool IsHeld()
 		{
 			std::lock_guard<std::mutex> hold(m_lock);
-			return m_step != Step::Driving;
+			return m_step != Step::Driving && m_step != Step::Trial;
 		}
 
 		// True, once: the environment has the settings of another level.
@@ -218,7 +228,7 @@ namespace
 					SetSceneScale(atoi(value.c_str()));
 				}
 			}
-			setenv("SART_FRAMECAP", m_step == Step::Driving ? "60" : "0", 1);
+			setenv("SART_FRAMECAP", m_step == Step::Held ? "0" : "60", 1);
 			return true;
 		}
 
@@ -241,6 +251,9 @@ namespace
 				break;
 			case Step::Held:
 				MeasureLevel(now);
+				break;
+			case Step::Trial:
+				MeasureTrial(now);
 				break;
 			case Step::Passes:
 				if (!g_measurePasses(0) || now - m_stepStart > kMostPassesMeasured)
@@ -282,6 +295,11 @@ namespace
 				const double part = std::min(1.0, since / (Settle() + kMeasured));
 				return AtSpot(kDrivingPart + (1 - kDrivingPart) * (m_level + part) / double(m_levels.size()));
 			}
+			case Step::Trial:
+			{
+				const double sinceFirst = (m_isPaused ? m_pausedAt : ::Seconds()) - m_firstTrial;
+				return 1 - kPassesPart - kTrialPart * exp(-sinceFirst / (kSettleTrial + kTrial)); // (there may be more of them)
+			}
 			case Step::Passes:
 				return 1 - kPassesPart * (1 - std::min(1.0, since / kPassesMeasured));
 			case Step::Done:
@@ -312,6 +330,7 @@ namespace
 			Loading,
 			Driving,
 			Held,
+			Trial,
 			Passes,
 			Done
 		};
@@ -344,13 +363,21 @@ namespace
 
 		double Settle() const
 		{
-			return m_step == Step::Driving ? kSettleDriving : m_levels[m_level].times ? kSettle : kSettleFirst;
+			switch (m_step)
+			{
+			case Step::Driving:
+				return kSettleDriving;
+			case Step::Trial:
+				return kSettleTrial;
+			default:
+				return m_levels[m_level].times ? kSettle : kSettleFirst;
+			}
 		}
 
 		double AtSpot(double part) const
 		{
 			return kLoadingPart +
-				   (1 - kLoadingPart - kPassesPart) * (m_spot + std::min(part, 1.0)) / double(m_spots.size());
+				   (1 - kLoadingPart - kTrialPart - kPassesPart) * (m_spot + std::min(part, 1.0)) / double(m_spots.size());
 		}
 
 		// Starts measuring once the times are right again; true: it was going on already.
@@ -441,7 +468,69 @@ namespace
 			}
 			else
 			{
-				MeasurePasses(m_meter.Seconds(now) / m_meter.Frames());
+				m_heldFrame = m_meter.Seconds(now) / m_meter.Frames();
+				m_firstTrial = ::Seconds();
+				Try(HighestThatKeepsUp());
+			}
+		}
+
+		// The highest level that by what was measured keeps to 60 frames a second on a hot device, too; -1: none.
+		int HighestThatKeepsUp() const
+		{
+			int highest = int(m_levels.size()) - 1;
+			if (getenv("SASRT_TESTTRIAL"))
+			{
+				return highest;
+			}
+			while (highest >= 0 && std::max(m_levels[highest].VideoChip() * kHotVideoChip,
+											Processor(m_levels[highest]) * kHotProcessor) > kTrialFrame * kMissed)
+			{
+				--highest;
+			}
+			return highest;
+		}
+
+		// Drives on at a level with each frame on the screen, as in the game.
+		void Try(int level)
+		{
+			if (level < 0)
+			{
+				MeasurePasses();
+				return;
+			}
+			m_trying = m_levels[level].name;
+			WriteResult();
+			Begin(Step::Trial, level);
+		}
+
+		// When it is slower than the parts that were measured, the time that it really took counts, for the levels above it
+		// in the same measure, and the one below it is tried.
+		void MeasureTrial(double now)
+		{
+			if (!IsMeasuring(now) || m_meter.Seconds(now) < kTrial)
+			{
+				return;
+			}
+			const double frame = m_meter.Seconds(now) * 1000 / m_meter.Frames();
+			Log("the test: driving at %s: a frame %.2f ms", m_levels[m_level].name.c_str(), frame);
+			m_trying.clear();
+			const bool hasMissed = frame > kTrialFrame * kMissed;
+			if (hasMissed)
+			{
+				const double longer = std::max(1.0, frame / m_levels[m_level].VideoChip());
+				for (size_t i = m_level; i < m_levels.size(); ++i)
+				{
+					m_levels[i].sum.videoChip *= longer;
+				}
+			}
+			WriteResult();
+			if (hasMissed && m_level > 0)
+			{
+				Try(m_level - 1);
+			}
+			else
+			{
+				MeasurePasses();
 			}
 		}
 
@@ -479,7 +568,7 @@ namespace
 			{
 				if (level.times)
 				{
-					fprintf(file, "%s=%.2f,%.2f\n", level.name.c_str(), level.sum.videoChip / level.times, Processor(level));
+					fprintf(file, "%s=%.2f,%.2f\n", level.name.c_str(), level.VideoChip(), Processor(level));
 				}
 			}
 			if (!m_trying.empty())
@@ -492,19 +581,19 @@ namespace
 			}
 		}
 
-		void MeasurePasses(double frame)
+		void MeasurePasses()
 		{
 			for (const Level& level : m_levels)
 			{
 				Log("the test: %s: the video chip %.2f ms, the busiest thread %.2f", level.name.c_str(),
-					level.sum.videoChip / level.times, Processor(level));
+					level.VideoChip(), Processor(level));
 			}
 			ShowEvery(0);
 			m_step = Step::Passes;
 			m_stepStart = ::Seconds();
 			if (g_measurePasses)
 			{
-				g_measurePasses(u32(std::clamp(kPassesMeasured / frame, 4.0, 200.0)));
+				g_measurePasses(u32(std::clamp(kPassesMeasured / m_heldFrame, 4.0, 200.0)));
 			}
 			else
 			{
@@ -533,6 +622,8 @@ namespace
 		double m_pausedAt = 0;
 		std::string m_trying; // the level that is drawn
 		std::optional<Cost> m_first; // of a level that is measured twice
+		double m_heldFrame = 0;		 // seconds, of the last level that was measured while the world was held
+		double m_firstTrial = 0;
 
 		Meter m_meter;
 		int m_settledFrames = 0;
