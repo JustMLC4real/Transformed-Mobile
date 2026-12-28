@@ -16,26 +16,28 @@ Unofficial Android port of *Sonic & All-Stars Racing Transformed* by JustMLC, ba
 
 - A 64-bit phone or tablet with Android 11 or newer and Vulkan 1.3, and about 8 GB of free space
 - Your own copy of the PC version (Steam): the tracks, cars, sound and movies come from it
-- Your own copy of the iOS version (an `.ipa` file): the touch buttons and race screen come from it
+- Optional: your own copy of the iOS version (an `.ipa` file), for its touch buttons, race screen and icon
 
 There are no game files here, and none in the app.
 
 ## Installing
 
-1. Put both copies on your phone, for instance in Downloads. A folder, `.zip`, `.7z` or `.rar` is fine.
-2. Install the app, open it and choose both.
+1. Put your copy on your phone, for instance in Downloads. A folder, `.zip`, `.7z` or `.rar` is fine.
+2. Install the app, open it and choose it.
 3. Press **Start copying** and wait: it copies 6 to 8 GB.
-4. The app then replaces itself by one with the icon of the iOS version, and closes. Open it again and play.
+4. With the iOS version, the app then replaces itself by one with its icon, and closes. Open it again and play.
 
 New versions come through the app itself. Your files, settings and saves stay.
 
 ## What is in it
 
 - Touch controls from the iOS version or the Windows version, or steering by tilting; you can move the buttons and change their size
-- Controllers, with vibration and buttons of your own choice
+- Controllers, with vibration and buttons of your own choice; when you play by touch, the phone itself vibrates
+- The game can be on an SD card
 - Five picture levels, from Very low to Ultra, and a test that tells which one fits your device
 - The DLC that comes with the PC version: Outrun Bay, Metal Sonic and Ryo Hazuki
 - You can load your save from the PC version, and export it again
+- A graphics driver of your own, such as Turnip
 - Settings for quick start, unlocking everything, an FPS counter and a limit of 30 frames a second
 
 ## Something wrong?
@@ -47,7 +49,11 @@ Press **SAVE LOG** at the top left of the start screen, and then **REPORT A PROB
 
 iOS versions 1.1 and 2.0 were tried. Another iOS version should work too. If the app does not know its icon, step 4 is left out and the plain icon stays. If its touch buttons are different, you get those of the Windows version.
 
-The app does not change the copies you chose. You can delete them when it is done.
+The app leaves your own copies as they are, unless you choose under Files to have them deleted while it copies. That way it needs less space.
+
+Under Files you can also move the game to an SD card, and back.
+
+**Another graphics driver**: Settings, General, Graphics driver. Choose the `.zip` as you downloaded it. If the game does not get going with it, the app goes back to the driver of your device. A phone without Vulkan 1.3 may run the game this way.
 
 </details>
 
