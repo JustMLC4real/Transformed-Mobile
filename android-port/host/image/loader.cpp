@@ -7,6 +7,7 @@
 //   Bind     which words are addresses of functions and variables that the host has, by name (imports.cpp)
 #include "guest.h"
 #include "loader.h"
+#include "old_processor.h"
 #include <algorithm>
 #include <sys/mman.h>
 #include <vector>
@@ -67,7 +68,7 @@ namespace
 
 	u8* g_image; // addresses in the file count from here
 	u32 g_imageSize, g_entry;
-	Section g_constructors, g_threadData, g_threadZeros;
+	Section g_instructions, g_constructors, g_threadData, g_threadZeros;
 
 	// Reads the numbers of the loader's lists: 7 bits a byte, the lowest first; the 8th tells that there is more.
 	class ListReader
@@ -411,7 +412,11 @@ namespace
 					return !strncmp(header.name, name, sizeof header.name);
 				};
 				const Section section = {header.address, header.size};
-				if (isNamed("__mod_init_func"))
+				if (isNamed("__text"))
+				{
+					g_instructions = section;
+				}
+				else if (isNamed("__mod_init_func"))
 				{
 					g_constructors = section;
 				}
@@ -484,6 +489,7 @@ void LoadGame(const char* imagePath, const char* mapPath)
 	SetThreadStorage(g_image + g_threadData.address, g_threadData.size, threadStorage);
 	file.Connect();
 	g_entry = file.FindEntry();
+	FitCodeToProcessor(&WordAt(g_instructions.address), g_instructions.size);
 	MakeCodeExecutable(file.CodeSize());
 	const size_t functions = ReadFunctionNames(mapPath);
 	Log("image at %p, %u KB, entry %x, %zu imports missing, %zu symbols, thread storage %u", g_image, g_imageSize >> 10,
