@@ -1,7 +1,7 @@
 // The game's code adds to and swaps what several threads use with one instruction (ARMv8.1's LSE: ldadd, swp, cas). The
 // Cortex-A53 and A73 in cheaper phones, such as those with a Snapdragon 680 or 685, don't know those, and stop the game
-// with signal 4. There each of them becomes a jump to a few older instructions that do the same: read, change, and write
-// unless another thread was in between, else again. On all other processors the code stays as it is.
+// with signal 4. There each of them becomes a jump to a few older instructions that do the same: read, change, and
+// write unless another thread was in between, else again. On all other processors the code stays as it is.
 //
 // For testing: SASRT_OLDPROCESSOR=1 does this on any processor.
 #include "old_processor.h"
@@ -28,13 +28,18 @@ namespace
 		u32 bits;
 
 		u32 Size() const { return bits >> 30; } // 2: 32 bits, 3: 64 bits
+
 		u32 Operand() const { return bits >> 16 & 31; }
+
 		u32 Address() const { return bits >> 5 & 31; }
+
 		u32 Result() const { return bits & 31; }
 
 		// cas: writes "Result" where "Operand" was, and gives in "Operand" what was there
 		bool IsCompareAndSwap() const { return (bits & 0x3FA07C00) == 0x08A07C00; }
+
 		bool IsSwapOrChange() const { return (bits & 0x3F200C00) == 0x38200000; }
+
 		u32 Change() const { return bits >> 12 & 15; }
 	};
 
@@ -56,26 +61,42 @@ namespace
 
 		void Put(u32 instruction) { *m_at++ = instruction; }
 
-		void MoveStack(bool down) { Put((down ? 0xD1000000 : 0x91000000) | kStackRoom << 10 | kStackPointer << 5 | kStackPointer); }
-		void OldStackPointer(u32 to) { Put(0x91000000 | kStackRoom << 10 | kStackPointer << 5 | to); }
-		void Save(u32 first, u32 second, u32 pair) { Put(0xA9000000 | pair << 16 | second << 10 | kStackPointer << 5 | first); }
-		void Restore(u32 first, u32 second, u32 pair) { Put(0xA9400000 | pair << 16 | second << 10 | kStackPointer << 5 | first); }
+		void MoveStack(bool down)
+		{
+			Put((down ? 0xD1000000 : 0x91000000) | kStackRoom << 10 | kStackPointer << 5 | kStackPointer);
+		}
 
-		void Read(u32 size, u32 to, u32 address) { Put(size << 30 | 0x085FFC00 | address << 5 | to); }              // ldaxr
-		void Write(u32 size, u32 failed, u32 value, u32 address)                                                    // stlxr
+		void OldStackPointer(u32 to) { Put(0x91000000 | kStackRoom << 10 | kStackPointer << 5 | to); }
+
+		void Save(u32 first, u32 second, u32 pair)
+		{
+			Put(0xA9000000 | pair << 16 | second << 10 | kStackPointer << 5 | first);
+		}
+
+		void Restore(u32 first, u32 second, u32 pair)
+		{
+			Put(0xA9400000 | pair << 16 | second << 10 | kStackPointer << 5 | first);
+		}
+
+		void Read(u32 size, u32 to, u32 address) { Put(size << 30 | 0x085FFC00 | address << 5 | to); } // ldaxr
+
+		void Write(u32 size, u32 failed, u32 value, u32 address) // stlxr
 		{
 			Put(size << 30 | 0x0800FC00 | failed << 16 | address << 5 | value);
 		}
+
 		void Calculate(u32 operation, u32 size, u32 to, u32 first, u32 second)
 		{
 			Put(operation | (size == 3 ? 1u << 31 : 0) | second << 16 | first << 5 | to);
 		}
+
 		void Move(u32 size, u32 to, u32 from) { Calculate(0x2A000000, size, to, kZero, from); }
 
 		void JumpUnlessZero(u32 size, u32 value, const u32* to)
 		{
 			Put(0x34000000 | 1 << 24 | (size == 3 ? 1u << 31 : 0) | (u32(to - m_at) & 0x7FFFF) << 5 | value);
 		}
+
 		void Jump(const u32* to) { Put(0x14000000 | (u32(to - m_at) & 0x3FFFFFF)); }
 
 	private:
@@ -113,7 +134,8 @@ namespace
 		}
 	}
 
-	// Writes what does the same as the instruction, and then goes on after it. No flags are touched, as it touches none.
+	// Writes what does the same as the instruction, and then goes on after it. No flags are touched, as it touches
+	// none.
 	u32* WriteReplacement(const Instruction& instruction, const u32* next, u32* room)
 	{
 		const u32 size = instruction.Size();
@@ -192,7 +214,8 @@ void FitCodeToProcessor(u32* code, u32 codeSize)
 	const size_t size = places.size() * kLargest * sizeof(u32);
 	u32* const room = static_cast<u32*>(low::Map(size, PROT_READ | PROT_WRITE));
 	const i64 kFurthestJump = 1 << 27;
-	if (!room || llabs(reinterpret_cast<char*>(room) - reinterpret_cast<char*>(code)) + i64(codeSize + size) > kFurthestJump)
+	if (!room ||
+		llabs(reinterpret_cast<char*>(room) - reinterpret_cast<char*>(code)) + i64(codeSize + size) > kFurthestJump)
 	{
 		Fatal("no room near the code for an older processor");
 	}

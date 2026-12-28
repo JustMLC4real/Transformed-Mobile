@@ -1,5 +1,5 @@
-// A graphics driver that the player chose, such as Turnip, instead of the device's own (PlayerDriver.java has unpacked it).
-// libadrenotools gives a second copy of Android's Vulkan library that takes its driver from the player's folder.
+// A graphics driver that the player chose, such as Turnip, instead of the device's own (PlayerDriver.java has unpacked
+// it). libadrenotools gives a second copy of Android's Vulkan library that takes its driver from the player's folder.
 //
 // Such a driver can stop the game at any moment until the first pictures are there, and hang too. So a file is there
 // from just before it is opened until enough pictures were shown: when the app finds it afterwards, it goes back to the
@@ -16,7 +16,8 @@
 
 namespace
 {
-	const char* const kLibrary = "player_driver.so"; // whatever it was called: the device's own may be loaded by that name
+	const char* const kLibrary =
+		"player_driver.so";        // whatever it was called: the device's own may be loaded by that name
 	const int kFramesOfProof = 60; // some phones hang only in the first shadow map, and not at the first picture
 
 	std::string g_mark; // the file that tells that a driver is on trial, or empty
@@ -58,11 +59,11 @@ void* HostVulkan()
 	}
 	const std::string folder = std::string(given) + "/";
 	PutMark(std::string(given) + "_trying");
-	// Turnip up to Mesa 26.2 says Vulkan 1.0 on the smaller Adreno 6xx chips, which lack one thing that the game doesn't use;
-	// with this it says what it can do. Others don't know the word.
+	// Turnip up to Mesa 26.2 says Vulkan 1.0 on the smaller Adreno 6xx chips, which lack one thing that the game
+	// doesn't use; with this it says what it can do. Others don't know the word.
 	setenv("TU_DEBUG", "noconform", 0);
-	void* const library = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, nullptr, (folder + "hooks").c_str(),
-		folder.c_str(), kLibrary, nullptr, nullptr);
+	void* const library = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, nullptr,
+		(folder + "hooks").c_str(), folder.c_str(), kLibrary, nullptr, nullptr);
 	void* const find = library ? dlsym(library, "vkGetInstanceProcAddr") : nullptr;
 	if (find)
 	{
@@ -72,7 +73,8 @@ void* HostVulkan()
 	{
 		// (the mark stays, so that the player hears of it)
 		const char* const why = dlerror();
-		Log("THE PLAYER'S OWN GRAPHICS DRIVER DOES NOT OPEN (%s): the device's own is used", why ? why : "no reason given");
+		Log("THE PLAYER'S OWN GRAPHICS DRIVER DOES NOT OPEN (%s): the device's own is used",
+			why ? why : "no reason given");
 	}
 	return find;
 }

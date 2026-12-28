@@ -407,7 +407,7 @@ public final class Options {
   // ---- the device's test
 
   /** What is chosen while a race is loaded; the test has these of the Very low level all the time. */
-  private static final List<String> LOADED = 
+  private static final List<String> LOADED =
       Arrays.asList("SART_TEXTURELEVEL", "SART_TEXTUREFILTER", "SART_MODELLEVEL");
 
   /** A level as it comes, but as the test draws it. */

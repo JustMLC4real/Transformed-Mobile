@@ -103,9 +103,18 @@ public final class PlayerDriver {
     }
   }
 
-  /** For the game; ends with a space when there is anything. */
+  /** For the game, which is about to start; ends with a space when there is anything. */
   public String environment() {
-    return isUsed() ? "SASRT_DRIVER=" + folder.getPath() + " " : "";
+    if (!isUsed()) {
+      return "";
+    }
+    try {
+      unpackHooks();
+    } catch (IOException | RuntimeException e) {
+      Log.w("sasrt", "the player's driver can't be loaded: " + e);
+      return "";
+    }
+    return "SASRT_DRIVER=" + folder.getPath() + " ";
   }
 
   /**
@@ -128,13 +137,12 @@ public final class PlayerDriver {
     File unfinished = new File(folder.getPath() + SafeFiles.UNFINISHED);
     SafeFiles.wipe(unfinished);
     try {
-      new File(unfinished, HOOKS).mkdirs();
+      unfinished.mkdirs();
       String name = unpack(chosen, unfinished);
       if (name == null) {
         return Words.say("This is not a graphics driver for this device. Choose the .zip of one, as it was downloaded.");
       }
       SafeFiles.write(new File(unfinished, NAME), name.getBytes(StandardCharsets.UTF_8));
-      unpackHooks(new File(unfinished, HOOKS));
       SafeFiles.settle(unfinished);
       SafeFiles.wipe(folder);
       if (!unfinished.renameTo(folder)) {
@@ -267,12 +275,18 @@ public final class PlayerDriver {
     return line.length() <= LONGEST_NAME ? line : line.substring(0, LONGEST_NAME);
   }
 
-  /** What takes the place of Android's own functions while a driver is loaded has to lie in a folder, not in the apk. */
-  private void unpackHooks(File to) throws IOException {
+  /**
+   * What takes the place of Android's own functions while a driver is loaded has to lie in a folder, not in the apk. Each
+   * time again, as it has to be of the same version as the app.
+   */
+  private void unpackHooks() throws IOException {
+    File hooks = new File(folder, HOOKS);
+    SafeFiles.wipe(hooks);
+    hooks.mkdirs();
     try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
       for (String name : HOOK_LIBRARIES) {
         try (InputStream in = apk.getInputStream(apk.getEntry("lib/arm64-v8a/" + name))) {
-          copy(in, new File(to, name), LARGEST);
+          copy(in, new File(hooks, name), LARGEST);
         }
       }
     }

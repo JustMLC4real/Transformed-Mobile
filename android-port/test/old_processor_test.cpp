@@ -1,5 +1,6 @@
-// Runs the game's instructions for threads next to what replaces them on an older processor (host/image/old_processor.cpp)
-// and compares every register, the memory and the flags. old_processor_test.py gives the instructions.
+// Runs the game's instructions for threads next to what replaces them on an older processor
+// (host/image/old_processor.cpp) and compares every register, the memory and the flags. old_processor_test.py gives the
+// instructions.
 //
 // Input: a line for each, in hexadecimal.
 #include "../host/image/old_processor.h"

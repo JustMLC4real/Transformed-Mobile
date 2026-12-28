@@ -2,11 +2,13 @@
 //
 // Every level draws the very same frames. The race drives by itself at the lowest level, which needs the least memory;
 // at some heavy places the world is held still (guest/src/test/DeviceTest.cpp) and is drawn at each level in turn, from
-// the lowest up, until one is too slow. The race is the same on every device, and so are the places. What the game's own
-// work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the highest level
-// that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below it, and so on.
+// the lowest up, until one is too slow. The race is the same on every device, and so are the places. What the game's
+// own work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the highest
+// level that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below it, and
+// so on.
 //
-//   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>, milliseconds
+//   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>,
+//   milliseconds
 //                            a frame. trying=<name>: the game ended while that level was drawn.
 //   SASRT_TESTLEVELS=<name>:<VAR>=<value>,<VAR>=<value>;<name>:...    the levels, the lowest first
 //   SASRT_TESTSTOP=<ms>      no level is tried above one that takes the video chip longer
@@ -37,17 +39,18 @@ namespace
 	const int kSettleFrames = 8;
 	const double kMeasured = 1, kMostMeasured = 3;
 	const int kFewestFrames = 10;
-	// The picture stands still while a level is measured. So few of its frames go to the screen, as waiting for that would
-	// make all levels that are faster than the screen look the same.
+	// The picture stands still while a level is measured. So few of its frames go to the screen, as waiting for that
+	// would make all levels that are faster than the screen look the same.
 	const u32 kShowEvery = 100; // ms
 	const double kPassesMeasured = 4, kMostPassesMeasured = 8;
 
-	// The trial: what holds a device back when each frame goes to its screen can't be seen while the picture stands still.
+	// The trial: what holds a device back when each frame goes to its screen can't be seen while the picture stands
+	// still.
 	const double kSettleTrial = 2, kTrial = 6;
-	const double kTrialFrame = 1000 / 60.0; // the limit during it, in ms
-	const double kMissed = 1.1;				// so much longer than that, a level doesn't keep to it
+	const double kTrialFrame = 1000 / 60.0;                // the limit during it, in ms
+	const double kMissed = 1.1;                            // so much longer than that, a level doesn't keep to it
 	const double kHotVideoChip = 1.4, kHotProcessor = 1.2; // as FrameRates.java
-	const double kLastPicture = .6; // with the bar full
+	const double kLastPicture = .6;                        // with the bar full
 
 	// The parts of the test's bar.
 	const double kLoadingPart = .25, kTrialPart = .1, kPassesPart = .05, kUsualLoading = 12;
@@ -145,7 +148,9 @@ namespace
 		}
 
 		void CountFrame() { ++m_frames; }
+
 		int Frames() const { return m_frames; }
+
 		double Seconds(double now) const { return now - m_start; }
 
 		Cost Read(double now) const
@@ -298,7 +303,8 @@ namespace
 			case Step::Trial:
 			{
 				const double sinceFirst = (m_isPaused ? m_pausedAt : ::Seconds()) - m_firstTrial;
-				return 1 - kPassesPart - kTrialPart * exp(-sinceFirst / (kSettleTrial + kTrial)); // (there may be more of them)
+				return 1 - kPassesPart -
+					   kTrialPart * exp(-sinceFirst / (kSettleTrial + kTrial)); // (there may be more of them)
 			}
 			case Step::Passes:
 				return 1 - kPassesPart * (1 - std::min(1.0, since / kPassesMeasured));
@@ -376,8 +382,8 @@ namespace
 
 		double AtSpot(double part) const
 		{
-			return kLoadingPart +
-				   (1 - kLoadingPart - kTrialPart - kPassesPart) * (m_spot + std::min(part, 1.0)) / double(m_spots.size());
+			return kLoadingPart + (1 - kLoadingPart - kTrialPart - kPassesPart) * (m_spot + std::min(part, 1.0)) /
+									  double(m_spots.size());
 		}
 
 		// Starts measuring once the times are right again; true: it was going on already.
@@ -483,7 +489,7 @@ namespace
 				return highest;
 			}
 			while (highest >= 0 && std::max(m_levels[highest].VideoChip() * kHotVideoChip,
-											Processor(m_levels[highest]) * kHotProcessor) > kTrialFrame * kMissed)
+									   Processor(m_levels[highest]) * kHotProcessor) > kTrialFrame * kMissed)
 			{
 				--highest;
 			}
@@ -503,8 +509,8 @@ namespace
 			Begin(Step::Trial, level);
 		}
 
-		// When it is slower than the parts that were measured, the time that it really took counts, for the levels above it
-		// in the same measure, and the one below it is tried.
+		// When it is slower than the parts that were measured, the time that it really took counts, for the levels
+		// above it in the same measure, and the one below it is tried.
 		void MeasureTrial(double now)
 		{
 			if (!IsMeasuring(now) || m_meter.Seconds(now) < kTrial)
@@ -534,9 +540,9 @@ namespace
 			}
 		}
 
-		// How long the busiest thread takes for a frame at a level. While the world is held it has only the drawing to do
-		// (a). Driving adds to that what an update costs (b), 60 times a second, whatever the number of frames: so at a
-		// frame time t it is a + 60 b t.
+		// How long the busiest thread takes for a frame at a level. While the world is held it has only the drawing to
+		// do (a). Driving adds to that what an update costs (b), 60 times a second, whatever the number of frames: so
+		// at a frame time t it is a + 60 b t.
 		double Processor(const Level& level) const
 		{
 			double longest = 0;
@@ -547,7 +553,8 @@ namespace
 				if (m_drives)
 				{
 					const double drawingLowest = m_levels[0].sum.threads[i] / m_levels[0].times;
-					update = std::max(0.0, m_driving.threads[i] / m_drives - drawingLowest) / (m_updatesDriving / m_drives);
+					update =
+						std::max(0.0, m_driving.threads[i] / m_drives - drawingLowest) / (m_updatesDriving / m_drives);
 				}
 				const double left = 1 - update * kUpdatesASecond / 1000;
 				longest = std::max(longest, drawing / std::max(left, .1));
@@ -601,10 +608,7 @@ namespace
 			}
 		}
 
-		void End()
-		{
-			m_step = Step::Done;
-		}
+		void End() { m_step = Step::Done; }
 
 		std::mutex m_lock;
 		const std::string m_resultPath = Given("SASRT_TEST");
@@ -620,9 +624,9 @@ namespace
 		bool m_isNew = false; // the game has not taken over the level's settings yet
 		bool m_isPaused = false;
 		double m_pausedAt = 0;
-		std::string m_trying; // the level that is drawn
+		std::string m_trying;        // the level that is drawn
 		std::optional<Cost> m_first; // of a level that is measured twice
-		double m_heldFrame = 0;		 // seconds, of the last level that was measured while the world was held
+		double m_heldFrame = 0;      // seconds, of the last level that was measured while the world was held
 		double m_firstTrial = 0;
 
 		Meter m_meter;
