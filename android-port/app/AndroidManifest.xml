@@ -24,5 +24,7 @@
     </activity>
     <activity android:name="nl.sasrt.game.GameActivity" android:process=":game" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
               android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode"/>
+    <!-- tries the graphics chip, which may hang on it -->
+    <service android:name="nl.sasrt.chip.ChipService" android:process=":chip" android:exported="false"/>
   </application>
 </manifest>

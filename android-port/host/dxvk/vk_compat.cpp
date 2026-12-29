@@ -4,6 +4,7 @@
 // The driver's functions are kept for one device at a time, which is how the game uses Direct3D.
 #include "vk_compat.h"
 #include "vk_empty_slots.h"
+#include "vk_faults.h"
 #include "vk_pipeline_cache.h"
 #include "vk_sampler_table.h"
 #include "util/log/log.h"
@@ -151,7 +152,7 @@ namespace dxvk::vkcompat
 		const bool isOldest = is740 && chip.driverVersion < VK_MAKE_VERSION(512, 676, 69);
 		const Hang hang = EarlierHang();
 		g_missing.careful = Choose("SASRT_CAREFUL", isOldest || (hang.isKnown && hang.wasPlain));
-		g_missing.needsColour = g_missing.careful;
+		g_missing.needsColour = Choose("SASRT_NEEDSCOLOUR", g_missing.careful);
 		g_missing.forgetsStates = Choose("SASRT_FORGETSTATES",
 			g_missing.careful || (isQualcomm && chip.driverVersion < VK_MAKE_VERSION(512, 800, 0)) ||
 				(isArm && chip.driverVersion < VK_MAKE_VERSION(44, 1, 0)));
@@ -170,7 +171,8 @@ namespace dxvk::vkcompat
 
 	void keepHang()
 	{
-		if (!CacheFolder().empty())
+		const bool isChipTest = std::getenv("SASRT_CHIPTEST"); // (the app finds the way around it: ChipTest.java)
+		if (!isChipTest && !CacheFolder().empty())
 		{
 			const bool isPlain = g_missing.careful || g_missing.phoneWay || EarlierHang().isKnown;
 			mkdir(CacheFolder().c_str(), 0700);
@@ -180,7 +182,7 @@ namespace dxvk::vkcompat
 									  << (isPlain ? kCareful : "") << std::endl
 									  << (hasLightAtOnce ? kLightAtOnce : "") << std::endl;
 		}
-		if (std::getenv("SASRT_TEST"))
+		if (isChipTest || std::getenv("SASRT_TEST"))
 		{
 			usleep(300000); // (for the log)
 			_exit(0);       // (the frames that follow draw nothing: the test would take them for very fast ones)
@@ -555,7 +557,7 @@ namespace dxvk::vkcompat
 		}
 		const PFN_vkVoidFunction chosen = own ? own : real;
 		const PFN_vkVoidFunction kept = PipelineCacheProc(driver, name, chosen);
-		return kept ? kept : chosen;
+		return FaultyProc(driver, name, kept ? kept : chosen);
 	}
 } // namespace dxvk::vkcompat
 

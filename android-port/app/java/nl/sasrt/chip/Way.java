@@ -1,0 +1,44 @@
+package nl.sasrt.chip;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The ways around faults of graphics drivers that can be taken (host/dxvk/vk_compat.h), those that cost least first.
+ */
+enum Way {
+  FORGETS_STATES("SASRT_FORGETSTATES=1", "states"),
+  STENCIL_MASK("SASRT_STENCILMASK=1", "states"),
+  STRIDE_AT_DRAW("SASRT_STRIDEATDRAW=1", "models", "instances"),
+  NEEDS_COLOUR("SASRT_NEEDSCOLOUR=1", "depthalone"),
+  ROUGH_DEPTH("SASRT_ROUGHDEPTH=1", "depthlater"),
+  VERTEX_WAIT("SASRT_VERTEXWAIT=1", "depthlater", "leaves"),
+  NO_MARKS("SASRT_NOMARKS=1", "lamps"),
+  ONE_FORMAT("SASRT_ONEFORMAT=1", "screen"),
+  PLAIN("SASRT_PLAIN=1", "fills"),
+  CAREFUL("SASRT_CAREFUL=1");
+
+  /** For the game. */
+  final String option;
+  /** The pictures that it is for. */
+  private final List<String> pictures;
+
+  Way(String option, String... pictures) {
+    this.option = option;
+    this.pictures = Arrays.asList(pictures);
+  }
+
+  /** All of them, those for what went wrong first. */
+  static List<Way> inOrderFor(ChipResult result) {
+    List<Way> order = new ArrayList<>();
+    for (boolean isMeant : new boolean[] {true, false}) {
+      for (Way way : values()) {
+        if (way.pictures.stream().anyMatch(result::fails) == isMeant) {
+          order.add(way);
+        }
+      }
+    }
+    return order;
+  }
+}

@@ -7,6 +7,7 @@ import re
 import sys
 
 import art_names
+import chip_programs
 import gen_d3d9
 from common import ANDROID_TARGET, BUILD, CLANG, CLANGXX, PORT, WORKERS, include, run
 
@@ -19,7 +20,7 @@ LIBLZMA = HOST / 'libraries/liblzma'
 ADRENOTOOLS = HOST / 'libraries/adrenotools'
 LINKER = ADRENOTOOLS / 'linkernsbypass'
 
-SHARED = ('.', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/ that both are made of
+SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/ that both are made of
 ONLY_IN_THE_APP = ('app', 'art')
 ONLY_IN_THE_PROGRAM = ('shell',)
 # What the image asks for and nothing may give: the insides of the game's own movie player, which never runs (host/movie).
@@ -129,6 +130,7 @@ def missing_functions(library):
 def main():
     art_names.main()
     gen_d3d9.main()
+    chip_programs.main()
     OUT.mkdir(parents=True, exist_ok=True)
     shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
     own = [*shared, *only_app, *only_program]

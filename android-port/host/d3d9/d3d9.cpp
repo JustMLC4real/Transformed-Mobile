@@ -4,6 +4,7 @@
 // which calls the same method of DXVK's object. Most of them are generated (scripts/gen_d3d9.py); those that do more
 // are in methods.h. Memory that the game may write to is a copy below 4 GB, written to DXVK's own when it is
 // unlocked.
+#include "direct3d.h"
 #include "formats.h"
 #include "methods.h"
 #include "objects.h"
@@ -143,8 +144,7 @@ namespace d3d9
 		{
 			MakeFunctionTables();
 			g_isCounting = getenv("SASRT_D3D_STATS") != nullptr;
-			ConfigureDxvk();
-			IDirect3D9* const direct3D = OpenDxvk();
+			IDirect3D9* const direct3D = OpenDirect3D();
 			if (!direct3D)
 			{
 				return 0;
@@ -160,10 +160,9 @@ namespace d3d9
 			return g_blendsTwo ? g_blendsTwo() : 0;
 		}
 
-		// Whether the graphics chip hangs on marks in the stencil while the depth beside them is read.
 		u32 h_HangsOnMarks()
 		{
-			return g_hangsOnMarks ? g_hangsOnMarks() : 0;
+			return HangsOnMarks();
 		}
 
 		const Export direct3D9[] = {
@@ -173,4 +172,15 @@ namespace d3d9
 		};
 		EXPORTS(direct3D9);
 	} // namespace
+
+	IDirect3D9* OpenDirect3D()
+	{
+		ConfigureDxvk();
+		return OpenDxvk();
+	}
+
+	bool HangsOnMarks()
+	{
+		return g_hangsOnMarks && g_hangsOnMarks();
+	}
 } // namespace d3d9

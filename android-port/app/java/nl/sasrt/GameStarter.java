@@ -1,10 +1,7 @@
 package nl.sasrt;
 
-import android.app.ActivityManager.RunningAppProcessInfo;
-import android.app.ActivityManager;
 import android.content.Intent;
-import android.os.Process;
-import java.util.List;
+import nl.sasrt.common.AppProcess;
 import nl.sasrt.game.GameActivity;
 
 /** Starts the game, which runs in a process of its own (GameActivity). */
@@ -27,7 +24,7 @@ final class GameStarter {
 
   /** Also when it is not in front, or on its way. */
   boolean isRunning() {
-    return isStarting || runningGame() != null;
+    return isStarting || AppProcess.isRunning(launcher, AppProcess.GAME);
   }
 
   void start(String settings) {
@@ -47,26 +44,14 @@ final class GameStarter {
   }
 
   private void waitUntilStopped(Runnable then, int step) {
-    RunningAppProcessInfo game = runningGame();
-    if (game != null && step == 0) {
-      Process.killProcess(game.pid);
+    boolean isThere = AppProcess.isRunning(launcher, AppProcess.GAME);
+    if (isThere && step == 0) {
+      AppProcess.kill(launcher, AppProcess.GAME);
     }
-    if (game != null && step < MOST_STEPS) {
+    if (isThere && step < MOST_STEPS) {
       launcher.later.postDelayed(() -> waitUntilStopped(then, step + 1), STEP);
     } else {
       then.run();
     }
-  }
-
-  private RunningAppProcessInfo runningGame() {
-    List<RunningAppProcessInfo> processes = launcher.getSystemService(ActivityManager.class).getRunningAppProcesses();
-    if (processes != null) {
-      for (RunningAppProcessInfo process : processes) {
-        if (process.processName.endsWith(":game")) { // (as the manifest calls it)
-          return process;
-        }
-      }
-    }
-    return null;
   }
 }

@@ -36,23 +36,28 @@ def load_compiler():
     return function
 
 
-def compile_shader(compiler, path):
-    """Returns whether it worked, and the outcome to show."""
-    head, _, source = path.read_bytes().partition(b'\n\n')
-    entry, target, *macro_lines = head.split(b'\n')
-    macros = [line.split(b'=', 1) for line in macro_lines if line]
+def compile_source(compiler, source, entry, target, macros=()):
+    """The program, or None and what is wrong with it. All in bytes; macros: names and values."""
     macro_table = (Macro * (len(macros) + 1))(*(Macro(name, value) for name, value in macros))  # an empty one ends it
     code, messages = ctypes.c_void_p(), ctypes.c_void_p()
     result = compiler(ctypes.c_char_p(source), ctypes.c_size_t(len(source)), None, macro_table if macros else None, None,
                       ctypes.c_char_p(entry), ctypes.c_char_p(target), ctypes.c_uint(0), ctypes.c_uint(0),
                       ctypes.byref(code), ctypes.byref(messages))
     if result == 0:
-        path.with_suffix('.cso').write_bytes(blob_bytes(code))
-        outcome = 'ok'
-    else:
-        outcome = blob_bytes(messages).decode(errors='replace')[:300] if messages else hex(result & 0xFFFFFFFF)
-    print(path.stem, target.decode(), [line.decode() for line in macro_lines if line], outcome)
-    return result == 0
+        return blob_bytes(code), ''
+    return None, blob_bytes(messages).decode(errors='replace')[:300] if messages else hex(result & 0xFFFFFFFF)
+
+
+def compile_shader(compiler, path):
+    """Returns whether it worked."""
+    head, _, source = path.read_bytes().partition(b'\n\n')
+    entry, target, *macro_lines = head.split(b'\n')
+    macros = [line.split(b'=', 1) for line in macro_lines if line]
+    code, messages = compile_source(compiler, source, entry, target, macros)
+    if code is not None:
+        path.with_suffix('.cso').write_bytes(code)
+    print(path.stem, target.decode(), [line.decode() for line in macro_lines if line], messages or 'ok')
+    return code is not None
 
 
 def main():

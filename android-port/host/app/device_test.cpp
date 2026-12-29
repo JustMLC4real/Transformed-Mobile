@@ -2,23 +2,30 @@
 //
 // Every level draws the very same frames. The race drives by itself at the lowest level, which needs the least memory;
 // at some heavy places the world is held still (guest/src/test/DeviceTest.cpp) and is drawn at each level in turn, from
-// the lowest up, until one is too slow. The race is the same on every device, and so are the places. What the game's
-// own work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the highest
-// level that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below it, and
-// so on.
+// the lowest up, until one is too slow. The places are the same on every device, and so is most of the race. What the
+// game's own work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the
+// highest level that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below
+// it, and so on.
 //
-//   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>,
-//   milliseconds
-//                            a frame. trying=<name>: the game ended while that level was drawn.
+//   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>, both in
+//                            milliseconds a frame. trying=<name>: the game ended while that level was drawn.
+//                            wrong=<name>: the picture of that level isn't right. right=1, when only looking: all were.
 //   SASRT_TESTLEVELS=<name>:<VAR>=<value>,<VAR>=<value>;<name>:...    the levels, the lowest first
 //   SASRT_TESTSTOP=<ms>      no level is tried above one that takes the video chip longer
 //   SASRT_TESTSPOTS=<n>,...  other places: updates (60 a second) since the race began
+//   SASRT_TESTPICTURES=only  measures nothing: only looks at the pictures. Or "no": doesn't look at them
 //   SASRT_TESTTRIAL=1        for testing: the trials begin at the highest level, whatever was measured
+//
+// Each picture that is held is looked at, too (picture_check.h): drawn a few times it has to be the same each time. The
+// race is the same on every device for its first seconds only; at two places in those the picture also has to be
+// roughly as it is on a device that draws it well (test_pictures.inl). The test ends at the first one that isn't right.
 //
 // At the end the time of each step of drawing goes to the log, for the highest level tried; then the game ends.
 #include "device_test.h"
 #include "d3d9/scene_scale.h"
 #include "frame_cost.h"
+#include "picture_check.h"
+#include "play_watch.h"
 #include "run.h"
 #include <algorithm>
 #include <atomic>
@@ -33,6 +40,20 @@ namespace
 {
 	const char* const kUsualSpots = "300,540,780,1260"; // (the heaviest of those that were tried)
 	const double kUpdatesASecond = 60;
+
+	// Where the race is held.
+	struct Spot
+	{
+		int update;
+		const char* picture; // how it looks there, roughly; or nullptr: there the levels are measured
+	};
+
+	const Spot kPictures[] = {
+#include "test_pictures.inl"
+	};
+	const size_t kFramesLookedAt = 10;
+	const double kMostLooking = 15;                                                // seconds
+	const double kMostFlicker = .003, kMostDifferent = .3, kMostOfOneColour = .85; // parts of the picture
 
 	// Seconds, from a change on, until the times are right again: at its first use a level's programs are still made.
 	const double kSettleFirst = 1.5, kSettle = .4, kSettleDriving = 1.5;
@@ -121,12 +142,16 @@ namespace
 		return levels;
 	}
 
-	std::vector<int> ReadSpots()
+	std::vector<Spot> ReadSpots()
 	{
-		std::vector<int> spots;
+		std::vector<Spot> spots;
+		if (!getenv("SASRT_TESTSPOTS") && Given("SASRT_TESTPICTURES") != "no")
+		{
+			spots.assign(std::begin(kPictures), std::end(kPictures));
+		}
 		for (const std::string& text : Split(Given("SASRT_TESTSPOTS", kUsualSpots), ','))
 		{
-			spots.push_back(atoi(text.c_str()));
+			spots.push_back({atoi(text.c_str()), nullptr});
 		}
 		return spots;
 	}
@@ -202,7 +227,7 @@ namespace
 			{
 				Begin(Step::Driving, 0);
 			}
-			if (m_step != Step::Driving || m_updates < m_spots[m_spot])
+			if (m_step != Step::Driving || m_updates < m_spots[m_spot].update)
 			{
 				return false;
 			}
@@ -257,6 +282,13 @@ namespace
 			case Step::Held:
 				MeasureLevel(now);
 				break;
+			case Step::Looking: // (goes on when the pictures come)
+				if (now - m_stepStart > kMostLooking)
+				{
+					Log("the test: no pictures came");
+					GoOn();
+				}
+				break;
 			case Step::Trial:
 				MeasureTrial(now);
 				break;
@@ -270,6 +302,26 @@ namespace
 				hold.unlock();
 				usleep(useconds_t(kLastPicture * 1e6)); // (the last lines are on their way to the log, too)
 				_exit(0);
+			}
+		}
+
+		bool WantsPicture()
+		{
+			std::lock_guard<std::mutex> hold(m_lock);
+			return m_step == Step::Looking && !m_isPaused;
+		}
+
+		void TakePicture(const SmallPicture& picture, float shape)
+		{
+			std::lock_guard<std::mutex> hold(m_lock);
+			if (m_step != Step::Looking)
+			{
+				return; // (one that was still on its way)
+			}
+			m_seen.push_back(picture);
+			if (m_seen.size() == kFramesLookedAt)
+			{
+				Judge(shape);
 			}
 		}
 
@@ -292,14 +344,16 @@ namespace
 				return kLoadingPart * (1 - exp(-since / kUsualLoading));
 			case Step::Driving:
 			{
-				const int from = m_spot ? m_spots[m_spot - 1] : 0;
-				return AtSpot(kDrivingPart * (m_updates - from) / (m_spots[m_spot] - from));
+				const int from = m_spot ? m_spots[m_spot - 1].update : 0;
+				return AtSpot(kDrivingPart * (m_updates - from) / (m_spots[m_spot].update - from));
 			}
 			case Step::Held:
 			{
 				const double part = std::min(1.0, since / (Settle() + kMeasured));
 				return AtSpot(kDrivingPart + (1 - kDrivingPart) * (m_level + part) / double(m_levels.size()));
 			}
+			case Step::Looking:
+				return AtSpot(kDrivingPart + (1 - kDrivingPart) * (m_level + 1) / double(m_levels.size()));
 			case Step::Trial:
 			{
 				const double sinceFirst = (m_isPaused ? m_pausedAt : ::Seconds()) - m_firstTrial;
@@ -336,6 +390,7 @@ namespace
 			Loading,
 			Driving,
 			Held,
+			Looking, // still held
 			Trial,
 			Passes,
 			Done
@@ -426,6 +481,14 @@ namespace
 
 		void MeasureLevel(double now)
 		{
+			if (IsOnlyLooking())
+			{
+				if (IsMeasuring(now)) // (the times are right again, so everything is there)
+				{
+					Look();
+				}
+				return;
+			}
 			TakeDriving();
 			Level& level = m_levels[m_level];
 			if (m_trying != level.name)
@@ -446,7 +509,7 @@ namespace
 			level.sum.Add(cost);
 			++level.times;
 			const bool isTooSlow =
-				m_spot == 0 && cost.videoChip > std::max(m_slowest, Processor(m_levels[0]) * kAsSlowAsProcessor);
+				m_isFirstMeasured && cost.videoChip > std::max(m_slowest, Processor(m_levels[0]) * kAsSlowAsProcessor);
 			if (isTooSlow && !m_first)
 			{
 				m_first = cost; // (once more: something else may have held it up, and no higher level would be tried)
@@ -463,18 +526,78 @@ namespace
 				m_levels.resize(m_level + 1);
 			}
 			WriteResult();
-			if (m_level + 1 < int(m_levels.size()))
+			m_heldFrame = m_meter.Seconds(now) / m_meter.Frames();
+			if (m_looks == "no")
+			{
+				GoOn();
+			}
+			else
+			{
+				Look();
+			}
+		}
+
+		bool IsOnlyLooking() const { return m_looks == "only" || m_spots[m_spot].picture; }
+
+		int LevelsHere() const
+		{
+			const int kLookedAt = 2; // (from the second on there are shadows)
+			const int levels = int(m_levels.size());
+			return IsOnlyLooking() ? std::min(levels, kLookedAt) : levels;
+		}
+
+		// Nothing moves in the frames from now on, and they are all of the same level.
+		void Look()
+		{
+			m_seen.clear();
+			m_step = Step::Looking;
+			m_stepStart = ::Seconds();
+		}
+
+		void Judge(float shape)
+		{
+			const Spot& spot = m_spots[m_spot];
+			const RoughPicture rough = Roughly(m_seen.back(), shape);
+			const double flicker = ShareThatFlickers(m_seen), oneColour = ShareOfOneColour(m_seen.back());
+			const double different = spot.picture ? ShareThatDiffers(rough, spot.picture) : 0;
+			Log("the test: the picture of %s at update %d: %.1f%% flickers, %.0f%% of one colour, %.0f%% different",
+				m_levels[m_level].name.c_str(), spot.update, flicker * 100, oneColour * 100, different * 100);
+			Log("the test: roughly %s", rough.Text().c_str());
+			if (flicker > kMostFlicker || oneColour > kMostOfOneColour || different > kMostDifferent)
+			{
+				EndWith("wrong=" + m_levels[m_level].name);
+				return;
+			}
+			m_hasSeenOne = true;
+			GoOn();
+		}
+
+		void EndWith(const std::string& picture)
+		{
+			m_picture = picture;
+			WriteResult();
+			End();
+		}
+
+		// To the next level or place.
+		void GoOn()
+		{
+			if (m_level + 1 < LevelsHere())
 			{
 				Begin(Step::Held, m_level + 1);
 			}
 			else if (m_spot + 1 < int(m_spots.size()))
 			{
+				m_isFirstMeasured = m_isFirstMeasured && IsOnlyLooking();
 				++m_spot;
 				Begin(Step::Driving, 0);
 			}
+			else if (m_looks == "only")
+			{
+				EndWith(m_hasSeenOne ? "right=1" : "");
+			}
 			else
 			{
-				m_heldFrame = m_meter.Seconds(now) / m_meter.Frames();
 				m_firstTrial = ::Seconds();
 				Try(HighestThatKeepsUp());
 			}
@@ -582,6 +705,10 @@ namespace
 			{
 				fprintf(file, "trying=%s\n", m_trying.c_str());
 			}
+			if (!m_picture.empty())
+			{
+				fprintf(file, "%s\n", m_picture.c_str());
+			}
 			if (fclose(file) == 0) // (not on a full disk)
 			{
 				rename(unfinished.c_str(), m_resultPath.c_str());
@@ -612,7 +739,7 @@ namespace
 
 		std::mutex m_lock;
 		const std::string m_resultPath = Given("SASRT_TEST");
-		const std::vector<int> m_spots = ReadSpots();
+		const std::vector<Spot> m_spots = ReadSpots();
 		const double m_slowest = atof(Given("SASRT_TESTSTOP", "1e9").c_str());
 		std::vector<Level> m_levels = ReadLevels();
 
@@ -621,12 +748,17 @@ namespace
 		int m_updates = 0; // of the race
 		int m_spot = 0;    // the one that is next, or where the world is held
 		int m_level = 0;
-		bool m_isNew = false; // the game has not taken over the level's settings yet
+		bool m_isFirstMeasured = true; // no levels were measured at an earlier spot
+		bool m_isNew = false;          // the game has not taken over the level's settings yet
 		bool m_isPaused = false;
 		double m_pausedAt = 0;
-		std::string m_trying;        // the level that is drawn
-		std::optional<Cost> m_first; // of a level that is measured twice
-		double m_heldFrame = 0;      // seconds, of the last level that was measured while the world was held
+		std::string m_trying; // the level that is drawn
+		const std::string m_looks = Given("SASRT_TESTPICTURES");
+		std::vector<SmallPicture> m_seen; // of what is held now
+		bool m_hasSeenOne = false;        // and it was right
+		std::string m_picture;            // for the result
+		std::optional<Cost> m_first;      // of a level that is measured twice
+		double m_heldFrame = 0;           // seconds, of the last level that was measured while the world was held
 		double m_firstTrial = 0;
 
 		Meter m_meter;
@@ -649,8 +781,10 @@ namespace
 		return test;
 	}
 
+	// (after each update of every race)
 	int h_TestAfterUpdate()
 	{
+		WatchRaceUpdate();
 		return TheTest().IsOn() && TheTest().AfterUpdate();
 	}
 
@@ -678,6 +812,21 @@ void TestFrame()
 	{
 		TheTest().FrameShown();
 	}
+}
+
+bool IsDeviceTest()
+{
+	return TheTest().IsOn();
+}
+
+bool TestWantsPicture()
+{
+	return TheTest().IsOn() && TheTest().WantsPicture();
+}
+
+void TestPicture(const SmallPicture& picture, float shape)
+{
+	TheTest().TakePicture(picture, shape);
 }
 
 int TestLevel()

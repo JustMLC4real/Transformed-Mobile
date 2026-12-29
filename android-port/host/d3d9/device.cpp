@@ -5,6 +5,7 @@
 #include "stats.h"
 #include "run.h"
 #include "scene_scale.h"
+#include "small_pictures.h"
 
 namespace d3d9
 {
@@ -71,6 +72,7 @@ namespace d3d9
 	i32 Device9_Reset(u32 self, PresentParameters* parameters)
 	{
 		D3DPRESENT_PARAMETERS own = FromGame(*parameters);
+		ForgetSmallPictures();
 		const HRESULT result = Host<IDirect3DDevice9>(self)->Reset(&own);
 		Log("Direct3D reset %ux%u: %08x", own.BackBufferWidth, own.BackBufferHeight, unsigned(result));
 		ToGame(own, *parameters);
@@ -114,12 +116,31 @@ namespace d3d9
 		static Stat stat("Present");
 		Timer timer(stat);
 		HostFrameWait();
-		return AfterPresent(Host<IDirect3DDevice9>(self)->Present(from, to, nullptr, nullptr));
+		IDirect3DDevice9* const device = Host<IDirect3DDevice9>(self);
+		IDirect3DSurface9* frame = nullptr;
+		if (SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &frame)))
+		{
+			TakeSmallPicture(device, frame);
+			frame->Release();
+		}
+		return AfterPresent(device->Present(from, to, nullptr, nullptr));
 	}
 
 	i32 SwapChain9_Present(u32 self, const RECT* from, const RECT* to, u32, u32, u32 flags)
 	{
 		HostFrameWait();
-		return AfterPresent(Host<IDirect3DSwapChain9>(self)->Present(from, to, nullptr, nullptr, flags));
+		IDirect3DSwapChain9* const swapChain = Host<IDirect3DSwapChain9>(self);
+		IDirect3DDevice9* device = nullptr;
+		IDirect3DSurface9* frame = nullptr;
+		if (SUCCEEDED(swapChain->GetDevice(&device)))
+		{
+			if (SUCCEEDED(swapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &frame)))
+			{
+				TakeSmallPicture(device, frame);
+				frame->Release();
+			}
+			device->Release();
+		}
+		return AfterPresent(swapChain->Present(from, to, nullptr, nullptr, flags));
 	}
 } // namespace d3d9

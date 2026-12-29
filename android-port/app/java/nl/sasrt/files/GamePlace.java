@@ -28,6 +28,19 @@ public final class GamePlace {
     return context.getExternalFilesDir(null);
   }
 
+  /**
+   * Options that go before those of every start, for testing: options.txt, one or more on a line. "" without that
+   * file.
+   */
+  public static String standingOptions(Context context) {
+    try {
+      byte[] text = Files.readAllBytes(new File(inside(context), "options.txt").toPath());
+      return new String(text, StandardCharsets.UTF_8).trim().replaceAll("\\s+", " ") + " ";
+    } catch (IOException e) {
+      return "";
+    }
+  }
+
   /** Where the game's files are, or are to come. Its card may be out of the device: see isGone. */
   public File folder() {
     File onCard = keptCard();

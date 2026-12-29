@@ -1,9 +1,11 @@
 // Runs the game from a shell, without the app. The picture goes to an image reader, and can be saved to files.
 //
 //   sasrt <game folder> <image> [arguments for the game...]
+//   sasrt chip <folder>      only the test of the graphics chip (chip/chip_test.cpp): result.txt in that folder
 //
 // Environment: SASRT_SIZE=1280x720 for the picture, SASRT_SHOTS=<seconds between saved pictures>, and those of
 // test_input.cpp.
+#include "chip/chip_test.h"
 #include "run.h"
 #include "test_input.h"
 #include <android/hardware_buffer.h>
@@ -135,6 +137,13 @@ void HostFrameShown()
 
 void HostFrameWait() {}
 
+bool HostWantsSmallPicture()
+{
+	return false;
+}
+
+void HostSmallPicture(const std::vector<u32>&, float) {}
+
 void* HostVulkan()
 {
 	return nullptr;
@@ -149,6 +158,13 @@ int main(int argc, char** argv)
 {
 	setenv("SASRT_SOUND", "null", 0); // (test runs are silent)
 	Seconds();                        // the log counts from here
+	if (argc == 3 && !strcmp(argv[1], "chip"))
+	{
+		g_gameFolder = argv[2];
+		g_saveFolder = g_gameFolder + "/save"; // (DXVK keeps its files beside it)
+		TestChip(g_gameFolder + "/result.txt");
+		return 0;
+	}
 	if (argc < 3)
 	{
 		puts("sasrt <game folder> <image> [arguments]");

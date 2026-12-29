@@ -57,7 +57,10 @@ void* HostVulkan()
 		return nullptr;
 	}
 	const std::string folder = std::string(given) + "/";
-	PutMark(std::string(given) + "_trying");
+	if (!getenv("SASRT_CHIPTEST")) // (its pictures don't come on the screen)
+	{
+		PutMark(std::string(given) + "_trying");
+	}
 	// Turnip up to Mesa 26.2 says Vulkan 1.0 on the smaller Adreno 6xx chips, which lack one thing that the game
 	// doesn't use; with this it says what it can do. Others don't know the word.
 	setenv("TU_DEBUG", "noconform", 0);

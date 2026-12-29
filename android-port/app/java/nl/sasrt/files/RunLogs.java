@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import nl.sasrt.chip.ChipTest;
 
 /**
  * What the game wrote down of its starts. Each start begins a new run.log; the one before it is kept, and so is that of
@@ -72,9 +73,25 @@ public final class RunLogs {
     return "";
   }
 
+  /** The last line with this text in the log of the last start, or "". */
+  public String lastLine(String text) {
+    String found = "";
+    try (BufferedReader reader = new BufferedReader(
+             new InputStreamReader(new FileInputStream(new File(folder, LAST)), StandardCharsets.UTF_8))) {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        found = line.contains(text) ? line : found;
+      }
+    } catch (IOException e) {
+      Log.i("sasrt", "the last log: " + e);
+    }
+    return found;
+  }
+
   /** All of them in one, the last start at the end. */
   public byte[] together() throws IOException {
     ByteArrayOutputStream all = new ByteArrayOutputStream();
+    add(all, "the test of the graphics chip", ChipTest.REPORT);
     add(all, "the last device test before the last start", TEST);
     add(all, "the start before the last", BEFORE);
     add(all, "the last start", LAST);

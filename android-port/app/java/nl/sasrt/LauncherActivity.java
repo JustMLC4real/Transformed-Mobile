@@ -13,10 +13,12 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.DocumentsContract;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
 import java.util.Locale;
+import nl.sasrt.chip.ChipTest;
 import nl.sasrt.common.Lying;
 import nl.sasrt.common.SystemBars;
 import nl.sasrt.common.Words;
@@ -26,6 +28,7 @@ import nl.sasrt.install.Release;
 import nl.sasrt.install.Updater;
 import nl.sasrt.menu.HomePage;
 import nl.sasrt.menu.MenuView;
+import nl.sasrt.menu.Question;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.Options;
 
@@ -70,6 +73,9 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   private final LogTransfer logTransfer = new LogTransfer(this, new ProblemReport(this, updateOffer));
 
   private DriverChoice driverChoice;
+  private ChipTest chipTest;
+  private PictureSearch pictureSearch;
+  private TroubleOffer troubleOffer;
   /** The app is opened, and not made again behind the game. */
   private boolean isOpened;
   private boolean hasBegun;
@@ -137,6 +143,9 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     Lying.ask(this);
     HomePage.repeatEntrance();
     driverChoice = new DriverChoice(this);
+    chipTest = new ChipTest(this);
+    pictureSearch = new PictureSearch(this, chipTest, state);
+    troubleOffer = new TroubleOffer(this, logTransfer);
     lookForFiles();
     if (Build.VERSION.SDK_INT >= 33) {
       getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -156,6 +165,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       return;
     }
     hasBegun = true;
+    chipTest.prepare(() -> {});
     if (files.isReady()) {
       takeIconOr(this::offerFirstTest);
     } else {
@@ -214,7 +224,10 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       throw new RuntimeException(e);
     }
     menu.status.update = update;
-    setContentView(menu);
+    FrameLayout frame = new FrameLayout(this);
+    frame.addView(menu);
+    setContentView(frame);
+    chipTest.setFrame(frame);
     menu.requestFocus();
   }
 
@@ -249,6 +262,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   protected void onSaveInstanceState(Bundle state) {
     super.onSaveInstanceState(state);
     state.putBoolean(IS_TESTING, isTesting);
+    pictureSearch.save(state);
   }
 
   @Override
@@ -297,9 +311,15 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     }
     if (isTesting && !gameStarter.isStarting()) {
       isTesting = false;
-      showTestResult();
+      troubleOffer.take(); // (the test tells itself what went wrong in it)
+      if (!pictureSearch.goesOn(options)) {
+        showTestResult();
+      }
     }
-    driverChoice.tellFailure();
+    if (driverChoice.tellFailure()) {
+      troubleOffer.take();
+    }
+    troubleOffer.offerSoon();
     music.onResume(); // (after that, as the test's page has music of its own)
     menu.invalidate();
   }
@@ -342,10 +362,22 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     }
     if (files.isReady()) {
       isTesting = false;
-      gameStarter.start(options.environment(options.chosenLevel()));
+      startOnceChipIsKnown(options.environment(options.chosenLevel()));
     } else {
       menu.show(MenuView.Page.FILES);
     }
+  }
+
+  /** Starts the game with these settings, and with the ways around what the graphics chip gets wrong. */
+  private void startOnceChipIsKnown(String settings) {
+    Question waiting = chipTest.isNeeded()
+        ? menu.ask(say("ONE MOMENT"), say("Your graphics chip is being tested. The game starts by itself after that."),
+              new String[] {say("BACK")}, chipTest::forget)
+        : null;
+    chipTest.prepare(() -> {
+      menu.close(waiting);
+      gameStarter.start(settings + " " + chipTest.environment());
+    });
   }
 
   /** Once, at the first start with the game's files there. */
@@ -379,11 +411,12 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     if (power.isPowerSaveMode()) {
       askBeforeTest(say("BATTERY SAVER IS ON"),
           say("It makes your device slower, so the test would find a level that is too low. Turn it off first."));
-    } else if (power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE || batteryWarmth() >= HOT_BATTERY) {
+    } else if (power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE
+        || batteryWarmth() >= HOT_BATTERY) {
       askBeforeTest(say("YOUR DEVICE IS HOT"),
           say("That makes it slower, so the test would find a level that is too low. Let it cool down first."));
     } else {
-      startTest();
+      startNewTest();
     }
   }
 
@@ -394,13 +427,18 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   }
 
   private void askBeforeTest(String title, String why) {
-    menu.ask(title, why, new String[] {say("START ANYWAY"), say("LATER")}, this::startTest);
+    menu.ask(title, why, new String[] {say("START ANYWAY"), say("LATER")}, this::startNewTest);
   }
 
-  private void startTest() {
+  private void startNewTest() {
+    pictureSearch.forget();
+    startTest(options.testEnvironment());
+  }
+
+  void startTest(String settings) {
     isTesting = true;
-    gameStarter.start(options.testEnvironment() + " " + TEST_RACE + " " + GameActivity.TEST_RESULT
-        + options.newTestResult().getPath());
+    startOnceChipIsKnown(
+        settings + " " + TEST_RACE + " " + GameActivity.TEST_RESULT + options.newTestResult().getPath());
   }
 
   private void showTestResult() {
@@ -410,6 +448,17 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     if (wasStopped) {
       return;
     }
+    if (pictureSearch.hasFailed()) {
+      menu.ask(say("PICTURE NOT RIGHT"),
+          say("The picture is not right on this device, and no other way to draw it helped.") + " "
+              + say("Save the log, then you can report it on GitHub."),
+          new String[] {say("SAVE LOG"), say("LATER")}, logTransfer::offer, () -> tellTestResult(test));
+      return;
+    }
+    tellTestResult(test);
+  }
+
+  private void tellTestResult(DeviceTest test) {
     if (test == null) {
       menu.ask(say("TEST CRASHED"), say("The test crashed before there was a result."),
           new String[] {say("AGAIN"), say("LATER")}, this::checkBeforeTest);

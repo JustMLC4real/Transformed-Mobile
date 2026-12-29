@@ -286,6 +286,25 @@ Moto G05 (Mali-G52, 3,7 GB): Android stopt de apparaattest door geheugentekort, 
 - Een venster op Android krijgt RGBA8 (BGRA bestaat er niet).
 - Staat een groot scherm rechtop, dan geeft `dxvk_presenter.cpp` `preTransform = ROTATE_270` met breedte en hoogte verwisseld; Android draait bij het samenstellen, zonder extra stap. `SurfaceControl.setGeometry` (scheef) en `TextureView` (soms een half beeld) deugden niet.
 
+## Of het toestel goed tekent
+
+Bijna alles wat spelers melden is een fout in het stuurprogramma van hun videochip, op telefoons die wij niet hebben. Sinds 1.16 kijkt de app dat zelf na en kiest hij zelf een omweg.
+
+**Chiptest** (`host/chip`, `app/java/nl/sasrt/chip`): bij de eerste start van elke versie, en opnieuw na een andere driver of Android-versie. Duurt enkele seconden (zonder app 4,4 s op de Edge 70 Pro, met kopieren erbij), terwijl het startscherm er al staat. In een eigen proces (`:chip`), want een chip kan ook vastlopen.
+
+- Negentien proeven van 64 vakjes (`probes.cpp`), klein (128 punten) en groot (1024, voor fouten met tegels), zes rondes. Elke proef doet na wat het spel doet en ooit misging: diepte zonder kleur, gaten in blaadjes, stencil van de lampen, modellen met botten.
+- `random_pictures.cpp`: willekeurige reeksen toestanden waarvan de processor de uitkomst zelf uitrekent. Alleen kleuren van 0 en 1, dus er wordt niets afgerond. Een beeld telt pas als het drie keer fout is; de log krijgt de kortste reeks die nog fout gaat.
+- Wat er echt op het scherm komt: een venster zo groot als dat van het spel, achter het menu, teruggelezen met PixelCopy (`ChipScreen.java`). Voor het beeld in stroken van een PowerVR.
+- Gaat er iets mis, dan probeert `ChipTest.java` de omwegen uit `Way.java` een voor een. Een omweg blijft alleen als er twee keer minder fout is en niets nieuws. Uitkomst: `chip_test.txt`, ook in de log van een speler.
+
+**Beeldcontrole** (`picture_check.cpp`, in de device test): elk stilstaand beeld wordt tien keer getekend en moet gelijk blijven, en mag niet leeg zijn. Op update 60 en 180 wordt het ook grof vergeleken met een goed beeld (`test_pictures.inl`, gemaakt met `dev/test_pictures.py`). Alleen daar: tot ongeveer update 200 is de race elke keer gelijk, daarna niet meer (na 300 scheelde het tussen twee starts tot 61% van de vakjes). Een scherm van 4:3 wijkt tot 16% af, de grens is 30%. Klopt een beeld niet, dan rijdt de test het begin opnieuw met elke omweg (`PictureSearch.java`) en meet daarna pas de snelheid.
+
+**Meekijken tijdens het spelen** (`play_watch.cpp`): elke 10 s in een race een klein beeld; drie keer bijna een kleur is fout. 15 s geen beeld is vastgelopen. Per minuut racen een regel over de snelheid, alleen voor de log. Bij de volgende keer op het startscherm biedt `TroubleOffer.java` aan de log te bewaren, ook na een crash; een keer per soort en per versie. Er wordt niets verstuurd.
+
+**Fouten nadoen**: `SASRT_FAULT=strides`, `states`, `colourless`, `second`, `holes`, `flicker`, `empty` of `stuck` (`host/dxvk/vk_faults.cpp`), en `hang` voor de chiptest. Zonder app: `python dev/run_chip.py [SASRT_FAULT=...]`. Met app: in `options.txt`.
+
+Wat dit niet kan: een fout vinden die alleen op een andere baan voorkomt, of alleen als de telefoon warm is. Er is niets op een echte foute driver geprobeerd, alleen op nagedane fouten.
+
 ## Gelijk aan het origineel: de beeldtest
 Elke snelheidstruc in het tekenen heeft een schakelaar (`guest/include/SlSceneShortcuts.h`). Met alle schakelaars om tekent de port een beeld zoals de pc-versie. `dev/parity.py` zet in elke baan op vaste momenten de wereld stil (`guest/src/test/ParityTest.cpp`), tekent hetzelfde beeld op beide manieren en telt de verschillen. Twee keer dezelfde manier geeft precies 0 verschil.
 

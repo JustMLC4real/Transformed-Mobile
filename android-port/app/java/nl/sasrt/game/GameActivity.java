@@ -24,13 +24,13 @@ import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import nl.sasrt.LauncherActivity;
+import nl.sasrt.TroubleOffer;
 import nl.sasrt.common.Lying;
 import nl.sasrt.common.SystemBars;
 import nl.sasrt.files.Art;
@@ -85,8 +85,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     System.loadLibrary("sasrt");
   }
 
-  private static native void start(
-      String game, String save, String logs, String image, String options);
+  private static native void start(String game, String save, String logs, String image, String options);
 
   private static native void surface(Surface surface, int width, int height, float refresh);
 
@@ -463,16 +462,8 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   /** The start screen's settings or the test's, after those of options.txt, which are the same for every start. */
   private String allOptions() {
     String options = getIntent().getStringExtra(OPTIONS);
-    String chosen = options == null ? "" : options;
-    File standing = new File(GamePlace.inside(this), "options.txt");
-    if (!standing.exists()) {
-      return chosen;
-    }
-    try {
-      return new String(Files.readAllBytes(standing.toPath()), StandardCharsets.UTF_8).trim() + " " + chosen;
-    } catch (IOException e) {
-      return chosen;
-    }
+    String watch = isTest() ? "" : "SASRT_WATCH=" + TroubleOffer.noticed(this) + " ";
+    return GamePlace.standingOptions(this) + watch + (options == null ? "" : options);
   }
 
   // ---- fingers

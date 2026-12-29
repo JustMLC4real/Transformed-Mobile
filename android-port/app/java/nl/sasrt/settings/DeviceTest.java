@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * What the device's test measured (host/app/device_test.cpp): how long a frame takes at each level that it came to, in
@@ -11,6 +12,9 @@ import java.util.Arrays;
  * race is loaded.
  */
 public final class DeviceTest {
+  private static final String WRONG_PICTURE = "wrong=";
+  private static final String RIGHT_PICTURES = "right=1";
+
   /** For the video chip, and for the processor; 0: this level was not measured. */
   private final double[] gpu = new double[Options.LEVELS.length];
   private final double[] cpu = new double[Options.LEVELS.length];
@@ -37,6 +41,27 @@ public final class DeviceTest {
       }
     }
     return null;
+  }
+
+  private static List<String> lines(File file) {
+    try {
+      return Files.readAllLines(file.toPath());
+    } catch (IOException e) {
+      return List.of();
+    }
+  }
+
+  static int wrongPicture(File file) {
+    return lines(file)
+        .stream()
+        .filter(line -> line.startsWith(WRONG_PICTURE))
+        .mapToInt(line -> levelOf(line.substring(WRONG_PICTURE.length())))
+        .findFirst()
+        .orElse(-1);
+  }
+
+  static boolean werePicturesRight(File file) {
+    return lines(file).contains(RIGHT_PICTURES);
   }
 
   private void take(String[] line) {

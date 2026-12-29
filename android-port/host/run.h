@@ -55,3 +55,9 @@ void HostFrameWait();  // before a frame is shown, on the game's drawing thread:
 void HostFrameShown(); // after it
 bool HostInFront();    // whether the app is on the screen
 void* HostVulkan();    // vkGetInstanceProcAddr of a driver that the player chose, or nullptr: the device's own
+
+// A small copy of a frame that is about to be shown: whether it is wanted, and a few frames later its pixels, with the
+// shape of the frame itself (its width by its height).
+const int kSmallWidth = 256, kSmallHeight = 144;
+bool HostWantsSmallPicture();
+void HostSmallPicture(const std::vector<u32>& pixels, float shape);

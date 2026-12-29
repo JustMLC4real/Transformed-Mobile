@@ -1,18 +1,18 @@
 // The native side of the app's game screen (app/java/nl/sasrt/game/GameActivity.java): the window, the app coming and
 // going, fingers, keys and pads. The Java_ functions at the end are called on the app's main thread; the game runs on
 // its own.
+#include "app_start.h"
 #include "device_test.h"
 #include "frame_cost.h"
+#include "play_watch.h"
 #include "player_driver.h"
 #include "run.h"
 #include "tilt.h"
 #include <android/native_window_jni.h>
 #include <atomic>
 #include <condition_variable>
-#include <fcntl.h>
 #include <mutex>
 #include <pthread.h>
-#include <sstream>
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -72,45 +72,6 @@ namespace
 			before = frames;
 		}
 	}
-
-	std::string TextOf(JNIEnv* env, jstring string)
-	{
-		const char* const letters = env->GetStringUTFChars(string, nullptr);
-		const std::string text = letters;
-		env->ReleaseStringUTFChars(string, letters);
-		return text;
-	}
-
-	void LogToFile(const std::string& path)
-	{
-		const int file = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0660);
-		if (file >= 0)
-		{
-			g_logFile = file;
-			dup2(file, STDOUT_FILENO);
-			dup2(file, STDERR_FILENO);
-		}
-	}
-
-	// The options are words: -something goes to the game, NAME=value is put in the environment.
-	std::vector<std::string> ReadOptions(const std::string& options)
-	{
-		std::vector<std::string> arguments = {"-touch"};
-		std::istringstream words(options);
-		for (std::string word; words >> word;)
-		{
-			const size_t equals = word.find('=');
-			if (word[0] == '-')
-			{
-				arguments.push_back(word);
-			}
-			else if (equals != std::string::npos)
-			{
-				setenv(word.substr(0, equals).c_str(), word.substr(equals + 1).c_str(), 1);
-			}
-		}
-		return arguments;
-	}
 } // namespace
 
 // ---- what the graphics and the sound ask
@@ -120,6 +81,7 @@ void HostFrameShown()
 	++g_frames;
 	HintFrame();
 	TestFrame();
+	WatchFrame();
 	PlayerDriverFrame();
 }
 
@@ -138,6 +100,23 @@ void HostFrameWait()
 	Log("back");
 }
 
+bool HostWantsSmallPicture()
+{
+	return TestWantsPicture() || WatchWantsPicture();
+}
+
+void HostSmallPicture(const std::vector<u32>& pixels, float shape)
+{
+	if (IsDeviceTest())
+	{
+		TestPicture(pixels, shape);
+	}
+	else
+	{
+		WatchPicture(pixels);
+	}
+}
+
 bool HostInFront()
 {
 	std::lock_guard<std::mutex> hold(g_lock);
@@ -148,8 +127,7 @@ bool HostInFront()
 
 #define JAVA(type, name) extern "C" JNIEXPORT type JNICALL Java_nl_sasrt_game_GameActivity_##name
 
-JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring logs, jstring image,
-	jstring options)
+JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring logs, jstring image, jstring options)
 {
 	Seconds(); // the log counts from here
 	g_gameFolder = TextOf(env, game);
@@ -157,7 +135,8 @@ JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring logs,
 	LogToFile(TextOf(env, logs) + "/run.log");
 	const std::string wanted = TextOf(env, options);
 	Log("options: %s", wanted.c_str());
-	const std::vector<std::string> arguments = ReadOptions(wanted);
+	std::vector<std::string> arguments = ReadOptions(wanted);
+	arguments.insert(arguments.begin(), "-touch");
 	pthread_t thread;
 	pthread_create(&thread, nullptr, ReportFrames, nullptr);
 	StartGame(TextOf(env, image).c_str(), arguments);

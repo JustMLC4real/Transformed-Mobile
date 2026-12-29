@@ -247,6 +247,15 @@ public final class MenuView extends View {
     return question != null;
   }
 
+  /** Takes a question away that needs no answer any more, if it is still there. */
+  public void close(Question old) {
+    if (question == old) {
+      question = null;
+      items.focus = currentPage().mainItem();
+      invalidate();
+    }
+  }
+
   void answer(int button) {
     Sound.make(Sound.QUESTION_OFF);
     Question answered = question;

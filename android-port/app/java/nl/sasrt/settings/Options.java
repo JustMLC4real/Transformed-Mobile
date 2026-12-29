@@ -423,12 +423,21 @@ public final class Options {
 
   /** For the game, to do the test: it starts at the lowest level, and has all of them to go through. */
   public String testEnvironment() {
+    return testEnvironment(VERY_LOW, LEVELS.length - 1);
+  }
+
+  /** The same, with only this level. */
+  public String testEnvironment(int level) {
+    return testEnvironment(level, level);
+  }
+
+  private String testEnvironment(int first, int last) {
     StringBuilder text = new StringBuilder(environmentAsItComes(VERY_LOW));
     text.append(" SART_HIDEHUD=1"); // (the app has a bar and a button of its own)
     text.append(" SART_WATERLEVEL=3"); // (room for the finest waves, which is made once)
     text.append(" SASRT_TESTSTOP=").append(frameRates.slowestInTest()).append(" SASRT_TESTLEVELS=");
-    for (int level = 0; level < LEVELS.length; level++) {
-      text.append(level == 0 ? "" : ";").append(LEVELS[level]).append(':');
+    for (int level = first; level <= last; level++) {
+      text.append(level == first ? "" : ";").append(LEVELS[level]).append(':');
       String separator = "";
       for (int i = 0; i < settings.length; i++) {
         if (i != SettingList.FRAME_RATE && !LOADED.contains(settings[i].variable)) {
@@ -458,6 +467,16 @@ public final class Options {
   /** Whether the player ended the test that has just ended: its file is there, but empty (GameActivity). */
   public boolean wasTestStopped() {
     return newTestResult.exists() && newTestResult.length() == 0;
+  }
+
+  /** The level whose picture was not right in the test that has just ended, or -1. */
+  public int wrongPicture() {
+    return DeviceTest.wrongPicture(newTestResult);
+  }
+
+  /** Whether that test looked at the pictures, and they were all right. */
+  public boolean werePicturesRight() {
+    return DeviceTest.werePicturesRight(newTestResult);
   }
 
   /** What the test found that has just ended, which takes the place of the last result; null when it found nothing. */
