@@ -1,10 +1,11 @@
-"""Starts the game on a driver for Adreno chips, such as Turnip, on a device without one: the kernel's side of the chip is
+"""Starts the game on a driver for Adreno chips, Turnip or Qualcomm's own, on a device without one: the kernel's side of the chip is
 imitated (dev/fake_adreno.cpp). Nothing is drawn, so the picture tells nothing. It shows that the driver starts on such a
 chip, has what the game needs, and takes its programs.
 
-usage: python dev/fake_adreno.py <driver.so> [--race <seconds>] [chips, such as 740 830]
+usage: python dev/fake_adreno.py <driver> [--race <seconds>] [--with NAME=value ...] [chips, such as 740 830]
+  <driver> Turnip's .so, or the unpacked folder of a driver of Qualcomm's (dev/makers_driver.py)
   --race   drives a race for so long, with everything of the High level; without it only the chip test's pictures
-ANDROID_SERIAL names the device; one with a 64-bit ARM processor that runs programs of 32 bits.
+ANDROID_SERIAL names the device; the emulator will do.
 """
 import argparse
 import pathlib
@@ -12,6 +13,7 @@ import re
 import sys
 
 import bare_game
+import makers_driver
 from device import BUILD, adb, run
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'scripts'))
@@ -26,21 +28,25 @@ CHIPS = {'610': (0x06010000, 0x80000), '619': (0x06010900, 0x80000), '642L': (0x
          '730': (0x07030001, 0x200000), '740': (0x43050a01, 0x300000), '750': (0x43051401, 0x300000),
          '829': (0x44030a20, 0x200000), '830': (0x44050001, 0xc00000)}
 RACE = f'SART_AUTORACE=4,1 SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_FRAMECAP=30 {bare_game.HIGH}'
-WRONG = re.compile(r"err:|CRASH|FAKE CHIP|NOT AVAILABLE|not compiled|Missing:|Skipping:|can't be opened")
+WRONG = re.compile(r"err:|CRASH|FAKE CHIP|NOT AVAILABLE|not compiled|Failed to compile|Missing:|Skipping:|can't be opened")
 
 
 def prepare(driver):
-    built = run(CLANGXX, ANDROID_TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-static-libstdc++',
+    """Puts all in its place; the libraries to open before the driver."""
+    built = run(CLANGXX, ANDROID_TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-Wl,-z,global', '-static-libstdc++',
                 PORT / 'dev/fake_adreno.cpp', '-o', LIBRARY)
     if built.returncode:
         sys.exit(built.stderr)
-    bare_game.prepare(LIBRARY)
+    driver, others = makers_driver.make_ready(driver) if pathlib.Path(driver).is_dir() else (driver, [])
+    bare_game.prepare(LIBRARY, *others)
     adb('push', driver, f'{FOLDER}/driver.so')
+    return ':'.join(f'{FOLDER}/{path.name}' for path in [LIBRARY, *others])
 
 
-def start(chip, seconds):
+def start(chip, seconds, before, more=()):
     number, memory = CHIPS[chip]
-    return bare_game.start(f'LD_PRELOAD={FOLDER}/libfake_adreno.so FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
+    return bare_game.start(f'SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
+                           f'{f"FAKE_MICROCODE=0x01{chip}fff " if chip >= "7" else ""}{" ".join(more)} '
                            f'SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
                            f'TU_DEBUG=noconform {RACE if seconds else ""}',  # (the word: as host/app/player_driver.cpp)
                            seconds)
@@ -62,13 +68,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('driver')
     parser.add_argument('--race', type=int, default=0)
+    parser.add_argument('--with', dest='more', action='append', default=[])
     parser.add_argument('chips', nargs='*')
     arguments = parser.parse_intermixed_args()
-    prepare(arguments.driver)
+    before = prepare(arguments.driver)
     (BUILD / 'adreno').mkdir(exist_ok=True)
     for chip in arguments.chips or CHIPS:
         print(f'Adreno {chip}', flush=True)
-        log = start(chip, arguments.race)
+        log = start(chip, arguments.race, before, arguments.more)
         (BUILD / f'adreno/{chip}.log').write_text(log, encoding='utf-8')
         judge(log, arguments.race)
     bare_game.tidy()

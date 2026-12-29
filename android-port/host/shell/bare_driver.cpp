@@ -3,11 +3,15 @@
 // stood in for here: with SASRT_OWNWINDOW=1 nothing else of it is used (dxvk/vk_own_window.cpp).
 //
 //   SASRT_VULKAN=<file>    the driver, as Android's packages have it
+//   SASRT_CHIP=<files>     what stands in for its chip (dev/fake_adreno.cpp) and the other libraries that it needs,
+//   with a
+//                          : between them, each after what it needs itself. The driver's calls go there first.
 #include "guest.h"
 #include "run.h"
 #include <algorithm>
 #include <dlfcn.h>
 #include <iterator>
+#include <sstream>
 #include <stdlib.h>
 #include <string>
 #include <vector>
@@ -215,6 +219,15 @@ void* HostVulkan()
 	if (!path)
 	{
 		return nullptr;
+	}
+	const char* const before = getenv("SASRT_CHIP");
+	std::istringstream files(before ? before : "");
+	for (std::string file; std::getline(files, file, ':');)
+	{
+		if (!dlopen(file.c_str(), RTLD_NOW | RTLD_GLOBAL))
+		{
+			Log("%s can't be opened: %s", file.c_str(), dlerror());
+		}
 	}
 	void* const library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
 	const auto* const module = library ? static_cast<const Module*>(dlsym(library, "HMI")) : nullptr;
