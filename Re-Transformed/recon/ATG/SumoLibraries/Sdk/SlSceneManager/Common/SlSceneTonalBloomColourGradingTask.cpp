@@ -116,6 +116,7 @@ namespace
 	};
 	SlToneMappingTrack g_SlToneMapping_tracks[kLumTasks];
 	IDirect3DSurface9* g_SlToneMapping_target = 0;
+	IDirect3DVertexShader9* g_SlToneMapping_vertexShader = 0;
 	IDirect3DPixelShader9* g_SlToneMapping_shader = 0;
 	unsigned int g_SlToneMapping_issues = 0;
 	int g_SlToneMapping_broken = 0;  // the pass cannot be made: the original's read-back stays
@@ -186,6 +187,8 @@ namespace
 		return 0;
 	}
 
+	// (a vertex program of its own: the driver of a newer Adreno, such as an 829 or 840, can't make the pass with Direct3D's
+	// fixed one. The luminance was 0 there, and all that glows far too dark)
 	bool SlToneMapping_Create(IDirect3DDevice9* device)
 	{
 		if (g_SlToneMapping_broken != 0)
@@ -194,6 +197,12 @@ namespace
 		}
 		if (g_SlToneMapping_shader == 0)
 		{
+			static const char kVertexSource[] =
+				"struct Out { float4 pos : POSITION; float2 uv : TEXCOORD0; };\n"
+				"Out main(float4 pos : POSITION, float2 uv : TEXCOORD0)\n"
+				"{\n"
+				"	Out o; o.pos = pos; o.uv = uv; return o;\n"
+				"}\n";
 			static const char kSource[] =
 				"sampler2D lum : register(s15);\n"
 				"float4 main(float2 uv : TEXCOORD0) : COLOR\n"
@@ -203,12 +212,19 @@ namespace
 				"	clip(v - t);\n"
 				"	return float4(0, 0, 0, 1);\n"
 				"}\n";
+			ID3DBlob* vertexCode = 0;
 			ID3DBlob* code = 0;
-			if (D3DCompile(kSource, sizeof(kSource) - 1, 0, 0, 0, "main", "ps_2_0", 0, 0, &code, 0) != S_OK || code == 0 ||
+			if (D3DCompile(kVertexSource, sizeof(kVertexSource) - 1, 0, 0, 0, "main", "vs_3_0", 0, 0, &vertexCode, 0) != S_OK || vertexCode == 0 ||
+				device->CreateVertexShader(static_cast<const DWORD*>(vertexCode->GetBufferPointer()), &g_SlToneMapping_vertexShader) != D3D_OK ||
+				D3DCompile(kSource, sizeof(kSource) - 1, 0, 0, 0, "main", "ps_3_0", 0, 0, &code, 0) != S_OK || code == 0 ||
 				device->CreatePixelShader(static_cast<const DWORD*>(code->GetBufferPointer()), &g_SlToneMapping_shader) != D3D_OK)
 			{
 				g_SlToneMapping_shader = 0;
 				g_SlToneMapping_broken = 1;
+			}
+			if (vertexCode != 0)
+			{
+				vertexCode->Release();
 			}
 			if (code != 0)
 			{
@@ -423,9 +439,9 @@ namespace
 		SlToneMapping_SetState(context, D3DRS_ALPHATESTENABLE, FALSE);
 		SlToneMapping_SetState(context, D3DRS_CULLMODE, D3DCULL_NONE);
 		SlToneMapping_SetState(context, D3DRS_FILLMODE, D3DFILL_SOLID);
-		device->SetVertexShader(0);
+		device->SetVertexShader(g_SlToneMapping_vertexShader);
 		device->SetPixelShader(g_SlToneMapping_shader);
-		device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+		device->SetFVF(D3DFVF_XYZW | D3DFVF_TEX1);
 		device->SetTexture(kLumStage, adapted->m_platform.m_pTexture);
 		device->SetSamplerState(kLumStage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
 		device->SetSamplerState(kLumStage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
@@ -435,12 +451,12 @@ namespace
 		{
 			float x, y, z, w, u, v;
 		};
-		const float side = static_cast<float>(kLumSide);
+		const float half = 1.0f / static_cast<float>(kLumSide);  // half a pixel: Direct3D 9 has their middles there
 		const Vertex quad[4] = {
-			{ -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f },
-			{ side - 0.5f, -0.5f, 0.0f, 1.0f, 1.0f, 0.0f },
-			{ -0.5f, side - 0.5f, 0.0f, 1.0f, 0.0f, 1.0f },
-			{ side - 0.5f, side - 0.5f, 0.0f, 1.0f, 1.0f, 1.0f } };
+			{ -1.0f - half, 1.0f + half, 0.0f, 1.0f, 0.0f, 0.0f },
+			{ 1.0f - half, 1.0f + half, 0.0f, 1.0f, 1.0f, 0.0f },
+			{ -1.0f - half, -1.0f + half, 0.0f, 1.0f, 0.0f, 1.0f },
+			{ 1.0f - half, -1.0f + half, 0.0f, 1.0f, 1.0f, 1.0f } };
 		IDirect3DQuery9* const query = track->m_queries[slot];
 		query->Issue(D3DISSUE_BEGIN);
 		device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex));
