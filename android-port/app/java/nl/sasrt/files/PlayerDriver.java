@@ -130,6 +130,15 @@ public final class PlayerDriver {
     return true;
   }
 
+  /** It was seen before a start that nothing of it comes on the screen: as if a start came to nothing. */
+  public void reject() {
+    try {
+      SafeFiles.write(trying, new byte[0]);
+    } catch (IOException e) {
+      Log.w("sasrt", "the player's driver: " + e);
+    }
+  }
+
   // ---- taking a new one
 
   /** Unpacks what the player chose and uses it from now on. Says what is wrong with it, or null. */

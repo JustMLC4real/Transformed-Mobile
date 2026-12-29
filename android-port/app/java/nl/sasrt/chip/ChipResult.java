@@ -48,6 +48,11 @@ final class ChipResult {
     return result;
   }
 
+  /** Nothing right came on the screen. */
+  boolean isUnseen() {
+    return fails(SCREEN);
+  }
+
   void addScreen(boolean isRight) {
     if (!isRight) {
       wrong.add(SCREEN);

@@ -181,7 +181,8 @@ public final class ChipTest {
       return ""; // (without a device the game tells what is the matter)
     }
     List<Way> ways = new ArrayList<>();
-    for (Way way : Way.inOrderFor(best)) {
+    boolean isPlayers = playerDriver.isUsed(); // (then there is another one to go back to)
+    for (Way way : Way.inOrderFor(best, isPlayers)) {
       ways.add(way);
       ChipResult result = run(options(ways));
       if (result == null || !result.isBetterThan(best) || !isSoAgain(options(ways), result)) {
@@ -196,6 +197,9 @@ public final class ChipTest {
     }
     report.append("taken: ").append(ways.isEmpty() ? "nothing" : options(ways)).append('\n');
     report.append("left: ").append(best).append('\n');
+    if (isPlayers && best.isUnseen()) {
+      playerDriver.reject();
+    }
     return options(ways);
   }
 

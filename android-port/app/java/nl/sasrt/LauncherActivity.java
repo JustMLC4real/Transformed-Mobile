@@ -165,7 +165,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       return;
     }
     hasBegun = true;
-    chipTest.prepare(() -> {});
+    chipTest.prepare(() -> driverChoice.tellFailure());
     if (files.isReady()) {
       takeIconOr(this::offerFirstTest);
     } else {
@@ -376,6 +376,10 @@ public class LauncherActivity extends Activity implements MenuView.Host {
         : null;
     chipTest.prepare(() -> {
       menu.close(waiting);
+      if (driverChoice.tellFailure()) { // (nothing of it came on the screen in the test)
+        isTesting = false;
+        return;
+      }
       gameStarter.start(settings + " " + chipTest.environment());
     });
   }

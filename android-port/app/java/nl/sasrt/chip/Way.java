@@ -29,10 +29,10 @@ enum Way {
     this.pictures = Arrays.asList(pictures);
   }
 
-  /** All of them, those for what went wrong first. */
-  static List<Way> inOrderFor(ChipResult result) {
+  /** Those for what went wrong, and unless there are to be no others, after them the rest. */
+  static List<Way> inOrderFor(ChipResult result, boolean noOthers) {
     List<Way> order = new ArrayList<>();
-    for (boolean isMeant : new boolean[] {true, false}) {
+    for (boolean isMeant : noOthers ? new boolean[] {true} : new boolean[] {true, false}) {
       for (Way way : values()) {
         if (way.pictures.stream().anyMatch(result::fails) == isMeant) {
           order.add(way);
