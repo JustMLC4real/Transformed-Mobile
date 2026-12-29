@@ -494,7 +494,8 @@ namespace
 			return AnswerOfMarks(number, data);
 		}
 		const unsigned kOfSamsung = 0x5d; // (DRM_SGPU_INSTANCE_DATA of its libdrm_sgpu)
-		const unsigned kAlsoOfSamsung = 0x5b; // (since the Xclipse 960; its driver goes on without)
+		// (since the Xclipse 960; its driver goes on without an answer)
+		const unsigned kAlsoOfSamsung = 0x5b, kMoreOfSamsung = 0x5f;
 		std::lock_guard<std::mutex> hold(s_lock);
 		switch (number)
 		{
@@ -592,6 +593,7 @@ namespace
 			At<uint32_t>(data, 0) = ++s_lastNumber;
 			return 0;
 		case DRM_COMMAND_BASE + kAlsoOfSamsung:
+		case DRM_COMMAND_BASE + kMoreOfSamsung:
 			errno = EINVAL;
 			return -1;
 		case DRM_COMMAND_BASE + DRM_AMDGPU_GEM_VA:
