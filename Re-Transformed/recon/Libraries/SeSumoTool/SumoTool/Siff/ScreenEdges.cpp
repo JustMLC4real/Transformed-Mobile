@@ -202,7 +202,7 @@ namespace ScreenEdges
 			const Siff::Object::GroupObject* m_pGroup;  // or 0
 			bool m_isGouraud;
 			bool m_isText;
-			bool m_inWindow;  // a picture of which only what is in a scissor object's rectangle is drawn
+			bool m_inWindow;  // a picture or text of which only what is in a scissor object's rectangle is drawn
 
 			// (a gouraud object's frames are longer)
 			Siff::KeyFrame::KeyFrameData& Frame(unsigned int number) const
@@ -241,6 +241,7 @@ namespace ScreenEdges
 			case kText:
 				shape = ShapeOf<Siff::Object::TextObject>(entry);
 				shape.m_isText = true;
+				shape.m_inWindow = static_cast<const Siff::Object::TextObject*>(entry.m_pData)->m_targetId != 0;
 				break;
 			case kTexture:
 				shape = ShapeOf<Siff::Object::TextureObject>(entry);
@@ -414,7 +415,7 @@ namespace ScreenEdges
 				Move(shape, *mover, fit.m_x);
 				return;
 			}
-			// (what slides in a window waits behind its edge, not beside the screen: the racer after the finish, out of the bar)
+			// (what slides in a window waits behind its edge, not beside the screen: the racer after the finish, the XP earned)
 			if ((side == 0 && (shape.m_inWindow || !HasSlide(shape))) || !GetOwnBox(library, shape, own))
 			{
 				return;
