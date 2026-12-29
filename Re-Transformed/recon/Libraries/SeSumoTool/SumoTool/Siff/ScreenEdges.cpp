@@ -202,6 +202,7 @@ namespace ScreenEdges
 			const Siff::Object::GroupObject* m_pGroup;  // or 0
 			bool m_isGouraud;
 			bool m_isText;
+			bool m_inWindow;  // a picture of which only what is in a scissor object's rectangle is drawn
 
 			// (a gouraud object's frames are longer)
 			Siff::KeyFrame::KeyFrameData& Frame(unsigned int number) const
@@ -243,6 +244,7 @@ namespace ScreenEdges
 				break;
 			case kTexture:
 				shape = ShapeOf<Siff::Object::TextureObject>(entry);
+				shape.m_inWindow = static_cast<const Siff::Object::TextureObject*>(entry.m_pData)->m_targetId != 0;
 				break;
 			case kPointerArea:
 				shape = ShapeOf<Siff::Object::PointerAreaObject>(entry);
@@ -412,7 +414,8 @@ namespace ScreenEdges
 				Move(shape, *mover, fit.m_x);
 				return;
 			}
-			if ((side == 0 && !HasSlide(shape)) || !GetOwnBox(library, shape, own))
+			// (what slides in a window waits behind its edge, not beside the screen: the racer after the finish, out of the bar)
+			if ((side == 0 && (shape.m_inWindow || !HasSlide(shape))) || !GetOwnBox(library, shape, own))
 			{
 				return;
 			}
@@ -497,8 +500,9 @@ namespace ScreenEdges
 	{
 		const Side* const side = FindRow(kSides, id);
 		object->m_side = side != 0 ? static_cast<unsigned char>(side - kSides + 1) : 0;
-		// (these have no one place at rest to go by, or are not as wide there)
+		// (these have no one place at rest to go by, or are not as wide there; on a screen that is not wider they are like the rest)
 		const bool changes = FindRow(kMovers, id) != 0 || (side != 0 && side->m_left != side->m_right);
-		object->m_besideArea = object->m_besideArea || changes;
+		const bool isWider = SiffScreenFit::Current().m_x.m_share != 1.0f;
+		object->m_besideArea = object->m_besideArea || (isWider && changes);
 	}
 }
