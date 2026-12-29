@@ -106,6 +106,21 @@ void SeToneMappingRefInstanceNode::OnDeleteToneMap(SlRenderContext& context, voi
 	SeWindowManager::ms_pSE_RTTI_SINGLETON->m_instanceLock.Unlock();
 }
 
+namespace
+{
+	// Not from the original game: each render moves the adapted luminance by the fraction tick * speed of the way.
+	// Rendering more often than the tick, each render takes the share of the tick's fraction that its real time is of the
+	// tick (the fraction rule, 1 - (1 - r)^n), so the eye adapts as fast as it did at 60 fps. A paused clock (no time)
+	// adapts nothing, as before. It is worked out here and not where the tick is taken: where two light sets are mixed the
+	// ticks are those of nodes that are no longer rendered, and with the share in them it was that of a frame while
+	// loading, for the whole race.
+	float AdaptRateOfRender(float tick, float speed)
+	{
+		const float fraction = tick * speed;
+		return tick > 0.0f && speed > 0.0f ? SeTickRate::Fraction(fraction, SeTickRate::g_renderDt / tick) : fraction;
+	}
+}
+
 void SeToneMappingRefInstanceNode::OnUpdateToneMapRefParams(SlRenderContext& context, void* data)
 {
 	SeToneMappingRefParams* const params = static_cast<SeToneMappingRefParams*>(data);
@@ -131,7 +146,7 @@ void SeToneMappingRefInstanceNode::OnUpdateToneMapRefParams(SlRenderContext& con
 			task->m_brightOffset = params->m_bloomThreshold;
 			task->m_bloomSettingA = params->m_bloomSettingA;
 			task->m_bloomSettingB = params->m_bloomSettingB;
-			task->m_adaptRate = m_params.m_adaptFrameTime * params->m_adaptSpeed;
+			task->m_adaptRate = AdaptRateOfRender(m_params.m_adaptFrameTime, params->m_adaptSpeed);
 			task->m_lum = params->m_colourGrading;
 			task->m_filter = params->m_filter;
 			task->m_curve = params->m_curve;
@@ -196,18 +211,6 @@ void SeToneMappingRefInstanceNode::OnRender()
 {
 	m_params.m_pWindow = SeWindowManager::ms_pActiveWindow;
 	m_params.m_adaptFrameTime = SeClockManager::ms_pSE_RTTI_SINGLETON->m_time;
-	// Not from the original game: each render moves the adapted luminance by the fraction
-	// m_adaptFrameTime * m_adaptSpeed of the way. Rendering more often than the tick, each render
-	// takes the share of the tick's fraction that its real time is of the tick (the fraction rule,
-	// 1 - (1 - r)^n), so the eye adapts as fast as it did at 60 fps. A paused clock (no time)
-	// adapts nothing, as before.
-	const float tick = m_params.m_adaptFrameTime;
-	const float speed = m_params.m_adaptSpeed;
-	if (tick > 0.0f && speed > 0.0f)
-	{
-		const float fraction = SeTickRate::Fraction(tick * speed, SeTickRate::g_renderDt / tick);
-		m_params.m_adaptFrameTime = fraction / speed;
-	}
 	SlRenderer::AddRenderTask(this, &SeToneMappingRefInstanceNode::OnUpdateToneMapRefParams, &m_params, sizeof(m_params));
 }
 
