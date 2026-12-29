@@ -465,6 +465,7 @@ Telefoon: `sensorLandscape`. Vanaf 600 dp breed (tablet, uitgeklapte vouwtelefoo
 ## Geluid
 - De echo las zijn sterkte en vertraging vier bytes te ver in de instellingen van de bank (`reverb.cpp`). Daardoor klonk elke echo op volle sterkte, ook die de bank op -96 dB (uit) heeft staan. De bank van het spel heeft drie RoomVerbs (-20, -21,5 en -96 dB) en twee MatrixReverbs (-40 en -55 dB); die sterktes gelden nu. Nog niet naast een opname van de pc-versie gelegd.
 Banken van Wwise versie 72, alle 15.000 objecten precies op maat gelezen. Codecs: ADPCM (0002) en Vorbis met losse codeboeken (ffff), die in het .exe staan.
+De commentator is in het Spaans, Frans, Duits en Italiaans soms stil: van de 2364 zinnen in de banken hebben er daar 932 tot 938 geen opname (bronnummer 0), in het Engels geen enkele. In het Spaans zit bij 621 keuzes uit meer zinnen een lege tussen, en zijn er 66 helemaal leeg (vraag van een speler op YouTube, 29 december 2026). Onze speler laat zo'n zin stil; op de pc niet nagegaan.
 Hersteld: startte een geluid dat niets te spelen had, en werd datzelfde object binnen dezelfde 10 ms gestopt, dan werd opgeruimd geheugen gelezen. `test/sound_test.py` speelt dat na met de geheugencontrole aan: 5133 keer starten en meteen stoppen.
 
 ## Getest, en niet
