@@ -335,6 +335,31 @@ namespace ScreenEdges
 			return any;
 		}
 
+		// (a group is when all that is in it is, such as a reel of the slot machine)
+		bool IsInWindow(const Siff::Object::Header& library, const Shape& shape)
+		{
+			if (shape.m_pGroup == 0)
+			{
+				return shape.m_inWindow;
+			}
+			bool any = false;
+			for (unsigned int i = 0; i < shape.m_pGroup->m_childCount; ++i)
+			{
+				const Siff::Object::TableEntry* const entry = Find(library, shape.m_pGroup->m_childIds[i]);
+				Shape child;
+				if (entry == 0 || !GetShape(*entry, child))
+				{
+					continue;
+				}
+				if (!IsInWindow(library, child))
+				{
+					return false;
+				}
+				any = true;
+			}
+			return any;
+		}
+
 		bool HasSlide(const Shape& shape)
 		{
 			const Siff::KeyFrame::KeyFrameData& first = shape.Frame(0);
@@ -415,8 +440,8 @@ namespace ScreenEdges
 				Move(shape, *mover, fit.m_x);
 				return;
 			}
-			// (what slides in a window waits behind its edge, not beside the screen: the racer after the finish, the XP earned)
-			if ((side == 0 && (shape.m_inWindow || !HasSlide(shape))) || !GetOwnBox(library, shape, own))
+			// (what slides in a window waits behind its edge, not beside the screen: the racer after the finish, the XP earned, the slot machine's reels)
+			if ((side == 0 && (!HasSlide(shape) || IsInWindow(library, shape))) || !GetOwnBox(library, shape, own))
 			{
 				return;
 			}
