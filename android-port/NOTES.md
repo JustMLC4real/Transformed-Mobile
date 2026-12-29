@@ -328,7 +328,7 @@ Wat dit niet kan: een fout vinden die alleen op een andere baan voorkomt, of all
 
 **Ook van een echt toestel, alleen Vulkan 1.1** (dus voor de eigen Vulkan): Adreno 619 uit de Fairphone 4 (512.502, `build/qualcomm/fp4`), 610 met 690, en 650 met 615 en 667. Van deze is alleen gezien dat ze openen en de chip herkennen.
 
-**PowerVR, begonnen**: de driver van de Moto G54 (BXM-8-256, `build/powervr/g54`) opent en stelt zijn eerste vragen aan een proefchip. De kernelkant van precies deze versie is open: onn-oss/mediatek_kernel_modules, `gpu/gpu_rgx/m1.15RTM26133109`. `build/powervr/pvr.json` heeft alle 211 vragen met de vorm van het antwoord.
+**PowerVR, begonnen** (29 december 2026): de driver van de Moto G54 opent op een proefchip en noemt zich `PowerVR BXM-8-256, Vulkan 1.1.170`. DXVK kan er niet op (eist 1.3), de eigen Vulkan wel. Een apparaat en pijplijnen maken is nog niet geprobeerd. De proef staat in `build/powervr` (`fake_pvr.cpp`, `trypvr.sh`), niet in git. De kernelkant van precies deze versie is open: onn-oss/mediatek_kernel_modules, `gpu/gpu_rgx/m1.15RTM26133109`; `pvr.json` heeft de vragen met de vorm van het antwoord. De driver vergelijkt woord 18 van de infopagina met `0x0289A847` en zegt in logcat onder `IMGSRV` wat hem niet bevalt. De driver van de Pixel 10 opent nog niet.
 
 **Eigen drivers voor andere merken** (gevonden op 29 december 2026, nog niet geprobeerd): github.com/javad123javad/a133-img-pvr voor PowerVR GE8320 met kernel driver 1.11 (Vulkan 1.3, zelf bouwen met Linux; de GE8320 zit in 163 modellen uit het archief); github.com/rrtt217/maleoon13-fcl-plugin laat een Maleoon 910 Vulkan 1.3 zeggen (alleen voor een andere app). In de launcher kan elke chip al een eigen driver kiezen.
 
