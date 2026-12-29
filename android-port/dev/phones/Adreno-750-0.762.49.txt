@@ -79,6 +79,7 @@ lacks presentWait
 lacks presentWait2
 lacks robustBufferAccess2
 lacks robustImageAccess
+lacks shaderDenormPreserveFloat16
 lacks shaderFloat64
 lacks shaderFloatControls2
 lacks shaderInt64

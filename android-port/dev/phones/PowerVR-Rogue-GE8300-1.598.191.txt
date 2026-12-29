@@ -1,0 +1,347 @@
+name PowerVR Rogue GE8300
+vendor 0x1010
+driver 7
+version 6643903
+pushdata 256
+format 2 cd81 dd81 40
+format 3 cd81 dd81 40
+format 4 cd81 dd81 40
+format 5 cd81 dd81 40
+format 6 cd81 dd81 40
+format 7 cd81 dd81 40
+format 8 cd81 dd81 40
+format 9 cd81 -7fff227d 48
+format 10 cd81 -7fff227d 48
+format 11 0 0 40
+format 12 0 0 40
+format 13 cc81 -7fff337d 48
+format 14 cc81 -7fff337d 48
+format 15 cd81 dd81 0
+format 16 cd81 -7fff227d 48
+format 17 cd81 -7fff227d 48
+format 18 0 0 40
+format 19 0 0 40
+format 20 cc81 -7fff337d 48
+format 21 cc81 -7fff337d 48
+format 22 cd81 dd81 0
+format 23 0 0 40
+format 24 0 0 40
+format 25 0 0 40
+format 26 0 0 40
+format 27 0 0 40
+format 28 0 0 40
+format 30 0 0 40
+format 32 0 0 40
+format 34 0 0 40
+format 35 0 0 40
+format 37 cd81 -7fff227d -7fffffa8
+format 38 cd81 -7fff227d -7fffffa8
+format 39 0 0 40
+format 40 0 0 40
+format 41 cc81 -7fff337d -7fffffa8
+format 42 cc81 -7fff337d -7fffffa8
+format 43 cd81 dd81 0
+format 44 cd81 dd81 48
+format 45 cd81 dd81 48
+format 46 0 0 40
+format 47 0 0 40
+format 48 cc81 cc81 48
+format 49 cc81 cc81 48
+format 50 cd81 dd81 0
+format 51 cd81 dd81 -7fffffa8
+format 52 cd81 dd81 -7fffffa8
+format 53 0 0 40
+format 54 0 0 40
+format 55 cc81 cc81 -7fffffa8
+format 56 cc81 cc81 -7fffffa8
+format 57 cd81 dd81 0
+format 58 cd81 dd81 48
+format 59 0 0 40
+format 60 0 0 40
+format 61 0 0 40
+format 62 cc81 cc81 48
+format 64 cd81 -7fff227d 48
+format 65 0 0 40
+format 66 0 0 40
+format 67 0 0 40
+format 68 cc81 -7fff337d 48
+format 70 cd81 -7fff227d 48
+format 71 cd81 -7fff227d 48
+format 72 0 0 40
+format 73 0 0 40
+format 74 cc81 -7fff337d 48
+format 75 cc81 -7fff337d 48
+format 76 cd81 -7fff227d 48
+format 77 cd81 -7fff227d 48
+format 78 cd81 -7fff227d 20000048
+format 79 0 0 40
+format 80 0 0 40
+format 81 cc81 -7fff337d 48
+format 82 cc81 -7fff337d 48
+format 83 cd81 -7fff227d 20000048
+format 84 cd81 dd81 40
+format 85 cd81 dd81 20000040
+format 86 0 0 40
+format 87 0 0 40
+format 88 cc81 cc81 40
+format 89 cc81 cc81 40
+format 90 cd81 dd81 20000040
+format 91 cd81 -7fff227d 48
+format 92 cd81 -7fff227d 20000048
+format 93 0 0 40
+format 94 0 0 40
+format 95 cc81 -7fff337d -7fffffa8
+format 96 cc81 -7fff337d -7fffffa8
+format 97 cd81 -7fff227d -5fffffa8
+format 98 cc81 -7fff3379 -7fffff88
+format 99 cc81 -7fff3379 -7fffff88
+format 100 cd81 -7fff3279 -7fffff88
+format 101 cc81 -7fff337d -7fffffa8
+format 102 cc81 -7fff337d -7fffffa8
+format 103 cd81 -7fff327d -5fffffa8
+format 104 cc81 cc81 48
+format 105 cc81 cc81 48
+format 106 cd81 cd81 20000048
+format 107 cc81 -7fff337d -7fffffa8
+format 108 cc81 -7fff337d -7fffffa8
+format 109 cd81 -7fff327d -5fffffa8
+format 122 cd81 -7fff227d 48
+format 123 c401 d401 40
+format 124 ce01 de01 0
+format 125 ce01 ce01 0
+format 126 ce01 ce01 0
+format 127 ce01 ce01 0
+format 129 ce01 ce01 0
+format 130 ce01 ce01 0
+format 147 c000 d401 0
+format 148 c000 d401 0
+format 149 c000 d401 0
+format 150 c000 d401 0
+format 151 c000 d401 0
+format 152 c000 d401 0
+format 153 c000 d401 0
+format 154 c000 d401 0
+format 155 c000 d401 0
+format 156 c000 d401 0
+format 157 c000 d401 0
+format 158 c000 d401 0
+format 159 c000 d401 0
+format 160 c000 d401 0
+format 161 c000 d401 0
+format 162 c000 d401 0
+format 163 c000 d401 0
+format 164 c000 d401 0
+format 165 c000 d401 0
+format 166 c000 d401 0
+format 167 c000 d401 0
+format 168 c000 d401 0
+format 169 c000 d401 0
+format 170 c000 d401 0
+format 171 c000 d401 0
+format 172 c000 d401 0
+format 173 c000 d401 0
+format 174 c000 d401 0
+format 175 c000 d401 0
+format 176 c000 d401 0
+format 177 c000 d401 0
+format 178 c000 d401 0
+format 179 c000 d401 0
+format 180 c000 d401 0
+format 181 c000 d401 0
+format 182 c000 d401 0
+format 183 c000 d401 0
+format 184 c000 d401 0
+has VK_ANDROID_external_memory_android_hardware_buffer
+has VK_EXT_attachment_feedback_loop_dynamic_state
+has VK_EXT_attachment_feedback_loop_layout
+has VK_EXT_blend_operation_advanced
+has VK_EXT_buffer_device_address
+has VK_EXT_calibrated_timestamps
+has VK_EXT_color_write_enable
+has VK_EXT_conditional_rendering
+has VK_EXT_debug_marker
+has VK_EXT_depth_clamp_zero_one
+has VK_EXT_depth_clip_control
+has VK_EXT_depth_clip_enable
+has VK_EXT_device_address_binding_report
+has VK_EXT_device_memory_report
+has VK_EXT_extended_dynamic_state
+has VK_EXT_extended_dynamic_state2
+has VK_EXT_extended_dynamic_state3
+has VK_EXT_external_memory_acquire_unmodified
+has VK_EXT_external_memory_dma_buf
+has VK_EXT_frame_boundary
+has VK_EXT_global_priority
+has VK_EXT_global_priority_query
+has VK_EXT_host_query_reset
+has VK_EXT_image_compression_control
+has VK_EXT_image_compression_control_swapchain
+has VK_EXT_image_robustness
+has VK_EXT_index_type_uint8
+has VK_EXT_inline_uniform_block
+has VK_EXT_legacy_dithering
+has VK_EXT_line_rasterization
+has VK_EXT_load_store_op_none
+has VK_EXT_physical_device_drm
+has VK_EXT_pipeline_creation_cache_control
+has VK_EXT_pipeline_creation_feedback
+has VK_EXT_pipeline_protected_access
+has VK_EXT_pipeline_robustness
+has VK_EXT_primitive_topology_list_restart
+has VK_EXT_private_data
+has VK_EXT_provoking_vertex
+has VK_EXT_queue_family_foreign
+has VK_EXT_scalar_block_layout
+has VK_EXT_separate_stencil_usage
+has VK_EXT_shader_demote_to_helper_invocation
+has VK_EXT_shader_tile_image
+has VK_EXT_subgroup_size_control
+has VK_EXT_subpass_merge_feedback
+has VK_EXT_swapchain_maintenance1
+has VK_EXT_texel_buffer_alignment
+has VK_EXT_tooling_info
+has VK_EXT_vertex_attribute_divisor
+has VK_GOOGLE_display_timing
+has VK_IMG_relaxed_line_rasterization
+has VK_KHR_16bit_storage
+has VK_KHR_8bit_storage
+has VK_KHR_bind_memory2
+has VK_KHR_buffer_device_address
+has VK_KHR_copy_commands2
+has VK_KHR_create_renderpass2
+has VK_KHR_dedicated_allocation
+has VK_KHR_depth_stencil_resolve
+has VK_KHR_descriptor_update_template
+has VK_KHR_device_group
+has VK_KHR_draw_indirect_count
+has VK_KHR_driver_properties
+has VK_KHR_dynamic_rendering
+has VK_KHR_external_fence
+has VK_KHR_external_fence_fd
+has VK_KHR_external_memory
+has VK_KHR_external_memory_fd
+has VK_KHR_external_semaphore
+has VK_KHR_external_semaphore_fd
+has VK_KHR_format_feature_flags2
+has VK_KHR_get_memory_requirements2
+has VK_KHR_global_priority
+has VK_KHR_image_format_list
+has VK_KHR_imageless_framebuffer
+has VK_KHR_incremental_present
+has VK_KHR_maintenance1
+has VK_KHR_maintenance2
+has VK_KHR_maintenance3
+has VK_KHR_maintenance4
+has VK_KHR_multiview
+has VK_KHR_push_descriptor
+has VK_KHR_relaxed_block_layout
+has VK_KHR_sampler_mirror_clamp_to_edge
+has VK_KHR_sampler_ycbcr_conversion
+has VK_KHR_separate_depth_stencil_layouts
+has VK_KHR_shader_draw_parameters
+has VK_KHR_shader_float16_int8
+has VK_KHR_shader_float_controls
+has VK_KHR_shader_integer_dot_product
+has VK_KHR_shader_non_semantic_info
+has VK_KHR_shader_subgroup_extended_types
+has VK_KHR_shader_terminate_invocation
+has VK_KHR_shared_presentable_image
+has VK_KHR_spirv_1_4
+has VK_KHR_storage_buffer_storage_class
+has VK_KHR_swapchain
+has VK_KHR_synchronization2
+has VK_KHR_timeline_semaphore
+has VK_KHR_uniform_buffer_standard_layout
+has VK_KHR_variable_pointers
+has VK_KHR_vulkan_memory_model
+has VK_KHR_zero_initialize_workgroup_memory
+lacks bufferDeviceAddressMultiDevice
+lacks depthBounds
+lacks descriptorBindingInlineUniformBlockUpdateAfterBind
+lacks descriptorBindingPartiallyBound
+lacks descriptorBindingSampledImageUpdateAfterBind
+lacks descriptorBindingStorageBufferUpdateAfterBind
+lacks descriptorBindingStorageImageUpdateAfterBind
+lacks descriptorBindingStorageTexelBufferUpdateAfterBind
+lacks descriptorBindingUniformBufferUpdateAfterBind
+lacks descriptorBindingUniformTexelBufferUpdateAfterBind
+lacks descriptorBindingUpdateUnusedWhilePending
+lacks descriptorBindingVariableDescriptorCount
+lacks descriptorIndexing
+lacks extendedDynamicState2LogicOp
+lacks extendedDynamicState2PatchControlPoints
+lacks extendedDynamicState3AlphaToCoverageEnable
+lacks extendedDynamicState3ColorBlendAdvanced
+lacks extendedDynamicState3ColorBlendEnable
+lacks extendedDynamicState3ColorBlendEquation
+lacks extendedDynamicState3ColorWriteMask
+lacks extendedDynamicState3ConservativeRasterizationMode
+lacks extendedDynamicState3CoverageModulationMode
+lacks extendedDynamicState3CoverageModulationTable
+lacks extendedDynamicState3CoverageModulationTableEnable
+lacks extendedDynamicState3CoverageReductionMode
+lacks extendedDynamicState3CoverageToColorEnable
+lacks extendedDynamicState3CoverageToColorLocation
+lacks extendedDynamicState3DepthClipNegativeOneToOne
+lacks extendedDynamicState3ExtraPrimitiveOverestimationSize
+lacks extendedDynamicState3LineStippleEnable
+lacks extendedDynamicState3LogicOpEnable
+lacks extendedDynamicState3RasterizationSamples
+lacks extendedDynamicState3RasterizationStream
+lacks extendedDynamicState3RepresentativeFragmentTestEnable
+lacks extendedDynamicState3SampleLocationsEnable
+lacks extendedDynamicState3SampleMask
+lacks extendedDynamicState3ShadingRateImageEnable
+lacks extendedDynamicState3TessellationDomainOrigin
+lacks extendedDynamicState3ViewportSwizzle
+lacks extendedDynamicState3ViewportWScalingEnable
+lacks geometryShader
+lacks imageCompressionControlSwapchain
+lacks inheritedConditionalRendering
+lacks inheritedQueries
+lacks multiViewport
+lacks multiviewGeometryShader
+lacks multiviewTessellationShader
+lacks occlusionQueryPrecise
+lacks pipelineStatisticsQuery
+lacks protectedMemory
+lacks rectangularLines
+lacks runtimeDescriptorArray
+lacks samplerFilterMinmax
+lacks shaderBufferInt64Atomics
+lacks shaderDenormFlushToZeroFloat16
+lacks shaderDenormFlushToZeroFloat32
+lacks shaderFloat64
+lacks shaderInputAttachmentArrayDynamicIndexing
+lacks shaderInputAttachmentArrayNonUniformIndexing
+lacks shaderOutputLayer
+lacks shaderOutputViewportIndex
+lacks shaderResourceMinLod
+lacks shaderResourceResidency
+lacks shaderRoundingModeRTEFloat16
+lacks shaderRoundingModeRTEFloat32
+lacks shaderSampledImageArrayNonUniformIndexing
+lacks shaderSharedInt64Atomics
+lacks shaderStorageBufferArrayNonUniformIndexing
+lacks shaderStorageImageArrayNonUniformIndexing
+lacks shaderStorageImageMultisample
+lacks shaderStorageTexelBufferArrayDynamicIndexing
+lacks shaderStorageTexelBufferArrayNonUniformIndexing
+lacks shaderTessellationAndGeometryPointSize
+lacks shaderTileImageDepthReadAccess
+lacks shaderTileImageStencilReadAccess
+lacks shaderUniformBufferArrayNonUniformIndexing
+lacks shaderUniformTexelBufferArrayDynamicIndexing
+lacks shaderUniformTexelBufferArrayNonUniformIndexing
+lacks smoothLines
+lacks sparseResidency16Samples
+lacks sparseResidencyAliased
+lacks stippledBresenhamLines
+lacks stippledRectangularLines
+lacks stippledSmoothLines
+lacks swapchainMaintenance1
+lacks tessellationShader
+lacks textureCompressionASTC_HDR
+lacks textureCompressionBC
+lacks transformFeedbackPreservesProvokingVertex
+lacks variableMultisampleRate

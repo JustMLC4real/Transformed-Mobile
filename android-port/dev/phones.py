@@ -32,6 +32,16 @@ OTHER, MOST_SQUARES = 24, .1
 # VkDriverId, the chip maker's number, and what the maker's own first number of a version is
 MAKERS = {'Adreno': (8, 0x5143, 512), 'Mali': (9, 0x13b5, 0), 'Xclipse': (21, 0x144d, 0), 'PowerVR': (7, 0x1010, 0)}
 
+# What they can't do with small numbers and rounding: a log doesn't tell, all reports of a maker say the same
+PRESERVE_16, FLUSH_16 = 'shaderDenormPreserveFloat16', 'shaderDenormFlushToZeroFloat16'
+FLUSH_32, ROUND_16, ROUND_32 = 'shaderDenormFlushToZeroFloat32', 'shaderRoundingModeRTEFloat16', 'shaderRoundingModeRTEFloat32'
+
+
+def lacking_ways(name, version):
+    if 'Adreno' in name:
+        return {FLUSH_16} if version >> 12 & 0x3ff >= 800 else {PRESERVE_16}
+    return {FLUSH_16, FLUSH_32, ROUND_16, ROUND_32} if 'PowerVR' in name else set()
+
 
 def read_phones(text):
     """(name, version, {extensions}, {features that are off}) for each start in a log that got that far."""
@@ -50,7 +60,7 @@ def read_phones(text):
 
 def write_phone(name, version_text, version, driver, vendor, extensions, off, more=()):
     lines = [f'name {name}', f'vendor {vendor:#x}', f'driver {driver}', f'version {version}', *more]
-    lines += [f'has {extension}' for extension in sorted(extensions)] + [f'lacks {feature}' for feature in sorted(off)]
+    lines += [f'has {extension}' for extension in sorted(extensions)] + [f'lacks {feature}' for feature in sorted(off | lacking_ways(name, version))]
     short = re.sub(r'[^\w-]+', '-', name.replace('(TM) ', '').replace('Samsung ', '')).strip('-')
     text = '\n'.join(lines) + '\n'
     number = 1

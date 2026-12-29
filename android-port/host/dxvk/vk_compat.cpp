@@ -38,7 +38,9 @@ namespace dxvk::vkcompat
 
 		std::string RefusedPath()
 		{
-			return CacheFolder() + "/blends_two_refused.txt";
+			// (up to version 1.15 it was blends_two_refused.txt: those programs were written in a way that Qualcomm's
+			// drivers of 2023 refuse)
+			return CacheFolder() + "/whole_blends_two_refused.txt";
 		}
 	} // namespace
 

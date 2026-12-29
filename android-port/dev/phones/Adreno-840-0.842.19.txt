@@ -76,6 +76,7 @@ lacks presentTiming
 lacks presentWait
 lacks presentWait2
 lacks robustImageAccess
+lacks shaderDenormFlushToZeroFloat16
 lacks shaderFloat64
 lacks shaderRawAccessChains
 lacks shaderResourceMinLod
