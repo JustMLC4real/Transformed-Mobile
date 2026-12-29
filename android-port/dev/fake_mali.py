@@ -18,7 +18,7 @@ from common import ANDROID_TARGET, CLANGXX, PORT, run  # (fake_adreno made its f
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_mali.so'
 # GPU_ID, and which cores there are. A driver takes only those that it was made for: that of the Pixel 6 the G68 and G78.
-CHIPS = {'G57': (0x90010010, 0x3), 'G77': (0x90000010, 0x1ff), 'G68': (0x90040010, 0xf), 'G78': (0x92020010, 0xfffff),
+CHIPS = {'G57': (0x90030010, 0x3), 'G77': (0x90000010, 0x1ff), 'G68': (0x90040010, 0xf), 'G68-Exynos': (0x90021010, 0xf), 'G78': (0x92020010, 0xfffff),
          'G610': (0xa8670010, 0xf), 'G710': (0xa8620010, 0x7f)}
 
 

@@ -219,6 +219,36 @@ namespace
 		}
 	}
 
+	// With FAKE_COMMANDS=1: the draws of a chain, as words, for dev/driver_states.py. A draw of a Valhall chip has all
+	// of its settings in the job itself, but for those of depth and stencil, which it gives the address of.
+	void TellDraws(uint64_t chain)
+	{
+		static const bool s_isAsked = Number("FAKE_COMMANDS", 0);
+		const uint32_t kDraw = 11;
+		const size_t kKind = 4, kNext = 6, kDepthAndStencil = 42, kWordsOfDraw = 96, kWordsOfDepth = 8;
+		const auto tell = [](const char* what, uint64_t address, size_t count)
+		{
+			const uint32_t* const words = AtChip<const uint32_t>(address);
+			fprintf(stderr, "%s", what);
+			for (size_t i = 0; i < count; ++i)
+			{
+				fprintf(stderr, " %08x", words[i]);
+			}
+			fprintf(stderr, "\n");
+		};
+		for (uint64_t job = chain; s_isAsked && job;)
+		{
+			const uint32_t* const words = AtChip<const uint32_t>(job);
+			if ((words[kKind] >> 1 & 0x7f) == kDraw)
+			{
+				tell("DRAW", job, kWordsOfDraw);
+				tell("DEPTH", At<uint64_t>(const_cast<uint32_t*>(words), kDepthAndStencil * sizeof *words),
+					kWordsOfDepth);
+			}
+			job = At<uint64_t>(const_cast<uint32_t*>(words), kNext * sizeof *words);
+		}
+	}
+
 	void Tell(int file, const Done& done)
 	{
 		const uint64_t kOne = 1;
@@ -243,6 +273,10 @@ namespace
 			if (job.needs & kForDriver)
 			{
 				DoForDriver(job);
+			}
+			else if (job.chain)
+			{
+				TellDraws(job.chain);
 			}
 			if (!(job.needs & kWithoutEvent))
 			{
@@ -459,6 +493,7 @@ namespace
 			kPrograms = 38,
 			kTime = 50,
 			kPriority = 54,
+			kFewerCores = 55,
 			kPowerAhead = 66
 		};
 
@@ -555,6 +590,7 @@ namespace
 		case kLetGo:
 		case kPrograms:
 		case kPriority:
+		case kFewerCores:
 		case kPowerAhead:
 			return 0;
 		default: // (also what only a kernel for finding faults knows: kTimeline)
