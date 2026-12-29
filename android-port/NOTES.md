@@ -210,6 +210,8 @@ Pauzeert een race met touchknoppen, en gaat in elk menu een stap terug. Hij komt
 ### Elke schermvorm
 Onderdelen hangen aan de echte rand van het scherm, van 4:3 tot 21:9 en breder, ook bij de Windows-indeling (`SiffScreenFit.h`, `HudOverlay::EdgeShift`). Vlakken over het hele scherm en donkere hoeken in menu's lopen door tot de rand.
 
+Tot en met 1.15 zweefde op tablets na de finish alleen het hoofd van de racer in de lucht (melding #44, HONOR YLE-W09, 3000 x 1920). Dat plaatje schuift achter een venster (`ScissorObject`) uit de balk omhoog; `ScreenEdges` hield de verborgen stand voor de ruststand en schoof het verder. Wat in een venster schuift blijft nu staan waar het spel het zet. Op 4:3 stond de lege balk bovendien al in beeld zodra de eerste racer binnen was: wat op brede schermen meerekt, werd ook op smalle nooit verborgen. Nagespeeld op 1500 x 960, 4:3 en 20:9.
+
 De menu's gaan via `ScreenEdges.cpp`, bij het laden van een bestand:
 - `kSides`: welk onderdeel hoe ver naar links of rechts gaat, in procenten van de zijrand. Wat in een groep zit gaat mee; staat het zelf ook in de tabel, dan telt dat op.
 - `kMovers`: wat van de ene plek naar de andere beweegt en op elke plek een ander deel van de weg moet.
