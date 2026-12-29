@@ -1,6 +1,6 @@
-// What the graphics chips that aren't there have in common (fake_adreno.cpp, fake_xclipse.cpp): each takes the place of
-// some functions of the C library, to answer a driver's calls to the kernel itself. It gives memory and says of all
-// work at once that it is done; nothing is drawn. The game opens it before the driver (SASRT_CHIP).
+// What the graphics chips that aren't there have in common (fake_adreno.cpp, fake_xclipse.cpp, fake_mali.cpp): each
+// takes the place of some functions of the C library, to answer a driver's calls to the kernel itself. It gives memory
+// and says of all work at once that it is done; nothing is drawn. The game opens it before the driver (SASRT_CHIP).
 //
 //   FAKE_TALK=1             tells every call, and every file of the kernel that the driver looks for
 //   FAKE_WHERE=<seconds>    tells after that time where each thread is

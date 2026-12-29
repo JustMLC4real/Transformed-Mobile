@@ -22,7 +22,8 @@ from common import ANDROID_TARGET, CLANGXX, PORT  # noqa: E402
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_adreno.so'
 # KGSL's chip id and the size of the chip's own memory, as in Mesa's freedreno_devices.py
-CHIPS = {'610': (0x06010000, 0x80000), '619': (0x06010900, 0x80000), '642L': (0x06030500, 0x80000),
+CHIPS = {'610': (0x06010000, 0x80000), '619': (0x06010900, 0x80000), '620': (0x06020000, 0x80000),
+         '640': (0x06040001, 0x100000), '642L': (0x06030500, 0x80000),
          '650': (0x06050000, 0x120000), '660': (0x06060000, 0x180000), '690': (0x06090000, 0x400000),
          '710': (0x07010000, 0x80000), '720': (0x43020000, 0x100000), '725': (0x07030002, 0x200000),
          '730': (0x07030001, 0x200000), '740': (0x43050a01, 0x300000), '750': (0x43051401, 0x300000),

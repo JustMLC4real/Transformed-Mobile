@@ -1,6 +1,7 @@
-// The emulator lacks ARM's instructions for SHA-1 and SHA-256, and Samsung's driver uses them without asking. The first
-// time the processor meets one, it is replaced by a jump to a few words of code that call Compute here. A phone has
-// them, so there nothing happens.
+// What the emulator lacks of ARM's instructions, and the makers' drivers use without asking. The first time that the
+// processor meets one, it is replaced: those for SHA-1 and SHA-256 (Samsung's driver) and for sums of products (Arm's)
+// by a jump to a few words of code that call ComputeMissing here, and those that read what another thread wrote (Arm's)
+// by an older one. A phone has them, so there nothing happens.
 #pragma once
 #include <csignal>
 #include <cstdint>
@@ -140,13 +141,49 @@ namespace missing
 		return (code & 0xffffcc00) == 0x5e280800 && (code >> 12 & 3) <= 2;
 	}
 
+	// The sum of four products of bytes, for each of the four parts: of two registers, or with the same four bytes of
+	// the second for each part
+	inline bool IsDotOfRegisters(uint32_t code)
+	{
+		return (code & 0x9fe0fc00) == 0x0e809400;
+	}
+
+	inline bool IsDotWithPart(uint32_t code)
+	{
+		return (code & 0x9fc0f400) == 0x0f80e000;
+	}
+
+	inline Four Dot(uint32_t code, Four d, const Four& n, const Four& m)
+	{
+		const bool isWhole = code >> 30 & 1, isUnsigned = code >> 29 & 1;
+		const uint32_t which = (code >> 11 & 1) << 1 | (code >> 21 & 1);
+		for (int i = 0; i < 4; ++i)
+		{
+			const uint32_t a = n.part[i], b = IsDotWithPart(code) ? m.part[which] : m.part[i];
+			for (int bits = 0; bits < 32; bits += 8)
+			{
+				d.part[i] += isUnsigned ? uint32_t(uint8_t(a >> bits)) * uint8_t(b >> bits)
+										: uint32_t(int8_t(a >> bits) * int8_t(b >> bits));
+			}
+			d.part[i] = isWhole || i < 2 ? d.part[i] : 0;
+		}
+		return d;
+	}
+
+	inline bool CanCompute(uint32_t code)
+	{
+		return IsOfThree(code) || IsOfTwo(code) || IsDotOfRegisters(code) || IsDotWithPart(code);
+	}
+
 	// ---- in the place of the instruction
 
 	extern "C" __attribute__((used, visibility("hidden"))) inline void ComputeMissing(Four* registers, uint32_t code)
 	{
 		Four& d = registers[code & 31];
 		const Four n = registers[code >> 5 & 31], m = registers[code >> 16 & 31];
-		d = IsOfThree(code) ? OfThree(code >> 12 & 7, d, n, m) : OfTwo(code >> 12 & 3, d, n);
+		d = IsOfThree(code) ? OfThree(code >> 12 & 7, d, n, m)
+			: IsOfTwo(code) ? OfTwo(code >> 12 & 3, d, n)
+							: Dot(code, d, n, m);
 	}
 
 	extern "C" void CallCompute();
@@ -199,6 +236,31 @@ namespace missing
 		return 0x14000000 | (uint32_t(to - from) & 0x3ffffff);
 	}
 
+	inline bool WriteOver(uint32_t* place, uint32_t word)
+	{
+		// Android lets no program write in the code of a library, so its page makes way for a copy with this word in
+		// it.
+		const size_t kPage = 4096;
+		char* const page = reinterpret_cast<char*>(uintptr_t(place) & ~(kPage - 1));
+		void* const copy = mmap(nullptr, kPage, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (copy == MAP_FAILED)
+		{
+			return false;
+		}
+		memcpy(copy, page, kPage);
+		memcpy(static_cast<char*>(copy) + (reinterpret_cast<char*>(place) - page), &word, sizeof word);
+		if (mremap(copy, kPage, kPage, MREMAP_MAYMOVE | MREMAP_FIXED, page) == MAP_FAILED)
+		{
+			return false;
+		}
+		__builtin___clear_cache(page, page + kPage);
+		return true;
+	}
+
+	// The first is to read what another thread wrote, with a little less certainty about the order than the second,
+	// which every processor has.
+	const uint32_t kReadLoose = 0x38bfc000, kReadStrict = 0x08dffc00, kButSizeAndRegisters = 0x3ffffc00;
+
 	// False when it is another instruction, or when it can't be replaced.
 	inline bool Replace(uint32_t* place)
 	{
@@ -210,9 +272,14 @@ namespace missing
 		static size_t s_left;
 		std::lock_guard<std::mutex> hold(s_lock);
 		const uint32_t code = *place;
-		if (!IsOfThree(code) && !IsOfTwo(code))
+		if ((code & kButSizeAndRegisters) == kReadLoose)
 		{
-			return code >> 26 == 5; // (another thread was first: it jumps already)
+			return WriteOver(place, (code & ~kButSizeAndRegisters) | kReadStrict);
+		}
+		if (!CanCompute(code))
+		{
+			// (another thread was first: it is replaced already)
+			return code >> 26 == 5 || (code & kButSizeAndRegisters) == kReadStrict;
 		}
 		if (s_left < kWords)
 		{
@@ -257,22 +324,6 @@ namespace missing
 		own[10] = code;
 		__builtin___clear_cache(reinterpret_cast<char*>(own), reinterpret_cast<char*>(own + kWords));
 
-		// Android lets no program write in the code of a library, so its page makes way for a copy that has the jump.
-		const size_t kPage = 4096;
-		char* const page = reinterpret_cast<char*>(uintptr_t(place) & ~(kPage - 1));
-		void* const copy = mmap(nullptr, kPage, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-		if (copy == MAP_FAILED)
-		{
-			return false;
-		}
-		memcpy(copy, page, kPage);
-		const uint32_t jump = Jump(place, own);
-		memcpy(static_cast<char*>(copy) + (reinterpret_cast<char*>(place) - page), &jump, sizeof jump);
-		if (mremap(copy, kPage, kPage, MREMAP_MAYMOVE | MREMAP_FIXED, page) == MAP_FAILED)
-		{
-			return false;
-		}
-		__builtin___clear_cache(page, page + kPage);
-		return true;
+		return WriteOver(place, Jump(place, own));
 	}
 } // namespace missing

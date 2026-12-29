@@ -55,11 +55,19 @@ def needs(library):
 def empty_function(number, name):
     if name == 'hw_get_module':
         return MODULE
+    if name.endswith('10descriptorE'):  # (no function, but the name of a part of the phone)
+        return f'__attribute__((visibility("default"))) const char* d{number} __asm__("{name}") = "none";'
     # Some C++ functions give back an object, of which the caller says the place in x8: nothing, and how that went
     words = ('stp xzr, xzr, [x8, #16]; stp xzr, xzr, [x8, #32]; stp xzr, xzr, [x8]' if 'castFrom' in name
              else 'str xzr, [x8]' if 'getService' in name else 'mov x0, xzr')
     return (f'__attribute__((naked, visibility("default"))) void f{number}(void) __asm__("{name}");\n'
             f'void f{number}(void) {{ __asm__("{words}; ret"); }}')
+
+
+def without_checked_returns(code):
+    """The emulator takes a return that first checks its address (retaa, retab) for one to nowhere; here they are plain ones."""
+    plain = bytes.fromhex('c0035fd6')
+    return code.replace(bytes.fromhex('ff0b5fd6'), plain).replace(bytes.fromhex('ff0f5fd6'), plain)
 
 
 def make_ready(package):
@@ -73,7 +81,7 @@ def make_ready(package):
             continue  # (libadrenotools' own for the window)
         # The ones that were given another name still have the old one inside, which is as long
         old = b'\0lib' + path.name[3:].encode() + b'\0'
-        code = path.read_bytes()
+        code = without_checked_returns(path.read_bytes())
         (folder / path.name).write_bytes(code.replace(old, b'\0' + path.name.encode() + b'\0') if path.name.startswith('not') else code)
 
     driver = next(folder.glob('vulkan.*.so'))
