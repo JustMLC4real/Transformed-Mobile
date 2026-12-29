@@ -63,7 +63,8 @@ def add_all(variants, for_measuring):
     variants.add(grading)
     variants.add(grading, 'MOTION_BLUR=1')
 
-    variants.add(variants.source(b'sampler2D lum : register(s15);'), target='ps_2_0')
+    variants.add(variants.source(b'struct Out { float4 pos : POSITION; float2 uv : TEXCOORD0; };'), target='vs_3_0')
+    variants.add(variants.source(b'sampler2D lum : register(s15);'))
 
     light = variants.source(b'#ifndef TEST\n#define TEST 0')
     for volumes, broad, height, matte in itertools.product('01', '012345', '01', '01'):

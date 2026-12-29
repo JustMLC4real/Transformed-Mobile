@@ -255,21 +255,13 @@ namespace art
 			}
 		}
 
-		// The name tags have a place for a picture from Facebook and a small arrow, which the iOS version never shows
+		// The name tags have a place for a picture from Facebook, which the iOS version never shows
 		// and the game doesn't know.
 		bool ScreenConverter::IsShown(Id name) const
 		{
-			const Id kFacebookPicture = 0x18f68c40, kSmallArrow = 0x472ae564;
-			const auto shows = [&](Id object, Id picture)
-			{
-				const auto found = m_ios.objects.find(object);
-				return found != m_ios.objects.end() && found->second.kind == "TXTR" &&
-					   ReadU32(m_ios.ObjectData(), found->second.offset) == picture;
-			};
-			const std::vector<Id> children = m_ios.ChildrenOf(m_ios.ObjectOf(name));
-			const bool isArrow = !children.empty() && std::all_of(children.begin(), children.end(),
-														  [&](Id child) { return shows(child, kSmallArrow); });
-			return !shows(name, kFacebookPicture) && !isArrow;
+			const Id kFacebookPicture = 0x18f68c40;
+			const Object object = m_ios.ObjectOf(name);
+			return object.kind != "TXTR" || ReadU32(m_ios.ObjectData(), object.offset) != kFacebookPicture;
 		}
 
 		std::vector<Id> ScreenConverter::ShownChildren(const Object& object) const
@@ -596,6 +588,15 @@ namespace art
 				}
 			}
 			names[0x906cd363] = screen.NameOf("FLARE_ALL_START_DROPLET_4"); // (tag 5's has an odd name there)
+			// and those of the racer's item begin with the tag's number there
+			for (const std::string part : {"_ARROW_SMALL", "_ARROW_SMALL_BACK", "_ARROW_SMALL_GROUP"})
+			{
+				for (int tag = 1; tag <= 9; ++tag)
+				{
+					names[screen.NameOf("OPP" + std::to_string(tag) + part)] =
+						screen.NameOf("OPP0" + part + "_" + std::to_string(tag - 1));
+				}
+			}
 			return names;
 		}
 

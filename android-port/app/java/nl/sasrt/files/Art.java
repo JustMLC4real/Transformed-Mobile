@@ -18,7 +18,7 @@ public final class Art {
    * Goes up when an update of the app makes them in another way: they are then made anew, out of the files that are on
    * the phone.
    */
-  private static final int VERSION = 5;
+  private static final int VERSION = 6;
 
   /** What is kept of the iOS version. */
   static final String[] IOS = {"ioshud_elements/ioshud_elements_en", "iostrack_intro/iostrack_intro_en",
