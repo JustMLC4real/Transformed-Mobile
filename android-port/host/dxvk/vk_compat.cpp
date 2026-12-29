@@ -289,6 +289,23 @@ namespace dxvk::vkcompat
 			}
 		}
 
+		// For testing: writes each program into the folder SASRT_PROGRAMS as the driver gets it (dev/translators.py).
+		void KeepProgram(const VkShaderModuleCreateInfo& info, VkShaderStageFlagBits stage)
+		{
+			static const char* const s_folder = std::getenv("SASRT_PROGRAMS");
+			if (!s_folder)
+			{
+				return;
+			}
+			const auto* const code = reinterpret_cast<const char*>(info.pCode);
+			const char* const kind = stage == VK_SHADER_STAGE_VERTEX_BIT     ? "vert"
+									 : stage == VK_SHADER_STAGE_FRAGMENT_BIT ? "frag"
+																			 : "comp";
+			const size_t number = std::hash<std::string_view>()({code, info.codeSize});
+			const std::string path = str::format(s_folder, "/", std::hex, number, ".", kind, ".spv");
+			std::ofstream(path, std::ios::binary).write(code, std::streamsize(info.codeSize));
+		}
+
 		// With maintenance5 a shader's code may hang on the stage itself. Without it the stage gets a module, which has
 		// to live only while the pipeline is made.
 		class ShaderModules
@@ -337,6 +354,7 @@ namespace dxvk::vkcompat
 					info.pCode = own.code.data();
 					info.codeSize = own.code.size() * sizeof(uint32_t);
 				}
+				KeepProgram(info, stage.stage);
 				if (s_createShaderModule(m_device, &info, nullptr, &stage.module) == VK_SUCCESS)
 				{
 					m_modules.push_back(stage.module);

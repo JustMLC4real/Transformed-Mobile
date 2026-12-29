@@ -595,21 +595,21 @@ namespace chip
 			return CountWrong(painter, [](int cell, bool isRight) { return isRight ? kBlue : ColourOf(cell); });
 		}
 
-		// All cells in one model, each with a bone that brings it to its place. Models stood still on an Adreno 660 and
-		// 750: either the whole numbers in a point, or finding a bone by them.
-		int Skins(Painter& painter, BYTE type)
+		// All cells in one model, each with a bone that brings it to its place. (By a float: the game has no whole
+		// numbers in its models, and an Adreno can't read them there.)
+		int Skins(Painter& painter)
 		{
 			struct SkinVertex
 			{
 				Vertex vertex;
-				float bone; // or four bytes
+				float bone;
 			};
 
 			IDirect3DDevice9* const device = painter.Device();
 			const D3DVERTEXELEMENT9 elements[] = {
 				{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
 				{0, 12, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-				{0, 20, type, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_BLENDINDICES, 0}, D3DDECL_END()};
+				{0, 20, D3DDECLTYPE_FLOAT1, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_BLENDINDICES, 0}, D3DDECL_END()};
 			Held<IDirect3DVertexDeclaration9> declaration;
 			Held<IDirect3DVertexShader9> program;
 			if (FAILED(device->CreateVertexDeclaration(elements, declaration.Out())) ||
@@ -624,13 +624,7 @@ namespace chip
 				PlaceOf(cell, bones[cell]);
 				for (const Vertex& vertex : CellQuad(0, .5f))
 				{
-					SkinVertex skinned = {vertex, float(cell)};
-					if (type == D3DDECLTYPE_UBYTE4)
-					{
-						const BYTE bytes[4] = {BYTE(cell)};
-						memcpy(&skinned.bone, bytes, sizeof bytes);
-					}
-					model.push_back(skinned);
+					model.push_back({vertex, float(cell)});
 				}
 			}
 			painter.Begin();
@@ -709,17 +703,7 @@ namespace chip
 		static const std::vector<Probe> probes = {{"fills", Fills}, {"models", Models}, {"instances", Instances},
 			{"states", States}, {"leaves", Leaves}, {"leavesinstencil", LeavesInStencil},
 			{"leavesinfront", LeavesInFront}, {"depthalone", DepthAlone}, {"depthlater", DepthLater},
-			{"brightness", Brightness}, {"directions", Directions}, {"uploads", Uploads},
-			{"skins",
-				[](Painter& painter)
-				{
-					return Skins(painter, D3DDECLTYPE_UBYTE4);
-				}},
-			{"skinsbyfloat",
-				[](Painter& painter)
-				{
-					return Skins(painter, D3DDECLTYPE_FLOAT1);
-				}},
+			{"brightness", Brightness}, {"directions", Directions}, {"uploads", Uploads}, {"skins", Skins},
 			{"unwritten", UnwrittenPicture}, {"shortlived", ShortLivedPictures}, {"random", RandomPictures},
 			{"packed", PackedPictures}, {"lamps", Lamps, true}};
 		return probes;

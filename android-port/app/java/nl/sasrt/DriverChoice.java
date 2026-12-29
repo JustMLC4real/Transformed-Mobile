@@ -32,7 +32,7 @@ final class DriverChoice {
 
   /** What the player can do with it now. */
   void ask() {
-    String about = say("Another graphics driver can make the game faster, or let it run at all. They are made for certain chips, such as Turnip for an Adreno (Snapdragon). If it does not work, the game goes back to this device's own.");
+    String about = say("Another graphics driver can make the game faster, or let it run at all. They are made for certain chips, such as Turnip for an Adreno (Snapdragon) or PanVK for a Mali. If it does not work, the game goes back to this device's own.");
     if (!driver.isThere()) {
       launcher.menu().ask(
           say("GRAPHICS DRIVER"), about, new String[] {say("CHOOSE A FILE"), say("BACK")}, this::openChooser);
@@ -87,7 +87,7 @@ final class DriverChoice {
             version);
     if (PlayerDriver.isPossible() && PlayerDriver.isKnownChip()) {
       launcher.menu().ask(say("DEVICE NOT SUPPORTED"),
-          text + "\n\n" + say("Another graphics driver may change that, such as Turnip for an Adreno (Snapdragon) chip."),
+          text + "\n\n" + say("Another graphics driver may change that, such as Turnip for an Adreno (Snapdragon) or PanVK for a Mali."),
           new String[] {say("CHOOSE A DRIVER"), say("CLOSE")}, this::openChooser, launcher::finish);
     } else {
       launcher.menu().ask(say("DEVICE NOT SUPPORTED"), text, new String[] {say("OK")}, launcher::finish);
