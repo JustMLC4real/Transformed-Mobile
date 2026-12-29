@@ -12,12 +12,13 @@ index fb69151..59d6af1 100644
  #include "wsi/native_sdl3.h"
  #elif DXVK_WSI_SDL2
 diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
-index bbfaee0..ba35766 100644
+index bbfaee0..ea1dbc6 100644
 --- a/src/d3d9/d3d9.sym
 +++ b/src/d3d9/d3d9.sym
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,12 @@
  {
    global:
++    SasrtFramesShown;
 +    SasrtGpuIdle;
 +    SasrtUseVulkan;
 +    SasrtMeasurePasses;
@@ -116,7 +117,7 @@ index 6f6b592..f27de38 100644
      D3D9ColorView                 m_sampleView;
  
 diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
-index 6de0072..55c803a 100644
+index 6de0072..c9642e2 100644
 --- a/src/d3d9/d3d9_device.cpp
 +++ b/src/d3d9/d3d9_device.cpp
 @@ -1,4 +1,9 @@
@@ -251,7 +252,17 @@ index 6de0072..55c803a 100644
      auto& state = m_state.samplerStates;
  
      if (state[StateSampler][Type] == Value)
-@@ -5921,6 +5997,19 @@ namespace dxvk {
+@@ -4784,7 +4860,8 @@ namespace dxvk {
+ 
+ 
+   bool D3D9DeviceEx::SupportsSWVP() {
+-    return m_dxvkDevice->features().core.features.vertexPipelineStoresAndAtomics;
++    return m_dxvkDevice->features().core.features.vertexPipelineStoresAndAtomics
++        && m_dxvkDevice->features().core.features.geometryShader; // (Android port: a PowerVR Rogue has none)
+   }
+ 
+ 
+@@ -5921,6 +5998,19 @@ namespace dxvk {
  
  
    void D3D9DeviceEx::ConsiderFlush(GpuFlushType FlushType) {
@@ -271,7 +282,7 @@ index 6de0072..55c803a 100644
      uint64_t chunkId = GetCurrentSequenceNumber();
      uint64_t submissionId = m_submissionFence->value();
  
-@@ -6394,6 +6483,9 @@ namespace dxvk {
+@@ -6394,6 +6484,9 @@ namespace dxvk {
        m_textureSlotTracking.unresolvableHazardDS |= 1 << samplerIdx;
      }
  
@@ -281,7 +292,7 @@ index 6de0072..55c803a 100644
      // Only dirty the framebuffer if we need to make changes for a new hazard
      if (unlikely(m_textureSlotTracking.hazardDS != oldHazardMask
        || m_textureSlotTracking.unresolvableHazardDS != oldUnresolvableHazardMask)) {
-@@ -6751,7 +6843,12 @@ namespace dxvk {
+@@ -6751,7 +6844,12 @@ namespace dxvk {
          // If the DS is also bound as a texture for sampling
          // and it's either unused as DS or not written to,
          // use the readonly layout.
@@ -295,7 +306,7 @@ index 6de0072..55c803a 100644
          readOnly &= !m_state.renderStates[D3DRS_ZENABLE]
            || !m_state.renderStates[D3DRS_ZWRITEENABLE];
  
-@@ -6759,6 +6856,7 @@ namespace dxvk {
+@@ -6759,6 +6857,7 @@ namespace dxvk {
          // if it has been transitioned to the feedback loop layout.
          readOnly &= !m_state.depthStencil->GetCommonTexture()->HasBeenTransitionedToHazardLayout();
  
@@ -303,7 +314,7 @@ index 6de0072..55c803a 100644
          attachments.depth.view = m_state.depthStencil->GetDepthStencilView(!readOnly);
        }
      }
-@@ -6798,7 +6896,12 @@ namespace dxvk {
+@@ -6798,7 +6897,12 @@ namespace dxvk {
        if (hasHazard && !writtenTo)
          continue;
  
@@ -317,7 +328,7 @@ index 6de0072..55c803a 100644
      }
  
      // Work out feedback loop layouts based on bound render targets
-@@ -6811,6 +6914,16 @@ namespace dxvk {
+@@ -6811,6 +6915,16 @@ namespace dxvk {
          feedbackLoopAspects |= VK_IMAGE_ASPECT_DEPTH_BIT;
      }
  
@@ -334,7 +345,7 @@ index 6de0072..55c803a 100644
      // Create and bind the framebuffer object to the context
      EmitCs([
        cAttachments         = std::move(attachments),
-@@ -7266,10 +7379,33 @@ namespace dxvk {
+@@ -7266,10 +7380,33 @@ namespace dxvk {
    }
  
  
@@ -368,7 +379,7 @@ index 6de0072..55c803a 100644
      EmitCs([
        cSlot       = StateSampler,
        cImageView  = commonTex->GetSampleView(srgb)
-@@ -7356,6 +7492,35 @@ namespace dxvk {
+@@ -7356,6 +7493,35 @@ namespace dxvk {
      if (unlikely(!UseProgrammablePS()) && m_dirty.test(D3D9DeviceDirtyFlag::FFPixelShader))
        UpdateFixedFunctionPS();
  
@@ -935,6 +946,20 @@ index d28b967..147bbe5 100644
  }
  
  
+diff --git a/src/dxvk/dxvk_adapter.cpp b/src/dxvk/dxvk_adapter.cpp
+index 96dfa5d..54e1c86 100644
+--- a/src/dxvk/dxvk_adapter.cpp
++++ b/src/dxvk/dxvk_adapter.cpp
+@@ -147,6 +147,9 @@ namespace dxvk {
+     result.optimal = properties3.optimalTilingFeatures;
+     result.linear  = properties3.linearTilingFeatures;
+     result.buffer  = properties3.bufferFeatures;
++#ifdef DXVK_WSI_ANDROID
++    result = DxvkDeviceCapabilities::formatFeaturesOfPhone(format, result);
++#endif
+     return result;
+   }
+ 
 diff --git a/src/dxvk/dxvk_barrier.cpp b/src/dxvk/dxvk_barrier.cpp
 index 7d5b073..85afba5 100644
 --- a/src/dxvk/dxvk_barrier.cpp
@@ -1208,7 +1233,7 @@ index 585d1c1..6ce0ef8 100644
              DxvkCmdBuffer                 cmdBuffer,
        const char*                         text);
 diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
-index 28741ea..4c45838 100644
+index 28741ea..641d8d0 100644
 --- a/src/dxvk/dxvk_context.cpp
 +++ b/src/dxvk/dxvk_context.cpp
 @@ -6,7 +6,11 @@
@@ -1495,7 +1520,30 @@ index 28741ea..4c45838 100644
  
      // Set buffer handles and offsets for active bindings
      for (uint32_t i = 0; i < m_state.gp.state.il.bindingCount(); i++) {
-@@ -8179,6 +8317,14 @@ namespace dxvk {
+@@ -8025,6 +8163,22 @@ namespace dxvk {
+       m_cmd->cmdSetBlendConstants(&m_state.dyn.blendConstants.r);
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: seen with Arm's driver 38 (dev/driver_states.py): if one of these changes, the stencil test falls back
++    // to that of the pipeline, also without another pipeline.
++    if (vkcompat::g_missing.forgetsStates
++     && (m_flags.all(DxvkContextFlag::GpDirtyRasterizerState, DxvkContextFlag::GpDynamicRasterizerState)
++      || m_flags.all(DxvkContextFlag::GpDirtyDepthTest, DxvkContextFlag::GpDynamicDepthTest)
++      || m_flags.all(DxvkContextFlag::GpDirtyDepthBias, DxvkContextFlag::GpDynamicDepthBias)
++      || m_flags.all(DxvkContextFlag::GpDirtyStencilTest, DxvkContextFlag::GpDynamicStencilTest))) {
++      m_flags.set(DxvkContextFlag::GpDirtyRasterizerState,
++                  DxvkContextFlag::GpDirtyDepthBias,
++                  DxvkContextFlag::GpDirtyDepthTest,
++                  DxvkContextFlag::GpDirtyStencilTest,
++                  DxvkContextFlag::GpDirtyStencilRef);
++    }
++#endif
++
+     if (unlikely(m_flags.all(DxvkContextFlag::GpDirtyRasterizerState,
+                              DxvkContextFlag::GpDynamicRasterizerState))) {
+       m_flags.clr(DxvkContextFlag::GpDirtyRasterizerState);
+@@ -8179,6 +8333,14 @@ namespace dxvk {
          m_state.pc.resourceData.data());
      }
  
@@ -1553,7 +1601,7 @@ index df247b9..3691b2f 100644
      bool updateResourceBindings(const DxvkPipelineBindings* layout);
  
 diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
-index 0ac710c..d9d431b 100644
+index 0ac710c..0fdb081 100644
 --- a/src/dxvk/dxvk_device.cpp
 +++ b/src/dxvk/dxvk_device.cpp
 @@ -1,7 +1,11 @@
@@ -1619,6 +1667,17 @@ index 0ac710c..d9d431b 100644
      // Need to tag typed storage image loads with the format on some devices
      auto r32Features = getFormatFeatures(VK_FORMAT_R32_SFLOAT).optimal
                       & getFormatFeatures(VK_FORMAT_R32_UINT).optimal
+@@ -834,7 +860,9 @@ namespace dxvk {
+ 
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat16)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush16);
+-    if (m_properties.vk12.shaderDenormFlushToZeroFloat32)
++    // Android port: Arm's compiler of driver 56 fails on many of the game's programs with it; that of 49 doesn't
++    const bool isNewMali = m_properties.vk12.driverID == VK_DRIVER_ID_ARM_PROPRIETARY && m_properties.driverVersion.major() >= 50;
++    if (m_properties.vk12.shaderDenormFlushToZeroFloat32 && !isNewMali)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush32);
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat64)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush64);
 diff --git a/src/dxvk/dxvk_device.h b/src/dxvk/dxvk_device.h
 index a394c83..68b311f 100644
 --- a/src/dxvk/dxvk_device.h
@@ -1643,16 +1702,19 @@ index a394c83..68b311f 100644
       * \brief Queries sampler descriptor set
       * \returns Global sampler set and layout
 diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
-index 0720e78..6a88d61 100644
+index 0720e78..c0db3b4 100644
 --- a/src/dxvk/dxvk_device_info.cpp
 +++ b/src/dxvk/dxvk_device_info.cpp
-@@ -1,3 +1,4 @@
+@@ -1,10 +1,21 @@
 +#include <cstdlib>
  #include <algorithm>
++#include <fstream>
  #include <iomanip>
  #include <set>
-@@ -5,6 +6,13 @@
+ #include <sstream>
  #include <type_traits>
++#include <unordered_map>
++#include <unordered_set>
  
  #include "dxvk_device_info.h"
 +
@@ -1665,7 +1727,7 @@ index 0720e78..6a88d61 100644
  #include "dxvk_instance.h"
  #include "dxvk_limits.h"
  
-@@ -32,6 +40,7 @@ namespace dxvk {
+@@ -32,6 +43,7 @@ namespace dxvk {
      HANDLE_EXT(extHdrMetadata);                    \
      HANDLE_EXT(extLineRasterization);              \
      HANDLE_EXT(extMemoryBudget);                   \
@@ -1673,18 +1735,114 @@ index 0720e78..6a88d61 100644
      HANDLE_EXT(extMemoryPriority);                 \
      HANDLE_EXT(extMultiDraw);                      \
      HANDLE_EXT(extNonSeamlessCubeMap);             \
-@@ -121,6 +130,10 @@ namespace dxvk {
+@@ -121,6 +133,13 @@ namespace dxvk {
      initQueueProperties(instance, adapter, deviceInfo);
      initMemoryProperties(instance, adapter);
  
 +#ifdef DXVK_WSI_ANDROID
++    if (const char* phone = std::getenv("SASRT_PHONE"))
++      imitatePhone(phone);
++
 +    vkcompat::chooseWays(m_properties.core.properties, m_properties.vk12.driverID);
 +#endif
 +
      disableUnusedFeatures(instance, safeMode);
  
      enableFeaturesAndExtensions();
-@@ -635,6 +648,14 @@ namespace dxvk {
+@@ -498,6 +517,92 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  static std::unordered_map<VkFormat, DxvkFormatFeatures> s_phoneFormats;
++
++  DxvkFormatFeatures DxvkDeviceCapabilities::formatFeaturesOfPhone(VkFormat format, DxvkFormatFeatures own) {
++    if (!s_phoneFormats.empty()) {
++      const auto entry = s_phoneFormats.find(format);
++      const DxvkFormatFeatures phone = entry != s_phoneFormats.end() ? entry->second : DxvkFormatFeatures();
++      // (a report of an older kind knows nothing of the features with a high number)
++      const VkFormatFeatureFlags2 unknown = ~VkFormatFeatureFlags2(0) << 23;
++      own.optimal &= phone.optimal | (phone.optimal ? unknown : 0);
++      own.linear  &= phone.linear | (phone.linear ? unknown : 0);
++      own.buffer  &= phone.buffer | (phone.buffer ? unknown : 0);
++    }
++    return own;
++  }
++
++
++  // For testing: as if this were another phone, one that has less. The file has the phone's own name and driver, so that
++  // the same ways are taken for it, and what DXVK found there (dev/phones.py makes it from a player's log).
++  void DxvkDeviceCapabilities::imitatePhone(const char* path) {
++    std::ifstream file(path);
++    std::unordered_set<std::string> extensions;
++    std::unordered_set<std::string> features;
++    auto& core = m_properties.core.properties;
++
++    for (std::string line; std::getline(file, line); ) {
++      const size_t space = line.find(' ');
++      const std::string what = line.substr(0, space);
++      const std::string value = space == std::string::npos ? "" : line.substr(space + 1);
++
++      if (what == "name")
++        std::snprintf(core.deviceName, sizeof(core.deviceName), "%s", value.c_str());
++      else if (what == "vendor")
++        core.vendorID = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "driver")
++        m_properties.vk12.driverID = VkDriverId(std::strtoul(value.c_str(), nullptr, 0));
++      else if (what == "version")
++        core.driverVersion = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "pushdata")
++        core.limits.maxPushConstantsSize = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "has")
++        extensions.insert(value);
++      else if (what == "lacks")
++        features.insert(value);
++      else if (what == "format") {
++        uint32_t format, linear, optimal, buffer;
++        if (std::sscanf(value.c_str(), "%u %x %x %x", &format, &linear, &optimal, &buffer) == 4)
++          s_phoneFormats[VkFormat(format)] = { optimal, linear, buffer };
++      }
++    }
++
++    if (extensions.empty()) {
++      Logger::err(str::format("NOT AVAILABLE: no phone in ", path));
++      return;
++    }
++
++    m_properties.driverVersion = decodeDriverVersion(m_properties.vk12.driverID, core.driverVersion);
++
++    for (const auto& f : getFeatureList()) {
++      const bool isGone = (f.extensionSupported && !extensions.count(f.extensionSupported->extensionName))
++        || features.count(f.readableName);
++
++      if (isGone && f.featureSupported)
++        *f.featureSupported = VK_FALSE;
++    }
++
++    // (what it can't do with small numbers and rounding is no feature, but does change the programs)
++    auto& vk12 = m_properties.vk12;
++    const std::pair<const char*, VkBool32*> ways[] = {
++      { "shaderDenormPreserveFloat16",    &vk12.shaderDenormPreserveFloat16 },
++      { "shaderDenormFlushToZeroFloat16", &vk12.shaderDenormFlushToZeroFloat16 },
++      { "shaderDenormFlushToZeroFloat32", &vk12.shaderDenormFlushToZeroFloat32 },
++      { "shaderRoundingModeRTEFloat16",   &vk12.shaderRoundingModeRTEFloat16 },
++      { "shaderRoundingModeRTEFloat32",   &vk12.shaderRoundingModeRTEFloat32 },
++    };
++
++    for (const auto& [ name, way ] : ways) {
++      if (features.count(name))
++        *way = VK_FALSE;
++    }
++
++    Logger::info(str::format("Imitating a phone: ", core.deviceName));
++  }
++#endif
++
++
+   void DxvkDeviceCapabilities::disableUnusedFeatures(
+     const DxvkInstance&               instance,
+           bool                        safeMode) {
+@@ -635,6 +740,43 @@ namespace dxvk {
      if (!instance.options().enablePresentTiming)
        m_featuresSupported.extPresentTiming.presentTiming = VK_FALSE;
  
@@ -1696,10 +1854,39 @@ index 0720e78..6a88d61 100644
 +    }
 +#endif
 +
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.ownWindow) { // Android port: only the functions that every driver has are stood in for
++      m_featuresSupported.extPresentTiming.presentTiming = VK_FALSE;
++      m_featuresSupported.khrPresentId.presentId = VK_FALSE;
++      m_featuresSupported.khrPresentId2.presentId2 = VK_FALSE;
++      m_featuresSupported.khrSwapchainMaintenance1.swapchainMaintenance1 = VK_FALSE;
++      m_featuresSupported.extSwapchainMaintenance1.swapchainMaintenance1 = VK_FALSE;
++      m_featuresSupported.khrSwapchainMutableFormat = VK_FALSE;
++      m_featuresSupported.khrIncrementalPresent = VK_FALSE;
++    }
++#endif
++
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerSlots) { // Android port: see vk_compat.h
++      m_featuresSupported.vk12.descriptorBindingSampledImageUpdateAfterBind = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingUpdateUnusedWhilePending = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingPartiallyBound = VK_FALSE;
++      m_featuresSupported.vk12.runtimeDescriptorArray = VK_FALSE;
++    }
++
++    // Without a table of samplers each gets a slot, by its place in the first 64 bytes of the push data
++    // (vk_sampler_table.h). In pipelines made of parts the pixel's come after 72. PanVK on a Mali-G52 has such parts.
++    if (!m_featuresSupported.vk12.descriptorBindingSampledImageUpdateAfterBind
++     || !m_featuresSupported.vk12.descriptorBindingUpdateUnusedWhilePending
++     || !m_featuresSupported.vk12.descriptorBindingPartiallyBound
++     || !m_featuresSupported.vk12.runtimeDescriptorArray)
++      m_featuresSupported.extGraphicsPipelineLibrary.graphicsPipelineLibrary = VK_FALSE;
++#endif
++
      // Ensure we only enable one of present_id or present_id_2. Prefer the
      // older versions of these extensions if we don't have present timing
      // support since the newer ones are causing issues in some environments.
-@@ -660,6 +681,68 @@ namespace dxvk {
+@@ -660,6 +802,68 @@ namespace dxvk {
      if (!m_featuresSupported.khrPresentId.presentId)
        m_featuresSupported.khrPresentWait.presentWait = VK_FALSE;
  
@@ -1768,7 +1955,7 @@ index 0720e78..6a88d61 100644
      if (!m_featuresSupported.khrPresentId.presentId
       && !m_featuresSupported.khrPresentId2.presentId2)
        m_featuresSupported.nvLowLatency2 = VK_FALSE;
-@@ -727,6 +810,11 @@ namespace dxvk {
+@@ -727,6 +931,11 @@ namespace dxvk {
      if (m_queueMapping.transfer.family == VK_QUEUE_FAMILY_IGNORED)
        m_queueMapping.transfer.family = computeQueue;
  
@@ -1780,7 +1967,7 @@ index 0720e78..6a88d61 100644
      // Prefer using the graphics queue as a sparse binding queue if possible
      auto& graphicsQueue = m_queuesAvailable[m_queueMapping.graphics.family].core;
  
-@@ -798,6 +886,57 @@ namespace dxvk {
+@@ -798,6 +1007,61 @@ namespace dxvk {
      if (m_queueMapping.graphics.family == VK_QUEUE_FAMILY_IGNORED)
        return std::string("Device does not have a graphics queue");
  
@@ -1789,11 +1976,14 @@ index 0720e78..6a88d61 100644
 +    vkcompat::g_missing.maintenance6 = !m_featuresEnabled.khrMaintenance6.maintenance6;
 +    vkcompat::g_missing.loadOpNone = !m_featuresEnabled.khrLoadStoreOpNone;
 +    vkcompat::g_missing.hostMemoryTypes = 0u;
++    vkcompat::g_missing.cachedMemoryTypes = 0u;
 +    vkcompat::g_missing.graphicsFamily = m_queueMapping.graphics.family;
 +    for (uint32_t i = 0u; i < m_memory.core.memoryProperties.memoryTypeCount; i++) {
 +      const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 +      if ((m_memory.core.memoryProperties.memoryTypes[i].propertyFlags & want) == want)
 +        vkcompat::g_missing.hostMemoryTypes |= 1u << i;
++      if (m_memory.core.memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
++        vkcompat::g_missing.cachedMemoryTypes |= 1u << i;
 +    }
 +    vkcompat::g_missing.nullDescriptor = !m_featuresEnabled.extRobustness2.nullDescriptor;
 +    vkcompat::startBlendsTwo(m_featuresEnabled.core.features.dualSrcBlend);
@@ -1806,7 +1996,8 @@ index 0720e78..6a88d61 100644
 +    vkcompat::g_missing.int64 = !m_featuresEnabled.core.features.shaderInt64;
 +    // Arm names r36 to r41 (https://community.arm.com/support-forums/f/graphics-gaming-and-vr-forum/54241): models then
 +    // fall apart into loose triangles. SASRT_FEWFEATURES=1 does without it too.
-+    vkcompat::g_missing.strideAtDraw = (m_properties.vk12.driverID == VK_DRIVER_ID_ARM_PROPRIETARY
++    vkcompat::g_missing.strideAtDraw = std::getenv("SASRT_STRIDEATDRAW")
++                                    || (m_properties.vk12.driverID == VK_DRIVER_ID_ARM_PROPRIETARY
 +                                     && m_properties.driverVersion < Version(42u, 0u, 0u))
 +                                    || vkcompat::g_missing.careful
 +                                    || (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '1');
@@ -1838,7 +2029,7 @@ index 0720e78..6a88d61 100644
      for (const auto& f : getFeatureList()) {
        if (f.featureRequired && !(*f.featureEnabled)) {
          std::string message = str::format("Device does not support required feature '", f.readableName, "'");
-@@ -809,8 +948,14 @@ namespace dxvk {
+@@ -809,8 +1073,14 @@ namespace dxvk {
        }
      }
  
@@ -1855,7 +2046,7 @@ index 0720e78..6a88d61 100644
  
      return std::nullopt;
    }
-@@ -870,10 +1015,10 @@ namespace dxvk {
+@@ -870,30 +1140,30 @@ namespace dxvk {
      return {{
        ENABLE_FEATURE(core.features, depthBiasClamp, true),
        ENABLE_FEATURE(core.features, depthBounds, false),
@@ -1868,18 +2059,21 @@ index 0720e78..6a88d61 100644
 +      ENABLE_FEATURE(core.features, fillModeNonSolid, ANDROID_OPTIONAL),
        ENABLE_FEATURE(core.features, fragmentStoresAndAtomics, true),
        ENABLE_FEATURE(core.features, fullDrawIndexUint32, true),
-       ENABLE_FEATURE(core.features, geometryShader, true),
-@@ -881,19 +1026,19 @@ namespace dxvk {
+-      ENABLE_FEATURE(core.features, geometryShader, true),
++      ENABLE_FEATURE(core.features, geometryShader, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, imageCubeArray, true),
        ENABLE_FEATURE(core.features, independentBlend, true),
        ENABLE_FEATURE(core.features, largePoints, false),
        ENABLE_FEATURE(core.features, logicOp, false),
 -      ENABLE_FEATURE(core.features, multiDrawIndirect, true),
 -      ENABLE_FEATURE(core.features, multiViewport, true),
+-      ENABLE_FEATURE(core.features, occlusionQueryPrecise, true),
 +      ENABLE_FEATURE(core.features, multiDrawIndirect, ANDROID_OPTIONAL),
 +      ENABLE_FEATURE(core.features, multiViewport, ANDROID_OPTIONAL),
-       ENABLE_FEATURE(core.features, occlusionQueryPrecise, true),
++      ENABLE_FEATURE(core.features, occlusionQueryPrecise, ANDROID_OPTIONAL),
        ENABLE_FEATURE(core.features, pipelineStatisticsQuery, false),
-       ENABLE_FEATURE(core.features, robustBufferAccess, true),
+-      ENABLE_FEATURE(core.features, robustBufferAccess, true),
++      ENABLE_FEATURE(core.features, robustBufferAccess, ANDROID_OPTIONAL),
        ENABLE_FEATURE(core.features, sampleRateShading, true),
        ENABLE_FEATURE(core.features, samplerAnisotropy, true),
 -      ENABLE_FEATURE(core.features, shaderClipDistance, true),
@@ -1894,7 +2088,7 @@ index 0720e78..6a88d61 100644
        ENABLE_FEATURE(core.features, shaderUniformBufferArrayDynamicIndexing, false),
        ENABLE_FEATURE(core.features, shaderSampledImageArrayDynamicIndexing, true),
        ENABLE_FEATURE(core.features, shaderStorageBufferArrayDynamicIndexing, false),
-@@ -910,18 +1055,19 @@ namespace dxvk {
+@@ -910,18 +1180,19 @@ namespace dxvk {
        ENABLE_FEATURE(core.features, shaderResourceResidency, false),
        ENABLE_FEATURE(core.features, shaderResourceMinLod, false),
        ENABLE_FEATURE(core.features, tessellationShader, false),
@@ -1918,7 +2112,7 @@ index 0720e78..6a88d61 100644
        ENABLE_FEATURE(vk12, storagePushConstant8, false),
        ENABLE_FEATURE(vk12, shaderUniformTexelBufferArrayDynamicIndexing, false),
        ENABLE_FEATURE(vk12, shaderStorageTexelBufferArrayDynamicIndexing, false),
-@@ -931,12 +1077,12 @@ namespace dxvk {
+@@ -931,12 +1202,12 @@ namespace dxvk {
        ENABLE_FEATURE(vk12, shaderStorageImageArrayNonUniformIndexing, false),
        ENABLE_FEATURE(vk12, shaderUniformTexelBufferArrayNonUniformIndexing, false),
        ENABLE_FEATURE(vk12, shaderStorageTexelBufferArrayNonUniformIndexing, false),
@@ -1935,7 +2129,7 @@ index 0720e78..6a88d61 100644
        ENABLE_FEATURE(vk12, samplerFilterMinmax, false),
        ENABLE_FEATURE(vk12, samplerMirrorClampToEdge, true),
        ENABLE_FEATURE(vk12, scalarBlockLayout, true),
-@@ -974,7 +1120,7 @@ namespace dxvk {
+@@ -974,7 +1245,7 @@ namespace dxvk {
        ENABLE_EXT_FEATURE(extCustomBorderColor, customBorderColorWithoutFormat, false),
  
        /* Depth clip matches D3D semantics where depth clamp does not */
@@ -1944,7 +2138,7 @@ index 0720e78..6a88d61 100644
  
        /* Controls depth bias behaviour with emulated depth formats */
        ENABLE_EXT_FEATURE(extDepthBiasControl, depthBiasControl, false),
-@@ -1018,6 +1164,7 @@ namespace dxvk {
+@@ -1018,6 +1289,7 @@ namespace dxvk {
  
        /* Memory budget and priority for improved memory management */
        ENABLE_EXT(extMemoryBudget, false),
@@ -1952,7 +2146,7 @@ index 0720e78..6a88d61 100644
        ENABLE_EXT_FEATURE(extMemoryPriority, memoryPriority, false),
  
        /* Optionally used to batch consecutive draws */
-@@ -1035,9 +1182,9 @@ namespace dxvk {
+@@ -1035,9 +1307,9 @@ namespace dxvk {
        ENABLE_EXT_FEATURE(extPresentTiming, presentAtRelativeTime, false),
  
        /* Robustness, all features effectively required for correctness */
@@ -1964,7 +2158,7 @@ index 0720e78..6a88d61 100644
  
        /* Sample locations, used to "disable" MSAA rendering */
        ENABLE_EXT(extSampleLocations, false),
-@@ -1079,11 +1226,11 @@ namespace dxvk {
+@@ -1079,11 +1351,11 @@ namespace dxvk {
  
        /* LOAD_OP_NONE for certain tiler optimizations. Core feature
         * in Vulkan 1.4, so probably supported by everything we need. */
@@ -1980,10 +2174,18 @@ index 0720e78..6a88d61 100644
        ENABLE_EXT_FEATURE(khrMaintenance8, maintenance8, false),
        ENABLE_EXT_FEATURE(khrMaintenance9, maintenance9, false),
 diff --git a/src/dxvk/dxvk_device_info.h b/src/dxvk/dxvk_device_info.h
-index 5776f3c..cf83057 100644
+index 5776f3c..38dec6d 100644
 --- a/src/dxvk/dxvk_device_info.h
 +++ b/src/dxvk/dxvk_device_info.h
-@@ -76,6 +76,7 @@ namespace dxvk {
+@@ -4,6 +4,7 @@
+ #include <string>
+ #include <vector>
+ 
++#include "dxvk_format.h"
+ #include "dxvk_include.h"
+ 
+ #include "../util/util_version.h"
+@@ -76,6 +77,7 @@ namespace dxvk {
      VkBool32                                                  extHdrMetadata                  = VK_FALSE;
      VkPhysicalDeviceLineRasterizationFeaturesEXT              extLineRasterization            = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT };
      VkBool32                                                  extMemoryBudget                 = VK_FALSE;
@@ -1991,7 +2193,7 @@ index 5776f3c..cf83057 100644
      VkPhysicalDeviceMemoryPriorityFeaturesEXT                 extMemoryPriority               = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT };
      VkPhysicalDeviceMultiDrawFeaturesEXT                      extMultiDraw                    = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT };
      VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT             extNonSeamlessCubeMap           = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NON_SEAMLESS_CUBE_MAP_FEATURES_EXT };
-@@ -156,6 +157,7 @@ namespace dxvk {
+@@ -156,6 +158,7 @@ namespace dxvk {
      VkExtensionProperties extHdrMetadata                    = vk::makeExtension(VK_EXT_HDR_METADATA_EXTENSION_NAME);
      VkExtensionProperties extLineRasterization              = vk::makeExtension(VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME);
      VkExtensionProperties extMemoryBudget                   = vk::makeExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
@@ -1999,6 +2201,25 @@ index 5776f3c..cf83057 100644
      VkExtensionProperties extMemoryPriority                 = vk::makeExtension(VK_EXT_MEMORY_PRIORITY_EXTENSION_NAME);
      VkExtensionProperties extMultiDraw                      = vk::makeExtension(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
      VkExtensionProperties extNonSeamlessCubeMap             = vk::makeExtension(VK_EXT_NON_SEAMLESS_CUBE_MAP_EXTENSION_NAME);
+@@ -253,6 +256,9 @@ namespace dxvk {
+ 
+     DxvkDeviceCapabilities(const DxvkDeviceCapabilities&) = delete;
+ 
++    /** Android port, for testing: what is left of a format's features on the phone that is imitated. */
++    static DxvkFormatFeatures formatFeaturesOfPhone(VkFormat format, DxvkFormatFeatures own);
++
+     DxvkDeviceCapabilities& operator = (const DxvkDeviceCapabilities&) = delete;
+ 
+     ~DxvkDeviceCapabilities();
+@@ -433,6 +439,8 @@ namespace dxvk {
+       const DxvkInstance&               instance,
+             VkPhysicalDevice            adapter);
+ 
++    void imitatePhone(const char* path);
++
+     void disableUnusedFeatures(
+       const DxvkInstance&               instance,
+             bool                        safeMode);
 diff --git a/src/dxvk/dxvk_format.cpp b/src/dxvk/dxvk_format.cpp
 index faa4310..e87d4a9 100644
 --- a/src/dxvk/dxvk_format.cpp
@@ -2048,6 +2269,20 @@ index 544eb14..fb8ebba 100644
  
    /// Format lookup table
    extern const std::array<DxvkFormatInfo, DxvkFormatCount> g_formatInfos;
+diff --git a/src/dxvk/dxvk_gpu_query.cpp b/src/dxvk/dxvk_gpu_query.cpp
+index cac562c..72c04a0 100644
+--- a/src/dxvk/dxvk_gpu_query.cpp
++++ b/src/dxvk/dxvk_gpu_query.cpp
+@@ -19,6 +19,9 @@ namespace dxvk {
+           VkQueryControlFlags         flags,
+           uint32_t                    index)
+   : m_device(device), m_type(type), m_flags(flags), m_index(index) {
++    // Android port: a PowerVR Rogue only tells whether anything was seen
++    if (!m_device->features().core.features.occlusionQueryPrecise)
++      m_flags &= ~VK_QUERY_CONTROL_PRECISE_BIT;
+ 
+   }
+   
 diff --git a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
 index e3f110d..1555a94 100644
 --- a/src/dxvk/dxvk_graphics.cpp
@@ -2535,7 +2770,7 @@ index 3a2ab74..bcae22c 100644
      uint32_t pushDataBlockCount = 0u;
  
 diff --git a/src/dxvk/dxvk_presenter.cpp b/src/dxvk/dxvk_presenter.cpp
-index efb0e41..5321410 100644
+index efb0e41..423e813 100644
 --- a/src/dxvk/dxvk_presenter.cpp
 +++ b/src/dxvk/dxvk_presenter.cpp
 @@ -1,3 +1,4 @@
@@ -2543,7 +2778,18 @@ index efb0e41..5321410 100644
  #include <algorithm>
  
  #include "dxvk_device.h"
-@@ -109,6 +110,11 @@ namespace dxvk {
+@@ -7,6 +8,10 @@
+ 
+ #include "../wsi/wsi_window.h"
+ 
++// Android port: how many frames the device took to show; none without a swapchain (host/app/player_driver.cpp)
++static std::atomic<uint32_t> g_sasrtFramesShown = { 0u };
++extern "C" __attribute__((visibility("default"))) uint32_t SasrtFramesShown() { return g_sasrtFramesShown.load(); }
++
+ namespace dxvk {
+ 
+   const std::array<std::pair<VkColorSpaceKHR, VkColorSpaceKHR>, 2> Presenter::s_colorSpaceFallbacks = {{
+@@ -109,6 +114,11 @@ namespace dxvk {
          sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
      }
  
@@ -2555,7 +2801,7 @@ index efb0e41..5321410 100644
      // This is a normal occurence, but may be useful for
      // debugging purposes in case WSI goes wrong somehow.
      if (m_acquireStatus != VK_SUCCESS && m_swapchain)
-@@ -292,6 +298,14 @@ namespace dxvk {
+@@ -292,6 +302,16 @@ namespace dxvk {
      VkResult status = m_vkd->vkQueuePresentKHR(
        m_device->queues().graphics.queueHandle, &info);
  
@@ -2566,11 +2812,13 @@ index efb0e41..5321410 100644
 +    if (status == VK_SUBOPTIMAL_KHR)
 +      status = VK_SUCCESS;
 +#endif
++    if (status == VK_SUCCESS)
++      g_sasrtFramesShown += 1;
 +
      if (latencyFrameId)
        setLatencyMarker(latencyFrameId, VK_LATENCY_MARKER_PRESENT_END_NV);
  
-@@ -343,6 +357,10 @@ namespace dxvk {
+@@ -343,6 +363,10 @@ namespace dxvk {
        m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
          m_swapchain, std::numeric_limits<uint64_t>::max(),
          nextSync.acquire, VK_NULL_HANDLE, &m_imageIndex);
@@ -2581,7 +2829,7 @@ index efb0e41..5321410 100644
      }
  
      // Recreate the swapchain on the next acquire, even if we get suboptimal.
-@@ -642,7 +660,11 @@ namespace dxvk {
+@@ -642,7 +666,11 @@ namespace dxvk {
      if (m_surface) {
        vr = createSwapChain();
  
@@ -2593,7 +2841,7 @@ index efb0e41..5321410 100644
          destroySurface();
      }
  
-@@ -721,6 +743,15 @@ namespace dxvk {
+@@ -721,6 +749,15 @@ namespace dxvk {
      // immediately if we cannot create an actual swap chain.
      VkExtent2D imageExtent = pickImageExtent(caps.surfaceCapabilities, m_preferredExtent);
  
@@ -2609,7 +2857,7 @@ index efb0e41..5321410 100644
      if (!imageExtent.width || !imageExtent.height)
        return VK_NOT_READY;
  
-@@ -880,11 +911,23 @@ namespace dxvk {
+@@ -880,11 +917,23 @@ namespace dxvk {
      swapInfo.imageUsage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
                                      | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
      swapInfo.imageSharingMode       = VK_SHARING_MODE_EXCLUSIVE;
@@ -2634,7 +2882,7 @@ index efb0e41..5321410 100644
      if (m_device->features().khrSwapchainMutableFormat && formatList.viewFormatCount) {
        swapInfo.flags |= VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR;
        formatList.pNext = std::exchange(swapInfo.pNext, &formatList);
-@@ -1245,6 +1288,12 @@ namespace dxvk {
+@@ -1245,6 +1294,12 @@ namespace dxvk {
      if (formatPair.first)
        format = formatPair.first;
  
@@ -3068,7 +3316,7 @@ index 9968b87..88b1bf9 100644
    return storeDstModifiedPredicated(builder, op, dst, result);
  }
 diff --git a/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp b/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
-index fad6b9f..9a3a78b 100644
+index fad6b9f..201bcd3 100644
 --- a/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
 +++ b/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
 @@ -118,7 +118,9 @@ void IoMap::initialize(ir::Builder& builder) {
@@ -3081,3 +3329,22 @@ index fad6b9f..9a3a78b 100644
    }
  }
  
+@@ -1117,6 +1119,18 @@ void IoMap::flushOutputs(ir::Builder& builder) {
+ 
+     auto baseType = variable.baseType.getBaseType(0u);
+ 
++    /* Android port: a pixel's colours are written whole. Qualcomm's drivers of 2023 refuse a second colour to blend by
++     * (index 1) that is written part by part: "location or component conflict with others". */
++    if (m_converter.getShaderInfo().getType() == ShaderType::ePixel && baseType.isVector()) {
++      ir::Op whole(ir::OpCode::eCompositeConstruct, baseType);
++
++      for (uint32_t i = 0u; i < baseType.getVectorSize(); i++)
++        whole.addOperand(builder.add(ir::Op::TmpLoad(baseType.getBaseType(), variable.tempDefs[i])));
++
++      builder.add(ir::Op::OutputStore(op.getDef(), ir::SsaDef(), builder.add(std::move(whole))));
++      continue;
++    }
++
+     for (uint32_t i = 0u; i < baseType.getVectorSize(); i++) {
+       auto temp = builder.add(ir::Op::TmpLoad(variable.baseType, variable.tempDefs[i]));
+       builder.add(ir::Op::OutputStore(op.getDef(), baseType.getVectorSize() > 1u ? builder.makeConstant(i) : ir::SsaDef(), temp));
