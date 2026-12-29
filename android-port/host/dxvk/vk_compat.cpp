@@ -164,7 +164,7 @@ namespace dxvk::vkcompat
 		g_missing.stencilMask =
 			Choose("SASRT_STENCILMASK", isArm && chip.driverVersion < VK_MAKE_VERSION(43, 0, 0));
 		g_missing.stencilMarks = Choose("SASRT_NOMARKS",
-			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 6")) || (hang.isKnown && hang.wasPlain));
+			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 61")) || (hang.isKnown && hang.wasPlain));
 		g_missing.lateFormats = Choose("SASRT_LATEFORMATS", is740 || (isArm && IsBeforeValhall(chip.deviceName)));
 	}
 

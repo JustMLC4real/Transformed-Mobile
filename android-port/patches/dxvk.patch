@@ -1049,7 +1049,7 @@ index 1a5b3ad..f49aa09 100644
            DxvkCmdBuffer                 cmdBuffer,
      const char*                         text,
 diff --git a/src/dxvk/dxvk_cmdlist.h b/src/dxvk/dxvk_cmdlist.h
-index 585d1c1..e7c0dbc 100644
+index 585d1c1..6ce0ef8 100644
 --- a/src/dxvk/dxvk_cmdlist.h
 +++ b/src/dxvk/dxvk_cmdlist.h
 @@ -18,6 +18,9 @@
@@ -1114,7 +1114,18 @@ index 585d1c1..e7c0dbc 100644
  
        m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
  
-@@ -975,6 +1008,9 @@ namespace dxvk {
+@@ -754,7 +787,9 @@ namespace dxvk {
+             DxvkCmdBuffer           cmdBuffer,
+       const VkCopyBufferToImageInfo2* copyInfo) {
+       if (unlikely(m_checkpoints))
+-        debugMarker(cmdBuffer, "CopyBufferToImage");
++        debugMarker(cmdBuffer, str::format("CopyBufferToImage (", copyInfo->pRegions[0].imageExtent.width, "x",
++          copyInfo->pRegions[0].imageExtent.height, "x", copyInfo->pRegions[0].imageExtent.depth, ", mip ",
++          copyInfo->pRegions[0].imageSubresource.mipLevel, ")").c_str());
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+       m_vkd->vkCmdCopyBufferToImage2(getCmdBuffer(cmdBuffer), copyInfo);
+@@ -975,6 +1010,9 @@ namespace dxvk {
          debugMarker(cmdBuffer, "EndRendering");
  
        m_vkd->vkCmdEndRendering(getCmdBuffer(cmdBuffer));
@@ -1124,7 +1135,7 @@ index 585d1c1..e7c0dbc 100644
      }
  
  
-@@ -1007,6 +1043,22 @@ namespace dxvk {
+@@ -1007,6 +1045,22 @@ namespace dxvk {
      }
      
      
@@ -1147,7 +1158,7 @@ index 585d1c1..e7c0dbc 100644
      void cmdPipelineBarrier(
              DxvkCmdBuffer           cmdBuffer,
        const VkDependencyInfo*       dependencyInfo) {
-@@ -1015,6 +1067,8 @@ namespace dxvk {
+@@ -1015,6 +1069,8 @@ namespace dxvk {
  
        m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
        m_statCounters.addCtr(DxvkStatCounter::CmdBarrierCount, 1);
@@ -1156,7 +1167,7 @@ index 585d1c1..e7c0dbc 100644
  
        m_vkd->vkCmdPipelineBarrier2(getCmdBuffer(cmdBuffer), dependencyInfo);
      }
-@@ -1259,14 +1313,16 @@ namespace dxvk {
+@@ -1259,14 +1315,16 @@ namespace dxvk {
          debugMarker(cmdBuffer, labelInfo.pLabelName);
  
        m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
@@ -1175,7 +1186,7 @@ index 585d1c1..e7c0dbc 100644
      }
  
  
-@@ -1277,7 +1333,8 @@ namespace dxvk {
+@@ -1277,7 +1335,8 @@ namespace dxvk {
          debugMarker(cmdBuffer, labelInfo.pLabelName);
  
        m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
@@ -1185,7 +1196,7 @@ index 585d1c1..e7c0dbc 100644
      }
  
  
-@@ -1465,6 +1522,10 @@ namespace dxvk {
+@@ -1465,6 +1524,10 @@ namespace dxvk {
  
      void resetCheckpoints();
  
@@ -2184,10 +2195,10 @@ index e3f110d..1555a94 100644
        }
      }
 diff --git a/src/dxvk/dxvk_hang.cpp b/src/dxvk/dxvk_hang.cpp
-index 4b84c26..fce0be8 100644
+index 4b84c26..9e47ac3 100644
 --- a/src/dxvk/dxvk_hang.cpp
 +++ b/src/dxvk/dxvk_hang.cpp
-@@ -16,7 +16,84 @@ namespace dxvk {
+@@ -16,7 +16,103 @@ namespace dxvk {
  
  
    DxvkCheckpointBuffer::~DxvkCheckpointBuffer() {
@@ -2244,7 +2255,7 @@ index 4b84c26..fce0be8 100644
 +      uint64_t time = 0u;
 +      VkResult status = m_device->vkd()->vkGetQueryPoolResults(m_device->handle(), m_stamps,
 +        uint32_t(index) % NumStamps, 1u, sizeof(time), &time, sizeof(time), VK_QUERY_RESULT_64_BIT);
-+
+ 
 +      if (status == VK_SUCCESS) {
 +        reached = index;
 +        continue;
@@ -2256,8 +2267,10 @@ index 4b84c26..fce0be8 100644
 +      for (int32_t n = 0; n < MaxLines; n++) {
 +        Logger::err(str::format("  ", line, " ", m_checkpoints.at(line).info.data()));
 +
-+        if (line == index)
++        if (line == index) {
++          logNextSteps(index);
 +          return;
++        }
 +
 +        line = m_checkpoints.at(line).next;
 +
@@ -2267,12 +2280,29 @@ index 4b84c26..fce0be8 100644
 +
 +      return;
 +    }
- 
++
 +    Logger::err(str::format("The chip did everything it was given, ", name, "."));
++  }
++
++
++  void DxvkCheckpointBuffer::logNextSteps(int32_t index) {
++    constexpr uint32_t MaxLines = 60;
++
++    // The chip may have lost its last note, and be further than it seems
++    Logger::err("What comes after it:");
++
++    for (uint32_t n = 0; n < MaxLines; n++) {
++      index = m_checkpoints.at(index).next;
++
++      if (index < 0)
++        return;
++
++      Logger::err(str::format("  ", index, " ", m_checkpoints.at(index).info.data()));
++    }
    }
  
  
-@@ -142,6 +219,8 @@ namespace dxvk {
+@@ -142,6 +238,8 @@ namespace dxvk {
          if (*hangTop != *hangBottom)
            logHangCommands(q, *hangTop, *hangBottom);
        }
@@ -2282,7 +2312,7 @@ index 4b84c26..fce0be8 100644
        Logger::err("Cannot determine hang location.");
      }
 diff --git a/src/dxvk/dxvk_hang.h b/src/dxvk/dxvk_hang.h
-index d8e25e1..9eb60d1 100644
+index d8e25e1..7961f31 100644
 --- a/src/dxvk/dxvk_hang.h
 +++ b/src/dxvk/dxvk_hang.h
 @@ -21,6 +21,9 @@ namespace dxvk {
@@ -2315,7 +2345,7 @@ index d8e25e1..9eb60d1 100644
    private:
  
      struct Marker {
-@@ -88,6 +104,13 @@ namespace dxvk {
+@@ -88,6 +104,14 @@ namespace dxvk {
  
      Rc<DxvkBuffer> m_markerBuffer;
  
@@ -2325,6 +2355,7 @@ index d8e25e1..9eb60d1 100644
 +
 +    void logUnstamped();
 +    void logUnstamped(uint32_t list, const char* name);
++    void logNextSteps(int32_t index);
 +
      std::vector<DxvkDeviceQueue> m_markerQueues;
      std::vector<DxvkCheckpoint> m_checkpoints;

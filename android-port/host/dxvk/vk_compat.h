@@ -26,7 +26,7 @@ namespace dxvk::vkcompat
 		bool roughDepth = false;      // the chip's rough copy of the depth is out of date when a step goes on with it
 		bool stencilMask = false;     // which bits of the stencil are written: a 0 in the program counts for good
 		bool lateFormats = false;     // a picture is packed only when it has one format: it gets its second when used
-		bool stencilMarks = false;    // marking in the stencil while the same picture's depth is read: the chip hangs
+		bool stencilMarks = false;    // writing only stencil or depth amid steps that read that depth: the chip hangs
 		bool int64 = false;           // whole numbers of 64 bits in shaders: nothing the game uses needs them
 		uint32_t hostMemoryTypes = 0; // a bit for each kind of memory that the processor can write to
 		uint32_t graphicsFamily = 0;  // of the queue that draws
@@ -71,9 +71,9 @@ namespace dxvk::vkcompat
 	// lateFormats, SASRT_LATEFORMATS: Mali before Valhall, such as the G52, by Arm's guide to its compression (AFBC). And
 	// Adreno 740: on a player's phone the graphics chip was done in an eighth less time.
 	//
-	// stencilMarks, SASRT_NOMARKS: Adreno 6xx, and any chip that hung on the plain way. A player's Adreno 619 (512.762.43)
-	// hung each time at the first lamps of a scene, also when careful; the game draws them without marks there
-	// (guest/src/scene/SlSceneLamps.cpp). Not tried on such a phone itself.
+	// stencilMarks, SASRT_NOMARKS: Adreno 61x, and any chip that hung on the plain way. A player's Adreno 619 (512.762.43)
+	// hung each time at the first lamps of a scene, also when careful, and without their marks at the first water. The
+	// game leaves such steps out there (guest/src/scene/SlSceneUnseenSteps.cpp).
 	//
 	// Careful is for a chip that hung although it was drawn on the plain way, and from the first start for an
 	// Adreno 740 with a driver before 512.676.69: each step waits for all before it, depth is kept as D32 instead of
