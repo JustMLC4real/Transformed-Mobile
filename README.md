@@ -47,7 +47,7 @@ Press **SAVE LOG** at the top left of the start screen, and then **REPORT A PROB
 <details>
 <summary><b>More about installing</b></summary>
 
-iOS versions 1.1 and 2.0 were tried. Another iOS version should work too. If the app does not know its icon, step 4 is left out and the plain icon stays. If its touch buttons are different, you get those of the Windows version.
+iOS versions 1.1, 1.7 and 2.0 were tried. Another iOS version should work too. If the app does not know its icon, step 4 is left out and the plain icon stays. If its touch buttons are different, you get those of the Windows version.
 
 The app leaves your own copies as they are, unless you choose under Files to have them deleted while it copies. That way it needs less space.
 

@@ -382,17 +382,22 @@ namespace art
 				const size_t kEntry = 16;
 				const uint32_t count = ReadU32(m_data, 8), displacements = ReadU32(m_data, 12),
 							   entries = ReadU32(m_data, 16);
-				std::vector<Id> names;
-				std::map<Id, Bytes> entryOf;
+				std::map<Id, Bytes> entryOf; // iOS version 1.7 has an object twice: the last counts, as in Scene::objects
 				for (uint32_t i = 0; i < count; ++i)
 				{
 					const size_t at = entries + kEntry * i;
 					RenameList(at, 1);
-					names.push_back(ReadU32(m_data, at));
-					Append(entryOf[names.back()], At(m_data, at, kEntry), kEntry);
+					const uint8_t* const entry = At(m_data, at, kEntry);
+					entryOf[ReadU32(m_data, at)] = Bytes(entry, entry + kEntry);
+				}
+				std::vector<Id> names;
+				for (const auto& entry : entryOf)
+				{
+					names.push_back(entry.first);
 				}
 				const HashTable table(names);
-				for (uint32_t i = 0; i < count; ++i)
+				WriteU32(m_data, 8, uint32_t(names.size()));
+				for (uint32_t i = 0; i < names.size(); ++i)
 				{
 					WriteU32(m_data, displacements + 4 * i, table.displacements[i]);
 					const Bytes& entry = entryOf[table.order[i]];
