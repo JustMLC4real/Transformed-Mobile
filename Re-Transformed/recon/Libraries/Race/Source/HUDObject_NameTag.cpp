@@ -89,6 +89,22 @@ namespace HUD
 		{
 			return g_HUDObjectNames[row].m_hashes[tag->m_viewColumn];
 		}
+
+#ifdef __ANDROID__
+		// how much wider an object has to be to be square on the screen. Not in the original: there a racer's item, a square
+		// picture, is drawn in the place of a small arrow, which is narrower than it is high.
+		float SquareStretch(unsigned int hash)
+		{
+			CObjectEntry* const object = ToolSceneManager()->GetSumoObject(hash);
+			if (object == 0 || object->GetObjectWidth() <= 0.0f)
+			{
+				return 1.0f;
+			}
+			const float width = object->GetObjectWidth() / k_SUMO_TOOL_INV_BUILD_WIDTH;
+			const float height = object->GetObjectHeight() / k_SUMO_TOOL_INV_BUILD_HEIGHT;
+			return height / width;
+		}
+#endif
 	}
 
 	float HUDObject_NameTag::GetGamerTagBGSizeRatio(const HUD::NameTagParams& params)
@@ -649,6 +665,7 @@ namespace HUD
 				state->m_scaleY = 0.4f;
 				ToolSceneManager()->HideObject(ObjectHash(this, m_hashes.m_lockIcon), true);
 			}
+			state->m_scaleX *= SquareStretch(ObjectHash(this, m_hashes.m_weapon));
 #endif
 			ToolSceneManager()->SetOverrideType(ObjectHash(this, m_hashes.m_weapon), static_cast<OverrideType>(OverrideType_Position | OverrideType_Scale | OverrideType_Colour));
 		}
