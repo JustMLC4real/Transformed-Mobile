@@ -144,11 +144,6 @@ bool HostWantsSmallPicture()
 
 void HostSmallPicture(const std::vector<u32>&, float) {}
 
-void* HostVulkan()
-{
-	return nullptr;
-}
-
 bool HostInFront()
 {
 	return true;
