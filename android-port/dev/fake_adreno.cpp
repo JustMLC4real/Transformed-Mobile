@@ -6,115 +6,21 @@
 //   FAKE_CHIP=<number>     KGSL's chip id, such as 0x43050a01 for an Adreno 740
 //   FAKE_GMEM=<bytes>      its own memory, 1 MB without it
 //   FAKE_MICROCODE=<number> the version of what runs on the chip itself; Qualcomm's driver wants one that fits
-//   FAKE_TALK=1            tells every call, and every file of the kernel that the driver looks for
 //
 // The calls and their structures are those of the kernel's msm_kgsl.h.
-#include <cerrno>
-#include <csignal>
-#include <cstdarg>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <dlfcn.h>
-#include <fcntl.h>
-#include <map>
-#include <mutex>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <time.h>
-#include <ucontext.h>
-#include <unistd.h>
+#include "fake_chip.h"
 
 namespace
 {
 	const char* const kDevice = "/dev/kgsl-3d0";
-	const int kPageBits = 12;
-
-	std::mutex s_lock;
 	int s_device = -1; // the number of the file that the driver thinks is the chip
 
-	struct Object
-	{
-		int memory; // a file in memory
-		uint64_t size, address;
-	};
-
-	std::map<uint32_t, Object> s_objects;
-	uint32_t s_lastObject;
-	uint64_t s_nextAddress = 0x500000000;
 	uint32_t s_lastWork, s_lastContext, s_lastSource;
 
 	// A page in which the kernel tells of each context how far its work is: Qualcomm's own driver looks there.
 	const uint32_t kProgress = 0xfc041; // its place, in pages
 	const size_t kProgressSize = 0x8000, kProgressOfOne = 40;
 	char* s_progress;
-
-	template <class Function>
-	Function Real(const char* name)
-	{
-		static void* const s_library = dlopen("libc.so", RTLD_NOW);
-		return reinterpret_cast<Function>(dlsym(s_library, name));
-	}
-
-	uint64_t Number(const char* name, uint64_t otherwise)
-	{
-		const char* const text = getenv(name);
-		return text ? strtoull(text, nullptr, 0) : otherwise;
-	}
-
-	bool IsTalking()
-	{
-		static const bool s_isTalking = Number("FAKE_TALK", 0);
-		return s_isTalking;
-	}
-
-	// Tells in which library it went wrong, and by whom that was called.
-	void TellCrash(int, siginfo_t* info, void* context)
-	{
-		const mcontext_t& state = static_cast<ucontext_t*>(context)->uc_mcontext;
-		fprintf(stderr, "chip: crash at address %p\n", info->si_addr);
-		uint64_t* frame = reinterpret_cast<uint64_t*>(state.regs[29]);
-		uint64_t places[12] = {state.pc, state.regs[30]};
-		size_t count = 2;
-		for (; frame && count < 12 && frame[0] > uint64_t(frame); frame = reinterpret_cast<uint64_t*>(frame[0]))
-		{
-			places[count++] = frame[1];
-		}
-		for (size_t i = 0; i < count; ++i)
-		{
-			Dl_info of = {};
-			dladdr(reinterpret_cast<void*>(places[i]), &of);
-			fprintf(stderr, "chip:   %s + %#lx (%s)\n", of.dli_fname ? of.dli_fname : "?",
-				places[i] - uint64_t(of.dli_fbase), of.dli_sname ? of.dli_sname : "");
-		}
-		_exit(1);
-	}
-
-	__attribute__((constructor)) void Begin()
-	{
-		if (IsTalking())
-		{
-			struct sigaction action = {};
-			action.sa_sigaction = TellCrash;
-			action.sa_flags = SA_SIGINFO;
-			sigaction(SIGSEGV, &action, nullptr);
-			sigaction(SIGABRT, &action, nullptr);
-		}
-	}
-
-	uint32_t MakeObject(uint64_t size, int memory = -1)
-	{
-		size = (size + (1 << kPageBits) - 1) >> kPageBits << kPageBits;
-		if (memory < 0)
-		{
-			memory = memfd_create("object", MFD_CLOEXEC);
-			ftruncate(memory, off_t(size));
-		}
-		s_objects[++s_lastObject] = {memory, size, s_nextAddress};
-		s_nextAddress += (size + 0xfffff) & ~uint64_t(0xfffff);
-		return s_lastObject;
-	}
 
 	uint64_t PlaceOfProgress()
 	{
@@ -140,16 +46,6 @@ namespace
 			progress[0] = progress[2] = s_lastWork; // (begun, and done)
 		}
 		return s_lastWork;
-	}
-
-	void FreeObject(uint32_t id)
-	{
-		const auto found = s_objects.find(id);
-		if (found != s_objects.end())
-		{
-			close(found->second.memory);
-			s_objects.erase(found);
-		}
 	}
 
 	// ---- the calls, by their number
@@ -245,19 +141,6 @@ namespace
 		return 0;
 	}
 
-	uint64_t Now()
-	{
-		timespec now;
-		clock_gettime(CLOCK_MONOTONIC, &now);
-		return uint64_t(now.tv_sec) * 1000000000 + uint64_t(now.tv_nsec);
-	}
-
-	template <class Field>
-	Field& At(void* data, size_t offset)
-	{
-		return *reinterpret_cast<Field*>(static_cast<char*>(data) + offset);
-	}
-
 	// ---- counters that work and the processor wait for and raise
 
 	struct Reached
@@ -307,13 +190,6 @@ namespace
 			done += s_timelines[reached[i].timeline] >= reached[i].value;
 		}
 		return done == count || (isAnyEnough && done > 0);
-	}
-
-	// A file that says at once that there is something to read, which is how a fence says that it is reached
-	int ReachedFence()
-	{
-		static const auto s_open = Real<int (*)(const char*, int, ...)>("open");
-		return s_open("/dev/null", O_RDWR | O_CLOEXEC, 0);
 	}
 
 	// For some timelines: seconds, nanoseconds, which, how many, whether one is enough. Another thread raises them.
@@ -527,6 +403,10 @@ extern "C"
 		if (file >= 0 && file == s_device)
 		{
 			return Answer(_IOC_NR(unsigned(request)), data);
+		}
+		if (AnswerOfFile(unsigned(request), data))
+		{
+			return 0;
 		}
 		static const auto s_real = Real<int (*)(int, int, ...)>("ioctl");
 		return s_real(file, request, data);

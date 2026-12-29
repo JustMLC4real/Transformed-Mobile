@@ -1,8 +1,9 @@
-"""Makes Qualcomm's own driver, out of a phone's firmware, open on a device without an Adreno (dev/fake_adreno.py).
+"""Makes the driver of a chip's maker, out of a phone's firmware, open on a device without such a chip (dev/fake_adreno.py for
+Qualcomm's, dev/fake_xclipse.py for Samsung's).
 
 Such a driver is some libraries that need each other, and parts of the phone that other devices lack: those that give it a
 window. Nothing comes on a screen here, so empty ones do. The packages that libadrenotools takes have what is needed; the
-drivers are Qualcomm's, so they stay on this computer.
+drivers are their makers', so they stay on this computer.
 """
 import pathlib
 import re
@@ -54,8 +55,9 @@ def needs(library):
 def empty_function(number, name):
     if name == 'hw_get_module':
         return MODULE
-    # C++ functions give back an object, of which the caller says the place in x8: nothing, and how that went
-    words = 'stp xzr, xzr, [x8, #16]; stp xzr, xzr, [x8, #32]; stp xzr, xzr, [x8]' if 'castFrom' in name else 'str xzr, [x8]'
+    # Some C++ functions give back an object, of which the caller says the place in x8: nothing, and how that went
+    words = ('stp xzr, xzr, [x8, #16]; stp xzr, xzr, [x8, #32]; stp xzr, xzr, [x8]' if 'castFrom' in name
+             else 'str xzr, [x8]' if 'getService' in name else 'mov x0, xzr')
     return (f'__attribute__((naked, visibility("default"))) void f{number}(void) __asm__("{name}");\n'
             f'void f{number}(void) {{ __asm__("{words}; ret"); }}')
 
