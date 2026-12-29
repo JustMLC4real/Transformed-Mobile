@@ -694,19 +694,4 @@ extern "C"
 		}
 		return s_real(address, size);
 	}
-
-	// ---- in the place of Android's libdmabufheap: memory that is shared as a file
-
-	void* CreateDmabufHeapBufferAllocator()
-	{
-		static int s_allocator;
-		return &s_allocator;
-	}
-
-	int DmabufHeapAlloc2(void*, const char*, size_t size, unsigned, size_t)
-	{
-		const int file = memfd_create("shared", MFD_CLOEXEC);
-		ftruncate(file, off_t(size));
-		return file;
-	}
 }

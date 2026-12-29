@@ -344,11 +344,18 @@ namespace
 		{
 			fprintf(stderr, "chip: opens %s\n", path);
 		}
-		if (strcmp(path, kDevice) != 0)
+		// Where older drivers get memory to share: it has to be there, but they ask nothing of it here
+		const bool isOldMemory = strcmp(path, "/dev/ion") == 0;
+		if (strcmp(path, kDevice) != 0 && !isOldMemory)
 		{
 			return s_real(path, flags, mode);
 		}
-		s_device = s_real("/dev/null", O_RDWR | O_CLOEXEC, 0);
+		const int file = s_real("/dev/null", O_RDWR | O_CLOEXEC, 0);
+		if (isOldMemory)
+		{
+			return file;
+		}
+		s_device = file;
 		return s_device;
 	}
 

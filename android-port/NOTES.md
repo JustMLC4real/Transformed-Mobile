@@ -317,8 +317,10 @@ Wat dit niet kan: een fout vinden die alleen op een andere baan voorkomt, of all
 - **Uitslag op 29 december 2026** (emulator): chiptest helemaal door met 676.12 en 676.53 op een 740, en met 744.19 en 819.2 op een 740 en 750. Hele races zonder weigering met 676.12, 676.53, 744.19 (740) en 819.2 (750).
 - **De weigering `-13` nagespeeld**: met `--with SASRT_CAREFUL=0` op 676.53 en de kleuren in losse delen komt precies `Failed to compile pipeline: -13`, in logcat `location or component conflict with others`. Met de kleuren in een keer is hij weg.
 - **Vulkan 1.1**: 615, 667 en 690 zijn er voor de eigen Vulkan. 615 opent op een 650, 690 op een 610 en 619. DXVK wijst ze af (eist 1.3), net als 676.53 op een 730.
-- **512.530** (`motorola_sm7325-common`), van 167 modellen, met JustVK: chiptest goed op een 642L, 650 en 660. Geen race.
-- **Lukt nog niet**: 667 op een 650 en 660, 819.2 op een 830, en 849 (die wil delen van Android 15 die de emulator niet geeft).
+- **512.530** (`motorola_sm7325-common`), van 167 modellen, met JustVK: chiptest goed op een 642L, 650 en 660, en een hele race op de 660.
+- **Adreno 8xx** (met DXVK): 800.77 op een 830 (`oneplus_sm8750-common`) en 842.56 op een 840 (`oneplus_sm8850-common`), chiptest en een hele race, geen programma geweigerd. De 840 heeft de eenvoudigere vertaler van de emulator nodig.
+- **Adreno 5xx** (met JustVK, Vulkan 1.1): 502 op een 505 en 512, 415 op een 506, 530 en 540, chiptest en een hele race, geen fout in het log. Uit `xiaomi_mithorium-common`, `xiaomi_sdm660-common`, `xiaomi_msm8953-common`, `xiaomi_msm8996-common` en `oneplus_msm8998-common`. `build/oldadreno.py <map> <seconden> <chip>`, drivers in `build/old_drivers`.
+- **Lukt nog niet**: 667 op een 650 en 660 (met `FAKE_MICROCODE=0x016ee1ff` maakt hij wel een apparaat, zie tak `vulkan`), en 849 (die wil delen van Android 15 die de emulator niet geeft).
 
 **Samsungs Xclipse zonder Samsung** (`dev/fake_xclipse.py <map> [--race <seconden>] [chips]`, `dev/fake_xclipse.cpp`): net zo, met de kernelkant van een AMD-chip (`/dev/dri/renderD128`). Wat de chip over zichzelf zegt komt uit Mesa's lijst, die een echte Xclipse 920 heeft; voor de andere is alleen `chip_rev` anders. Het werk wordt niet uitgevoerd, op de opdrachten na die opschrijven hoe ver het is. Uitslag op 29 december 2026, alles in de emulator, niets geweigerd:
 

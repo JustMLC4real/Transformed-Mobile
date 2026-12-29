@@ -20,8 +20,6 @@ LIBRARY = BUILD / 'libfake_mali.so'
 # GPU_ID, and which cores there are. A driver takes only those that it was made for: that of the Pixel 6 the G68 and G78.
 CHIPS = {'G57': (0x90010010, 0x3), 'G77': (0x90000010, 0x1ff), 'G68': (0x90040010, 0xf), 'G78': (0x92020010, 0xfffff),
          'G610': (0xa8670010, 0xf), 'G710': (0xa8620010, 0x7f)}
-# The emulator makes its best code of what runs often, and stops on some of this driver's
-SIMPLER = 'BERBERIS_MODE=lite-translate-or-interpret'
 
 
 def prepare(package):
@@ -49,7 +47,7 @@ def main():
         print(f'Mali {chip}', flush=True)
         number, cores = CHIPS[chip]
         log = bare_game.start(
-            f'{SIMPLER} SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_CORES={cores:#x} {" ".join(arguments.more)} '
+            f'{makers_driver.SIMPLER} SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_CORES={cores:#x} {" ".join(arguments.more)} '
             f'SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 {RACE if arguments.race else ""}', arguments.race)
         (BUILD / f'mali/{chip}.log').write_text(log, encoding='utf-8')
         judge(log, arguments.race)

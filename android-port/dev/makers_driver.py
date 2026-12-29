@@ -16,6 +16,8 @@ from common import ANDROID_TARGET, BUILD, CLANGXX  # noqa: E402
 from device import ADB, SERIAL, run, shell  # noqa: E402
 
 BIN = pathlib.Path(CLANGXX).parent
+# The emulator makes its best code of what runs often, and stops on some of the newest drivers'. This gives simpler code.
+SIMPLER = 'BERBERIS_MODE=lite-translate-or-interpret'
 # What finds the phone's memory for pictures: a module that gives a device, of which each function does nothing. An older
 # device gives its functions by their number.
 MODULE = '''

@@ -22,12 +22,15 @@ from common import ANDROID_TARGET, CLANGXX, PORT  # noqa: E402
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_adreno.so'
 # KGSL's chip id and the size of the chip's own memory, as in Mesa's freedreno_devices.py
-CHIPS = {'610': (0x06010000, 0x80000), '619': (0x06010900, 0x80000), '620': (0x06020000, 0x80000),
+CHIPS = {'505': (0x05000500, 0x22000), '506': (0x05000600, 0x22000), '512': (0x05010200, 0x44000),
+         '530': (0x05030002, 0x100000), '540': (0x05040001, 0x100000),
+         '610': (0x06010000, 0x80000), '619': (0x06010900, 0x80000), '620': (0x06020000, 0x80000),
          '640': (0x06040001, 0x100000), '642L': (0x06030500, 0x80000),
          '650': (0x06050000, 0x120000), '660': (0x06060000, 0x180000), '690': (0x06090000, 0x400000),
          '710': (0x07010000, 0x80000), '720': (0x43020000, 0x100000), '725': (0x07030002, 0x200000),
          '730': (0x07030001, 0x200000), '740': (0x43050a01, 0x300000), '750': (0x43051401, 0x300000),
-         '829': (0x44030a20, 0x200000), '830': (0x44050001, 0xc00000)}
+         '829': (0x44030a20, 0x200000), '830': (0x44050001, 0xc00000),
+         '840': (0x44050a31, 0x1200000)}
 RACE = f'SART_AUTORACE=4,1 SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_FRAMECAP=30 {bare_game.HIGH}'
 WRONG = re.compile(r"err:|CRASH|FAKE CHIP|NOT AVAILABLE|not compiled|Failed to compile|Missing:|Skipping:|can't be opened")
 
@@ -46,8 +49,9 @@ def prepare(driver):
 
 def start(chip, seconds, before, more=()):
     number, memory = CHIPS[chip]
-    return bare_game.start(f'SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
-                           f'{f"FAKE_MICROCODE=0x01{chip}fff " if chip >= "7" else ""}{" ".join(more)} '
+    translator = makers_driver.SIMPLER if chip == '840' else ''
+    return bare_game.start(f'{translator} SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
+                           f'FAKE_MICROCODE={f"0x01{chip}fff" if chip >= "7" else "0x016ee1ff"} {" ".join(more)} '
                            f'SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
                            f'TU_DEBUG=noconform {RACE if seconds else ""}',  # (the word: as host/app/player_driver.cpp)
                            seconds)

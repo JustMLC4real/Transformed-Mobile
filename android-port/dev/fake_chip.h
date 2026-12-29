@@ -221,3 +221,26 @@ namespace
 		return kind == kOfMemory;
 	}
 } // namespace
+
+// ---- in the place of Android's libdmabufheap: memory that is shared as a file
+
+extern "C"
+{
+	void* CreateDmabufHeapBufferAllocator()
+	{
+		static int s_allocator;
+		return &s_allocator;
+	}
+
+	int DmabufHeapAlloc(void*, const char*, size_t size, unsigned, size_t)
+	{
+		const int file = memfd_create("shared", MFD_CLOEXEC);
+		ftruncate(file, off_t(size));
+		return file;
+	}
+
+	int DmabufHeapAlloc2(void* allocator, const char* name, size_t size, unsigned flags, size_t alignment)
+	{
+		return DmabufHeapAlloc(allocator, name, size, flags, alignment);
+	}
+}
