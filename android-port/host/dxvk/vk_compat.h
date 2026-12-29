@@ -27,8 +27,12 @@ namespace dxvk::vkcompat
 		bool stencilMask = false;     // which bits of the stencil are written: a 0 in the program counts for good
 		bool lateFormats = false;     // a picture is packed only when it has one format: it gets its second when used
 		bool stencilMarks = false;    // writing only stencil or depth amid steps that read that depth: the chip hangs
+		bool endsAtHoles = false;     // a pixel that is thrown away is there all the same: its program ends instead
+		bool depthOfHoles = false;    // it leaves its mark in the depth or stencil: the program writes the depth itself
+		bool ownWindow = false;       // nothing right comes into Android's window: the processor puts it there
 		bool int64 = false;           // whole numbers of 64 bits in shaders: nothing the game uses needs them
 		uint32_t hostMemoryTypes = 0; // a bit for each kind of memory that the processor can write to
+		uint32_t cachedMemoryTypes = 0; // those of them that it reads fast
 		uint32_t graphicsFamily = 0;  // of the queue that draws
 	};
 
@@ -76,6 +80,14 @@ namespace dxvk::vkcompat
 	// stencilMarks, SASRT_NOMARKS: Adreno 61x, and any chip that hung on the plain way. A player's Adreno 619
 	// (512.762.43) hung each time at the first lamps of a scene, also when careful, and without their marks at the
 	// first water. The game leaves such steps out there (guest/src/scene/SlSceneUnseenSteps.cpp).
+	//
+	// endsAtHoles, SASRT_ENDATHOLES: Mesa's Zink says that PowerVR's driver gets demoting pixels wrong. depthOfHoles,
+	// SASRT_DEPTHOFHOLES: Mali, and Adreno 6xx to 8xx, in PPSSPP (Common/GPU/Vulkan/thin3d_vulkan.cpp), which does the
+	// same about it. The game may not have what it goes wrong at, so only the chip test takes these.
+	//
+	// ownWindow, SASRT_OWNWINDOW: PanVK 27.0.0 can't take the memory of a window's pictures
+	// (https://github.com/zenithblue-oss/panvk-kbase-android/issues/91). Only the chip test takes it, too, when it saw
+	// that nothing comes on the screen.
 	//
 	// Careful is for a chip that hung although it was drawn on the plain way, and from the first start for an
 	// Adreno 740 with a driver before 512.676.69: each step waits for all before it, depth is kept as D32 instead of

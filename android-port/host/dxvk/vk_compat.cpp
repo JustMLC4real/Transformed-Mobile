@@ -5,6 +5,8 @@
 #include "vk_compat.h"
 #include "vk_empty_slots.h"
 #include "vk_faults.h"
+#include "vk_holes.h"
+#include "vk_own_window.h"
 #include "vk_pipeline_cache.h"
 #include "vk_sampler_table.h"
 #include "util/log/log.h"
@@ -166,6 +168,9 @@ namespace dxvk::vkcompat
 		g_missing.stencilMask = Choose("SASRT_STENCILMASK", isArm && chip.driverVersion < VK_MAKE_VERSION(43, 0, 0));
 		g_missing.stencilMarks = Choose("SASRT_NOMARKS",
 			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 61")) || (hang.isKnown && hang.wasPlain));
+		g_missing.endsAtHoles = Choose("SASRT_ENDATHOLES", false);
+		g_missing.depthOfHoles = Choose("SASRT_DEPTHOFHOLES", false);
+		g_missing.ownWindow = Choose("SASRT_OWNWINDOW", false);
 		g_missing.lateFormats = Choose("SASRT_LATEFORMATS", is740 || (isArm && IsBeforeValhall(chip.deviceName)));
 	}
 
@@ -557,7 +562,9 @@ namespace dxvk::vkcompat
 		}
 		const PFN_vkVoidFunction chosen = own ? own : real;
 		const PFN_vkVoidFunction kept = PipelineCacheProc(driver, name, chosen);
-		return FaultyProc(driver, name, kept ? kept : chosen);
+		const PFN_vkVoidFunction last =
+			FaultyProc(driver, name, kept ? kept : chosen); // (what follows is not the driver's)
+		return OwnWindowProc(driver, name, HolesProc(name, last));
 	}
 } // namespace dxvk::vkcompat
 

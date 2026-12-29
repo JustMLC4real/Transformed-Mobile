@@ -100,7 +100,7 @@ def link(objects):
     object_list.write_text('\n'.join(f'"{path.as_posix()}"' for path in objects))
     result = run(CLANGXX, ANDROID_TARGET, '-shared', '-static-libstdc++', '-Wl,--gc-sections', '-Wl,--no-undefined',
                  '-Wl,-z,max-page-size=16384', f'-Wl,--version-script={DXVK / "src/d3d9/d3d9.sym"}', '-Wl,--undefined-version',
-                 f'@{object_list}', '-landroid', '-llog', '-ldl', '-o', LIBRARY)
+                 f'@{object_list}', '-landroid', '-lnativewindow', '-lmediandk', '-llog', '-ldl', '-o', LIBRARY)
     print('link', result.returncode, result.stderr[:3000])
     if result.returncode:
         sys.exit(1)

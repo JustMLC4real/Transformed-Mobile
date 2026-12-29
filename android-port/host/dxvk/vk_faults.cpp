@@ -6,10 +6,12 @@
 //   states      what is set while drawing is lost with the next program (Mali before r44, Qualcomm before 512.800)
 //   colourless  a step that writes no colour doesn't write its depth either (Adreno 740 with 512.676)
 //   second      a second list of commands is passed over (malisx2)
-//   holes       every other program with holes in it paints them, too (a Mali-G68; there is no way around it)
+//   holes       every other program with holes in it paints them, too (as on a Mali-G68)
+//   marks       what a program throws away does leave its depth and stencil (Mali, Adreno 6xx to 8xx)
 //   flicker     now and then something isn't drawn
 //   empty       after a minute nothing is drawn any more
 //   stuck       after a minute the drawing never comes back
+//   window      Android's window can't be used (PanVK 27.0.0)
 //
 // Of the chip test's own there is also "hang" (chip_test.cpp).
 #include "vk_faults.h"
@@ -64,7 +66,7 @@ namespace dxvk::vkcompat
 			}
 		}
 
-		// ---- colourless and holes
+		// ---- colourless, holes and marks
 
 		PFN_vkCreateGraphicsPipelines s_createGraphicsPipelines;
 
@@ -93,6 +95,30 @@ namespace dxvk::vkcompat
 			}
 		}
 
+		// Has the chip test and write depth and stencil before the program, unless that writes the depth itself.
+		void TestEarly(std::vector<uint32_t>& code)
+		{
+			const uint32_t kHeaderWords = 5, kOpExecutionMode = 16, kEarlyTests = 9, kDepthReplacing = 12;
+			const uint32_t kOriginUpperLeft = 7, kWords = 3;
+			size_t mode = 0;
+			for (size_t at = kHeaderWords; at < code.size() && code[at] >> 16; at += code[at] >> 16)
+			{
+				if ((code[at] & 0xffff) == kOpExecutionMode)
+				{
+					if (code[at + 2] == kDepthReplacing)
+					{
+						return;
+					}
+					mode = code[at + 2] == kOriginUpperLeft ? at : mode;
+				}
+			}
+			if (mode)
+			{
+				const uint32_t early[kWords] = {kWords << 16 | kOpExecutionMode, code[mode + 1], kEarlyTests};
+				code.insert(code.begin() + long(mode + kWords), early, early + kWords);
+			}
+		}
+
 		VkResult VKAPI_CALL CreateGraphicsPipelines(VkDevice device, VkPipelineCache cache, uint32_t count,
 			const VkGraphicsPipelineCreateInfo* infos, const VkAllocationCallbacks* allocator, VkPipeline* pipelines)
 		{
@@ -110,14 +136,16 @@ namespace dxvk::vkcompat
 				std::vector<VkPipelineShaderStageCreateInfo> stages(info.pStages, info.pStages + info.stageCount);
 				std::vector<std::vector<uint32_t>> codes(stages.size());
 				std::vector<VkShaderModuleCreateInfo> modules(stages.size());
-				for (size_t stage = 0; stage < stages.size() && Has("holes") && s_made % 2; ++stage)
+				const bool isChanged = Has("marks") || (Has("holes") && s_made % 2);
+				for (size_t stage = 0; stage < stages.size() && isChanged; ++stage)
 				{
 					const auto* const module = static_cast<const VkShaderModuleCreateInfo*>(stages[stage].pNext);
 					if (module && module->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO)
 					{
 						codes[stage].assign(module->pCode, module->pCode + module->codeSize / sizeof(uint32_t));
-						FillHoles(codes[stage]);
+						Has("marks") ? TestEarly(codes[stage]) : FillHoles(codes[stage]);
 						modules[stage] = *module;
+						modules[stage].codeSize = codes[stage].size() * sizeof(uint32_t);
 						modules[stage].pCode = codes[stage].data();
 						stages[stage].pNext = &modules[stage];
 					}
@@ -174,6 +202,14 @@ namespace dxvk::vkcompat
 			}
 		}
 
+		// ---- window
+
+		VkResult VKAPI_CALL CreateSwapchain(
+			VkDevice, const VkSwapchainCreateInfoKHR*, const VkAllocationCallbacks*, VkSwapchainKHR*)
+		{
+			return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+		}
+
 		// ---- second
 
 		void VKAPI_CALL CmdExecuteCommands(VkCommandBuffer, uint32_t, const VkCommandBuffer*) {}
@@ -199,7 +235,7 @@ namespace dxvk::vkcompat
 			driver.Load(s_cmdSetDepthCompareOp, "vkCmdSetDepthCompareOp");
 			return AsProc(CmdBindPipeline);
 		}
-		if ((Has("colourless") || Has("holes")) && is("vkCreateGraphicsPipelines"))
+		if ((Has("colourless") || Has("holes") || Has("marks")) && is("vkCreateGraphicsPipelines"))
 		{
 			s_createGraphicsPipelines = reinterpret_cast<PFN_vkCreateGraphicsPipelines>(given);
 			return AsProc(CreateGraphicsPipelines);
@@ -213,6 +249,10 @@ namespace dxvk::vkcompat
 		{
 			s_cmdDrawMultiIndexed = reinterpret_cast<PFN_vkCmdDrawMultiIndexedEXT>(given);
 			return AsProc(CmdDrawMultiIndexed);
+		}
+		if (Has("window") && is("vkCreateSwapchainKHR"))
+		{
+			return AsProc(CreateSwapchain);
 		}
 		if (Has("second") && is("vkCmdExecuteCommands"))
 		{

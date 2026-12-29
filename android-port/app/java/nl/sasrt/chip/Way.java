@@ -14,8 +14,11 @@ enum Way {
   NEEDS_COLOUR("SASRT_NEEDSCOLOUR=1", "depthalone"),
   ROUGH_DEPTH("SASRT_ROUGHDEPTH=1", "depthlater"),
   VERTEX_WAIT("SASRT_VERTEXWAIT=1", "depthlater", "leaves"),
+  END_AT_HOLES("SASRT_ENDATHOLES=1", "leaves", "leavesinstencil", "leavesinfront", "packed"),
+  DEPTH_OF_HOLES("SASRT_DEPTHOFHOLES=1", "leaves", "leavesinstencil", "leavesinfront"),
   NO_MARKS("SASRT_NOMARKS=1", "lamps"),
-  ONE_FORMAT("SASRT_ONEFORMAT=1", "screen"),
+  ONE_FORMAT("SASRT_ONEFORMAT=1", ChipResult.SCREEN),
+  OWN_WINDOW("SASRT_OWNWINDOW=1", ChipResult.SCREEN),
   PLAIN("SASRT_PLAIN=1", "fills"),
   CAREFUL("SASRT_CAREFUL=1");
 
@@ -27,6 +30,11 @@ enum Way {
   Way(String option, String... pictures) {
     this.option = option;
     this.pictures = Arrays.asList(pictures);
+  }
+
+  /** Not for the drawing itself. */
+  boolean isForScreen() {
+    return pictures.contains(ChipResult.SCREEN);
   }
 
   /** Those for what went wrong, and unless there are to be no others, after them the rest. */

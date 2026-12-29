@@ -13,7 +13,8 @@ final class ChipResult {
   private static final String DONE = "done";
   /** The test's picture is on the screen, and it waits. */
   private static final String SHOWN = "shown";
-  private static final String SCREEN = "screen";
+  /** Among the pictures: what comes on the screen. */
+  static final String SCREEN = "screen";
 
   /** The pictures that came out wrong, or could not be painted. */
   final TreeSet<String> wrong = new TreeSet<>();

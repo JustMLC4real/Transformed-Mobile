@@ -88,7 +88,7 @@ public final class ChipTest {
   public List<String> otherWays() {
     List<String> others = new ArrayList<>();
     for (Way way : Way.values()) {
-      if (way != Way.ONE_FORMAT && !environment().contains(way.option)) {
+      if (!way.isForScreen() && !environment().contains(way.option)) {
         others.add(way.option);
       }
     }

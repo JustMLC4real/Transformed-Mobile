@@ -8,6 +8,7 @@
 #include "wsi/wsi_platform.h"
 #include "wsi/wsi_monitor.h"
 #include "wsi/wsi_edid.h"
+#include "vk_own_window.h"
 #include <vulkan/vulkan_android.h>
 #include <cstring>
 #include <utility>
@@ -154,7 +155,7 @@ namespace dxvk::wsi
 				return VK_ERROR_EXTENSION_NOT_PRESENT;
 			}
 			VkAndroidSurfaceCreateInfoKHR info = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-			info.window = WindowOf(handle);
+			info.window = vkcompat::WindowForSurface(WindowOf(handle));
 			if (!info.window) // the app is not in front
 			{
 				return VK_ERROR_SURFACE_LOST_KHR;
