@@ -170,6 +170,7 @@ namespace dxvk::vkcompat
 			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 61")) || (hang.isKnown && hang.wasPlain));
 		g_missing.endsAtHoles = Choose("SASRT_ENDATHOLES", false);
 		g_missing.depthOfHoles = Choose("SASRT_DEPTHOFHOLES", false);
+		g_missing.samplerSlots = Choose("SASRT_SAMPLERSLOTS", std::strstr(chip.deviceName, "BXM-4-64"));
 		g_missing.ownWindow = Choose("SASRT_OWNWINDOW", false);
 		g_missing.lateFormats = Choose("SASRT_LATEFORMATS", is740 || (isArm && IsBeforeValhall(chip.deviceName)));
 	}

@@ -8,6 +8,7 @@
 //   second      a second list of commands is passed over (malisx2)
 //   holes       every other program with holes in it paints them, too (as on a Mali-G68)
 //   marks       what a program throws away does leave its depth and stencil (Mali, Adreno 6xx to 8xx)
+//   table       programs that look a sampler up are refused (Mali-G52, PowerVR BXM-4-64)
 //   flicker     now and then something isn't drawn
 //   empty       after a minute nothing is drawn any more
 //   stuck       after a minute the drawing never comes back
@@ -15,6 +16,7 @@
 //
 // Of the chip test's own there is also "hang" (chip_test.cpp).
 #include "vk_faults.h"
+#include "vk_compat.h"
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -119,6 +121,21 @@ namespace dxvk::vkcompat
 			}
 		}
 
+		bool LooksUpSampler(const VkShaderModuleCreateInfo& program)
+		{
+			const uint32_t kHeaderWords = 5, kOpCapability = 17, kRuntimeArray = 5302;
+			const uint32_t* const end = program.pCode + program.codeSize / sizeof(uint32_t);
+			for (const uint32_t* at = program.pCode + kHeaderWords; at < end && (*at & 0xffff) == kOpCapability;
+				at += *at >> 16)
+			{
+				if (at[1] == kRuntimeArray)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		VkResult VKAPI_CALL CreateGraphicsPipelines(VkDevice device, VkPipelineCache cache, uint32_t count,
 			const VkGraphicsPipelineCreateInfo* infos, const VkAllocationCallbacks* allocator, VkPipeline* pipelines)
 		{
@@ -136,6 +153,16 @@ namespace dxvk::vkcompat
 				std::vector<VkPipelineShaderStageCreateInfo> stages(info.pStages, info.pStages + info.stageCount);
 				std::vector<std::vector<uint32_t>> codes(stages.size());
 				std::vector<VkShaderModuleCreateInfo> modules(stages.size());
+				// (samplerTable: the program gets its slots after this)
+				for (const VkPipelineShaderStageCreateInfo& stage : stages)
+				{
+					const auto* const program = static_cast<const VkShaderModuleCreateInfo*>(stage.pNext);
+					if (Has("table") && !g_missing.samplerTable && program &&
+						program->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO && LooksUpSampler(*program))
+					{
+						return VK_ERROR_INITIALIZATION_FAILED;
+					}
+				}
 				const bool isChanged = Has("marks") || (Has("holes") && s_made % 2);
 				for (size_t stage = 0; stage < stages.size() && isChanged; ++stage)
 				{
@@ -235,7 +262,7 @@ namespace dxvk::vkcompat
 			driver.Load(s_cmdSetDepthCompareOp, "vkCmdSetDepthCompareOp");
 			return AsProc(CmdBindPipeline);
 		}
-		if ((Has("colourless") || Has("holes") || Has("marks")) && is("vkCreateGraphicsPipelines"))
+		if ((Has("colourless") || Has("holes") || Has("marks") || Has("table")) && is("vkCreateGraphicsPipelines"))
 		{
 			s_createGraphicsPipelines = reinterpret_cast<PFN_vkCreateGraphicsPipelines>(given);
 			return AsProc(CreateGraphicsPipelines);

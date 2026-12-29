@@ -29,6 +29,7 @@ namespace dxvk::vkcompat
 		bool stencilMarks = false;    // writing only stencil or depth amid steps that read that depth: the chip hangs
 		bool endsAtHoles = false;     // a pixel that is thrown away is there all the same: its program ends instead
 		bool depthOfHoles = false;    // it leaves its mark in the depth or stencil: the program writes the depth itself
+		bool samplerSlots = false;    // it refuses programs that look a sampler up: as when samplerTable is missing
 		bool ownWindow = false;       // nothing right comes into Android's window: the processor puts it there
 		bool int64 = false;           // whole numbers of 64 bits in shaders: nothing the game uses needs them
 		uint32_t hostMemoryTypes = 0; // a bit for each kind of memory that the processor can write to
@@ -84,6 +85,9 @@ namespace dxvk::vkcompat
 	// endsAtHoles, SASRT_ENDATHOLES: Mesa's Zink says that PowerVR's driver gets demoting pixels wrong. depthOfHoles,
 	// SASRT_DEPTHOFHOLES: Mali, and Adreno 6xx to 8xx, in PPSSPP (Common/GPU/Vulkan/thin3d_vulkan.cpp), which does the
 	// same about it. The game may not have what it goes wrong at, so only the chip test takes these.
+	//
+	// samplerSlots, SASRT_SAMPLERSLOTS: PowerVR BXM-4-64, for which Imagination's own translator (2026 R3) refuses all
+	// programs that look a sampler up in the table (dev/translators.py); for a BXM-8-256 it takes them.
 	//
 	// ownWindow, SASRT_OWNWINDOW: PanVK 27.0.0 can't take the memory of a window's pictures
 	// (https://github.com/zenithblue-oss/panvk-kbase-android/issues/91). Only the chip test takes it, too, when it saw

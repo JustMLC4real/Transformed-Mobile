@@ -14,6 +14,7 @@ enum Way {
   NEEDS_COLOUR("SASRT_NEEDSCOLOUR=1", "depthalone"),
   ROUGH_DEPTH("SASRT_ROUGHDEPTH=1", "depthlater"),
   VERTEX_WAIT("SASRT_VERTEXWAIT=1", "depthlater", "leaves"),
+  SAMPLER_SLOTS("SASRT_SAMPLERSLOTS=1", "leaves", "packed", "uploads"),
   END_AT_HOLES("SASRT_ENDATHOLES=1", "leaves", "leavesinstencil", "leavesinfront", "packed"),
   DEPTH_OF_HOLES("SASRT_DEPTHOFHOLES=1", "leaves", "leavesinstencil", "leavesinfront"),
   NO_MARKS("SASRT_NOMARKS=1", "lamps"),
