@@ -75,7 +75,7 @@ namespace
 			for (int player = 0; player < sound::Engine::kPlayers; ++player)
 			{
 				const sound::Engine::Strength strength = g_engine->ShakingOf(player);
-				HostShake(player, strength.heavy, strength.light);
+				HostShake(player, strength.heavy, strength.light, strength.top);
 			}
 		}
 		AddSoundOfMovie(out);
@@ -98,7 +98,7 @@ namespace
 				output.Close();
 				for (int player = 0; player < sound::Engine::kPlayers; ++player)
 				{
-					HostShake(player, 0, 0);
+					HostShake(player, 0, 0, 0);
 				}
 				usleep(30000);
 				continue;

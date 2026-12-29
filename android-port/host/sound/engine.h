@@ -108,6 +108,7 @@ namespace sound
 		struct Strength
 		{
 			float heavy = 0, light = 0;
+			float top = 0; // what the stronger one is growing to: a phone's motor misses the steps on the way
 		};
 
 		static const int kPlayers = 4;

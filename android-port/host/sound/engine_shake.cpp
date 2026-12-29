@@ -1,4 +1,5 @@
-// What a controller feels: it shakes by events, as sounds are played. The events don't tell their strength; the bank does.
+// What a controller feels: it shakes by events, as sounds are played. The events don't tell their strength; the bank
+// does.
 #include "engine.h"
 #include <algorithm>
 #include <cmath>
@@ -26,6 +27,23 @@ namespace sound
 		}
 		const float left = Length() - seconds;
 		return strength * sustainLevel * (left < release ? std::max(0.0f, left / release) : 1);
+	}
+
+	// What the stronger motor is growing to from there, or how strong it is when it is not.
+	static float TopOf(const Shake& shake, float seconds, bool isEndless)
+	{
+		const float kLongest = 0.25f, kStep = float(kBufferFrames) / kSampleRate;
+		float top = 0;
+		for (float at = seconds; at < seconds + kLongest && (isEndless || at < shake.Length()); at += kStep)
+		{
+			const float strength = std::max(shake.StrengthOf(0, at), shake.StrengthOf(1, at));
+			if (strength < top)
+			{
+				break;
+			}
+			top = strength;
+		}
+		return top;
 	}
 
 	void Engine::StartShaking(const Node& node, Playing& playing, float fade)
@@ -83,6 +101,8 @@ namespace sound
 					const float gain = shaking.fade.value;
 					strength.heavy = std::min(1.0f, strength.heavy + gain * shaking.shake->StrengthOf(0, seconds));
 					strength.light = std::min(1.0f, strength.light + gain * shaking.shake->StrengthOf(1, seconds));
+					const float top = TopOf(*shaking.shake, seconds, shaking.isEndless);
+					strength.top = std::min(1.0f, strength.top + gain * top);
 				}
 			}
 			shaking.fade.Advance(kBufferFrames);

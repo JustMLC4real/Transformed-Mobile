@@ -35,7 +35,7 @@ void HostPad(int number, int buttons, const float* triggersAndSticks);
 void HostPadButtons(int number, const int* buttons);
 
 // How strong the heavy and the light motor of a pad go from now on, 0 to 1.
-void HostShake(int number, float heavy, float light);
+void HostShake(int number, float heavy, float light, float top);
 
 // Waits until a pad is to shake in another way: its number, and each motor in 8 bits (the heavy one first).
 int HostNextShake();

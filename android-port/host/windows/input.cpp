@@ -255,7 +255,8 @@ namespace
 		{
 			return kNoSuchPad;
 		}
-		HostShake(int(number), motors->heavy / 65535.0f, motors->light / 65535.0f);
+		const float heavy = motors->heavy / 65535.0f, light = motors->light / 65535.0f;
+		HostShake(int(number), heavy, light, std::max(heavy, light));
 		return 0;
 	}
 
@@ -277,7 +278,7 @@ namespace
 {
 	std::mutex g_shakeLock;
 	std::condition_variable g_shakeChanged;
-	const int kDevice = kPads;	  // the phone or tablet itself, after the pads (GamePads.java)
+	const int kDevice = kPads; // the phone or tablet itself, after the pads (GamePads.java)
 	const int kShakers = kPads + 1;
 	int g_shakesWanted[kShakers], g_shakesTold[kShakers]; // the heavy motor << 8 | the light one
 
@@ -311,8 +312,11 @@ namespace
 	}
 } // namespace
 
-// The first player feels it in the device itself while playing by touch: not on PC or iOS, and off in the launcher as wanted.
-void HostShake(int number, float heavy, float light)
+// The first player feels it in the device itself while playing by touch: not on PC or iOS, and off in the launcher as
+// wanted. A hit grows to its full strength in steps of a hundredth of a second. Android passed most of those over, the
+// strongest too, as each came before the motor had begun with the one before; so the device gets the top
+// of it at once.
+void HostShake(int number, float heavy, float light, float top)
 {
 	static const float s_padShare = ShareFrom("SASRT_SHAKE", 1);
 	static const float s_deviceShare = ShareFrom("SASRT_SHAKEDEVICE", 0);
@@ -322,7 +326,7 @@ void HostShake(int number, float heavy, float light)
 	if (number == 0)
 	{
 		const float deviceShare = isByTouch ? s_deviceShare : 0;
-		Shake(kDevice, heavy * deviceShare, light * deviceShare);
+		Shake(kDevice, top * deviceShare, 0);
 	}
 }
 
@@ -341,7 +345,8 @@ int HostNextShake()
 				if (IsPadLogged() || !s_hasShaken)
 				{
 					s_hasShaken = true; // (the first time always: whether the game asks for it at all)
-					Log("%s %d shakes: %d %d", i == kDevice ? "device" : "pad", i, g_shakesTold[i] >> 8, g_shakesTold[i] & 0xff);
+					Log("%s %d shakes: %d %d", i == kDevice ? "device" : "pad", i, g_shakesTold[i] >> 8,
+						g_shakesTold[i] & 0xff);
 				}
 				return i << 16 | g_shakesTold[i];
 			}
