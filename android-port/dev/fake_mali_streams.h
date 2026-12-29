@@ -227,6 +227,17 @@ namespace
 		return true;
 	}
 
+	// Drivers of before r54 (seen: r32) have each stream at the beginning of its own pages.
+	void FindPlaceInPage(Stream& it)
+	{
+		const unsigned number = it.number;
+		if (number && !Progress(it, kWritten))
+		{
+			it.number = 0;
+			it.number = Progress(it, kWritten) ? 0 : number;
+		}
+	}
+
 	// Goes on until the end or until it has to wait. True if it got any further.
 	bool Follow(Stream& it)
 	{
@@ -234,6 +245,7 @@ namespace
 		{
 			return false;
 		}
+		FindPlaceInPage(it);
 		bool isFurther = false;
 		uint64_t& read = Progress(it, kRead);
 		while (!it.calls.empty() || read != __atomic_load_n(&Progress(it, kWritten), __ATOMIC_SEQ_CST))
