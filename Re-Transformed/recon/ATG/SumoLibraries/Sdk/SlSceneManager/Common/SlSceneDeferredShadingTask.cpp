@@ -177,8 +177,8 @@ void SlSceneDeferredShadingTask::OnRefCount0()
 	m_cone = SlResPtr<SlPrimitive>();
 }
 
-// Not in the original: whether the lamps are drawn without the marks in the stencil (SlSceneShortcuts.h)
-bool SlSceneLamps_AreUnmarked();
+// Not in the original: whether the steps that draw nothing to see are left out (SlSceneShortcuts.h)
+bool SlScene_SkipsUnseenSteps();
 
 void SlSceneDeferredShadingTask::RenderPointLight(SlRenderContext& context, SlSceneManager* scene, const SlSceneLight* light)
 {
@@ -230,7 +230,7 @@ void SlSceneDeferredShadingTask::RenderPointLight(SlRenderContext& context, SlSc
 	state.m_masks[1] = 0x3F800;
 	state.m_masks[2] = 0x7FFFFE01;
 	state.m_masks[3] = 0x3F;
-	const bool isMarked = !SlSceneLamps_AreUnmarked();
+	const bool isMarked = !SlScene_SkipsUnseenSteps();
 	if (isMarked)  // (not in the original: always)
 	{
 		SlRenderStateManager::PushState(context, state, 1);
@@ -345,7 +345,7 @@ void SlSceneDeferredShadingTask::RenderSpotLight(SlRenderContext& context, SlSce
 	state.m_masks[1] = 0x3F800;
 	state.m_masks[2] = 0x7FFFFE01;
 	state.m_masks[3] = 0x3F;
-	const bool isMarked = !SlSceneLamps_AreUnmarked();
+	const bool isMarked = !SlScene_SkipsUnseenSteps();
 	if (isMarked)  // (not in the original: always)
 	{
 		SlRenderStateManager::PushState(context, state, 1);

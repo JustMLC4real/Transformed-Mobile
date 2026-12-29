@@ -22,6 +22,8 @@
 // right after. In one render pass a tiler may have the next tile finished already: the water then finds itself there. So here the
 // pass is ended (d3d9_device.cpp, SetStateSamplerState), and again when something reads the depth after that.
 static bool s_waterReadDepth = false;
+
+bool SlScene_SkipsUnseenSteps();  // SlSceneShortcuts.h
 #endif
 
 void WaterRenderable_DrawColour(SlRenderContext& context, Water13Renderable* renderable)
@@ -56,6 +58,12 @@ void WaterRenderable_DrawDepth(SlRenderContext& context, Water13Renderable* rend
 	{
 		return;
 	}
+#ifdef __ANDROID__
+	if (SlScene_SkipsUnseenSteps())
+	{
+		return;
+	}
+#endif
 	const bool wireframe = (renderable->m_debugFlags & 1) != 0;
 	if (wireframe)
 	{
