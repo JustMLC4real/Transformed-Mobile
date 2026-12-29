@@ -319,7 +319,18 @@ Wat dit niet kan: een fout vinden die alleen op een andere baan voorkomt, of all
 - **Vulkan 1.1**: 615, 667 en 690 zijn er voor de eigen Vulkan. 615 opent op een 650, 690 op een 610 en 619. DXVK wijst ze af (eist 1.3), net als 676.53 op een 730.
 - **Lukt nog niet**: 667 op een 650 en 660, 819.2 op een 830, en 849 (die wil delen van Android 15 die de emulator niet geeft).
 
-**Eigen drivers voor andere merken** (gevonden op 29 december 2026, geen ervan geprobeerd): github.com/JimVulkan/radv-xclipse voor Samsungs Xclipse 920, 530, 940, 540, 550, 950 en 960 (Android 14, zip die de app zou moeten aannemen); github.com/javad123javad/a133-img-pvr voor PowerVR GE8320 met kernel driver 1.11 (Vulkan 1.3, zelf bouwen; de GE8320 zit in 163 modellen uit het archief); github.com/rrtt217/maleoon13-fcl-plugin laat een Maleoon 910 Vulkan 1.3 zeggen (alleen voor een andere app). In de launcher kan elke chip al een eigen driver kiezen.
+**Samsungs Xclipse zonder Samsung** (`dev/fake_xclipse.py <map> [--race <seconden>] [chips]`, `dev/fake_xclipse.cpp`): net zo, met de kernelkant van een AMD-chip (`/dev/dri/renderD128`). Wat de chip over zichzelf zegt komt uit Mesa's lijst, die een echte Xclipse 920 heeft; voor de andere is alleen `chip_rev` anders. Het werk wordt niet uitgevoerd, op de opdrachten na die opschrijven hoe ver het is. Uitslag op 29 december 2026, alles in de emulator, niets geweigerd:
+
+- **RADV Xclipse 27.0.0-devel (v1.9.5)**: chiptest op alle zeven, 920, 530, 940, 540, 550, 950 en 960.
+- **Samsungs eigen driver**: S22 (24.0.534, 920), S24 (24.3.9, 940) en A56 (24.0.560, 540) met een hele race; A55 (24.0.539, 530) met de chiptest. Die van S22, S24 en A55 staan bij github.com/TheMuppets en fcuzzocrea (LineageOS); die van de A56 komt uit de firmware `A566BXXSECZI2` van SamFW, die hij zelf ophaalde. `build/samsung/part.py` haalt een deel uit `super.img.lz4`; het is EROFS, de emulator kan het openen (`adb root`, `mount -t erofs -o loop`).
+- `libdrm_sgpu.so` en `libdrm.so` horen erbij. Bij LineageOS staan ze als broncode (`android_hardware_samsung_slsi-linaro_sgpu`), zelf gebouwd met `build/samsung/libdrm_make.sh`.
+- De emulator mist ARMs instructies voor SHA-1 en SHA-256, die Samsungs driver zonder vragen gebruikt. `dev/missing_instructions.h` vervangt ze (SHA-1 nagerekend, SHA-256 niet).
+
+**Ook van een echt toestel, alleen Vulkan 1.1** (dus voor de eigen Vulkan): Adreno 619 uit de Fairphone 4 (512.502, `build/qualcomm/fp4`), 610 met 690, en 650 met 615 en 667. Van deze is alleen gezien dat ze openen en de chip herkennen.
+
+**PowerVR, begonnen**: de driver van de Moto G54 (BXM-8-256, `build/powervr/g54`) opent en stelt zijn eerste vragen aan een proefchip. De kernelkant van precies deze versie is open: onn-oss/mediatek_kernel_modules, `gpu/gpu_rgx/m1.15RTM26133109`. `build/powervr/pvr.json` heeft alle 211 vragen met de vorm van het antwoord.
+
+**Eigen drivers voor andere merken** (gevonden op 29 december 2026, nog niet geprobeerd): github.com/javad123javad/a133-img-pvr voor PowerVR GE8320 met kernel driver 1.11 (Vulkan 1.3, zelf bouwen met Linux; de GE8320 zit in 163 modellen uit het archief); github.com/rrtt217/maleoon13-fcl-plugin laat een Maleoon 910 Vulkan 1.3 zeggen (alleen voor een andere app). In de launcher kan elke chip al een eigen driver kiezen.
 
 **Het toestel laten doen alsof het een ander is** (`dev/phones.py`, `SASRT_PHONE`, `imitatePhone` in `dxvk_device_info.cpp`): naam, driver, uitbreidingen, mogelijkheden, beeldformaten en push data van een andere telefoon. Het spel neemt dan dezelfde route als daar, met echt beeld van de eigen chip. `dev/phones/` heeft de elf chips uit logs van spelers. `make` maakt er ook een van een rapport van gpuinfo.
 

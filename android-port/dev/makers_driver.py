@@ -20,7 +20,7 @@ BIN = pathlib.Path(CLANGXX).parent
 # device gives its functions by their number.
 MODULE = '''
 struct Module { unsigned tag; unsigned short api, hal; const char *id, *name, *author; void** methods; void* others[90]; };
-enum { kFirstFunction = 15, kByNumber = 16, kWords = 100 };
+enum { kFirstFunction = 14, kByNumber = 16, kWords = 100 };
 static long nothing(void) { return 0; }
 static void* byNumber(void* device, int number) { return (void*)nothing; }
 static void* s_device[kWords];
