@@ -174,26 +174,49 @@ public final class ChipTest {
   /** Adds up the ways that each make it better, until nothing is wrong. */
   private String findWays() {
     ChipResult best = run("");
-    String ways = "";
     if (best != null && !best.isFine()) {
       best = run(""); // (a device that is busy, just after an update for instance, may be too late once)
     }
     if (best == null || best.isFine()) {
-      return ways; // (without a device the game tells what is the matter)
+      return ""; // (without a device the game tells what is the matter)
     }
+    List<Way> ways = new ArrayList<>();
     for (Way way : Way.inOrderFor(best)) {
-      String more = ways + way.option + " ";
-      ChipResult result = run(more);
-      if (result != null && result.isBetterThan(best) && isSoAgain(more, result)) {
-        best = result;
-        ways = more;
-        if (best.isFine()) {
-          break;
-        }
+      ways.add(way);
+      ChipResult result = run(options(ways));
+      if (result == null || !result.isBetterThan(best) || !isSoAgain(options(ways), result)) {
+        ways.remove(way);
+        continue;
+      }
+      best = result;
+      if (best.isFine()) {
+        leaveOutNeedless(ways);
+        break;
       }
     }
-    report.append("taken: ").append(ways.isEmpty() ? "nothing" : ways).append("\nleft: ").append(best).append('\n');
-    return ways;
+    report.append("taken: ").append(ways.isEmpty() ? "nothing" : options(ways)).append('\n');
+    report.append("left: ").append(best).append('\n');
+    return options(ways);
+  }
+
+  /** The last one may do what those before it were taken for. */
+  private void leaveOutNeedless(List<Way> ways) {
+    for (Way way : ways.subList(0, ways.size() - 1).toArray(new Way[0])) {
+      List<Way> fewer = new ArrayList<>(ways);
+      fewer.remove(way);
+      ChipResult result = run(options(fewer));
+      if (result != null && result.isFine() && isSoAgain(options(fewer), result)) {
+        ways.remove(way);
+      }
+    }
+  }
+
+  private static String options(List<Way> ways) {
+    StringBuilder options = new StringBuilder();
+    for (Way way : ways) {
+      options.append(way.option).append(' ');
+    }
+    return options.toString();
   }
 
   /** Some faults come and go: a way that seemed to help has to do so twice. */
