@@ -64,7 +64,7 @@ def translate(commands):
         said = subprocess.run(command, capture_output=True, text=True, errors='replace')
         text = said.stdout + said.stderr
         errors = re.findall(r'(?i)^.*(?:error|failed).*$', text, flags=re.M)
-        return errors[0].strip()[:160] if said.returncode or errors else ''
+        return errors[0].strip()[:160] if errors else f'ended with {said.returncode}' if said.returncode else ''
 
     with concurrent.futures.ThreadPoolExecutor(12) as workers:
         return collections.Counter(filter(None, workers.map(one, commands)))
