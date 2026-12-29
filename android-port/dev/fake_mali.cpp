@@ -219,33 +219,38 @@ namespace
 		}
 	}
 
-	// With FAKE_COMMANDS=1: the draws of a chain, as words, for dev/driver_states.py. A draw of a Valhall chip has all
-	// of its settings in the job itself, but for those of depth and stencil, which it gives the address of.
+	// The draws of a chain. One of a Valhall chip has its settings in the job itself, but for those of depth and
+	// stencil; an older one has nearly all of them in another place, the state of its renderer.
 	void TellDraws(uint64_t chain)
 	{
-		static const bool s_isAsked = Number("FAKE_COMMANDS", 0);
-		const uint32_t kDraw = 11;
-		const size_t kKind = 4, kNext = 6, kDepthAndStencil = 42, kWordsOfDraw = 96, kWordsOfDepth = 8;
-		const auto tell = [](const char* what, uint64_t address, size_t count)
+		const uint32_t kOldDraw = 7, kOldDrawWithVertices = 10, kDraw = 11, kFirstValhall = 9;
+		const size_t kKind = 4, kNext = 6, kFlags = 32;
+		const bool isValhall = Chip() >> 28 >= kFirstValhall;
+		const auto placeAt = [](const uint32_t* words, size_t index)
 		{
-			const uint32_t* const words = AtChip<const uint32_t>(address);
-			fprintf(stderr, "%s", what);
-			for (size_t i = 0; i < count; ++i)
-			{
-				fprintf(stderr, " %08x", words[i]);
-			}
-			fprintf(stderr, "\n");
+			return words[index] | uint64_t(words[index + 1]) << 32;
 		};
-		for (uint64_t job = chain; s_isAsked && job;)
+		for (uint64_t job = chain; IsAskedForDraws() && job;)
 		{
 			const uint32_t* const words = AtChip<const uint32_t>(job);
-			if ((words[kKind] >> 1 & 0x7f) == kDraw)
+			const uint32_t kind = words[kKind] >> 1 & 0x7f;
+			std::vector<uint32_t> told = {words[kFlags]};
+			if (isValhall && kind == kDraw)
 			{
-				tell("DRAW", job, kWordsOfDraw);
-				tell("DEPTH", At<uint64_t>(const_cast<uint32_t*>(words), kDepthAndStencil * sizeof *words),
-					kWordsOfDepth);
+				const size_t kDepth = 42, kDepthSize = 8, kScissorEnd = 27;
+				const uint32_t* const depth = AtChip<const uint32_t>(placeAt(words, kDepth));
+				told.insert(told.end(), depth, depth + kDepthSize);
+				TellDraw("valhall", (words[kScissorEnd] & 0xffff) + 1, told);
 			}
-			job = At<uint64_t>(const_cast<uint32_t*>(words), kNext * sizeof *words);
+			else if (!isValhall && (kind == kOldDraw || kind == kOldDrawWithVertices))
+			{
+				const size_t kState = 46, kStateSize = 16, kViewport = 56, kScissorEnd = 7;
+				const uint32_t* const state = AtChip<const uint32_t>(placeAt(words, kState));
+				told.insert(told.end(), state, state + kStateSize);
+				TellDraw(
+					"bifrost", (AtChip<const uint32_t>(placeAt(words, kViewport))[kScissorEnd] & 0xffff) + 1, told);
+			}
+			job = placeAt(words, kNext);
 		}
 	}
 

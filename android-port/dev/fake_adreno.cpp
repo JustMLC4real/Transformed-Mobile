@@ -8,6 +8,7 @@
 //   FAKE_MICROCODE=<number> the version of what runs on the chip itself; Qualcomm's driver wants one that fits
 //
 // The calls and their structures are those of the kernel's msm_kgsl.h.
+#include "fake_adreno_orders.h"
 #include "fake_chip.h"
 
 namespace
@@ -298,7 +299,8 @@ namespace
 			At<uint32_t>(data, 28) = MakeObject(size > 0 ? uint64_t(size) : 1, dup(memory));
 			return 0;
 		}
-		case 0x4a: // work
+		case 0x4a: // work: flags, the list, the size of one, how many
+			FollowWork(At<const char*>(data, 8), At<uint32_t>(data, 16), At<uint32_t>(data, 20));
 			At<uint32_t>(data, 60) = Work(At<uint32_t>(data, 56));
 			return 0;
 		case 0x57:

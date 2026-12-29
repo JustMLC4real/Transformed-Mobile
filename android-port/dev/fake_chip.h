@@ -4,6 +4,8 @@
 //
 //   FAKE_TALK=1             tells every call, and every file of the kernel that the driver looks for
 //   FAKE_WHERE=<seconds>    tells after that time where each thread is
+//   FAKE_COMMANDS=1         tells of each draw what the driver gave the chip, for dev/driver_states.py
+//   FAKE_COMMANDS=2         and also all of the chip's registers, for dev/find_settings.py
 #pragma once
 #include "missing_instructions.h"
 #include <cerrno>
@@ -17,6 +19,7 @@
 #include <fcntl.h>
 #include <map>
 #include <mutex>
+#include <string>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <dirent.h>
@@ -25,6 +28,7 @@
 #include <time.h>
 #include <ucontext.h>
 #include <unistd.h>
+#include <vector>
 
 namespace
 {
@@ -167,6 +171,40 @@ namespace
 			close(found->second.memory);
 			s_objects.erase(found);
 		}
+	}
+
+	// Of a draw, with the width of its scissor: the words that hold its settings, in the way of that kind of chip.
+	// dev/chip_readers.py knows what they mean.
+	bool IsAskedForDraws()
+	{
+		static const bool s_isAsked = Number("FAKE_COMMANDS", 0);
+		return s_isAsked;
+	}
+
+	void TellDraw(const char* kind, uint32_t width, const std::vector<uint32_t>& words)
+	{
+		std::string line = std::string("TOLD ") + kind + ' ' + std::to_string(width);
+		for (const uint32_t word : words)
+		{
+			char text[12];
+			snprintf(text, sizeof text, " %08x", word);
+			line += text;
+		}
+		fprintf(stderr, "%s\n", line.c_str());
+	}
+
+	void TellRegisters(uint32_t width, const std::map<uint32_t, uint32_t>& registers)
+	{
+		if (Number("FAKE_COMMANDS", 0) < 2)
+		{
+			return;
+		}
+		std::string line = "REGISTERS " + std::to_string(width);
+		for (const auto& [number, value] : registers)
+		{
+			line += ' ' + std::to_string(number) + '=' + std::to_string(value);
+		}
+		fprintf(stderr, "%s\n", line.c_str());
 	}
 
 	uint64_t Now()

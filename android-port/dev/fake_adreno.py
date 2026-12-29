@@ -47,12 +47,15 @@ def prepare(driver):
     return ':'.join(f'{FOLDER}/{path.name}' for path in [LIBRARY, *others])
 
 
-def start(chip, seconds, before, more=()):
+def environment(chip, before):
     number, memory = CHIPS[chip]
     translator = makers_driver.SIMPLER if chip == '840' else ''
-    return bare_game.start(f'{translator} SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
-                           f'FAKE_MICROCODE={f"0x01{chip}fff" if chip >= "7" else "0x016ee1ff"} {" ".join(more)} '
-                           f'SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
+    return (f'{translator} SASRT_CHIP={before} FAKE_CHIP={number:#x} FAKE_GMEM={memory} '
+            f'FAKE_MICROCODE={f"0x01{chip}fff" if chip >= "7" else "0x016ee1ff"}')
+
+
+def start(chip, seconds, before, more=()):
+    return bare_game.start(f'{environment(chip, before)} {" ".join(more)} SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
                            f'TU_DEBUG=noconform {RACE if seconds else ""}',  # (the word: as host/app/player_driver.cpp)
                            seconds)
 

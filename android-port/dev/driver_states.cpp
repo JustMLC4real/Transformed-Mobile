@@ -37,7 +37,7 @@ namespace
 #include "driver_states.frag.inc"
 	};
 	const uint32_t kPixelCodeWithHoles[] = {
-		// (it leaves pixels out)
+	// (it leaves pixels out)
 #include "driver_states.holes.inc"
 	};
 
@@ -447,7 +447,13 @@ namespace
 	VkPhysicalDevice Start()
 	{
 		VkApplicationInfo application = {VK_STRUCTURE_TYPE_APPLICATION_INFO};
-		application.apiVersion = VK_API_VERSION_1_1;
+		application.pApplicationName = application.pEngineName = "states";
+		uint32_t newest = VK_API_VERSION_1_0;
+		if (const auto ask = Get<PFN_vkEnumerateInstanceVersion>("vkEnumerateInstanceVersion"))
+		{
+			ask(&newest);
+		}
+		application.apiVersion = std::clamp(newest, VK_API_VERSION_1_1, VK_API_VERSION_1_3);
 		VkInstanceCreateInfo info = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
 		info.pApplicationInfo = &application;
 		Check(s_driver->createInstance(&info, nullptr, &s_instance), "an instance");
@@ -611,7 +617,7 @@ int main(int count, char** words)
 		{
 			if (isWhole && (isAllAtOnce ? isAnyTouched : isTouched[kGroupOf[i]]))
 			{
-				Set(commands, i, Harmless(i, now));
+				Set(commands, i, Harmless(i, wanted));
 			}
 		}
 		drawAt(draw);

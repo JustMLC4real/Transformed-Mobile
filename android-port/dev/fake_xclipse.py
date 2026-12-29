@@ -51,6 +51,11 @@ def prepare(package):
     return ':'.join(f'{FOLDER}/{path.name}' for path in [LIBRARY, *others])
 
 
+def environment(chip, before):
+    revision = f'FAKE_CHIP={CHIPS[chip]:#x}' if CHIPS[chip] else ''
+    return f'SASRT_CHIP={before} FAKE_FILES={FILES} {revision}'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('driver')
@@ -62,8 +67,7 @@ def main():
     (BUILD / 'xclipse').mkdir(exist_ok=True)
     for chip in arguments.chips or CHIPS:
         print(f'Xclipse {chip}', flush=True)
-        revision = f'FAKE_CHIP={CHIPS[chip]:#x} ' if CHIPS[chip] else ''
-        log = bare_game.start(f'SASRT_CHIP={before} FAKE_FILES={FILES} {revision}{" ".join(arguments.more)} '
+        log = bare_game.start(f'{environment(chip, before)} {" ".join(arguments.more)} '
                               f'SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 {RACE if arguments.race else ""}', arguments.race)
         (BUILD / f'xclipse/{chip}.log').write_text(log, encoding='utf-8')
         judge(log, arguments.race)

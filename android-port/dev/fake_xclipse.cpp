@@ -350,10 +350,37 @@ namespace
 		return words[0] | uint64_t(words[1]) << 32;
 	}
 
+	// The registers with the settings of a draw, by their number in words from the first of that kind (0x28000)
+	std::map<uint32_t, uint32_t> s_registers;
+
+	void TellDraw()
+	{
+		if (!IsAskedForDraws())
+		{
+			return;
+		}
+		// The Xclipse 960 has some in another place. Those were found by what the driver put there for known settings.
+		const uint32_t kFirstNewer = 4;
+		const bool isNewer = Chip().dev.chip_rev >> 24 >= kFirstNewer;
+		const uint32_t kScissorEnd = 0x254 / 4, kDepth = 0x800 / 4, kWhen = 0x80c / 4, kSlope = 0xb80 / 4;
+		const uint32_t kStencilOperations = (isNewer ? 0x804 : 0x42c) / 4,
+					   kStencilNumbers = (isNewer ? 0x3e8 : 0x430) / 4, kSides = (isNewer ? 0x810 : 0x814) / 4;
+		TellRegisters(s_registers[kScissorEnd] & 0x7fff, s_registers);
+		::TellDraw("xclipse", s_registers[kScissorEnd] & 0x7fff,
+			{s_registers[kDepth], s_registers[kStencilOperations], s_registers[kStencilNumbers], s_registers[kSides],
+				s_registers[kSlope], s_registers[kWhen]});
+	}
+
 	void Follow(uint64_t address, uint32_t count, int depth = 0)
 	{
 		enum
 		{
+			kDrawOfList = 0x27,
+			kDrawWithout = 0x2d,
+			kDrawOfPart = 0x35,
+			kSetRegisters = 0x69,
+			kSetPairs = 0xb8,
+			kSetPackedPairs = 0xb9,
 			kWriteData = 0x37,
 			kMoreWork = 0x3f,
 			kEvent = 0x46,
@@ -377,6 +404,30 @@ namespace
 			const uint32_t size = (head >> 16 & 0x3fff) + 1;
 			switch (head >> 8 & 0xff)
 			{
+			case kDrawOfList:
+			case kDrawWithout:
+			case kDrawOfPart:
+				TellDraw();
+				break;
+			case kSetRegisters: // the first, and what goes in it and the next ones
+				for (uint32_t i = 1; i < size; ++i)
+				{
+					s_registers[(words[0] & 0xffff) + i - 1] = words[i];
+				}
+				break;
+			case kSetPairs: // which one, and what goes in it
+				for (uint32_t i = 0; i + 1 < size; i += 2)
+				{
+					s_registers[words[i] & 0xffff] = words[i + 1];
+				}
+				break;
+			case kSetPackedPairs: // how many, and then two numbers in a word and what goes in each
+				for (uint32_t i = 1; i + 2 < size; i += 3)
+				{
+					s_registers[words[i] & 0xffff] = words[i + 1];
+					s_registers[words[i] >> 16] = words[i + 2];
+				}
+				break;
 			case kWriteData: // how, where, what
 				if (uint32_t* const to = AtChip<uint32_t>(Two(words + 1)); to && (words[0] >> 8 & 15) == 5)
 				{

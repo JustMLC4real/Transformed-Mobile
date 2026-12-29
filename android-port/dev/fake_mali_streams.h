@@ -136,6 +136,7 @@ namespace
 			kBranch = 22,
 			kCall = 32,
 			kJump = 33,
+			kDraw = 6,
 			kSyncAdd = 37,
 			kSyncSet = 38,
 			kSyncWait = 39,
@@ -166,6 +167,16 @@ namespace
 		place.at = next;
 		switch (kind)
 		{
+		case kDraw: // its settings are in fixed registers
+			if (IsAskedForDraws())
+			{
+				const unsigned kScissorEnd = 43, kDepth = 52, kFlags = 57, kDepthSize = 8;
+				const uint32_t* const depth = AtChip<const uint32_t>(two(kDepth));
+				std::vector<uint32_t> told = {it.registers[kFlags]};
+				told.insert(told.end(), depth, depth + kDepthSize);
+				TellDraw("valhall", (it.registers[kScissorEnd] & 0xffff) + 1, told);
+			}
+			break;
 		case kSetTwo:
 			two(d) = code & 0xffffffffffff;
 			break;
