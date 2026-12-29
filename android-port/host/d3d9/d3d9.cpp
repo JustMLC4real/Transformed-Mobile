@@ -13,6 +13,7 @@
 #include <dlfcn.h>
 
 u64 (*g_gpuIdleTime)();
+u32 (*g_framesOnScreen)();
 u32 (*g_measurePasses)(u32 frames);
 void (*g_showEvery)(u32 milliseconds);
 static u32 (*g_blendsTwo)();
@@ -122,6 +123,7 @@ namespace d3d9
 				return nullptr;
 			}
 			g_gpuIdleTime = (u64 (*)())dlsym(library, "SasrtGpuIdle");
+			g_framesOnScreen = (u32 (*)())dlsym(library, "SasrtFramesShown");
 			g_measurePasses = (u32 (*)(u32))dlsym(library, "SasrtMeasurePasses");
 			g_showEvery = (void (*)(u32))dlsym(library, "SasrtShowEvery");
 			g_blendsTwo = (u32 (*)())dlsym(library, "SasrtBlendsTwo");

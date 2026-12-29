@@ -36,8 +36,8 @@ public final class PlayerDriver {
   private static final String NAME = "name.txt";
   private static final String META = "meta.json";
 
-  /** Android 17 changes what the loading relies on; nobody has tried it there yet. */
-  private static final int NEWEST_ANDROID = 36;
+  /** What the loading relies on may change in a newer one. */
+  private static final int NEWEST_ANDROID = 37;
 
   private static final int MOST_FILES = 64;
   private static final int LARGEST_META = 1 << 16;

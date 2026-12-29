@@ -18,10 +18,9 @@ namespace
 {
 	const char* const kLibrary =
 		"player_driver.so";        // whatever it was called: the device's own may be loaded by that name
-	const int kFramesOfProof = 60; // some phones hang only in the first shadow map, and not at the first picture
+	const u32 kFramesOfProof = 60; // some phones hang only in the first shadow map, and not at the first picture
 
 	std::string g_mark; // the file that tells that a driver is on trial, or empty
-	int g_framesShown;
 
 	void PutMark(const std::string& path)
 	{
@@ -81,7 +80,8 @@ void* HostVulkan()
 
 void PlayerDriverFrame()
 {
-	if (g_mark.empty() || ++g_framesShown < kFramesOfProof)
+	// (counted by the ones that reached the screen: a driver may draw them all and not get the window)
+	if (g_mark.empty() || !g_framesOnScreen || g_framesOnScreen() < kFramesOfProof)
 	{
 		return;
 	}

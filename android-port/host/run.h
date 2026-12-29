@@ -42,9 +42,11 @@ int HostNextShake();
 
 // ---- the graphics
 
-void HostD3DReport(int frames); // what the calls took since the last time, in the log
-extern u64 (*g_gpuIdleTime)();  // how long the video chip had nothing to do so far, in microseconds; or 0
-extern u32 (*g_measurePasses)(u32 frames); // how long each step of drawing takes, to the log; or 0. (0): is it still on?
+void HostD3DReport(int frames);   // what the calls took since the last time, in the log
+extern u64 (*g_gpuIdleTime)();    // how long the video chip had nothing to do so far, in microseconds; or 0
+extern u32 (*g_framesOnScreen)(); // how many frames the device took to show so far; or 0
+extern u32 (*g_measurePasses)(
+	u32 frames); // how long each step of drawing takes, to the log; or 0. (0): is it still on?
 extern void (*g_showEvery)(u32 milliseconds); // shows a frame only so long after the last one, or 0. (0): shows all
 
 // ---- app/game_screen.cpp or shell/main.cpp: what the graphics and the sound ask of either

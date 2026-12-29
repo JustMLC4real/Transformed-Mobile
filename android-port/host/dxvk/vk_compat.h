@@ -8,16 +8,16 @@ namespace dxvk::vkcompat
 	// What the driver lacks. Set when the adapter is checked, before the device is made (dxvk_device_info.cpp).
 	struct Missing
 	{
-		bool maintenance5 = false;    // VK_KHR_maintenance5
-		bool maintenance6 = false;    // VK_KHR_maintenance6
-		bool loadOpNone = false;      // VK_KHR_load_store_op_none
-		bool nullDescriptor = false;  // of VK_EXT_robustness2: leaving a slot of a shader empty
-		bool depthClip = false;       // VK_EXT_depth_clip_enable: done in DXVK's own sources (dxvk_graphics.cpp)
-		bool depthClamp = false;      // depth past the near and far plane: always cut off, as the game always asks
-		bool samplerTable = false;    // of descriptorIndexing: writing DXVK's table of samplers while it is in use
-		bool strideAtDraw = false;    // the distance between vertices given while drawing: some Mali drivers read it wrong
-		bool overlap = false;         // the vertices of a step while the pixels of the step before are being drawn
-		bool careful = false;         // all that a driver may trip over (chooseWays)
+		bool maintenance5 = false;   // VK_KHR_maintenance5
+		bool maintenance6 = false;   // VK_KHR_maintenance6
+		bool loadOpNone = false;     // VK_KHR_load_store_op_none
+		bool nullDescriptor = false; // of VK_EXT_robustness2: leaving a slot of a shader empty
+		bool depthClip = false;      // VK_EXT_depth_clip_enable: done in DXVK's own sources (dxvk_graphics.cpp)
+		bool depthClamp = false;     // depth past the near and far plane: always cut off, as the game always asks
+		bool samplerTable = false;   // of descriptorIndexing: writing DXVK's table of samplers while it is in use
+		bool strideAtDraw = false; // the distance between vertices given while drawing: some Mali drivers read it wrong
+		bool overlap = false;      // the vertices of a step while the pixels of the step before are being drawn
+		bool careful = false;      // all that a driver may trip over (chooseWays)
 		bool forgetsStates = false;   // what is set while drawing: lost when another program is bound
 		bool needsColour = false;     // a step that writes no colour goes wrong: it writes its colours without effect
 		bool oneQueue = false;        // copying goes wrong in a queue of its own: it goes where the drawing goes
@@ -52,14 +52,16 @@ namespace dxvk::vkcompat
 	// oneQueue, SASRT_ONEQUEUE: every chip. Others saw what was copied in a second queue arrive as zeros, and a hang
 	// after it (https://github.com/GameNative/mesa/commit/4553885b52). An Adreno 750 hung at the game's first copies.
 	//
-	// phoneWay, SASRT_PLAIN: Adreno 840 from 512.842, where the time that the processor needs for a frame kept growing on
-	// a player's phone (perhaps https://github.com/doitsujin/dxvk/issues/5899). Not PowerVR, which read the wrong pixels
-	// for others (https://github.com/GameNative/mesa/commit/0205dd116a): the game runs well on a player's BXM-8-256.
+	// phoneWay, SASRT_PLAIN: Adreno 840 from 512.842, where the time that the processor needs for a frame kept growing
+	// on a player's phone (perhaps https://github.com/doitsujin/dxvk/issues/5899). Not PowerVR, which read the wrong
+	// pixels for others (https://github.com/GameNative/mesa/commit/0205dd116a): the game runs well on a player's
+	// BXM-8-256. And malisx2, a driver that a player can choose: it skips a second list of commands, so all stayed
+	// black.
 	//
-	// presentTimes, SASRT_PRESENTTIMES: Qualcomm. Two Samsungs that have VK_EXT_present_timing (Adreno 830 and 840) took
-	// more and more of the processor's time for each frame, up to 46 ms after five minutes, until the game was started
-	// again; in the device test, which shows few frames, they didn't, and nor does another Adreno 830 without it. So
-	// this is more likely what makes that grow than phoneWay. A Mali-G720 has it too and runs well.
+	// presentTimes, SASRT_PRESENTTIMES: Qualcomm. Two Samsungs that have VK_EXT_present_timing (Adreno 830 and 840)
+	// took more and more of the processor's time for each frame, up to 46 ms after five minutes, until the game was
+	// started again; in the device test, which shows few frames, they didn't, and nor does another Adreno 830 without
+	// it. So this is more likely what makes that grow than phoneWay. A Mali-G720 has it too and runs well.
 	//
 	// roughDepth, SASRT_ROUGHDEPTH: Adreno 8xx. Reading one pixel of the depth before the step makes it right, as
 	// others measured (https://github.com/igawa6/peanuts-native/pull/2040).
@@ -68,12 +70,12 @@ namespace dxvk::vkcompat
 	//
 	// stencilMask, SASRT_STENCILMASK: Arm before 43, as in ANGLE's useNonZeroStencilWriteMaskStaticState.
 	//
-	// lateFormats, SASRT_LATEFORMATS: Mali before Valhall, such as the G52, by Arm's guide to its compression (AFBC). And
-	// Adreno 740: on a player's phone the graphics chip was done in an eighth less time.
+	// lateFormats, SASRT_LATEFORMATS: Mali before Valhall, such as the G52, by Arm's guide to its compression (AFBC).
+	// And Adreno 740: on a player's phone the graphics chip was done in an eighth less time.
 	//
-	// stencilMarks, SASRT_NOMARKS: Adreno 61x, and any chip that hung on the plain way. A player's Adreno 619 (512.762.43)
-	// hung each time at the first lamps of a scene, also when careful, and without their marks at the first water. The
-	// game leaves such steps out there (guest/src/scene/SlSceneUnseenSteps.cpp).
+	// stencilMarks, SASRT_NOMARKS: Adreno 61x, and any chip that hung on the plain way. A player's Adreno 619
+	// (512.762.43) hung each time at the first lamps of a scene, also when careful, and without their marks at the
+	// first water. The game leaves such steps out there (guest/src/scene/SlSceneUnseenSteps.cpp).
 	//
 	// Careful is for a chip that hung although it was drawn on the plain way, and from the first start for an
 	// Adreno 740 with a driver before 512.676.69: each step waits for all before it, depth is kept as D32 instead of
@@ -81,14 +83,15 @@ namespace dxvk::vkcompat
 	// not used. For testing: SASRT_CAREFUL=1 on any chip, 0 on none.
 	//
 	// Others measured on an Adreno 740 with 512.676 that a draw which writes no colour reads wrong values
-	// (https://github.com/igawa6/peanuts-native/pull/850), and that the side to leave out is lost when a program is bound
-	// (https://github.com/igawa6/peanuts-native/pull/845).
+	// (https://github.com/igawa6/peanuts-native/pull/850), and that the side to leave out is lost when a program is
+	// bound (https://github.com/igawa6/peanuts-native/pull/845).
 	void chooseWays(const VkPhysicalDeviceProperties& chip, VkDriverId driver);
 
 	// What the driver says about it at the start, and what an earlier start found out.
 	void startBlendsTwo(bool isSupported);
 
-	// Such a program has been made, or was refused. The latter is kept for the next starts, until the driver is another.
+	// Such a program has been made, or was refused. The latter is kept for the next starts, until the driver is
+	// another.
 	void triedBlendsTwo(VkResult result);
 
 	// For testing: SASRT_REFUSE=1 refuses those programs, as that chip does; 2 leaves it unknown.

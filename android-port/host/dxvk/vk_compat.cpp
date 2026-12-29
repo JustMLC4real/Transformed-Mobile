@@ -75,7 +75,8 @@ namespace dxvk::vkcompat
 			std::getline(file, driver);
 			std::getline(file, way);
 			std::getline(file, light);
-			return {!driver.empty() && (driver == s_driver || driver == kHungBefore), way == kCareful, light == kLightAtOnce};
+			return {!driver.empty() && (driver == s_driver || driver == kHungBefore), way == kCareful,
+				light == kLightAtOnce};
 		}
 	} // namespace
 
@@ -86,7 +87,7 @@ namespace dxvk::vkcompat
 		std::getline(file, refused);
 		const bool isRefused = refused == s_driver;
 		const Hang hang = EarlierHang();
-		s_blendsTwo = isSupported && !isRefused            ? BlendsTwo::unknown
+		s_blendsTwo = isSupported && !isRefused             ? BlendsTwo::unknown
 					  : hang.isKnown && hang.hadLightAtOnce ? BlendsTwo::noAndHung
 															: BlendsTwo::no;
 		if (isRefused)
@@ -144,8 +145,8 @@ namespace dxvk::vkcompat
 		const bool isArm = driver == VK_DRIVER_ID_ARM_PROPRIETARY;
 		s_driver = str::format(chip.vendorID, " ", chip.deviceID, " ", chip.driverVersion, refusesTwo() ? " test" : "");
 
-		// Two phones with an Adreno 740 and driver 512.676.1 hung in the first shadow map, however they were drawn on; one
-		// with 512.676.69 didn't
+		// Two phones with an Adreno 740 and driver 512.676.1 hung in the first shadow map, however they were drawn on;
+		// one with 512.676.69 didn't
 		const bool is740 = isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 740");
 		const bool isOldest = is740 && chip.driverVersion < VK_MAKE_VERSION(512, 676, 69);
 		const Hang hang = EarlierHang();
@@ -157,12 +158,11 @@ namespace dxvk::vkcompat
 		g_missing.oneQueue = Choose("SASRT_ONEQUEUE", true);
 		const bool isNewest = isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 840") &&
 							  chip.driverVersion >= VK_MAKE_VERSION(512, 842, 0);
-		g_missing.phoneWay = Choose("SASRT_PLAIN", isNewest);
+		const bool isMalisx2 = isArm && std::getenv("SASRT_DRIVER"); // (it calls itself Arm's)
+		g_missing.phoneWay = Choose("SASRT_PLAIN", isNewest || isMalisx2);
 		g_missing.presentTimes = Choose("SASRT_PRESENTTIMES", isQualcomm);
-		g_missing.roughDepth =
-			Choose("SASRT_ROUGHDEPTH", isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 8"));
-		g_missing.stencilMask =
-			Choose("SASRT_STENCILMASK", isArm && chip.driverVersion < VK_MAKE_VERSION(43, 0, 0));
+		g_missing.roughDepth = Choose("SASRT_ROUGHDEPTH", isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 8"));
+		g_missing.stencilMask = Choose("SASRT_STENCILMASK", isArm && chip.driverVersion < VK_MAKE_VERSION(43, 0, 0));
 		g_missing.stencilMarks = Choose("SASRT_NOMARKS",
 			(isQualcomm && std::strstr(chip.deviceName, "Adreno (TM) 61")) || (hang.isKnown && hang.wasPlain));
 		g_missing.lateFormats = Choose("SASRT_LATEFORMATS", is740 || (isArm && IsBeforeValhall(chip.deviceName)));
