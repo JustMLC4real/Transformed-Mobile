@@ -28,9 +28,7 @@ namespace
 		static const char* const s_list = getenv("SART_GIVE");
 		static const char* s_next = s_list;
 		static float s_wait = 0.0f;
-		Racer* const racer = s_list != 0 ? RaceHandler::GetCarForViewport(0) : 0;
-		Inventory* const inventory = racer != 0 ? static_cast<Inventory*>(racer->m_services.GetService(ServiceHash_INVENTORY)) : 0;
-		if (inventory == 0 || (s_wait -= deltaTime) > 0.0f)
+		if (s_list == 0 || (s_wait -= deltaTime) > 0.0f)
 		{
 			return;
 		}
@@ -43,9 +41,17 @@ namespace
 		}
 		const char* const separator = strchr(s_next, ';');
 		s_next = separator != 0 ? separator + 1 : s_list;
-		inventory->RemoveWeapon(0);
-		inventory->ClearEmptySlot();
-		inventory->AddWeapon(weapon, shots, 0, 0, 0);
+		for (int i = 0; i < RaceHandler::m_iNumCarsInRace; ++i)
+		{
+			Racer* const racer = RaceHandler::GetCar(i);
+			Inventory* const inventory = racer != 0 ? static_cast<Inventory*>(racer->m_services.GetService(ServiceHash_INVENTORY)) : 0;
+			if (inventory != 0)
+			{
+				inventory->RemoveWeapon(0);
+				inventory->ClearEmptySlot();
+				inventory->AddWeapon(weapon, shots, 0, 0, 0);
+			}
+		}
 	}
 
 	void PlayObject(const char* name)

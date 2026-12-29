@@ -121,6 +121,12 @@ namespace HUD
 		{
 			icon = k_WEAPON_SIZE;
 		}
+#ifdef __ANDROID__
+		if (HudOverlay::Has(ObjectHash(this, m_eObjectID)))
+		{
+			icon = 0.0f;  // not in the original: the iOS version has the item above the name (0x310da8)
+		}
+#endif
 
 		float ratio;
 		if (m_fullNameWidth != 0.0f)
@@ -633,6 +639,17 @@ namespace HUD
 			state->m_scaleY = scale;
 			state->m_x = k_SUMO_TOOL_INV_BUILD_WIDTH * x;
 			state->m_y = y * k_SUMO_TOOL_INV_BUILD_HEIGHT;
+#ifdef __ANDROID__
+			if (HudOverlay::Has(ObjectHash(this, m_hashes.m_weapon)))
+			{
+				// not in the original: where the iOS version has it (0x311d50), beside the racer's picture
+				state->m_x = (1.0f + m_nameChars) * 80.0f / 2048.0f * 0.75f;  // (its scenes are 4:3, HudOverlay.h's 16:9)
+				state->m_y = -4.0f / 1024.0f;
+				state->m_scaleX = 0.4f;
+				state->m_scaleY = 0.4f;
+				ToolSceneManager()->HideObject(ObjectHash(this, m_hashes.m_lockIcon), true);
+			}
+#endif
 			ToolSceneManager()->SetOverrideType(ObjectHash(this, m_hashes.m_weapon), static_cast<OverrideType>(OverrideType_Position | OverrideType_Scale | OverrideType_Colour));
 		}
 		m_currentWeapon = weapon;
