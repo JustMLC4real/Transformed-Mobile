@@ -2,6 +2,7 @@ package nl.sasrt.chip;
 
 import android.app.Service;
 import android.content.Intent;
+import android.os.Binder;
 import android.os.IBinder;
 import android.os.Process;
 import android.view.Surface;
@@ -44,6 +45,6 @@ public final class ChipService extends Service {
 
   @Override
   public IBinder onBind(Intent intent) {
-    return null;
+    return new Binder(); // (nothing to ask of it)
   }
 }

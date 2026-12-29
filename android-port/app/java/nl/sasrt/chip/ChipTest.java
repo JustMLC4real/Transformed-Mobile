@@ -1,10 +1,14 @@
 package nl.sasrt.chip;
 
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
@@ -171,6 +175,9 @@ public final class ChipTest {
   private String findWays() {
     ChipResult best = run("");
     String ways = "";
+    if (best != null && !best.isFine()) {
+      best = run(""); // (a device that is busy, just after an update for instance, may be too late once)
+    }
     if (best == null || best.isFine()) {
       return ways; // (without a device the game tells what is the matter)
     }
@@ -222,6 +229,8 @@ public final class ChipTest {
           .putExtra(ChipService.HEIGHT, screen.height());
     }
     context.startService(start);
+    ServiceConnection connection = new Tie();
+    context.bindService(start, connection, Context.BIND_IMPORTANT);
     long began = System.currentTimeMillis();
     ChipResult result = null;
     while (true) {
@@ -240,6 +249,7 @@ public final class ChipTest {
         break;
       }
     }
+    context.unbindService(connection);
     AppProcess.kill(context, AppProcess.CHIP_TEST);
     report.append(ways.isEmpty() ? "as it is" : ways.trim())
         .append(": ")
@@ -248,6 +258,17 @@ public final class ChipTest {
         .append(System.currentTimeMillis() - began)
         .append(" ms\n");
     return result;
+  }
+
+  /** Android gives a service that is tied to what is on the screen as much of the processor as that has. */
+  private static final class Tie implements ServiceConnection {
+    @Override
+    public void onServiceConnected(ComponentName name, IBinder service) {
+    }
+
+    @Override
+    public void onServiceDisconnected(ComponentName name) {
+    }
   }
 
   private void waitUntilGone() {
