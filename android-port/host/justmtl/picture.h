@@ -46,11 +46,15 @@ namespace justmtl
 		// To draw to.
 		id<MTLTexture> TargetView(bool isSrgb);
 
+		// The stencil that goes with a depth. It is made when it is first asked for: most depths never have one used.
+		id<MTLTexture> Stencil();
+
 		// The window's pictures have one format.
 		bool CanBeSrgb() const { return m_isOwn && m_format.srgb != MTLPixelFormatInvalid; }
 
 		u64 lastBatch = 0;       // that used it, other than to fill it before all else
 		bool hasContent = false; // something was put in it
+		bool hasStencilContent = false;
 
 	private:
 		const Format& m_format;
@@ -59,6 +63,6 @@ namespace justmtl
 		const u32 m_levels;
 		const bool m_isOwn;
 		id<MTLTexture> m_texture;
-		id<MTLTexture> m_readViews[2], m_srgbTarget;
+		id<MTLTexture> m_readViews[2], m_srgbTarget, m_stencil;
 	};
 } // namespace justmtl

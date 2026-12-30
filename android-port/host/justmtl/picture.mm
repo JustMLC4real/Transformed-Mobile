@@ -14,23 +14,30 @@ namespace justmtl
 		return kind == Kind::k2D ? MTLTextureType2D : kind == Kind::kCube ? MTLTextureTypeCube : MTLTextureType3D;
 	}
 
-	Picture::Picture(const Format& format, Kind kind, Extent extent, u32 levels, bool isTarget)
-		: m_format(format), m_kind(kind), m_extent(extent), m_levels(levels), m_isOwn(true)
+	static id<MTLTexture> Make(MTLPixelFormat format, Kind kind, Extent extent, u32 levels, MTLTextureUsage usage)
 	{
 		MTLTextureDescriptor* const wanted = [MTLTextureDescriptor new];
 		wanted.textureType = TypeOf(kind);
-		wanted.pixelFormat = format.plain;
+		wanted.pixelFormat = format;
 		wanted.width = extent.width;
 		wanted.height = extent.height;
 		wanted.depth = extent.depth;
 		wanted.mipmapLevelCount = levels;
 		wanted.storageMode = MTLStorageModePrivate;
-		wanted.usage = MTLTextureUsageShaderRead | (isTarget ? MTLTextureUsageRenderTarget : 0);
-		m_texture = [g_chip.device newTextureWithDescriptor:wanted];
-		if (!m_texture)
+		wanted.usage = usage;
+		id<MTLTexture> const made = [g_chip.device newTextureWithDescriptor:wanted];
+		if (!made)
 		{
 			Log("no memory for a picture of %ux%u", extent.width, extent.height);
 		}
+		return made;
+	}
+
+	Picture::Picture(const Format& format, Kind kind, Extent extent, u32 levels, bool isTarget)
+		: m_format(format), m_kind(kind), m_extent(extent), m_levels(levels), m_isOwn(true),
+		  m_texture(Make(format.plain, kind, extent, levels,
+			  MTLTextureUsageShaderRead | (isTarget ? MTLTextureUsageRenderTarget : 0)))
+	{
 	}
 
 	Picture::Picture(const Format& format, id<MTLTexture> texture, Extent extent)
@@ -45,6 +52,15 @@ namespace justmtl
 		{
 			g_device9->GetPainter().Forget(*this);
 		}
+	}
+
+	id<MTLTexture> Picture::Stencil()
+	{
+		if (!m_stencil)
+		{
+			m_stencil = Make(MTLPixelFormatStencil8, m_kind, m_extent, m_levels, MTLTextureUsageRenderTarget);
+		}
+		return m_stencil;
 	}
 
 	id<MTLTexture> Picture::ReadView(bool isSrgb)

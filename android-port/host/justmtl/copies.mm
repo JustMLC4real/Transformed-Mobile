@@ -7,12 +7,6 @@ namespace justmtl
 {
 	namespace
 	{
-		// (of a picture with both, the depth)
-		MTLBlitOption OptionOf(const Format& format)
-		{
-			return format.hasStencil ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone;
-		}
-
 		MTLOrigin OriginOf(const D3DBOX& box)
 		{
 			return MTLOriginMake(box.Left, box.Top, box.Front);
@@ -40,8 +34,7 @@ namespace justmtl
 															toTexture:picture.Texture()
 													 destinationSlice:part.layer
 													 destinationLevel:part.level
-													destinationOrigin:OriginOf(part.box)
-															  options:OptionOf(format)];
+													destinationOrigin:OriginOf(part.box)];
 		picture.hasContent = true;
 	}
 
@@ -56,8 +49,7 @@ namespace justmtl
 														  toBuffer:to.buffer
 												 destinationOffset:to.at
 											destinationBytesPerRow:part.pitch
-										  destinationBytesPerImage:SliceBytes(format, part)
-														   options:OptionOf(format)];
+										  destinationBytesPerImage:SliceBytes(format, part)];
 	}
 
 	void CopyPart(Picture& from, const PicturePart& source, Picture& to, const PicturePart& target, bool isSmooth)
@@ -73,15 +65,24 @@ namespace justmtl
 			DrawCopy(from, source, to, target, isSmooth);
 			return;
 		}
-		[copies copyFromTexture:from.Texture()
-					sourceSlice:source.layer
-					sourceLevel:source.level
-				   sourceOrigin:MTLOriginMake(NSUInteger(a.left), NSUInteger(a.top), 0)
-					 sourceSize:MTLSizeMake(NSUInteger(a.right - a.left), NSUInteger(a.bottom - a.top), 1)
-					  toTexture:to.Texture()
-			   destinationSlice:target.layer
-			   destinationLevel:target.level
-			  destinationOrigin:MTLOriginMake(NSUInteger(b.left), NSUInteger(b.top), 0)];
+		const auto copy = [&](id<MTLTexture> of, id<MTLTexture> into)
+		{
+			[copies copyFromTexture:of
+						sourceSlice:source.layer
+						sourceLevel:source.level
+					   sourceOrigin:MTLOriginMake(NSUInteger(a.left), NSUInteger(a.top), 0)
+						 sourceSize:MTLSizeMake(NSUInteger(a.right - a.left), NSUInteger(a.bottom - a.top), 1)
+						  toTexture:into
+				   destinationSlice:target.layer
+				   destinationLevel:target.level
+				  destinationOrigin:MTLOriginMake(NSUInteger(b.left), NSUInteger(b.top), 0)];
+		};
+		copy(from.Texture(), to.Texture());
+		if (from.hasStencilContent && to.GetFormat().hasStencil)
+		{
+			copy(from.Stencil(), to.Stencil());
+			to.hasStencilContent = true;
+		}
 	}
 
 	void FillColour(Picture& picture, u32 level, u32 layer, D3DCOLOR colour)

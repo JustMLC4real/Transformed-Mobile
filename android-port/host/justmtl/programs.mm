@@ -258,8 +258,7 @@ namespace justmtl
 				colour.alphaBlendOperation = OperationOf(state.alphaOperation);
 			}
 			wanted.depthAttachmentPixelFormat = job.formats.depth;
-			wanted.stencilAttachmentPixelFormat =
-				job.formats.depth == MTLPixelFormatDepth32Float_Stencil8 ? job.formats.depth : MTLPixelFormatInvalid;
+			wanted.stencilAttachmentPixelFormat = job.formats.stencil;
 			NSError* problem = nil;
 			id<MTLRenderPipelineState> const pipeline = [g_chip.device newRenderPipelineStateWithDescriptor:wanted
 																									  error:&problem];
@@ -316,7 +315,7 @@ namespace justmtl
 			Pipeline* pipeline;
 		};
 
-		constexpr u32 kFileKind = 0x314C544D + sizeof(PipelineState); // changes with what is in it
+		constexpr u32 kFileKind = 0x314C544D + sizeof(PipelineState) + sizeof(TargetFormats); // changes with what is in it
 		constexpr u32 kMostRecords = 20000;
 		constexpr int kThreads = 2;
 		constexpr int kCalmFrames = 300;

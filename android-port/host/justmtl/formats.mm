@@ -131,9 +131,9 @@ namespace justmtl
 				return depth(2, MTLPixelFormatDepth16Unorm, false, true);
 			case D3DFMT_D24S8:
 			case D3DFMT_D24X8:
-				return depth(4, MTLPixelFormatDepth32Float_Stencil8, true, true);
+				return depth(4, MTLPixelFormatDepth32Float, true, true);
 			case kReadableDepth:
-				return depth(4, MTLPixelFormatDepth32Float_Stencil8, true, false);
+				return depth(4, MTLPixelFormatDepth32Float, true, false);
 			default:
 				return none;
 			}

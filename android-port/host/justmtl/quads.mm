@@ -70,8 +70,7 @@ fragment float4 copyFragment(Place in [[stage_in]], constant float4& part [[buff
 					wanted.colorAttachments[i].writeMask = colours >> i & 1 ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
 				}
 				wanted.depthAttachmentPixelFormat = formats.depth;
-				wanted.stencilAttachmentPixelFormat =
-					formats.depth == MTLPixelFormatDepth32Float_Stencil8 ? formats.depth : MTLPixelFormatInvalid;
+				wanted.stencilAttachmentPixelFormat = formats.stencil;
 				NSError* problem = nil;
 				made = [g_chip.device newRenderPipelineStateWithDescriptor:wanted error:&problem];
 				if (!made)

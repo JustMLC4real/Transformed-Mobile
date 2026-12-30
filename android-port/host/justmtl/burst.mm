@@ -144,8 +144,7 @@ namespace justmtl::burst
 								toBuffer:depths
 					   destinationOffset:0
 				  destinationBytesPerRow:side * sizeof(float)
-				destinationBytesPerImage:size_t(side) * side * sizeof(float)
-								 options:MTLBlitOptionDepthFromDepthStencil];
+				destinationBytesPerImage:size_t(side) * side * sizeof(float)];
 		}
 		[copy endEncoding];
 		[commands addCompletedHandler:^(id<MTLCommandBuffer>) {

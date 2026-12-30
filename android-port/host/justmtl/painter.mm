@@ -219,6 +219,7 @@ namespace justmtl
 			}
 		}
 		formats.depth = wanted.depth.picture ? wanted.depth.picture->GetFormat().plain : MTLPixelFormatInvalid;
+		formats.stencil = wanted.hasStencil ? MTLPixelFormatStencil8 : MTLPixelFormatInvalid;
 		m_formats = NumberOf(formats);
 		m_state.changes |= kPipelineChanged | kViewportChanged | kNumbersChanged;
 	}
@@ -230,14 +231,41 @@ namespace justmtl
 		const Picture* const depth = OwnDepth().picture;
 		const DWORD* const render = m_state.render;
 		return depth && ((render[D3DRS_ZENABLE] && (render[D3DRS_ZWRITEENABLE] || render[D3DRS_ZFUNC] != D3DCMP_ALWAYS)) ||
-							(render[D3DRS_STENCILENABLE] && depth->GetFormat().hasStencil));
+							UsesStencil());
+	}
+
+	bool Painter::UsesStencil() const
+	{
+		const Picture* const depth = OwnDepth().picture;
+		const DWORD* const render = m_state.render;
+		if (!depth || !depth->GetFormat().hasStencil || !render[D3DRS_STENCILENABLE])
+		{
+			return false;
+		}
+		const auto isUsed = [&](D3DRENDERSTATETYPE test, D3DRENDERSTATETYPE fail, D3DRENDERSTATETYPE depthFail,
+								D3DRENDERSTATETYPE pass)
+		{
+			return render[test] != D3DCMP_ALWAYS ||
+				   (render[D3DRS_STENCILWRITEMASK] & 0xFF && (render[fail] != D3DSTENCILOP_KEEP ||
+																 render[depthFail] != D3DSTENCILOP_KEEP ||
+																 render[pass] != D3DSTENCILOP_KEEP));
+		};
+		return isUsed(D3DRS_STENCILFUNC, D3DRS_STENCILFAIL, D3DRS_STENCILZFAIL, D3DRS_STENCILPASS) ||
+			   (render[D3DRS_TWOSIDEDSTENCILMODE] && isUsed(D3DRS_CCW_STENCILFUNC, D3DRS_CCW_STENCILFAIL,
+														 D3DRS_CCW_STENCILZFAIL, D3DRS_CCW_STENCILPASS));
+	}
+
+	bool Painter::LacksDepth() const
+	{
+		return (!(m_targets.depth == OwnDepth()) && (g_ways.keepsDepth || UsesDepth())) ||
+			   (!m_targets.hasStencil && UsesStencil());
 	}
 
 	u64 Painter::StepKey(const Program* pixel) const
 	{
 		// (not by the pictures: the window has a few, that take turns)
 		TargetFormats formats = FormatsOf(m_formats);
-		formats.depth = MTLPixelFormatInvalid;
+		formats.depth = formats.stencil = MTLPixelFormatInvalid;
 		return (pixel ? pixel->Sum() : 0) ^ (u64(NumberOf(formats)) << 48 | u64(m_targets.width) << 24 | m_targets.height);
 	}
 
@@ -248,35 +276,42 @@ namespace justmtl
 			[](const Target& target) { return target.picture != nullptr; });
 		Targets wanted = m_targets;
 		wanted.depth = {};
+		wanted.hasStencil = false;
+		const auto later = m_laterDepths.find(m_stepKey);
 		if (g_ways.keepsDepth || !hasColours || UsesDepth())
 		{
 			wanted.depth = OwnDepth();
+			wanted.hasStencil = wanted.depth.picture && wanted.depth.picture->GetFormat().hasStencil &&
+								(g_ways.keepsDepth || UsesStencil() ||
+									(later != m_laterDepths.end() && later->second.depth == wanted.depth &&
+										later->second.hasStencil));
 		}
-		else if (const auto later = m_laterDepths.find(m_stepKey); later != m_laterDepths.end())
+		else if (later != m_laterDepths.end())
 		{
-			const Extent extent = later->second.picture->GetExtent().At(later->second.level);
-			if (extent.width >= m_targets.width && extent.height >= m_targets.height &&
-				!Reads(pixel, later->second.picture))
+			const Target& depth = later->second.depth;
+			const Extent extent = depth.picture->GetExtent().At(depth.level);
+			if (extent.width >= m_targets.width && extent.height >= m_targets.height && !Reads(pixel, depth.picture))
 			{
-				wanted.depth = later->second;
+				wanted.depth = depth;
+				wanted.hasStencil = later->second.hasStencil;
 			}
 		}
-		if (!(wanted.depth == m_targets.depth))
+		if (!wanted.HasSameDepth(m_targets))
 		{
 			SetTargets(wanted);
 		}
 	}
 
-	void Painter::AttachDepth()
+	void Painter::AttachDepth(bool withStencil)
 	{
-		const Target depth = OwnDepth();
-		if (m_commands && m_passDraws && depth.picture)
+		Targets wanted = m_targets;
+		wanted.depth = OwnDepth();
+		wanted.hasStencil = wanted.depth.picture && (withStencil || (m_targets.hasStencil && wanted.depth == m_targets.depth));
+		if (m_commands && m_passDraws && wanted.depth.picture)
 		{
-			m_laterDepths[m_stepKey] = depth;
+			m_laterDepths[m_stepKey] = {wanted.depth, wanted.hasStencil};
 		}
 		EndPass();
-		Targets wanted = m_targets;
-		wanted.depth = depth;
 		SetTargets(wanted);
 	}
 
@@ -297,7 +332,7 @@ namespace justmtl
 		m_mixed.erase(std::remove(m_mixed.begin(), m_mixed.end(), &picture), m_mixed.end());
 		for (auto later = m_laterDepths.begin(); later != m_laterDepths.end();)
 		{
-			later = isIt(later->second) ? m_laterDepths.erase(later) : std::next(later);
+			later = isIt(later->second.depth) ? m_laterDepths.erase(later) : std::next(later);
 		}
 		m_clearings.erase(std::remove_if(m_clearings.begin(), m_clearings.end(),
 							  [&](const Clearing& clearing) { return clearing.target.picture == &picture; }),
@@ -341,7 +376,6 @@ namespace justmtl
 		{
 			const Clearing clearing = TakeClearing(m_targets.depth);
 			const bool isNew = !picture->hasContent;
-			// (its stencil may be cleared while it is read: the game's light starts so when there are no lamps)
 			if (clearing.ofDepth || isNew)
 			{
 				m_isDepthRead = false;
@@ -352,14 +386,20 @@ namespace justmtl
 			step.depthAttachment.loadAction = clearing.ofDepth || isNew ? MTLLoadActionClear : MTLLoadActionLoad;
 			step.depthAttachment.clearDepth = clearing.depth;
 			step.depthAttachment.storeAction = MTLStoreActionStore;
-			if (picture->GetFormat().hasStencil)
+			if (m_targets.hasStencil)
 			{
-				step.stencilAttachment.texture = picture->Texture();
+				step.stencilAttachment.texture = picture->Stencil();
 				step.stencilAttachment.level = m_targets.depth.level;
 				step.stencilAttachment.slice = m_targets.depth.layer;
-				step.stencilAttachment.loadAction = clearing.ofStencil || isNew ? MTLLoadActionClear : MTLLoadActionLoad;
+				step.stencilAttachment.loadAction =
+					clearing.ofStencil || !picture->hasStencilContent ? MTLLoadActionClear : MTLLoadActionLoad;
 				step.stencilAttachment.clearStencil = clearing.stencil;
 				step.stencilAttachment.storeAction = MTLStoreActionStore;
+				picture->hasStencilContent = true;
+			}
+			else if (clearing.ofStencil)
+			{
+				NoteClearing({m_targets.depth, false, false, true, {}, 0, clearing.stencil}); // (still to be done)
 			}
 			picture->lastBatch = g_work.Now();
 			picture->hasContent = true;
@@ -413,6 +453,7 @@ namespace justmtl
 			text += target.picture ? " " + std::to_string(int(target.picture->GetFormat().plain)) : "";
 		}
 		text += m_targets.depth.picture ? m_isDepthRead ? " reads depth" : " depth" : "";
+		text += m_targets.hasStencil ? " stencil" : "";
 		char last[40] = "";
 		if (m_pixel)
 		{
@@ -498,34 +539,34 @@ namespace justmtl
 	{
 		EndPass();
 		Picture& picture = *clearing.target.picture;
-		const MTLLoadAction others = picture.hasContent ? MTLLoadActionLoad : MTLLoadActionClear;
 		MTLRenderPassDescriptor* const step = [MTLRenderPassDescriptor new];
-		const auto attach = [&](MTLRenderPassAttachmentDescriptor* attachment, bool isCleared)
+		const auto attach = [&](MTLRenderPassAttachmentDescriptor* attachment, id<MTLTexture> texture)
 		{
-			attachment.texture = picture.TargetView(clearing.target.isSrgb);
+			attachment.texture = texture;
 			attachment.level = clearing.target.level;
 			attachment.slice = clearing.target.layer;
-			attachment.loadAction = isCleared ? MTLLoadActionClear : others;
+			attachment.loadAction = MTLLoadActionClear;
 			attachment.storeAction = MTLStoreActionStore;
 		};
 		if (clearing.ofColour)
 		{
-			attach(step.colorAttachments[0], true);
+			attach(step.colorAttachments[0], picture.TargetView(clearing.target.isSrgb));
 			step.colorAttachments[0].clearColor = clearing.colour;
 		}
-		else
+		if (clearing.ofDepth)
 		{
-			attach(step.depthAttachment, clearing.ofDepth);
+			attach(step.depthAttachment, picture.Texture());
 			step.depthAttachment.clearDepth = clearing.depth;
-			if (picture.GetFormat().hasStencil)
-			{
-				attach(step.stencilAttachment, clearing.ofStencil);
-				step.stencilAttachment.clearStencil = clearing.stencil;
-			}
+		}
+		if (clearing.ofStencil)
+		{
+			attach(step.stencilAttachment, picture.Stencil());
+			step.stencilAttachment.clearStencil = clearing.stencil;
+			picture.hasStencilContent = true;
 		}
 		g_work.BeginStep(step);
 		g_work.EndStep();
-		picture.hasContent = true;
+		picture.hasContent |= clearing.ofColour || clearing.ofDepth;
 		picture.lastBatch = g_work.Now();
 	}
 
@@ -542,9 +583,12 @@ namespace justmtl
 		{
 			return;
 		}
-		if (flags & (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) && !(m_targets.depth == OwnDepth()))
+		const Picture* const depthPicture = OwnDepth().picture;
+		const bool clearsStencil = flags & D3DCLEAR_STENCIL && depthPicture && depthPicture->GetFormat().hasStencil;
+		if ((flags & (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) && !(m_targets.depth == OwnDepth())) ||
+			(clearsStencil && !m_targets.hasStencil))
 		{
-			AttachDepth();
+			AttachDepth(clearsStencil);
 		}
 		// What of it all there is, and what it is to become.
 		std::vector<Clearing> clearings;
@@ -561,7 +605,7 @@ namespace justmtl
 		if (m_targets.depth.picture)
 		{
 			values.clearsDepth = flags & D3DCLEAR_ZBUFFER;
-			values.clearsStencil = flags & D3DCLEAR_STENCIL && m_targets.depth.picture->GetFormat().hasStencil;
+			values.clearsStencil = clearsStencil;
 			values.depth = std::clamp(depth, 0.f, 1.f);
 			values.stencil = stencil & 0xFF;
 			if (values.clearsDepth || values.clearsStencil)
@@ -723,7 +767,9 @@ namespace justmtl
 		{
 			const PictureStore* const store = m_state.textures[__builtin_ctz(used)].store;
 			Picture* const picture = store ? store->GetPicture() : nullptr;
-			if (picture && picture != m_targets.depth.picture)
+			const bool isAwaited = picture && std::any_of(m_clearings.begin(), m_clearings.end(), [&](const Clearing& clearing)
+											  { return clearing.target.picture == picture && (clearing.ofColour || clearing.ofDepth); });
+			if (isAwaited && picture != m_targets.depth.picture)
 			{
 				ClearNow(*picture);
 			}
@@ -829,7 +875,7 @@ namespace justmtl
 			state.writesDepth = render[D3DRS_ZWRITEENABLE] != 0;
 			state.depthTest = u8(render[D3DRS_ZFUNC]);
 		}
-		if (depth && depth->GetFormat().hasStencil && render[D3DRS_STENCILENABLE])
+		if (depth && m_targets.hasStencil && render[D3DRS_STENCILENABLE])
 		{
 			state.hasStencil = 1;
 			state.readMask = u8(render[D3DRS_STENCILMASK]);
@@ -1076,10 +1122,9 @@ namespace justmtl
 		const Program& vertex = *vertexShader->program;
 		const Program& pixel = ShowsPixels(*pixelShader->program) ? *pixelShader->program : NoPixels();
 		const bool isNewPixel = m_pixel != &pixel;
-		if (m_commands && m_state.changes & kPipelineChanged && !(m_targets.depth == OwnDepth()) &&
-			(g_ways.keepsDepth || UsesDepth()))
+		if (m_commands && m_state.changes & kPipelineChanged && LacksDepth())
 		{
-			AttachDepth();
+			AttachDepth(g_ways.keepsDepth ? OwnDepth().picture && OwnDepth().picture->GetFormat().hasStencil : UsesStencil());
 		}
 		if (m_commands && (m_state.changes & (kTexturesChanged | kPipelineChanged) || isNewPixel))
 		{
@@ -1365,7 +1410,7 @@ namespace justmtl
 							   destinationSlice:layer
 							   destinationLevel:0
 							  destinationOrigin:MTLOriginMake(0, 0, 0)
-										options:isDepth ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone];
+										options:MTLBlitOptionNone];
 			}
 			picture->hasContent = true;
 			g_work.Drop(pixels);

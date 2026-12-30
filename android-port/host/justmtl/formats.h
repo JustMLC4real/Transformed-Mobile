@@ -10,7 +10,7 @@ namespace justmtl
 		MTLPixelFormat plain, srgb;  // srgb: invalid when there is none
 		MTLTextureSwizzleChannels parts; // how a shader gets it
 		u8 blockSide, blockBytes;    // the smallest piece that it is stored in: a pixel, or 4x4 of them
-		bool isDepth, hasStencil;
+		bool isDepth, hasStencil; // (the stencil is a picture of its own: Picture::Stencil)
 		bool isCompared; // a shader that reads it gets the outcome of a comparison
 		bool hasAlpha;
 		bool canSmooth; // the chip can mix its texels

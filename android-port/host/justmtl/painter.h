@@ -72,9 +72,13 @@ namespace justmtl
 		{
 			std::array<Target, kColours> colours;
 			Target depth;
+			bool hasStencil = false; // that of the depth
 			u32 width = 0, height = 0;
 
-			bool operator==(const Targets& other) const { return colours == other.colours && depth == other.depth; }
+			bool HasSameDepth(const Targets& other) const
+			{
+				return depth == other.depth && hasStencil == other.hasStencil;
+			}
 		};
 
 		// A picture that is to be cleared: its colour, or its depth or stencil or both.
@@ -100,10 +104,13 @@ namespace justmtl
 
 		// A depth that is in a step is loaded before it and stored after it, which takes time; and to add one or to take it
 		// away the step has to be cut in two. So it is only there when something in the step uses it, and stays until the end.
+		// The same goes for its stencil.
 		Target OwnDepth() const { return TargetOf(m_state.depth.Get(), false); }
-		bool UsesDepth() const; // what is drawn now
+		bool UsesDepth() const; // what is drawn now; also when it only uses the stencil
+		bool UsesStencil() const;
+		bool LacksDepth() const; // it uses what isn't in the step
 		void ChooseDepth(const Program& pixel); // for the step that is about to begin
-		void AttachDepth();						// it is used, and isn't in the step
+		void AttachDepth(bool withStencil);		// it is used, and isn't in the step
 		u64 StepKey(const Program* pixel) const;
 		void BeginPass();
 		void NoteClearing(const Clearing& clearing);
@@ -139,7 +146,13 @@ namespace justmtl
 		std::vector<Clearing> m_clearings;
 		u64 m_stepKey = 0;
 		// Steps in which the depth came to be used halfway, by how they began: from then on it is in them from the start.
-		std::unordered_map<u64, Target> m_laterDepths;
+		struct LaterDepth
+		{
+			Target depth;
+			bool hasStencil;
+		};
+
+		std::unordered_map<u64, LaterDepth> m_laterDepths;
 		std::vector<const Picture*> m_mixed; // depths with which colours are drawn halfway a step: those stay in it
 
 		// What is set in this step

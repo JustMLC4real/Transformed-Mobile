@@ -15,9 +15,12 @@ namespace justmtl
 	struct TargetFormats
 	{
 		std::array<MTLPixelFormat, kColours> colours; // invalid: there is none
-		MTLPixelFormat depth;
+		MTLPixelFormat depth, stencil;
 
-		bool operator==(const TargetFormats& other) const { return colours == other.colours && depth == other.depth; }
+		bool operator==(const TargetFormats& other) const
+		{
+			return colours == other.colours && depth == other.depth && stencil == other.stencil;
+		}
 	};
 
 	// A number for such a set, the same each time.
