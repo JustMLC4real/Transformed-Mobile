@@ -127,8 +127,8 @@ namespace justvk
 			std::swap(info.imageExtent.width, info.imageExtent.height);
 			info.preTransform = VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR;
 		}
-		// (every Android has this one, and it stays one format: some drivers pack it wrongly with a second)
-		const Format& format = FormatOf(D3DFMT_X8B8G8R8);
+		// (it stays one format: some drivers pack it wrongly with a second)
+		const Format& format = FormatOf(kIsBlueFirst ? D3DFMT_X8R8G8B8 : D3DFMT_X8B8G8R8);
 		info.imageFormat = format.plain;
 		info.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 		info.imageArrayLayers = 1;

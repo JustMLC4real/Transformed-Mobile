@@ -9,6 +9,7 @@ namespace justvk
 {
 	const char* const kVulkanLibrary = "libvulkan.so";
 	const char* const kSurfaceExtension = "VK_KHR_android_surface";
+	const bool kIsBlueFirst = false;
 
 	VkExtent2D SizeOf(ANativeWindow* window)
 	{

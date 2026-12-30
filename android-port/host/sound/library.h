@@ -1,6 +1,7 @@
 // All that the game's packages and sound banks hold. The files stay mapped in memory: sounds are played from there.
 #pragma once
 #include "objects.h"
+#include "package_file.h"
 #include "vorbis_codebook.h"
 #include <cstddef>
 #include <map>
@@ -15,6 +16,7 @@ namespace sound
 	{
 		Id id = 0;
 		Id language = 0; // 0: the same in every language
+		std::shared_ptr<const FilePart> part; // where the next is
 		const uint8_t* data = nullptr;
 		size_t size = 0;
 		int timesLoaded = 0; // by the game; 0: what is in it can't be played
@@ -29,10 +31,12 @@ namespace sound
 	// The bytes of a sound.
 	struct Media
 	{
-		const uint8_t* data;
-		size_t size;
 		const Bank* bank; // null: in a package, there without any bank
 		Id language;
+		size_t size;
+		const uint8_t* data;                        // in the bank
+		std::shared_ptr<const PackageFile> package; // or where it is in a package
+		size_t offset;
 	};
 
 	// How long it takes to go from one state to another, in milliseconds.
@@ -47,6 +51,11 @@ namespace sound
 	{
 		Curve volume, lowPass; // by 0 (not) to 100 (wholly)
 	};
+
+	struct Wave;
+
+	// Null when it is damaged.
+	std::shared_ptr<const Wave> OpenWave(const Media& media, const CodebookSet& books);
 
 	class Library
 	{
@@ -91,6 +100,7 @@ namespace sound
 		const Media* FindMedia(const Source& source, Id language) const;
 
 	private:
+		struct Head;
 		struct PackageTable;
 
 		void AddLanguages(const PackageTable& table);

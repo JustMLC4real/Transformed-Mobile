@@ -26,7 +26,8 @@ from device import GAME_FOLDER, SERIAL, adb, shell  # noqa: E402  (in dev/)
 from paths import PC_PROGRAM  # noqa: E402
 
 SOURCES = PORT / 'host/sound'
-WITH_THE_GAME = {'game_calls.cpp', 'menu_sound.cpp', 'movie_calls.cpp', 'output.cpp'}  # they need the rest of host/
+WITH_THE_GAME = {'game_calls.cpp', 'menu_sound.cpp', 'movie_calls.cpp', 'output.cpp', 'speaker_android.cpp',
+                 'speaker_ios.cpp'}  # they need the rest of host/
 WORK = BUILD / 'sound_test'
 SUMS = PORT / 'test/sound_sums.txt'
 ON_DEVICE = '/data/local/tmp/sound_test'

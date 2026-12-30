@@ -2,6 +2,7 @@
 #include "run.h"
 #include <atomic>
 #include <condition_variable>
+#include <mach/mach.h>
 #include <mutex>
 #include <os/proc.h>
 #include <pthread.h>
@@ -46,6 +47,16 @@ namespace
 
 	// ---- starting
 
+	// How many addresses are taken, used or not. An app has only so many: 3.4 GB on an iPhone with 3 GB of memory, by
+	// what is known of iOS.
+	size_t AddressesTaken()
+	{
+		task_vm_info_data_t info = {};
+		mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+		task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count);
+		return info.virtual_size;
+	}
+
 	// A thread that tells in the log how many frames there are, and how much more memory iOS lets the app have.
 	void* ReportFrames(void*)
 	{
@@ -54,8 +65,8 @@ namespace
 		{
 			sleep(kSeconds);
 			const int frames = g_frames;
-			Log("frames: %d (%.1f a second), %zu MB of memory left", frames, (frames - before) / double(kSeconds),
-				os_proc_available_memory() >> 20);
+			Log("frames: %d (%.1f a second), %zu MB of memory left, %zu MB of addresses taken", frames,
+				(frames - before) / double(kSeconds), os_proc_available_memory() >> 20, AddressesTaken() >> 20);
 			HostD3DReport(frames - before);
 			before = frames;
 		}

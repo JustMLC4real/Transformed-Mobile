@@ -8,6 +8,7 @@ namespace justvk
 {
 	extern const char* const kVulkanLibrary;    // where Vulkan is, when the host gives no driver of its own
 	extern const char* const kSurfaceExtension; // that Vulkan needs to draw on such a window
+	extern const bool kIsBlueFirst;             // in its pictures: else a pixel begins with its red
 
 	VkExtent2D SizeOf(ANativeWindow* window);
 

@@ -7,6 +7,7 @@ namespace justvk
 	// iOS has no Vulkan: MoltenVK makes Metal of it.
 	const char* const kVulkanLibrary = "@rpath/MoltenVK.framework/MoltenVK";
 	const char* const kSurfaceExtension = "VK_EXT_metal_surface";
+	const bool kIsBlueFirst = true; // (with red first, as on Android, iOS ends the app)
 
 	namespace
 	{

@@ -1,6 +1,7 @@
 // A sound of the game's files (.wem, a kind of .wav), and reading its samples.
 #pragma once
 #include "block_decoder.h"
+#include "package_file.h"
 #include "vorbis_decoder.h"
 #include <cstddef>
 #include <memory>
@@ -10,6 +11,7 @@ namespace sound
 {
 	struct Wave
 	{
+		std::shared_ptr<const FilePart> part; // the file, when it isn't in a bank
 		unsigned format = 0; // as in a .wav: a WaveFormat
 		unsigned channels = 0, rate = 0;
 		uint32_t samples = 0; // of each channel

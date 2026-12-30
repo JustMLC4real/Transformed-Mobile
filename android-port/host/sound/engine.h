@@ -295,7 +295,7 @@ namespace sound
 		std::vector<std::unique_ptr<PlayingMusic>> m_music;
 		std::unordered_map<Id, std::unique_ptr<Sequence>> m_sequences;
 		std::vector<DelayedAction> m_delayedActions;
-		std::unordered_map<const uint8_t*, std::weak_ptr<const Wave>> m_waves; // those in use, by their data
+		std::unordered_map<const Media*, std::weak_ptr<const Wave>> m_waves; // those in use
 
 		struct Shaker
 		{

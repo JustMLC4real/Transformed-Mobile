@@ -67,12 +67,12 @@ namespace
 		void Test(uint32_t id, const sound::Media& media)
 		{
 			++m_sounds;
-			const auto wave = std::make_shared<sound::Wave>();
-			if (!wave->Open(media.data, media.size, m_books))
+			const std::shared_ptr<const sound::Wave> wave = sound::OpenWave(media, m_books);
+			if (!wave)
 			{
 				if (m_unopened++ < kMostTold)
 				{
-					printf("%u does not open, format %x size %zu\n", id, wave->format, media.size);
+					printf("%u does not open, size %zu\n", id, media.size);
 				}
 				return;
 			}
