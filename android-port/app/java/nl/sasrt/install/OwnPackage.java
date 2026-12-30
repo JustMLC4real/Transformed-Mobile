@@ -40,7 +40,7 @@ final class OwnPackage {
   }
 
   /** The same with a signature that is given; an empty one when it still has to be signed. */
-  static byte[] make(byte[] shared, byte[] icon, byte[] signature) throws IOException {
+  static byte[] make(byte[] shared, byte[] icon, byte[] signature) throws IOException, GeneralSecurityException {
     Map<String, byte[]> replacements = new HashMap<>();
     replacements.put(MANIFEST, ApkMaker.read(shared, OWN_MANIFEST));
     try {
@@ -48,7 +48,10 @@ final class OwnPackage {
     } catch (DataFormatException e) {
       throw new IOException("icon", e);
     }
-    return ApkMaker.make(shared, replacements, name -> name.startsWith(SIGNATURES), signature);
+    // The app with the PC version's icon keeps the other signatures, as the player may choose an iOS version later: then
+    // it makes the app with that icon out of itself, the same as the shared app would. So those come first.
+    String left = IconFile.isBitmap(icon) ? signatureFor(icon) : SIGNATURES;
+    return ApkMaker.make(shared, replacements, name -> name.startsWith(left), signature);
   }
 
   private static String nameOfIcon(byte[] shared) throws IOException {

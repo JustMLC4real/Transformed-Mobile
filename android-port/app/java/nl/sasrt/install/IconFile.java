@@ -2,13 +2,14 @@ package nl.sasrt.install;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.zip.Adler32;
 import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * An icon out of an iOS version, as a picture that Android can read. What comes out has to be the same to the last bit
+ * An icon out of an iOS version or the PC version's program, as a picture that Android can read. What comes out has to be the same to the last bit
  * everywhere, on every device and on the computer that builds the app, as it is signed beforehand (OwnPackage). So
  * nothing of Android works on it, and nothing is packed in a way of which there are several.
  */
@@ -20,14 +21,36 @@ final class IconFile {
   private static final int CHUNK_HEAD = 0x49484452; // IHDR
   private static final int CHUNK_DATA = 0x49444154; // IDAT
   private static final int CHUNK_END = 0x49454e44; // IEND
+  private static final int BITMAP_HEAD = 40;
   private static final int COLOURS = 2;
   private static final int COLOURS_WITH_ALPHA = 6;
   /** The longest stretch that goes in a zlib stream without being packed. */
   private static final int LONGEST_STRETCH = 0xffff;
 
-  /** Apple's own kind of PNG becomes an ordinary one; any other picture stays as it is. */
+  /** Apple's own kind of PNG and a program's bitmap become an ordinary PNG; any other picture stays as it is. */
   static byte[] readable(byte[] file) throws DataFormatException {
-    return isApples(file) ? ordinaryPng(file) : file;
+    return isApples(file) ? ordinaryPng(file) : isBitmap(file) ? pngOfBitmap(file) : file;
+  }
+
+  /** Whether it is an icon as a program has it (ProgramIcon): that begins with the size of its head. */
+  static boolean isBitmap(byte[] file) {
+    return file.length > BITMAP_HEAD && ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN).getInt(0) == BITMAP_HEAD;
+  }
+
+  /** The lowest row comes first, and blue before red. The icon is opaque. */
+  private static byte[] pngOfBitmap(byte[] file) throws DataFormatException {
+    ByteBuffer in = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+    int size = in.getInt(4);
+    int rowSize = size * 4;
+    boolean isWhole = size >= SMALLEST && size <= LARGEST && file.length >= BITMAP_HEAD + rowSize * size;
+    if (!isWhole || in.getInt(8) != 2 * size || in.getShort(14) != 32) { // (twice as high: with a mask below it)
+      throw new DataFormatException();
+    }
+    byte[] rows = new byte[(rowSize + 1) * size];
+    for (int row = 0; row < size; row++) {
+      System.arraycopy(file, BITMAP_HEAD + rowSize * (size - 1 - row), rows, (rowSize + 1) * row + 1, rowSize);
+    }
+    return png(redFirst(rows, size, size, 4), size, size);
   }
 
   /** Whether it is Apple's own kind of PNG: that begins with a piece called CgBI. */

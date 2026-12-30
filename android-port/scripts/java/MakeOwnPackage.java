@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Makes the app with the icon of an iOS version on the computer, with the same code as on the device (OwnPackage).
+ * Makes the app with the icon of an iOS version, or of the PC version's program, on the computer, with the same code as on the device (OwnPackage).
  *
  * <p>usage: MakeOwnPackage (shared.apk) (icon) (out.apk) [unsigned]
  *
@@ -15,6 +15,9 @@ final class MakeOwnPackage {
   public static void main(String[] arguments) throws Exception {
     byte[] shared = Files.readAllBytes(Path.of(arguments[0]));
     byte[] icon = Files.readAllBytes(Path.of(arguments[1]));
+    if (ProgramIcon.isProgram(icon)) {
+      icon = ProgramIcon.largest(icon);
+    }
     boolean isUnsigned = arguments.length > 3;
     byte[] made = isUnsigned ? OwnPackage.make(shared, icon, new byte[0]) : OwnPackage.make(shared, icon);
     if (made == null) {

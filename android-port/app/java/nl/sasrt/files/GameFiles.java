@@ -113,9 +113,12 @@ public final class GameFiles {
     return ios != null;
   }
 
-  /** Whether the app will be replaced after the copying, by the one with the icon of what was chosen (IconTaker). */
+  /**
+   * Whether the app will be replaced after the copying, by the one with the icon of what was chosen (IconTaker): that of
+   * the iOS version, or the PC version's when there is none yet.
+   */
   public boolean willTakeIcon() {
-    return ios != null && isIconKnown && !Own.isRunning(context);
+    return ios != null && isIconKnown || (pc != null || ios != null) && !Own.isRunning(context);
   }
 
   /** Whether there is something to copy, and nothing is lacking after that. */

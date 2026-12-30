@@ -203,7 +203,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
    * icon already (IconTaker).
    */
   void takeIconOr(Runnable otherwise) {
-    new IconTaker(this, installPermission).takeOr(otherwise);
+    new IconTaker(this, installPermission, files.art.hasIos()).takeOr(otherwise);
   }
 
   /** Sees what there is of the game, and where, and makes the start screen for that. */
@@ -527,7 +527,8 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       return;
     }
     if (files.willTakeIcon()) {
-      installPermission.askAndDo(fileIntake::copy); // (now, as nobody may be there any more at the end)
+      // (now, as nobody may be there any more at the end; for the PC version's icon the game doesn't wait)
+      installPermission.askAndDo(fileIntake::copy, !files.isIosChosen());
     } else {
       fileIntake.copy();
     }

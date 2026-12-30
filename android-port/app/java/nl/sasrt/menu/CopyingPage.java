@@ -33,7 +33,7 @@ final class CopyingPage extends MenuPage {
 
   private String advice() {
     if (status.isTakingIcon) {
-      return say("The app now gets the icon of your iOS version. It closes for that. Open it again afterwards.");
+      return say("The app now gets the icon of your own version of the game. It closes for that. Open it again afterwards.");
     }
     if (status.isMoving) {
       return say("Moving the game. Keep the app open and the card in.");
@@ -114,7 +114,7 @@ final class CopyingPage extends MenuPage {
     painter.wrap(canvas, isWrong ? status.problem : advice(), middle, 414, right - left - 60, 17, 25, Letters.ROUND_X);
     if (status.install != null) {
       button(canvas, left + 40, 506, right - 40, 562, say("INSTALL"), true,
-          say("Puts the app with the icon of your iOS version in the place of this one"), status.install);
+          say("Puts the app with the icon of your own version of the game in the place of this one"), status.install);
     }
   }
 

@@ -1,11 +1,13 @@
-"""Signs the app with the icon of the iOS version beforehand, for the shared app to become that on a player's device.
+"""Signs the app with the icon of the iOS version, or of the PC version, beforehand, for the shared app to become that on a player's device.
 
 The app may not have that icon in it, and the key stays on this computer. But the app with the icon is the same for all
-players with the same iOS version. So it is made here too, for each iOS version that the builder has (paths.py), and signed;
+players with the same version. So it is made here too, for each iOS version that the builder has (paths.py) and for the PC
+version, and signed;
 of that only the signature goes into the shared app. The device makes the same app and puts the signature in it
 (OwnPackage.java). It fits nothing else, so nobody can do anything else with it.
 """
 import re
+import shutil
 import sys
 import typing
 import zipfile
@@ -54,6 +56,8 @@ class Maker:
             path = tools.folder / f'icon{number}'
             path.write_bytes(icon)
             self.icons.append(path)
+        self.program = tools.folder / 'icon_pc'  # (its icon is taken out of it as on the device: ProgramIcon.java)
+        shutil.copyfile(paths.pc_program(), self.program)
 
     def make(self, shared, icon, target, *options):
         """The name of the signature that belongs to it."""
@@ -68,7 +72,14 @@ class Maker:
     def signatures(self, shared):
         """The files to add to the shared app: {name: signature}."""
         found = {}
-        for icon in self.icons:
+        for icon in (*self.icons, self.program):
+            if icon == self.program and found:  # that app keeps the others (OwnPackage.java)
+                with_others = self.tools.folder / 'with_others.apk'
+                shutil.copyfile(shared, with_others)
+                with zipfile.ZipFile(with_others, 'a') as archive:
+                    for name, signature in found.items():
+                        archive.writestr(name, signature, zipfile.ZIP_DEFLATED)
+                shared = with_others
             unsigned = self.tools.folder / f'unsigned_{icon.name}.apk'
             name = self.make(shared, icon, unsigned, 'unsigned')
             self.tools.sign(unsigned, self.signed(icon))
@@ -80,9 +91,11 @@ class Maker:
 
     def check(self, shared):
         """Does as a device does with the finished shared app: the same has to come out as what was signed."""
-        for icon in self.icons:
+        steps = [(shared, icon) for icon in (*self.icons, self.program)]
+        steps += [(self.signed(self.program), icon) for icon in self.icons]  # who chooses an iOS version later
+        for source, icon in steps:
             again = self.tools.folder / 'again.apk'
-            self.make(shared, icon, again)
+            self.make(source, icon, again)
             if again.read_bytes() != self.signed(icon).read_bytes():
-                sys.exit(f'STOPPED: a device would not make the same app as was signed here ({icon.name})')
-        print(f'signed beforehand for {len(self.icons)} icons')
+                sys.exit(f'STOPPED: a device would not make the same app as was signed here ({icon.name} from {source.name})')
+        print(f'signed beforehand for {len(self.icons) + 1} icons')

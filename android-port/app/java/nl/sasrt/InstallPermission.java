@@ -11,6 +11,7 @@ final class InstallPermission {
   private final LauncherActivity launcher;
   /** What to do once it is on. */
   private Runnable whenAllowed;
+  private boolean isDoneAnyway;
 
   InstallPermission(LauncherActivity launcher) {
     this.launcher = launcher;
@@ -33,16 +34,23 @@ final class InstallPermission {
 
   /** Goes straight to Android's switch; what to do there is said over it. */
   void askAndDo(Runnable action) {
+    askAndDo(action, false);
+  }
+
+  /** The same. isAnyway: it is also done when the player leaves the switch off. */
+  void askAndDo(Runnable action, boolean isAnyway) {
     if (isGiven()) {
       action.run();
       return;
     }
     openSettings(action);
+    isDoneAnyway = isAnyway;
     launcher.showOverAll(Words.say("Turn on the switch and go back."));
   }
 
   private void openSettings(Runnable action) {
     whenAllowed = action;
+    isDoneAnyway = false;
     Uri thisApp = Uri.parse("package:" + launcher.getPackageName());
     launcher.startActivityForResult(
         new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, thisApp), LauncherActivity.ALLOW_INSTALLING);
@@ -53,7 +61,7 @@ final class InstallPermission {
     Runnable action = whenAllowed;
     whenAllowed = null;
     MenuView menu = launcher.menu();
-    if (isGiven()) {
+    if (isGiven() || isDoneAnyway) {
       if (action != null) {
         action.run();
       }

@@ -8,11 +8,11 @@ import nl.sasrt.install.Updater;
 import nl.sasrt.menu.MenuView;
 
 /**
- * Once the game's files are there: replaces the app by the one with the icon of the player's iOS version (Own). Android
- * closes the app for it, and the player opens it again.
+ * Once the game's files are there: replaces the app by the one with the icon of the player's iOS version, or without one,
+ * of the PC version (Own). Android closes the app for it, and the player opens it again.
  *
- * <p>The player can't go on without: as long as the app that runs is not that one, each start ends here. Only with an
- * iOS version whose icon this app does not know there is nothing to install.
+ * <p>With an iOS version the player can't go on without: as long as the app that runs is not that one, each start ends
+ * here. The PC version's icon waits until Android lets this app install.
  */
 final class IconTaker {
   /** The time to read what is said before the app closes. */
@@ -20,15 +20,18 @@ final class IconTaker {
 
   private final LauncherActivity launcher;
   private final InstallPermission permission;
+  private final boolean hasIos;
 
-  IconTaker(LauncherActivity launcher, InstallPermission permission) {
+  IconTaker(LauncherActivity launcher, InstallPermission permission, boolean hasIos) {
     this.launcher = launcher;
     this.permission = permission;
+    this.hasIos = hasIos;
   }
 
   /** Otherwise: what to do when there is nothing to replace. */
   void takeOr(Runnable otherwise) {
-    if (Own.isRunning(launcher) || !Own.isPossible(launcher)) {
+    boolean mayWait = !hasIos && !permission.isGiven();
+    if (mayWait || !Own.isPossible(launcher)) {
       otherwise.run();
       return;
     }

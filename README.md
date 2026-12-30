@@ -25,7 +25,7 @@ There are no game files here, and none in the app.
 1. Put your copy on your phone, for instance in Downloads. A folder, `.zip`, `.7z` or `.rar` is fine.
 2. Install the app, open it and choose it.
 3. Press **Start copying** and wait: it copies 6 to 8 GB.
-4. With the iOS version, the app then replaces itself by one with its icon, and closes. Open it again and play.
+4. The app then replaces itself by one with the icon of your own version of the game, and closes. Open it again and play.
 
 New versions come through the app itself. Your files, settings and saves stay.
 
@@ -48,7 +48,7 @@ Press **SAVE LOG** at the top left of the start screen, and then **REPORT A PROB
 <details>
 <summary><b>More about installing</b></summary>
 
-iOS versions 1.1, 1.7 and 2.0 were tried. Another iOS version should work too. If the app does not know its icon, step 4 is left out and the plain icon stays. If its touch buttons are different, you get those of the Windows version.
+iOS versions 1.1, 1.7 and 2.0 were tried. Another iOS version should work too. If the app does not know its icon, you get that of the PC version. If its touch buttons are different, you get those of the Windows version.
 
 The app leaves your own copies as they are, unless you choose under Files to have them deleted while it copies. That way it needs less space.
 
