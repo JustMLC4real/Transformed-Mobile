@@ -464,7 +464,7 @@ static int SlRenderer_GrowRing(unsigned int size)
 	return 1;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // who waits for whom, for the log
 static void SlRenderer_SayWhoWaits(unsigned int asked)
 {
@@ -525,7 +525,7 @@ static void SlRenderer_WaitRing(unsigned int size)
 			told = 1;
 			OutputDebugStringA("SlRenderer: the render ring has been full for 2 s\n");
 			fputs("SlRenderer: the render ring has been full for 2 s\n", stderr);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			SlRenderer_SayWhoWaits(size);
 #endif
 		}
@@ -536,7 +536,7 @@ static void SlRenderer_WaitRing(unsigned int size)
 	g_SlRenderer_ringWaitTicks += end.QuadPart - start.QuadPart;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // the most of the ring in use so far (the log's proof that the tick loop leaves room: SeApp::RunTickGroupFrame)
 static void SlRenderer_RingPeak()
 {
@@ -582,7 +582,7 @@ static void* SlRenderer_AllocOverflow(unsigned int size)
 
 void* SlRenderer::TaskQueueAlloc(unsigned int size)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	SlRenderer_RingPeak();
 #endif
 	for (;;)
@@ -983,7 +983,7 @@ void SlRenderer::Init(SlRendererInitParams& params, SlDisplayInitParams& display
 		g_SlRenderer_gpuAllocHigh = gpuAllocator->m_pAllocHigh;
 		g_SlRenderer_gpuFree = gpuAllocator->m_pFree;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// a small ring for a test: a full one is rare otherwise
 	const char* const ringText = getenv("SART_RINGKB");
 	if (ringText != 0 && atoi(ringText) > 0)

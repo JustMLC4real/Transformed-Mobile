@@ -1,6 +1,6 @@
 // Not in the original: the touch buttons of the Android version, as the iOS version has them. The Windows version's buttons
 // (TabletObject.cpp) carry them: here they get the iOS version's places, pictures and movements, which TouchLayout.h lists.
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "TabletObject.h"
 #include "TouchLayout.h"
 #include "ToolSceneManager.h"

@@ -19,7 +19,7 @@
 #include "GenHashTable_TextHashes.h"
 #include "VehicleAudioTweaks.h"
 #include <stdio.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudRequests.h"
 #endif
@@ -28,7 +28,7 @@ namespace HUD
 {
 	namespace
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const unsigned int kStringBufferSize = 32;  // the iOS version's whole texts (HudOverlay.h)
 #else
 		const unsigned int kStringBufferSize = 4;
@@ -55,7 +55,7 @@ namespace HUD
 		m_unknown6C = 0;
 		m_uPosition = 0;
 		m_bUpdated = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		m_lap = 1;
 #endif
 	}
@@ -90,7 +90,7 @@ namespace HUD
 		const unsigned int posGroupRing = g_HUDObjectNames[HUD::HUD_OBJ_POS_GROUP_RING].m_hashes[m_viewColumn];
 		ToolSceneManager()->HideObject(posGroupRing, true);
 		m_bShown = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (HudOverlay::Has(g_HUDObjectNames[HUD::HUD_OBJ_POS_GROUP].m_hashes[m_viewColumn]))
 		{
 			const HudRequests::Unnoted unnoted;
@@ -100,7 +100,7 @@ namespace HUD
 #endif
 	}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	void HUDObject_Position::ScreenChanged()
 	{
 		if (HudOverlay::Has(g_HUDObjectNames[HUD::HUD_OBJ_POS_GROUP].m_hashes[m_viewColumn]))
@@ -161,7 +161,7 @@ namespace HUD
 	void HUDObject_Position::Show(unsigned int immediate)
 	{
 		HUDObject::Show(immediate);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		SetLapText(m_lap);
 #endif
 
@@ -268,12 +268,12 @@ namespace HUD
 			SumoToolFrame_TrackHeld(object);  // not in the original: the bar fills at the frame's time (ST_FramePositions.h)
 		}
 		sprintf_s(m_lapString.m_pBuffer, m_lapString.m_uSize, "%d", lap);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		SetLapText(lap);
 #endif
 	}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// Not in the original: the iOS version's lap counter (HudOverlay.h) is one text with the number of laps, "LAP 1/3"
 	void HUDObject_Position::SetLapText(unsigned int lap)
 	{
@@ -292,7 +292,7 @@ namespace HUD
 	void HUDObject_Position::SetPositionString(CSizedStringGen& string, HUD::ObjectID row, unsigned int position) const
 	{
 		sprintf_s(string.m_pBuffer, string.m_uSize, "%d", position);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: the iOS version's place is one text, "2ND" (HudOverlay.h)
 		if (HudOverlay::Has(g_HUDObjectNames[HUD::HUD_OBJ_POS_GROUP].m_hashes[m_viewColumn]))
 		{

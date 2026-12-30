@@ -23,7 +23,7 @@
 #include "SlMaths/Common/SlMatrix4.h"
 #include "SlMaths/Common/SlVector4.h"
 #include "SlSceneAllocator.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneOnePass.h"
 #include "SlSceneShortcuts.h"
 #endif
@@ -227,7 +227,7 @@ namespace
 				wide = 1;
 			}
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: four texels a read, where the filter has its 5 points across the plain depth texture
 		const unsigned int four = !packed && wide == 0 && SlSceneShortcut::IsTaken(SlSceneShortcut::kFourTexelsARead) ? 1u : 0u;
 #else
@@ -252,7 +252,7 @@ namespace
 		}
 		context.m_pDevice->SetPixelShaderConstantF(9, constants, filters * 2);
 		context.m_pDevice->SetPixelShader(program);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (four != 0)
 		{
 			context.m_pDevice->SetSamplerState(2, D3DSAMP_MIPMAPLODBIAS, MAKEFOURCC('G', 'E', 'T', '4'));
@@ -263,7 +263,7 @@ namespace
 	// after the draw: the shadow map read a texel at a time again
 	void SlShadowSmooth_Done(SlRenderContext& context)
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		context.m_pDevice->SetSamplerState(2, D3DSAMP_MIPMAPLODBIAS, MAKEFOURCC('G', 'E', 'T', '1'));
 		context.m_pDevice->SetSamplerState(2, D3DSAMP_MIPMAPLODBIAS, 0);
 #else
@@ -437,7 +437,7 @@ static float SlScenePSSMMaskTask_InnerRadius(const SlScenePSSMTask& task, unsign
 	return inner < most ? inner : most;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // for the port's light step, which blends the splits itself (SlSceneOnePass.h)
 float SlSceneOnePass_UnblendedRadius(const SlScenePSSMTask& task, unsigned int split, float fade)
 {

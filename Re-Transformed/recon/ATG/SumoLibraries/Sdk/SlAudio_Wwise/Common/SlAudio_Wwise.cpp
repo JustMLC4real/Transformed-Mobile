@@ -688,7 +688,7 @@ unsigned int SlAudio_Wwise_AudioUpdateThread(void*)
 	while (SlAudio_Wwise::ms_bExitThread == 0)
 	{
 		AK::SoundEngine::RenderAudio();
-#ifndef __ANDROID__
+#ifndef SASRT_MOBILE
 		SlAudio_Wwise::ms_IOHookAsync.PurgeDeleteQueue();
 #endif
 		SlAudio_Wwise::ms_AudioUpdateThreadGate.Wait();
@@ -811,7 +811,7 @@ bool SlAudio_Wwise::Init(const SlAudio_WwiseInitParams& params)
 		SlDebugPrintfNoLevel("\n SlAudio_Wwise: Is Disables \n ");
 		return false;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// (the port: the sound comes from a player of its own, which reads the packages itself)
 	if (h_SndStart() == 0)
 	{
@@ -925,7 +925,7 @@ bool SlAudio_Wwise::UnloadAllFilePackages()
 	{
 		return false;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	return true;
 #endif
 	return ms_IOHookAsync.UnloadAllFilePackages() == AK_Success;
@@ -939,7 +939,7 @@ bool SlAudio_Wwise::LoadFilePackage(const char* name, unsigned int& packageID, i
 	{
 		return false;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	return h_SndPackage(name) != 0;
 #endif
 	const int length = static_cast<int>(strlen(name)) + 1;

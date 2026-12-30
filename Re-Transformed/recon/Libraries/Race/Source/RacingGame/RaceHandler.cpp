@@ -2448,7 +2448,7 @@ static void RaceHandler_SetControlElements(Racer* racer, HUD::HUDInstance* insta
 	{
 		altLayout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TiltControls;
 		layout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TouchControls;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (TouchMode::IsMobile())
 		{
 			altLayout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TouchControls;  // the one item button (TouchLayout.h)
@@ -2457,7 +2457,7 @@ static void RaceHandler_SetControlElements(Racer* racer, HUD::HUDInstance* insta
 #endif
 	}
 	::User* const user = racer->m_pUser;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// (chosen on the app's page for the touch buttons, instead of by "advanced" in the options)
 	const bool hasLookBack = user->m_controlOptions.GetActiveAltControl() != UserControlOptions::kAltControl_Pad && TouchEdits::HasLookBack();
 #else
@@ -2477,7 +2477,7 @@ static void RaceHandler_SetControlElements(Racer* racer, HUD::HUDInstance* insta
 	instance->HandleMessage(HUD::HUD_MSG_SHOW_ELEMENTS, &altLayout, 1);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 namespace HUD { void TabletObject_LeaveTouchLayout(unsigned int view); }
 
 // not in the original: from touch to a game pad and back, as the player takes them; a game pad has the Windows version's screen
@@ -2523,7 +2523,7 @@ static void RaceHandler_FollowControl()
 // track preview camera toggle (the A button on pad channel 10) and the ticker messages.
 void RaceHandler::Update(float fastDt)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (m_eRaceSituation == eRaceSituation_Racing || m_eRaceSituation == eRaceSituation_Countdown)
 	{
 		RaceHandler_FollowControl();

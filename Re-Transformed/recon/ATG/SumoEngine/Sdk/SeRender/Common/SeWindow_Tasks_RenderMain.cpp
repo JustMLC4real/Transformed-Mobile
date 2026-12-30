@@ -1,4 +1,4 @@
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneOnePass.h"
 #endif
 
@@ -171,7 +171,7 @@ void SeWindowNode::SetDeferredTaskTargets(SlRenderContext& context, SlResPtr<SlT
 	m_deferredShadingTask->SetTargets(context, SeWindowManager::ms_pSceneManager, gBuffer0, gBuffer1, gBuffer2, gBuffer3, depth, colour, shadowMask);
 	m_deferredGiTask->SetTargets(context, gBuffer0, gBuffer1, gBuffer2, gBuffer3, depth, colour, shadowMask, gi);
 	m_copyToColourTask->SetTargets(context, copy, colour);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_copyToColourTask->m_renderTarget.m_depth = depth;  // not in the original: as the water after it, so the two are one pass
 #endif
 	m_unlitModelsTask->SetTargets(context, copy, depth);
@@ -218,7 +218,7 @@ void SeWindowNode::UpdateDeferredRenderTasks(SlRenderContext& context)
 	}
 
 	const SlResPtr<SlTexture> target = GetTargetTexture(context);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	PhoneSceneScale(target);
 	PhoneSettingsAgain(context);
 #endif
@@ -668,7 +668,7 @@ void SeWindowNode::OnRenderDisplayList(SlRenderContext& context, void* data)
 		{
 			SlRenderer::ms_bRequestFlipH = 1;
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const bool lit = !m_bUserTasks && m_bRenderDeferred;
 		SlSceneOnePass_Begin(lit ? m_pssmMaskTask.Get() : 0, lit ? m_deferredShadingTask.Get() : 0,
 			lit ? m_deferredGiTask.Get() : 0, lit ? m_ssaoFogTask.Get() : 0);

@@ -3,7 +3,7 @@
 #include "ObjectLoader.h"
 #include "SiffLoader.h"
 #include "ObjectDefManager.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include <string.h>
 #include "HudOverlay.h"
 #include "ScreenEdges.h"
@@ -15,7 +15,7 @@ void ObjectLoader::Link(char* data, unsigned int, bool, void* loadSet, const cha
 	if (loadSet != 0)
 	{
 		static_cast<SiffLoadSet*>(loadSet)->m_objectDefs.RegisterObjectDefLibrary(reinterpret_cast<Siff::Object::Header*>(data), static_cast<SiffLoadSet*>(loadSet));
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const Siff::Object::Header* const library = reinterpret_cast<Siff::Object::Header*>(data);  // not in the original
 		HudOverlay::ObjectsLoaded(library, static_cast<SiffLoadSet*>(loadSet));
 		if (!HudOverlay::IsRaceHud(library))
@@ -33,7 +33,7 @@ void ObjectLoader::Unlink(char* data, unsigned int, void* loadSet) const
 	{
 		return;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	HudOverlay::Unloaded(static_cast<SiffLoadSet*>(loadSet));  // not in the original
 #endif
 	static_cast<SiffLoadSet*>(loadSet)->m_objectDefs.UnregisterObjectDefLibrary(reinterpret_cast<Siff::Object::Header*>(data));

@@ -11,7 +11,7 @@
 #include "SlRender/Common/SlVertexDeclaration.h"
 #include "SlMemory/Common/SlMemory.h"
 #include <d3d9.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneShortcuts.h"
 #endif
 #include "SlResPtr.h"
@@ -750,7 +750,7 @@ void SlSceneDeferredShadingTask::Process(SlRenderContext& context, SlSceneManage
 	SlRenderer::PushViewport(context, m_viewport);
 	SlRenderStateManager::PushState(context, m_renderState, 1);
 	SlRenderer_Platform::ClearRenderTarget(context, m_clear);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (SlSceneShortcut::IsTaken(SlSceneShortcut::kTargetsCleared))
 	{
 		context.m_pDevice->Clear(0, 0, D3DCLEAR_TARGET, 0, 1.0f, 0);  // not in the original: else a phone's chip fetches the last frame's picture first

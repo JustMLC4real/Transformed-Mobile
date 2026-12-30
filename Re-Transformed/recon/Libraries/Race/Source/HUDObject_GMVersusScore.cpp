@@ -39,7 +39,7 @@ namespace
 	const unsigned int kStringSize = 64;
 	const unsigned int kKeyframe_Hidden = HUDHash_OFF;
 	const unsigned int kKeyframe_Shown = HUDHash_ON;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const unsigned int kFifthMarker = 0x7F8C9605;  // HUD_1PLAYER_P1\PLAYER_5
 	const float kBesidePlace = 0.1f;  // from its own place in the iOS version's screen, which is that of the racer's place
 #endif
@@ -273,7 +273,7 @@ namespace HUD
 				EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->SetToKeyframe(g_HUDObjectNames[g_HUDVersusBarMarkers[i]].m_hashes[m_viewColumn], kKeyframe_Hidden, true);
 			}
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: the iOS version's bar has a fifth marker, which the game doesn't know
 		if (HudOverlay::Has(kFifthMarker))
 		{
@@ -318,7 +318,7 @@ namespace HUD
 			float x = 0.0f;
 			float y = 0.0f;
 			GameDatabase::m_HUDSetup->m_tablet.GetVersusOffset(&x, &y);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			// not in the original: the iOS version's bar lies along the top. That shift would take it off the screen, as it does there
 			if (HudOverlay::Has(g_HUDObjectNames[m_eObjectID].m_hashes[m_viewColumn]))
 			{

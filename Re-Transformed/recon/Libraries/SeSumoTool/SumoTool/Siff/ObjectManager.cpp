@@ -16,7 +16,7 @@
 #include "CPointerAreaObject.h"
 #include "CScissorObject.h"
 #include "QuickLookupManager.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "HudOverlay.h"
 #include "ScreenEdges.h"
 #endif
@@ -276,7 +276,7 @@ void ObjectManager::CreateObject(unsigned int id, const SiffLoadSet* loadSet, bo
 		return;
 	}
 	object->m_key = id;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	object->m_besideArea = object->m_besideArea || HudOverlay::IsAtSide(id);  // not in the original
 	ScreenEdges::SetSide(object, id);  // not in the original
 #endif

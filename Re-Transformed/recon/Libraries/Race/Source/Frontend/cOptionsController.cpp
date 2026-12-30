@@ -74,7 +74,7 @@ namespace
 		kRow_InvertFlight = 1,
 		kRow_InvertStunts = 2,
 		kRow_FlightAssist = 3,
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: a hidden row's place stays empty, so those that the app has are last (HideRowsOfApp)
 		kRow_SteeringAssist = 4,
 		kRow_Vibration = 5,
@@ -92,7 +92,7 @@ namespace
 	// Not in the original, where a row of this list has the choice.
 	bool IsPadUsed()
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		UserManager* const users = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager;
 		return users->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions.GetActiveAltControl() ==
 			UserControlOptions::kAltControl_Pad;
@@ -104,7 +104,7 @@ namespace
 	// Not in the original: what the player chooses in the app is not here too.
 	void HideRowsOfApp()
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const unsigned int rows[] = { kRow_InGameControls, kRow_Vibration, kRow_ControllerType, kRow_ButtonPos };
 		for (unsigned int row : rows)
 		{
@@ -128,7 +128,7 @@ cOptionsController::cOptionsController()
 	m_advanced = g_ASNProfile->m_advanced;
 	m_layout = 5;
 	m_controlType = g_ASNProfile->m_altControl;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const UserControlOptions& options = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions;
 	m_controlType = options.IsTiltChosen() ? UserControlOptions::kAltControl_Tilt : UserControlOptions::kAltControl_Touch;
 #endif
@@ -165,7 +165,7 @@ void cOptionsController::SetupMenu()
 {
 	const unsigned int tilt = IsTiltSensorAvailable() ? Hash("CONTROLS_TILT") : 0;
 	const unsigned int touch = IsTouchScreenAvailable() ? Hash("CONTROLS_TOUCH") : 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const bool hasChoice = false;  // not in the original: it is chosen in the app
 #else
 	const bool hasChoice = tilt != 0 || touch != 0;
@@ -181,7 +181,7 @@ void cOptionsController::SetupMenu()
 		0, Hash("OPTIONS_INVERT_FLIGHT"), 1, m_invertFlight == 0,
 		0, Hash("OPTIONS_INVERT_STUNTS"), 1, m_invertStunts != 0,  // (== 0 in the original: see PauseHandler::ChangeStuntInverse)
 		0, Hash("OPTIONS_FLIGHT_ASSIST"), 1, static_cast<int>(m_flightAssist),
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		0, Hash("STEERING_ASSIST"), 3, static_cast<int>(m_steeringAssist),
 		0, Hash("OPTIONS_VIBRATION"), 1, static_cast<int>(m_vibration),
 		0, Hash("OPTIONS_CONTROLLERTYPE"), 3, static_cast<int>(m_advanced),
@@ -219,7 +219,7 @@ void cOptionsController::UpdateControlMethod()
 	const unsigned int title = Hash("CONTROLLER_OPTIONS\\TITLE_DEFAULT");
 	const unsigned int position = Hash("CONTROLLER_OPTIONS\\TITLE_POS");
 	bool isAdvanced = m_advanced != 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (m_controlType != UserControlOptions::kAltControl_Pad)
 	{
 		isAdvanced = TouchEdits::HasLookBack();  // (PauseHandler::ShowControllerConfig)
@@ -459,7 +459,7 @@ void cOptionsController::ShowControlRows(int controlType)
 	switch (controlType)
 	{
 	case UserControlOptions::kAltControl_Pad:
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\CONTROL_MESSAGE_GROUP"), true); // (it is about Steam)
 #else
 		ToolSceneManager()->ShowObject(Hash("CONTROLLER_OPTIONS\\CONTROL_MESSAGE_GROUP"), true);

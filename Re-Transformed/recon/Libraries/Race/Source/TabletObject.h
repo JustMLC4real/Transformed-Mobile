@@ -17,7 +17,7 @@ public:
 	TabletObject(const char*, unsigned int, HUD::ObjectID, int, int, int, GenHashTable_HUDHashes, GenHashTable_HUDHashes, GenHashTable_HUDHashes, GenHashTable_HUDHashes);  // 0x00711ED0
 	void ShowTouchFeedback(int);  // 0x00712820
 	void ApplyPosition();  // 0x007129B0
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: the button as the iOS version has it (TouchButtons.cpp)
 	enum ButtonPart  // of a button's group; the ring shows the whole button
 	{

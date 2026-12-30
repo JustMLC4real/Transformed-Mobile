@@ -1,6 +1,6 @@
 #include "MobilePauseScenes.h"
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "ErrorHandlingManager.h"
 #include "RaceNetworkManager.h"
 #include "ToolSceneManager.h"

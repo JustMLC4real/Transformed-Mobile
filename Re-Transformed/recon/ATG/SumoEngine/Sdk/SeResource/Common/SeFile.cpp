@@ -43,7 +43,7 @@ void SeBinaryFile::RegisterResourcesRenderTask(SlRenderContext& context, void* d
 	SlDebugPrintf(SlDebugLevel_Info, "SeBinaryFile::RegisterResourcesRenderTask Gpu Is Registering Data for file: %s ...", job->m_pHandle->m_fileName.AsChar());
 	SeNodeBase::SetOwnerFile(job->m_pFile);
 	job->m_result = SlResourceDatabase_RegisterData(job->m_pCpuData, job->m_cpuDataSize, job->m_pGpuData, job->m_gpuDataSize, &context, 0);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (job->m_pCpuData != 0)
 	{
 		DataConvert::EmptyFile(job->m_pCpuData, job->m_cpuDataSize);

@@ -18,7 +18,7 @@
 #include "TabletObject.h"
 #include "TabletSetup.h"
 #include "HUDObjectNames.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #include "TouchEdits.h"
 #endif
@@ -72,7 +72,7 @@ namespace HUD
 		m_object2C = object2C;
 		m_object30 = object30;
 		m_pressed = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		m_slide = 0.0f;
 		m_red = 0.0f;
 		m_item = 0.0f;
@@ -97,7 +97,7 @@ namespace HUD
 		m_scaleY = 1.0f;
 	}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// Not in the original: the button's place as the player wants it, for the Windows version's buttons; always true.
 	bool TabletObject::MoveAsEdited(float* x, float* y) const
 	{
@@ -145,7 +145,7 @@ namespace HUD
 		float x = 0.0f;
 		float y = 0.0f;
 		Racer* const racer = RaceHandler::GetCarForViewport(m_viewColumn);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const bool touchLayout = racer != 0 && ApplyTouchLayout(deltaTime);  // (TouchButtons.cpp)
 		if (!touchLayout && racer != 0)
 #else
@@ -154,12 +154,12 @@ namespace HUD
 		{
 			::User* const user = racer->m_pUser;
 			if (user != 0 && GameDatabase::m_HUDSetup->m_tablet.GetPosition(m_eObjectID, user->m_controlOptions.m_buttonPosition, &x, &y) != 0 &&
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				HudOverlay::MoveToCorner(&x, &y) && MoveAsEdited(&x, &y) &&
 #endif
 				(x != m_x || y != m_y))
 			{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				SumoTool_ShowBesideArea(g_HUDObjectNames[m_eObjectID].m_hashes[m_viewColumn]);  // off the screen's corners
 #endif
 				SetOverride2(x, y);
@@ -169,11 +169,11 @@ namespace HUD
 		}
 		x = 1.0f;
 		y = 1.0f;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (!touchLayout)
 #endif
 		if (GameDatabase::m_HUDSetup->m_tablet.GetScale(m_eObjectID, &x, &y) != 0 &&
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			ScaleAsEdited(&x, &y) &&
 #endif
 			(x != m_scaleX || y != m_scaleY))
@@ -191,7 +191,7 @@ namespace HUD
 			if (map != 0 && map->GetKeyFrameState() != 0)
 			{
 				float steeringY = map->GetKeyFrameState()->m_y;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				steeringY -= HudOverlay::EdgeShift(steeringY > 0.5f ? 1 : -1, SiffScreenFit::Current().m_y);
 #endif
 				if (GameDatabase::m_HUDSetup->m_tablet.GetMapOffset(steeringY, &x, &y) != 0)
@@ -237,7 +237,7 @@ namespace HUD
 
 	void TabletObject::ApplyPosition()
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// (the iOS version puts the wheel back at the same message, when the HUD is set up again)
 		m_movedX = 0.0f;
 		m_movedY = 0.0f;
@@ -265,7 +265,7 @@ namespace HUD
 		if (m_buttonObject != -1 && m_pressed == 0)
 		{
 			m_pressed = 1;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (m_touchLayout)
 			{
 				return;  // it turns red (ApplyTouchLayout)
@@ -283,7 +283,7 @@ namespace HUD
 		if (buttonObject != -1 && m_pressed == 1)
 		{
 			m_pressed = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (m_touchLayout)
 			{
 				return;
@@ -321,7 +321,7 @@ namespace HUD
 
 	void HUDObject_TabletSteering::Show(unsigned int immediate)
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		TabletObject::Show(immediate);
 #else
 		HUDObject::Show(immediate);
@@ -355,7 +355,7 @@ namespace HUD
 		}
 		float corners[8];
 		area->GetCornerVerts(corners);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		x -= HudOverlay::EdgeShift(-1, SiffScreenFit::Current().m_x);  // from the screen's corner
 		y -= HudOverlay::EdgeShift(1, SiffScreenFit::Current().m_y);
 #endif
@@ -418,7 +418,7 @@ namespace HUD
 			dx = x - (corners[2] + corners[0]) * 0.5f;
 			dy = y - (corners[5] + corners[1]) * 0.5f;
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (m_touchLayout)
 		{
 			// the group is scaled, so its parts move less far in it; and the knob rests in the ring's middle

@@ -34,7 +34,7 @@
 #include <string.h>
 #include <math.h>
 #include "GenHashTable_TextHashes.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #endif
 
@@ -90,7 +90,7 @@ namespace HUD
 			return g_HUDObjectNames[row].m_hashes[tag->m_viewColumn];
 		}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// how much wider an object has to be to be square on the screen. Not in the original: there a racer's item, a square
 		// picture, is drawn in the place of a small arrow, which is narrower than it is high.
 		float SquareStretch(unsigned int hash)
@@ -137,7 +137,7 @@ namespace HUD
 		{
 			icon = k_WEAPON_SIZE;
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (HudOverlay::Has(ObjectHash(this, m_eObjectID)))
 		{
 			icon = 0.0f;  // not in the original: the iOS version has the item above the name (0x310da8)
@@ -655,7 +655,7 @@ namespace HUD
 			state->m_scaleY = scale;
 			state->m_x = k_SUMO_TOOL_INV_BUILD_WIDTH * x;
 			state->m_y = y * k_SUMO_TOOL_INV_BUILD_HEIGHT;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (HudOverlay::Has(ObjectHash(this, m_hashes.m_weapon)))
 			{
 				// not in the original: where the iOS version has it (0x311d50), beside the racer's picture
@@ -806,7 +806,7 @@ namespace HUD
 	void HUDObject_NameTag::UpdateMainObject(const HUD::NameTagParams& params, CurrentKeyFrameState* keyframe)
 	{
 		const float split = RaceHandler::m_pWorld->m_pCameraManager->m_numViewsInUse > 2 ? GameDatabase::m_HUDSetup->m_racerMarkers.m_fIconScale4_Player : 1.0f;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: the iOS version's tags (HudOverlay.h) by its own sum (0x311144): larger where lives are shown
 		const float mobileScale = HudOverlay::kSceneScale * (params.m_maxLives != 0 ? 1.25f : 1.0f);
 		const float scale = params.m_scale * split * (HudOverlay::Has(ObjectHash(this, m_eObjectID)) ? mobileScale : 1.0f);

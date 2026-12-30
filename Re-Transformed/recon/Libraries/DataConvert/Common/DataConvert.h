@@ -44,7 +44,7 @@ namespace DataConvert
 	void* OpenResources(void* data, unsigned int& size, Failure* failure);   // to register: 0 when it could not be converted
 	void* FindResources(void* data, unsigned int& size);                     // to unregister: 0 when it is not open
 	void ReleaseResources(void* data);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// For who read the block from a file, once it is registered: from then on only its address is used, so the memory of its
 	// whole pages goes back to the system.
 	void EmptyFile(void* data, unsigned int size);

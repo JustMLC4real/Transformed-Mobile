@@ -59,7 +59,7 @@ SlSceneRef<SlScenePostObject> g_MoviePlayer2_PostObject;  // 0x00EC2038 its one 
 // set by the first CRI error (the render-side shutdown and update then leave the player alone)
 bool g_MoviePlayer2_CriFailed;  // 0x00E9A95E
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // The PC's movie decoder is x86 code; the port has one of its own (the host's movie.h), started, asked for the picture that is
 // due and stopped here. A movie whose file is not there is a second of black: the callers wait for a movie to run before
 // they wait for it to end.
@@ -76,7 +76,7 @@ unsigned __int64 g_MoviePlayer2_LastClock;
 // the stop task: the render thread stops the movie player, if there is one
 void MoviePlayer2::StopMovie(SlRenderContext&, void*)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	h_MovieStop();
 	return;
 #endif
@@ -95,7 +95,7 @@ void MoviePlayer2_OnCriError(const char*, size_t, size_t, void*)
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 static LARGE_INTEGER s_blankMovieEnd;
 static bool s_movieHeard;
 
@@ -186,7 +186,7 @@ static void MoviePlayer2_UpdateHostMovie(SlRenderContext& context)
 // the play request's file opened and started
 void MoviePlayer2::PlayMovie(SlRenderContext& context, void* data)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	MoviePlayer2_StartHostMovie(static_cast<const PlayMovieRequest*>(data));
 	return;
 #endif
@@ -244,7 +244,7 @@ public:
 void MoviePlayer2::Initialise(SlRenderContext& context, void* data)
 {
 	const bool sound = data != 0;
-#ifndef __ANDROID__
+#ifndef SASRT_MOBILE
 	criErr_SetCallback(&MoviePlayer2_OnCriError);
 	g_MoviePlayer2_HeapMemory = new(4) unsigned char[0xA00000];
 	criheap_initialize();
@@ -327,7 +327,7 @@ void MoviePlayer2::Shutdown(SlRenderContext& context, void*)
 		g_MoviePlayer2_PostTask = SlSceneRef<SlScenePostTask>();
 	}
 	g_MoviePlayer2_PostObject = SlSceneRef<SlScenePostObject>();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	h_MovieStop();
 #endif
 	if (g_MoviePlayer2_Player != 0)
@@ -365,7 +365,7 @@ void MoviePlayer2::Shutdown(SlRenderContext& context, void*)
 	g_MoviePlayer2_FrameTextures[0] = SlResPtr<SlTexture>();
 	g_MoviePlayer2_FrameTextures[1] = SlResPtr<SlTexture>();
 	g_MoviePlayer2_Material = SlResPtr<SlMaterial2>();
-#ifndef __ANDROID__
+#ifndef SASRT_MOBILE
 	criSmpMvSound_FinalizeDevice();
 	CriMv::Finalize(CriMv::ErrorContainer);
 	if (g_criSmpMv_Heap != 0)
@@ -455,7 +455,7 @@ void MoviePlayer2_FollowSound()
 // and when it has ended the task goes off
 void MoviePlayer2::Update(SlRenderContext& context, void*)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	MoviePlayer2_UpdateHostMovie(context);
 	return;
 #endif

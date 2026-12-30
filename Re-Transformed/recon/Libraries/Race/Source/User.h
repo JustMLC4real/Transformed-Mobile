@@ -22,7 +22,7 @@ public:
 	};
 	int GetActiveAltControl();  // 0x006D3AA0
 	bool IsTiltChosen() const;  // not in the original
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original (see GetActiveAltControl): once a tick, with whether a race runs that a touch can steer
 	static void FollowControl(bool isDriving);
 	static bool IsPadInUse();

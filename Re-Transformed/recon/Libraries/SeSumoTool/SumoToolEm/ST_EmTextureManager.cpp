@@ -21,7 +21,7 @@
 #include "SlMemory/Common/SlMemory.h"
 #include "SlSceneManager/PcDx9/SlTextureFormat.h"
 #include <string.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "TouchPictures.h"
 #endif
 
@@ -410,7 +410,7 @@ ST_EmTextureManager::~ST_EmTextureManager()
 	m_packages.clear();
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the touch buttons' pictures come and go with the race HUD's pack (TouchPictures.h); 0 for another pack
 static char* TouchPicturesFor(const Siff::EMTexture::TexturePack* pack)
 {
@@ -456,7 +456,7 @@ void ST_EmTextureManager::RegisterTexturePack(char* data)
 			delete entry;
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (TouchPicturesFor(pack) != 0)
 	{
 		RegisterTexturePack(TouchPicturesFor(pack));
@@ -491,7 +491,7 @@ void ST_EmTextureManager::UnregisterTexturePack(char* data)
 			m_textures.Erase(texture->m_hash);
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (TouchPicturesFor(pack) != 0)
 	{
 		UnregisterTexturePack(TouchPicturesFor(pack));

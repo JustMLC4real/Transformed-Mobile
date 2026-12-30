@@ -15,7 +15,7 @@
 extern const int g_SlTempPrimitive_D3DPrimitiveType[8] = { 1, 2, 3, 4, 5, 6, 1, 1 };  // 0x00A62110 (by primitive type)
 extern const unsigned int g_SlTempPrimitive_D3DPrimitiveCount[7][2] = { { 0, 0 },{ 1, 0 },{ 2, 0 },{ 1, 1 },{ 3, 0 },{ 1, 2 },{ 1, 2 } }; // 0x00A62130 (indices per primitive, extra indices)
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneShortcuts.h"
 // Not in the original: a phone's graphics chip draws in tiles, and first fetches what the target holds, a whole screen of memory
 // each time. Where a quad is about to cover all of the target, unblended and untested, the target is cleared instead, which is free.
@@ -79,7 +79,7 @@ void SlTempPrimitive_Platform::End(SlRenderContext& context)
 	}
 	context.m_pDevice->SetVertexDeclaration(m_pPrimitive->m_declaration->m_platform.m_pDeclaration);
 	const int type = g_SlTempPrimitive_D3DPrimitiveType[m_pPrimitive->m_type];
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	SlTempPrimitive_ForgetTarget(context.m_pDevice, m_pVertices, m_pPrimitive->m_vertexCount, m_pPrimitive->m_declaration->GetStreamStride(0));
 #endif
 	context.m_pDevice->DrawIndexedPrimitiveUP(static_cast<D3DPRIMITIVETYPE>(type), 0, m_pPrimitive->m_vertexCount,

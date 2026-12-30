@@ -412,7 +412,7 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: where a touch in progress is by the newest input queued since the last update, which the next one
 // takes in; x and y stay as they are when there is none.
 void SlTouchPad_Platform::GetNewestPosition(unsigned int id, float* x, float* y)

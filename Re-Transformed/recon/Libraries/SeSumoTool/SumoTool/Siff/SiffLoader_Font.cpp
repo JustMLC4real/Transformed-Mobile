@@ -4,7 +4,7 @@
 #include "FontLoader.h"
 #include "FontManager.h"
 #include "SiffFont.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "HudOverlay.h"
 #endif
 
@@ -17,7 +17,7 @@ void FontLoader::Link(char* data, unsigned int size, bool flag, void* loadSet, c
 	if (loadSet != 0)
 	{
 		g_font_manager.RegisterFontPack(reinterpret_cast<Siff::Font::Header*>(data), static_cast<SiffLoadSet*>(loadSet));
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		HudOverlay::FontsLoaded(static_cast<SiffLoadSet*>(loadSet));  // not in the original
 #endif
 	}

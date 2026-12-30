@@ -252,7 +252,7 @@ SlTiltSensorEvents::SlTiltSensorEvents(SlTiltSensor_Platform* owner)
 	m_pOwner = owner;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 extern "C" int h_Tilt(float* gravity);  // (the host's) where down is, in g: to the screen's right, up it and out of it; 0 without a sensor
 #endif
 
@@ -291,7 +291,7 @@ void SlTiltReader::FromGravity(float x, float y, float z)
 void SlTiltReader::Update()
 {
 	SlSensorReport report;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: Android's own sensor, which gives the same as an accelerometer on Windows
 	float gravity[3];
 	if (h_Tilt(gravity) != 0)

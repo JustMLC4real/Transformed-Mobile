@@ -1,5 +1,5 @@
 // Not in the original (HUDTests.h).
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "HUDTests.h"
 #include "Libraries/SeSumoTool/SumoToolEm/ST_EmSumoToolManager.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SceneManager.h"

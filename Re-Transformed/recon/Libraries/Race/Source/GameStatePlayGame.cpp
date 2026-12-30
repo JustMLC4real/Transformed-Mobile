@@ -14,7 +14,7 @@
 #include "ToolSceneManager.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SceneEntry.h"
 #include "ControlScheme.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "TouchLayout.h"
 #endif
 #include "Libraries/SeSumoTool/SumoToolEm/ST_EmSumoToolManager.h"
@@ -30,7 +30,7 @@
 #include "Libraries/SeSumoTool/SumoTool/Siff/SceneManager.h"
 #include "SeCore/Common/SeClockManager.h"
 #include "SecondaryScreenManager.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlInput/Common/SlTouchPad_Platform.h"
 extern SlTouchPad_Platform* g_SlInput_Platform_touchPad;
 #endif
@@ -113,7 +113,7 @@ void GameState_PlayGame::OnExit()
 	SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->SetCloneRenderList(0, 0xFFFFFFFF);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 const SlTouch* ControlTouch_FindSteering(const SlTouchPad* pad);  // ControlScheme.cpp
 #endif
 
@@ -137,7 +137,7 @@ static void GameStatePlayGame_KnobFollowsTouch(HUD::HUDManager* hud, unsigned in
 	{
 		return;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const SlTouch* const touch = ControlTouch_FindSteering(gamepad->m_pTouchPads[0]);
 #else
 	const SlTouch* touch = 0;
@@ -160,7 +160,7 @@ static void GameStatePlayGame_KnobFollowsTouch(HUD::HUDManager* hud, unsigned in
 	}
 	float touchedX = touch->m_x;
 	float touchedY = touch->m_y;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (newest && gamepad->m_pTouchPads[0] == g_SlInput_Platform_touchPad)
 	{
 		g_SlInput_Platform_touchPad->GetNewestPosition(touch->m_startId, &touchedX, &touchedY);
@@ -174,7 +174,7 @@ static void GameStatePlayGame_KnobFollowsTouch(HUD::HUDManager* hud, unsigned in
 	const float offsetX = touchX - stickX;
 	const float offsetY = touchY - stickY;
 	SlSimdMath::SlVec offset(offsetX, offsetY, 0.0f, 1.0f);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// inside the range's circle (an ellipse in the screen's units)
 	const float outX = offsetX / radiusX;
 	const float outY = offsetY / radiusY;
@@ -197,7 +197,7 @@ static void GameStatePlayGame_KnobFollowsTouch(HUD::HUDManager* hud, unsigned in
 	hud->HandleMessage(HUD::HUD_MSG_TABLET_STEERING_SET_STICK, view, knob, 2);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the knob goes to the finger's newest place at each display frame, before the HUD's update there
 // (World_FrameUpdate). It was set at the 60 Hz tick only, which shows a place twice now and then and skips the next.
 static bool s_knobFollows[32];  // by racer: whether the last update had the knob under the finger
@@ -236,7 +236,7 @@ void GameState_PlayGame::BaseUpdate()
 	HUD::HUDManager* const hud = RaceHandler::m_pWorld->m_pHUDManager;
 	for (int i = 0; i < RaceHandler::m_iNumActiveRacers; ++i)
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (i < 32)
 		{
 			s_knobFollows[i] = false;
@@ -260,7 +260,7 @@ void GameState_PlayGame::BaseUpdate()
 		{
 			m_steeringIdleTime = 0.0f;
 			GameStatePlayGame_KnobFollowsTouch(hud, view, gamepad, map, false);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (i < 32)
 			{
 				s_knobFollows[i] = true;
@@ -276,7 +276,7 @@ void GameState_PlayGame::BaseUpdate()
 		// Not steering: a touch offers itself to the stick; once one has been taken and the stick has been
 		// left long enough it goes back to its default place. The knob returns to the stick.
 		// the touch that began furthest left, where the stick is
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const SlTouch* const touch = ControlTouch_FindSteering(gamepad->m_pTouchPads[0]);
 #else
 		const SlTouch* touch = 0;
@@ -295,7 +295,7 @@ void GameState_PlayGame::BaseUpdate()
 #endif
 		// not in the original: as the iOS version, a new touch on the left half of the screen, off the wheel, brings the
 		// wheel under it; with the Windows version's buttons only when the player wants that
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		const bool isMobileWheel = TouchMode::IsMobile() || !TouchEdits::WheelStays();
 		if (isMobileWheel && touch != 0 && touch->m_startX < kTouchUnits * 0.5)
 		{

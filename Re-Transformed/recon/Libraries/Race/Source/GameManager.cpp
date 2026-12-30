@@ -1859,7 +1859,7 @@ void GameManager::OnUpdate()
 			HeldUpdate();
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	UserControlOptions::FollowControl(!m_pauseHandler.IsPaused() &&
 		(RaceHandler::m_eRaceSituation == eRaceSituation_Racing || RaceHandler::m_eRaceSituation == eRaceSituation_Countdown));
 #endif

@@ -711,7 +711,7 @@ void PauseHandler::ShowControllerConfig(Racer* racer)
 	}
 	const char* config;
 	bool isAdvanced = user != 0 && user->m_controlOptions.m_advanced != 0;  // not in the original: the test of the user
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// all that it adds to the touch controls is the button to look back, and that is chosen in the app
 	if (user != 0 && user->m_controlOptions.GetActiveAltControl() != UserControlOptions::kAltControl_Pad)
 	{
@@ -1041,7 +1041,7 @@ unsigned int PauseMenu::GetValue(unsigned int option) const
 	return 0xFFFFFFFF;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 bool PauseMenu::IsTakingInput() const
 {
 	return m_state == PauseMenuState_Open && m_hibernating == 0 && m_goingBack != 0 && !PopUpManager::ms_pSE_RTTI_SINGLETON->IsPopUpDisplayed();
@@ -1939,7 +1939,7 @@ void PauseHandler::ChangeTiltValue(void* value)
 		}
 		break;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const bool hasLookBack = TouchEdits::HasLookBack();  // not in the original (RaceHandler_SetControlElements)
 #else
 	const bool hasLookBack = car->m_pUser->m_controlOptions.m_advanced != 0;
@@ -2060,7 +2060,7 @@ void PauseHandler::OnControllerOptionInit(PauseMenu* menu, unsigned int stage)
 		{
 			menu->HideOption(HASH_IN_GAME_CONTROLS);
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: all of this is chosen in the app
 		menu->HideOption(HASH_IN_GAME_CONTROLS);
 		menu->HideOption(HASH_RUMBLE);
@@ -2072,7 +2072,7 @@ void PauseHandler::OnControllerOptionInit(PauseMenu* menu, unsigned int stage)
 		switch (user->m_controlOptions.GetActiveAltControl())
 		{
 		case UserControlOptions::kAltControl_Pad:
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			// not in the original: the message is about Steam
 			ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\CONTROL_MESSAGE_GROUP"), true);
 #else
@@ -2778,7 +2778,7 @@ void PauseMenu::TouchMenu_AreaPressed(unsigned int area)
 	Awaken();
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 extern "C" int h_CameBack();
 extern "C" int h_BackKey();
 void GameManager_OnPlatformEvent(int event, void*, void*);
@@ -2803,7 +2803,7 @@ static int GetTouchRacer(PauseHandler* handler)
 // debug menu's requests
 void PauseHandler::Update()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: the app was away; as when Steam's overlay opens
 	if (h_CameBack() != 0)
 	{
@@ -2845,7 +2845,7 @@ void PauseHandler::Update()
 	if (m_forced == 0 && m_pActiveMenu == 0 && g_AudioDebugMenu.m_request != AudioDebugMenu::kRequest_Open)
 	{
 		int racer = GetPausingRacer();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (racer < 0)
 		{
 			const int touchRacer = GetTouchRacer(this);
@@ -2903,7 +2903,7 @@ void PauseHandler::Update()
 	}
 	else
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// (in the other menus and questions the key counts as cancelling: UpdateControllers)
 		if (m_pActiveMenu->m_pParentMenu == 0 && m_step == 0 && m_menuOpened == 0 && m_pActiveMenu->IsTakingInput() && h_BackKey() != 0)
 		{

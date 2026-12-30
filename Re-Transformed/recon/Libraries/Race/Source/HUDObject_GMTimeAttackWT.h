@@ -10,7 +10,7 @@ public:
 	virtual ~HUDObject_GMTimeAttackWT(); // 0x007149D0
 	virtual void Reset() override; // 0x00714750
 	virtual void Update(float) override; // 0x00714A10
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	virtual void Show(unsigned int flag) override;
 	// not in the original, as the next: the lights of the iOS version's panel, or the heads of the Windows version's
 	void ScreenChanged();
@@ -33,7 +33,7 @@ public:
 	CSizedStringGen* m_text4; // +0x3C
 	float m_messageTimer; // +0x40
 	unsigned int m_targetIcon; // +0x44
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	unsigned int m_medals;  // the laps done
 #endif
 };

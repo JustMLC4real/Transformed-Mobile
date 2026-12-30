@@ -76,7 +76,7 @@ namespace HUD
 
 	void HUDManager::Update(float deltaTime)
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		HUDTests::Update(this, deltaTime);
 #endif
 		for (unsigned int i = 0; i < kMaxInstances; ++i)
@@ -186,7 +186,7 @@ namespace HUD
 	{
 		if (keep == 0)
 		{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			HudOverlay::Use(!UserControlOptions::IsPadInUse());
 #endif
 			Create(a, b, c);

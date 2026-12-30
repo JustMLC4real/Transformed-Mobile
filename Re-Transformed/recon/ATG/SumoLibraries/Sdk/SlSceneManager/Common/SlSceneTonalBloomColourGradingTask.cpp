@@ -1,4 +1,4 @@
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneShortcuts.h"
 #endif
 #include "SlRender/PcDx9/SlFrameProfile.h"
@@ -1540,7 +1540,7 @@ void SlSceneTonalBloomColourGradingTask::ApplyFXAA(SlRenderContext& context, con
 	{
 		renderTarget.m_colour[0].m_flags |= 1;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: with the depth target of the head-up display drawn after it, so the two are one pass
 	if (SlSceneShortcut::IsTaken(SlSceneShortcut::kPassesJoined) && m_target1B8.Get() != 0 &&
 		target.Get()->m_width == m_target1B8.Get()->m_width && target.Get()->m_height == m_target1B8.Get()->m_height)

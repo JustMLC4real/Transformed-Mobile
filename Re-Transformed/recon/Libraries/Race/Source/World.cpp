@@ -52,7 +52,7 @@ void World::PreUpdate(float dt)
 }
 
 void RacerMarkers_FrameUpdate(float dt);  // RacerMarkerService.cpp
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 void GameStatePlayGame_KnobFrameUpdate();  // GameStatePlayGame.cpp
 #endif
 
@@ -76,7 +76,7 @@ static void World_FrameUpdate()
 	}
 	const float dt = g_World_hudClock.Frame();
 	RacerMarkers_FrameUpdate(dt);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	GameStatePlayGame_KnobFrameUpdate();
 #endif
 	const float step = g_World_hudClock.m_step;

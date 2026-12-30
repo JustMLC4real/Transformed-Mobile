@@ -8,7 +8,7 @@
 #include "World.h"
 #include "GenHashTable_HUDHashes.h"
 #include "HUDObject_MiniMap.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #endif
 #include "MiniMapManager.h"
@@ -298,7 +298,7 @@ namespace HUD
 			CalcClipPos(clip, item.m_position);
 			CalcScreenPos(screen, clip, m_viewport, setup->m_miniMap.m_iconOffsetX,
 				setup->m_miniMap.m_iconOffsetY);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			// (in their group, which hangs from the screen's corner)
 			screen.X() -= HudOverlay::EdgeShift(-1, SiffScreenFit::Current().m_x);
 			screen.Y() -= HudOverlay::EdgeShift(1, SiffScreenFit::Current().m_y);

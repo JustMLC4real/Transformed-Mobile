@@ -129,7 +129,7 @@ void Water13Renderable_OnUnregisterData()
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // The game writes to a copy of a locked buffer there, and only the locked part of it goes to the real one. The sizes the
 // original locks these streams with are counts, not bytes: the whole streams are locked here, and before the unlock the
 // host is told how much was written (the vertices are 8 MB).
@@ -157,7 +157,7 @@ void WaterScene_DrawSimulation(WaterSimulationBatch* batch, unsigned int* indexC
 	}
 	batch->m_vertexCount = *vertexCursor - batch->m_firstVertex;
 	batch->m_indexCount = *indexCursor - batch->m_firstIndex;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	s_simulationVerticesUsed = *vertexCursor;
 	s_simulationIndicesUsed = *indexCursor;
 #endif
@@ -165,7 +165,7 @@ void WaterScene_DrawSimulation(WaterSimulationBatch* batch, unsigned int* indexC
 
 void WaterScene_LockSimulationStreams(SlRenderContext& context, void** vertices, unsigned short** indices)
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const unsigned int vertexBytes = 0;
 	const unsigned int indexBytes = 0;
 	s_simulationVerticesUsed = 0;
@@ -185,7 +185,7 @@ void WaterScene_LockSimulationStreams(SlRenderContext& context, void** vertices,
 void WaterScene_UnlockSimulationStreams()
 {
 	SlVertexStream_Platform& vertexPlatform = Water13Renderable_Platform::sm_pVertexStream.Get()->m_platform;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	h_BufferUsed(vertexPlatform.m_pVertexBuffer, s_simulationVerticesUsed * Water13Renderable_Platform::sm_pVertexStream->m_stride);
 	h_BufferUsed(Water13Renderable_Platform::sm_pIndexStream->m_platform.m_pIndexBuffer, s_simulationIndicesUsed * 2);
 #endif

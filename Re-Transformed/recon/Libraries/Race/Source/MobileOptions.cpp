@@ -1,6 +1,6 @@
 #include "MobileOptions.h"
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "CSizedStringGen.h"
 #include "ErrorHandlingManager.h"
 #include "MobilePauseScenes.h"

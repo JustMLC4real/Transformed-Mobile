@@ -583,7 +583,7 @@ void cTitleScreen::PreUpdate()
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pTouchHelperPtr->SetDefaultPadAndTracker();
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pTouchHelperPtr->Start();
 		cFrontEndScene::PlaySound(cFrontEndScene::kSound_LogoSpindown, OutputRouting_Main);
-#ifndef __ANDROID__  // (the port has no Steam, and saves without it)
+#ifndef SASRT_MOBILE  // (the port has no Steam, and saves without it)
 		if (!PartyManager::IsNetworkAvailableForAll(false) && !SartTestHooks::AutoTitle())
 		{
 			PopUpManager::ms_pSE_RTTI_SINGLETON->PostOpenRequest(Hash("kSTEAM_NOT_RUNNING"), 0, this, -1, 0, 0, -1, 1);

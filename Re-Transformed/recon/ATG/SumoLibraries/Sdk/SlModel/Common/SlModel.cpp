@@ -35,7 +35,7 @@
 #include "SlRender/PcDx9/SlRenderState_Platform.h"
 #include "SlMaths/Common/SlMathsConstants.h"
 #include "SlMaths/Common/SlMatrix4Helpers.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlAlwaysDrawn.h"
 #endif
 #include <d3d9.h>
@@ -441,7 +441,7 @@ void __fastcall SlModel_DrawCullTreeList(SlRenderContext& context, const unsigne
 
 static_assert(sizeof(SlModelWorkInstance) == kWorkInstanceSize, "layout of SlModelWorkInstance");
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 namespace
 {
 	// Not in the original: whether an instance of this command is drawn although the track's list hides it.
@@ -471,7 +471,7 @@ void SlModel::CmdRootNode(SlRenderContext&, SlRenderCommandWork& work)
 		if (work.m_pvsVolume != -1)
 		{
 			const unsigned int entry = reinterpret_cast<const unsigned int*>(work.m_pData + command->m_volumeTableOffset)[work.m_pvsVolume];
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (SlModel_IsAlwaysDrawn(work, m_pResource.Get(), entry))
 			{
 				work.m_state.m_pVolumeRoots = 0;
@@ -521,7 +521,7 @@ void SlModel::CmdRootNodeSphere(SlRenderContext&, SlRenderCommandWork& work)
 		if (work.m_pvsVolume != -1)
 		{
 			const unsigned int entry = reinterpret_cast<const unsigned int*>(work.m_pData + command->m_volumeTableOffset)[work.m_pvsVolume];
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (SlModel_IsAlwaysDrawn(work, m_pResource.Get(), entry))
 			{
 				work.m_state.m_pVolumeRoots = 0;
@@ -628,7 +628,7 @@ void SlModel::CmdExpandRoot(SlRenderContext&, SlRenderCommandWork& work)
 			{
 				const unsigned int bit = command->m_count * work.m_pvsVolume + i;
 				unsigned short cull = SlModelVisibility_Outside;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				if ((bits[bit >> 5] & (1 << (bit & 0x1F))) != 0 || SlModel_IsAlwaysDrawn(work, m_pResource.Get(), static_cast<unsigned short>(i)))
 #else
 				if ((bits[bit >> 5] & (1 << (bit & 0x1F))) != 0)
@@ -793,7 +793,7 @@ void SlModel::CmdInstanceNodesSphere(SlRenderContext&, SlRenderCommandWork& work
 		{
 			const unsigned int bit = command->m_visibleStride * work.m_pvsVolume + i;
 			const unsigned int* const bits = reinterpret_cast<const unsigned int*>(work.m_pData + command->m_visibleBitsOffset);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if ((bits[bit >> 5] & (1 << (bit & 0x1F))) == 0 && !SlModel_IsAlwaysDrawn(work, m_pResource.Get(), static_cast<unsigned short>(i)))
 #else
 			if ((bits[bit >> 5] & (1 << (bit & 0x1F))) == 0)
@@ -1111,7 +1111,7 @@ namespace
 		{
 			char text[16];
 			const DWORD length = GetEnvironmentVariableA("SART_SKINTHREADS", text, sizeof(text));
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			// Not worth it on a phone: the render thread is as quick by itself, and three threads that wait in a loop between two
 			// meshes take a third of a core, and its heat.
 			const int usual = 0;

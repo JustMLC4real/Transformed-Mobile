@@ -2,7 +2,7 @@
 #include "cGameDatabaseHelpers.h"
 #include "Libraries/Race/Source/GameConfig.h"
 #include "cASNProfile.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "UnlockEverything.h"
 #endif
 #include "cWorldTourSelectEvent.h"
@@ -750,7 +750,7 @@ void cASNProfile::OnLoad()
 		m_tiltOn = 1;
 		m_altControl = UserControlOptions::kAltControl_Tilt;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// (always given there, for a first start and for a save of the Windows version; who chose tilting keeps it)
 	else if (m_altControl == UserControlOptions::kAltControl_Tilt)
 	{
@@ -782,7 +782,7 @@ void cASNProfile::OnLoad()
 	}
 	SumoPlatform* const platform = SumoPlatform::GetInstance();
 	const int communication = m_communication != 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_userFlags = 1;  // vibration: the player chooses it in the app, up to how strong it is
 #endif
 	platform->m_userManager.GetMasterUser()
@@ -797,7 +797,7 @@ void cASNProfile::OnLoad()
 	user->m_controlOptions.m_tiltOn = m_tiltOn;
 	user->m_controlOptions.m_altControl = m_altControl;
 	user->m_controlOptions.m_advanced = m_advanced != 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// the original forgot this one (the profile's name for it is a guess that turned out wrong)
 	const unsigned int kLastChoice = 2;
 	if (static_cast<unsigned int>(m_lastPlayers) <= kLastChoice)
@@ -831,7 +831,7 @@ void cASNProfile::OnLoad()
 			}
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	UnlockEverything(*this);  // not in the original: when the start screen asked for it
 #endif
 }
@@ -934,7 +934,7 @@ void cASNProfile::InitialisePlayerGameOptions(unsigned int keepDatabase)
 	FeGameDatabaseHelpers::SetCharacterModsBits(Hash("metalsonic"), 0x7F);
 	FeGameDatabaseHelpers::SetCharacterModsBits(Hash("yogscast"), 0x7F);
 	FeGameDatabaseHelpers::SetCharacterModsBits(Hash("dragon"), 0x7F);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	UnlockEverything(*this);  // not in the original: when the start screen asked for it
 #endif
 }
@@ -1206,7 +1206,7 @@ void cASNProfile::OnSave()
 	m_flightAssist = user->m_controlOptions.m_flightAssist != 0;
 	m_tiltOn = (user->m_controlOptions.m_tiltOn != 0 || user->m_controlOptions.m_altControl != UserControlOptions::kAltControl_Pad) ? 1 : 0;
 	m_altControlSet = 1;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// the original kept these only from the main menu's options, not from the pause menu's
 	m_altControl = user->m_controlOptions.m_altControl;
 	m_lastPlayers = user->m_controlOptions.m_pilotAid;

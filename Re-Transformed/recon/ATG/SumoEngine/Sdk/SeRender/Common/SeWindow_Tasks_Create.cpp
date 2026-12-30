@@ -311,7 +311,7 @@ SlSceneSize SeWindowNode::GetSceneSize(SlRenderContext& context, const SlResPtr<
 	return SlUpscaling::IsUsed() ? kSlSceneSize_Upscaled : width > viewWidth ? kSlSceneSize_Larger : kSlSceneSize_Screen;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the host picks how large the scene is drawn, for a window on the screen, through the game's own target scale
 extern "C" int h_SceneScale();
 void SeWindowNode::PhoneSceneScale(const SlResPtr<SlTexture>& target)
@@ -397,7 +397,7 @@ void SeWindowNode::CreateDeferredRenderTasks(SlRenderContext& context)
 	m_pTaskList = new (memory) SlSceneTaskList(50);
 
 	const SlResPtr<SlTexture> target = GetTargetTexture(context);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	PhoneSceneScale(target);
 #endif
 	float scaleX = static_cast<float>(target->m_width) / g_MouseRangeX;
@@ -471,7 +471,7 @@ void SeWindowNode::CreateDeferredRenderTasks(SlRenderContext& context)
 	ChooseShadowSize(shadowSize, cascades);
 	m_pssmTask = SeWindow_CreatePSSMTask();
 	m_pssmTask->Init(context, shadowSize, cascades);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_shadowSizeAsked = shadowSize;
 	m_cascadesAsked = cascades;
 	m_occlusionAsked = SeApp::ms_pSingleton->m_settings.m_ambientOcclusion;
@@ -544,7 +544,7 @@ void SeWindowNode::CreateDeferredRenderTasks(SlRenderContext& context)
 
 	m_copyToColourTask = SeWindow_CreateCopyRenderTargetTask();
 	m_copyToColourTask->Init(context, copy, colour);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_copyToColourTask->m_renderTarget.m_depth = depth;  // not in the original: as the water after it, so the two are one pass
 #endif
 	m_pTaskList->Add(SlSceneRef<SlSceneTask>(m_copyToColourTask));

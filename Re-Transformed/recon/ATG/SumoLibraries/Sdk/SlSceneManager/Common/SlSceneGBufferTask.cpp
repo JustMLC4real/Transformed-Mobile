@@ -1,6 +1,6 @@
 #include "SlRender/Common/SlConstantBuffer.h"
 #include <d3d9.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneShortcuts.h"
 #endif
 #include "SlSceneGBufferTask.h"
@@ -125,7 +125,7 @@ void SlSceneGBufferTask::SetTargets(SlRenderContext&, const TexturePtr& first, c
 	m_viewport.m_scissorHeight = static_cast<unsigned short>(height);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the three buffers cleared by the chip to what the clear material writes (0 in the second, 0.5, 0,
 // 0.5, 0 in the third; the first it leaves alone, which here is 0). A phone's chip then neither fetches the old pictures
 // nor draws one more layer over the whole screen. False: the material has to do it.
@@ -154,7 +154,7 @@ void SlSceneGBufferTask::Process(SlRenderContext& context, SlSceneManager* manag
 {
 	m_pSceneManager = manager;
 	SlDisplay::BeginScene(context, 0);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	const bool isCleared = SlSceneGBufferTask_ClearEach(context, m_renderTarget, m_clear.m_flags & 0xF);
 #endif
 	SlRenderer::SetRenderTarget(context, m_renderTarget, 0, 0);
@@ -162,7 +162,7 @@ void SlSceneGBufferTask::Process(SlRenderContext& context, SlSceneManager* manag
 	SlRenderTargetClear clear = m_clear;
 	clear.m_flags &= ~kClear_ColourMask;
 	SlRenderer_Platform::ClearRenderTarget(context, clear);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (!isCleared)
 #endif
 	ClearTargets(context, &clear.m_colour[0], m_clear.m_flags & kClear_ColourMask);

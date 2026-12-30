@@ -114,7 +114,7 @@ public:
 	void Update(float);  // 0x00672F20
 	void Create(unsigned int, GenHashTable_HUDHashes);  // 0x00673360
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: the same moment of the race on the iOS version's screen, or on the Windows version's
 	void ChangeScreen(bool isMobile);
 	// whether its scene is off the screen (Hide): HUDManager::m_visible also goes when only some parts are hidden
@@ -132,7 +132,7 @@ public:
 	HUD::HUDObject* m_elements[HUDElement_Count]; // +0x18
 	SePtr<HUD::DisplayListNode> m_displayList; // +0xD0
 	unsigned int m_sceneHash; // +0xD8
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	unsigned int m_enabled;  // the parts of this kind of race (Create)
 #endif
 };

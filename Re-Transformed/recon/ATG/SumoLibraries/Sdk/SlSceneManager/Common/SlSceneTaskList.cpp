@@ -1,4 +1,4 @@
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneOnePass.h"
 #endif
 #include "SlMemory/Common/SlMemory.h"
@@ -29,7 +29,7 @@ void SlSceneTaskList::Process(SlRenderContext& context, SlSceneManager* manager)
 		SlSceneTask* const task = *it;
 		if (task->m_enabled != 0)
 		{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (SlSceneOnePass_Handle(context, manager, task))
 			{
 				continue;
