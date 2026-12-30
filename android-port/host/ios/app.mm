@@ -1,9 +1,11 @@
 // The app on iOS: a window that the game draws on, the player's fingers, and the app going away and coming back.
 //
-// The player puts the folder of the PC version in the app's documents, with Finder or the Files app. Beside it the app
-// keeps run.log there, and reads options.txt when there is one.
+// The player puts the folder of the PC version in the app's documents, with Finder or the Files app, and the iOS version (an
+// .ipa) as well for its touch buttons and race screen. Beside them the app keeps run.log there, and reads options.txt when
+// there is one.
 #include "apple.h"
 #include "game_screen.h"
+#include "ios_version.h"
 #include "run.h"
 #include "tilt.h"
 #include <algorithm>
@@ -18,7 +20,7 @@ namespace
 	NSString* const kUsualOptions = @"SASRT_SCENE=60 SART_FRAMECAP=60 SART_SHADOWLEVEL=2 SART_SHADOWQUALITY=1 "
 									 "SART_LIGHTLEVEL=1 SART_AMBIENTOCCLUSION=0 SART_ANTIALIAS=1 SART_TEXTUREFILTER=2 "
 									 "SART_TEXTURELEVEL=2 SART_MODELLEVEL=0 SART_WATERLEVEL=2 SART_REFLECTIONS=0 "
-									 "SART_MOTIONBLUR=0 SART_TOUCHMODE=windows SART_LANGUAGE=en";
+									 "SART_MOTIONBLUR=0 SART_LANGUAGE=en";
 
 	NSString* FolderOf(NSSearchPathDirectory kind)
 	{
@@ -74,17 +76,28 @@ namespace
 		}
 	}
 
+	// Before anything else: the log, and the app's own folder.
+	void Prepare()
+	{
+		[NSFileManager.defaultManager createDirectoryAtPath:FolderOf(NSApplicationSupportDirectory)
+								withIntermediateDirectories:YES
+												 attributes:nil
+													  error:nil];
+		LogToFile([FolderOf(NSDocumentDirectory) stringByAppendingPathComponent:@"run.log"]);
+	}
+
 	void Start(NSString* game)
 	{
 		NSString* const documents = FolderOf(NSDocumentDirectory);
 		NSString* const files = FolderOf(NSApplicationSupportDirectory);
-		[NSFileManager.defaultManager createDirectoryAtPath:files withIntermediateDirectories:YES attributes:nil error:nil];
-		LogToFile([documents stringByAppendingPathComponent:@"run.log"]);
 		PutShaders(files);
+		const bool isMobile = HasTouchScreens(files.fileSystemRepresentation);
+		NSString* const usual =
+			[kUsualOptions stringByAppendingString:isMobile ? @" SART_TOUCHMODE=mobile" : @" SART_TOUCHMODE=windows"];
 		NSString* const own = [NSString stringWithContentsOfFile:[documents stringByAppendingPathComponent:@"options.txt"]
 														encoding:NSUTF8StringEncoding
 														   error:nil];
-		NSString* const options = own ? [NSString stringWithFormat:@"%@ %@", kUsualOptions, own] : kUsualOptions;
+		NSString* const options = own ? [NSString stringWithFormat:@"%@ %@", usual, own] : usual;
 		StartGameScreen({game.fileSystemRepresentation, files.fileSystemRepresentation,
 							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation,
 							documents.fileSystemRepresentation},
@@ -220,9 +233,28 @@ namespace
 		[self askForGame];
 		return;
 	}
-	[_message removeFromSuperview];
 	_isStarted = true;
+	Prepare();
+	const std::string files = FolderOf(NSApplicationSupportDirectory).fileSystemRepresentation;
+	const std::string ipa = HasTouchScreens(files)
+								? ""
+								: FindIosVersion(FolderOf(NSDocumentDirectory).fileSystemRepresentation, files);
+	if (ipa.empty())
+	{
+		[self start:game];
+		return;
+	}
+	[self say:@"Making the touch buttons and the race screen out of your iOS version. This is only done once."];
+	const std::string data = [game stringByAppendingPathComponent:@"Data"].fileSystemRepresentation;
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		MakeTouchScreens(ipa, data, files);
+		dispatch_async(dispatch_get_main_queue(), ^{ [self start:game]; });
+	});
+}
 
+- (void)start:(NSString*)game
+{
+	[_message removeFromSuperview];
 	UIScreen* const screen = self.view.window.screen ?: UIScreen.mainScreen;
 	self.view.contentScaleFactor = screen.nativeScale;
 	const CGSize size = self.view.bounds.size;
@@ -236,18 +268,23 @@ namespace
 
 - (void)askForGame
 {
-	if (_message)
+	[self say:@"Put the folder of the PC version in this app: in Finder, choose this device, then Files, and drag the folder "
+			   "onto Sonic Transformed. For the touch buttons of the iOS version, drag its .ipa file there too. Then open the "
+			   "app again."];
+}
+
+- (void)say:(NSString*)text
+{
+	if (!_message)
 	{
-		return;
+		_message = [[UILabel alloc] initWithFrame:CGRectInset(self.view.bounds, 40, 20)];
+		_message.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+		_message.numberOfLines = 0;
+		_message.textAlignment = NSTextAlignmentCenter;
+		_message.textColor = UIColor.whiteColor;
+		[self.view addSubview:_message];
 	}
-	_message = [[UILabel alloc] initWithFrame:CGRectInset(self.view.bounds, 40, 20)];
-	_message.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-	_message.numberOfLines = 0;
-	_message.textAlignment = NSTextAlignmentCenter;
-	_message.textColor = UIColor.whiteColor;
-	_message.text = @"Put the folder of the PC version in this app: in Finder, choose this device, then Files, and drag the "
-					 "folder onto Sonic Transformed. Then open the app again.";
-	[self.view addSubview:_message];
+	_message.text = text;
 }
 
 @end

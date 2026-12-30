@@ -10,18 +10,20 @@ import sys
 import art_names
 import gen_d3d9
 from build_dxvk import is_up_to_date
-from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run
+from build_host import jxrlib_sources
+from common import BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run
 
 HOST = PORT / 'host'
 OUT = BUILD / 'host'
 DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 
+JXRLIB = HOST / 'libraries/jxr'
 SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/
-ONLY_IN_THE_APP = ('ios',)
+ONLY_IN_THE_APP = ('ios', 'art')
 ONLY_IN_THE_PROGRAM = ('shell',)
 APP_PROGRAM = OUT / 'TransformedMobile'
 # Of these the app has its own on iOS, or it needs none.
-NOT_FOR_IOS = re.compile(r'_android$|^bare_driver$|^menu_sound$')
+NOT_FOR_IOS = re.compile(r'_android$|^bare_driver$|^menu_sound$|^jni$')
 # What the image asks for and nothing may give: the insides of the game's own movie player, which never runs (host/movie).
 NOT_MADE = re.compile(r'(DCT_|mpvcdec_|mpvidct_|mpvlib_|mpvmc_|mpvsl_)\w+')
 
@@ -32,6 +34,13 @@ if IS_SIMULATOR:
     FLAGS += ['-msse4.2']
 FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreMotion', 'Foundation', 'QuartzCore', 'UIKit')
               for part in ('-framework', name)]
+
+
+# As in build_host.py, so that the pictures become the same on every device.
+JXR_FLAGS = ['-D__ANSI__', '-DDISABLE_PERF_MEASUREMENT', *include(JXRLIB / 'image/sys', JXRLIB / 'common/include')]
+ART_FLAGS = [*JXR_FLAGS, '-ffp-contract=off']
+LIBRARY_FLAGS = [TARGET, '-O2', '-w', f'-ffile-prefix-map={PORT}=.', *JXR_FLAGS, '-Wno-error=implicit-function-declaration',
+                 *include(JXRLIB / 'image/decode')]
 
 
 def object_file(source):
@@ -48,8 +57,11 @@ def compile_source(source):
     target = object_file(source)
     if is_up_to_date(target):
         return source, 0, ''
-    objective_c = ['-fobjc-arc'] if source.suffix == '.mm' else []
-    result = run(CLANGXX, *FLAGS, *objective_c, '-MD', '-c', source, '-o', target)
+    if source.suffix == '.c':
+        result = run(CLANG, *LIBRARY_FLAGS, '-MD', '-c', source, '-o', target)
+    else:
+        more = ['-fobjc-arc'] if source.suffix == '.mm' else ART_FLAGS if source.parent.name == 'art' else []
+        result = run(CLANGXX, *FLAGS, *more, '-MD', '-c', source, '-o', target)
     if result.returncode:
         target.unlink(missing_ok=True)
     return source, result.returncode, result.stderr
@@ -78,6 +90,7 @@ def main():
     gen_d3d9.main()
     OUT.mkdir(parents=True, exist_ok=True)
     shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
+    only_app += jxrlib_sources()
     sources = [*shared, *only_app, *only_program]
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(compile_source, sources))
