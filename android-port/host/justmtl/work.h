@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace justmtl
@@ -29,6 +30,8 @@ namespace justmtl
 		// A step of drawing, until something else is begun.
 		id<MTLRenderCommandEncoder> BeginStep(MTLRenderPassDescriptor* step);
 		void EndStep();
+		// For measuring (pass_times.h): the step that ended gets a list of commands of its own.
+		void EndStep(const std::string& name);
 		// For copying, after what was drawn so far. No step may be going on.
 		id<MTLBlitCommandEncoder> Copies();
 		// The same, but it comes before all others: filling pictures that the batch didn't use yet.

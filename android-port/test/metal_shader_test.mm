@@ -108,6 +108,7 @@ int main(int count, char** arguments)
 				tell(error);
 				return;
 			}
+			shader::KeepPreciseWhereItShows(program);
 			for (int way = 0; way < kWays; ++way)
 			{
 				if (!IsTried(way, program))
@@ -115,7 +116,7 @@ int main(int count, char** arguments)
 					continue;
 				}
 				++*madeCount;
-				const justmtl::Shader shader = justmtl::Translate(program, VariantOf(way, program), error);
+				const justmtl::Shader shader = justmtl::Translate(program, VariantOf(way, program), {}, error);
 				if (shader.text.empty())
 				{
 					++*wrongCount;

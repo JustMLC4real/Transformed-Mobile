@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "burst.h"
 #include "copies.h"
 #include "measure.h"
 #include "ways.h"
@@ -144,6 +145,11 @@ namespace justmtl
 		Painter& painter = m_device.GetPainter();
 		painter.ClearNow(*m_window);
 		painter.EndPass();
+		if (burst::IsWanted())
+		{
+			m_device.Submit();
+			burst::Look(*m_window);
+		}
 		m_picture->Store().ShowInstead(nullptr);
 		m_window.reset(); // (the painter forgets it by that)
 		m_device.Submit(m_drawable);

@@ -1,9 +1,12 @@
 #include "painter.h"
+#include "burst.h"
 #include "device9.h"
 #include "measure.h"
+#include "pass_times.h"
 #include "quads.h"
 #include "screen.h"
 #include "sum.h"
+#include "ways.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -83,12 +86,6 @@ namespace justmtl
 			MTLScissorRect Rect() const { return {NSUInteger(left), NSUInteger(top), NSUInteger(right - left), NSUInteger(bottom - top)}; }
 		};
 
-		// One step of what the depth is stored in, as Direct3D counts it.
-		float DepthStep(MTLPixelFormat format)
-		{
-			return float(format == MTLPixelFormatDepth16Unorm ? 1 << 16 : 1 << 23);
-		}
-
 		bool IsFloat(MTLPixelFormat format)
 		{
 			return format == MTLPixelFormatRGBA16Float || format == MTLPixelFormatRGBA32Float;
@@ -151,7 +148,6 @@ namespace justmtl
 		};
 		if (m_state.depth)
 		{
-			targets.depth = TargetOf(m_state.depth.Get(), false);
 			fit(m_state.depth.Get());
 		}
 		for (u32 i = 0; i < kColours && !IsOnlyDepth(); ++i)
@@ -177,11 +173,18 @@ namespace justmtl
 		}
 		m_state.changes &= ~kTargetsChanged;
 		Targets wanted = WantedTargets();
-		if (wanted == m_targets)
+		const auto isSame = [&]
 		{
+			return m_commands && wanted.colours == m_targets.colours && wanted.width == m_targets.width &&
+				   wanted.height == m_targets.height;
+		};
+		if (isSame())
+		{
+			m_state.changes |= kPipelineChanged; // (the game may have set another depth)
 			return;
 		}
-		if (m_commands && m_passDraws && wanted.depth.picture && wanted.depth == m_targets.depth)
+		const Target depth = OwnDepth();
+		if (m_commands && m_passDraws && depth.picture && (!m_targets.depth.picture || depth == m_targets.depth))
 		{
 			const auto hasColours = [](const Targets& targets)
 			{
@@ -191,15 +194,21 @@ namespace justmtl
 			if (hasColours(m_targets) != hasColours(wanted))
 			{
 				// Both in one step: cutting it in two would cost more than it saves. From now on they stay together.
-				m_mixed.push_back(wanted.depth.picture);
+				m_mixed.push_back(depth.picture);
 				wanted = WantedTargets();
-				if (wanted == m_targets)
+				if (isSame())
 				{
+					m_state.changes |= kPipelineChanged;
 					return;
 				}
 			}
 		}
 		EndPass();
+		SetTargets(wanted);
+	}
+
+	void Painter::SetTargets(const Targets& wanted)
+	{
 		m_targets = wanted;
 		TargetFormats formats = {};
 		for (u32 i = 0; i < kColours; ++i)
@@ -212,6 +221,63 @@ namespace justmtl
 		formats.depth = wanted.depth.picture ? wanted.depth.picture->GetFormat().plain : MTLPixelFormatInvalid;
 		m_formats = NumberOf(formats);
 		m_state.changes |= kPipelineChanged | kViewportChanged | kNumbersChanged;
+	}
+
+	// ---- the depth of a step
+
+	bool Painter::UsesDepth() const
+	{
+		const Picture* const depth = OwnDepth().picture;
+		const DWORD* const render = m_state.render;
+		return depth && ((render[D3DRS_ZENABLE] && (render[D3DRS_ZWRITEENABLE] || render[D3DRS_ZFUNC] != D3DCMP_ALWAYS)) ||
+							(render[D3DRS_STENCILENABLE] && depth->GetFormat().hasStencil));
+	}
+
+	u64 Painter::StepKey(const Program* pixel) const
+	{
+		// (not by the pictures: the window has a few, that take turns)
+		TargetFormats formats = FormatsOf(m_formats);
+		formats.depth = MTLPixelFormatInvalid;
+		return (pixel ? pixel->Sum() : 0) ^ (u64(NumberOf(formats)) << 48 | u64(m_targets.width) << 24 | m_targets.height);
+	}
+
+	void Painter::ChooseDepth(const Program& pixel)
+	{
+		m_stepKey = StepKey(&pixel);
+		const bool hasColours = std::any_of(m_targets.colours.begin(), m_targets.colours.end(),
+			[](const Target& target) { return target.picture != nullptr; });
+		Targets wanted = m_targets;
+		wanted.depth = {};
+		if (g_ways.keepsDepth || !hasColours || UsesDepth())
+		{
+			wanted.depth = OwnDepth();
+		}
+		else if (const auto later = m_laterDepths.find(m_stepKey); later != m_laterDepths.end())
+		{
+			const Extent extent = later->second.picture->GetExtent().At(later->second.level);
+			if (extent.width >= m_targets.width && extent.height >= m_targets.height &&
+				!Reads(pixel, later->second.picture))
+			{
+				wanted.depth = later->second;
+			}
+		}
+		if (!(wanted.depth == m_targets.depth))
+		{
+			SetTargets(wanted);
+		}
+	}
+
+	void Painter::AttachDepth()
+	{
+		const Target depth = OwnDepth();
+		if (m_commands && m_passDraws && depth.picture)
+		{
+			m_laterDepths[m_stepKey] = depth;
+		}
+		EndPass();
+		Targets wanted = m_targets;
+		wanted.depth = depth;
+		SetTargets(wanted);
 	}
 
 	// ---- steps
@@ -229,6 +295,10 @@ namespace justmtl
 			m_news |= kTargetsChanged;
 		}
 		m_mixed.erase(std::remove(m_mixed.begin(), m_mixed.end(), &picture), m_mixed.end());
+		for (auto later = m_laterDepths.begin(); later != m_laterDepths.end();)
+		{
+			later = isIt(later->second) ? m_laterDepths.erase(later) : std::next(later);
+		}
 		m_clearings.erase(std::remove_if(m_clearings.begin(), m_clearings.end(),
 							  [&](const Clearing& clearing) { return clearing.target.picture == &picture; }),
 			m_clearings.end());
@@ -271,7 +341,8 @@ namespace justmtl
 		{
 			const Clearing clearing = TakeClearing(m_targets.depth);
 			const bool isNew = !picture->hasContent;
-			if (clearing.ofDepth || clearing.ofStencil || isNew)
+			// (its stencil may be cleared while it is read: the game's light starts so when there are no lamps)
+			if (clearing.ofDepth || isNew)
 			{
 				m_isDepthRead = false;
 			}
@@ -325,9 +396,29 @@ namespace justmtl
 			{
 				query->Stop(m_commands);
 			}
+			if (m_targets.depth.picture && !m_targets.colours[0].picture)
+			{
+				burst::NoteShadows(*m_targets.depth.picture, m_passDraws);
+			}
 			m_commands = nil;
-			g_work.EndStep();
+			pass_times::IsWanted() ? g_work.EndStep(DescribePass()) : g_work.EndStep();
 		}
+	}
+
+	std::string Painter::DescribePass() const
+	{
+		std::string text = std::to_string(m_targets.width) + "x" + std::to_string(m_targets.height);
+		for (const Target& target : m_targets.colours)
+		{
+			text += target.picture ? " " + std::to_string(int(target.picture->GetFormat().plain)) : "";
+		}
+		text += m_targets.depth.picture ? m_isDepthRead ? " reads depth" : " depth" : "";
+		char last[40] = "";
+		if (m_pixel)
+		{
+			snprintf(last, sizeof(last), " %07llx", (unsigned long long)(m_pixel->Sum() >> 36));
+		}
+		return text + last;
 	}
 
 	void Painter::TakeNews()
@@ -451,6 +542,10 @@ namespace justmtl
 		{
 			return;
 		}
+		if (flags & (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) && !(m_targets.depth == OwnDepth()))
+		{
+			AttachDepth();
+		}
 		// What of it all there is, and what it is to become.
 		std::vector<Clearing> clearings;
 		ClearingValues values = {};
@@ -522,6 +617,7 @@ namespace justmtl
 		if (!m_commands)
 		{
 			m_isDepthRead = false;
+			m_stepKey = StepKey(nullptr);
 			BeginPass();
 		}
 		ClearParts(m_commands, FormatsOf(m_formats), values, parts, m_targets.width, m_targets.height);
@@ -557,9 +653,8 @@ namespace justmtl
 
 	// ---- before something is drawn
 
-	bool Painter::ReadsOwnDepth(const Program& pixel) const
+	bool Painter::Reads(const Program& pixel, const Picture* depth) const
 	{
-		const Picture* const depth = m_targets.depth.picture;
 		if (!depth)
 		{
 			return false;
@@ -609,13 +704,20 @@ namespace justmtl
 	// What the shader reads has to be done: that can't be arranged in the middle of a step.
 	void Painter::MakeReadable(const Program& pixel)
 	{
-		const bool writesDepth = m_state.render[D3DRS_ZENABLE] && m_state.render[D3DRS_ZWRITEENABLE];
-		const bool wantsDepthRead = !writesDepth && ReadsOwnDepth(pixel);
+		const bool writesDepth =
+			m_state.render[D3DRS_ZENABLE] && m_state.render[D3DRS_ZWRITEENABLE] && m_targets.depth == OwnDepth();
+		const bool wantsDepthRead = !writesDepth && Reads(pixel, m_targets.depth.picture);
 		if (m_commands ? (m_isDepthRead ? writesDepth : wantsDepthRead) : m_isDepthRead != wantsDepthRead)
 		{
 			EndPass();
 			m_isDepthRead = wantsDepthRead;
 			m_state.changes |= kTexturesChanged;
+		}
+		if (!m_commands && wantsDepthRead &&
+			std::any_of(m_clearings.begin(), m_clearings.end(), [&](const Clearing& clearing)
+				{ return clearing.target.picture == m_targets.depth.picture && clearing.ofDepth; }))
+		{
+			ClearNow(*m_targets.depth.picture); // (a step can't clear what it reads)
 		}
 		for (u32 used = pixel.Samplers(); used && !m_clearings.empty(); used &= used - 1)
 		{
@@ -717,7 +819,8 @@ namespace justmtl
 	void Painter::SetDepthState()
 	{
 		const DWORD* const render = m_state.render;
-		const Picture* const depth = m_targets.depth.picture;
+		// (one that is only in the step for what is drawn before or after this stays as it is)
+		const Picture* const depth = m_targets.depth == OwnDepth() ? m_targets.depth.picture : nullptr;
 		DepthState state;
 		memset(&state, 0, sizeof(state));
 		if (depth && render[D3DRS_ZENABLE])
@@ -749,14 +852,31 @@ namespace justmtl
 
 	// ---- what is set while drawing
 
+	static std::pair<double, double> DepthsOf(const D3DVIEWPORT9& view)
+	{
+		constexpr double kLeastDepth = .001;
+		return {std::clamp(double(view.MinZ), 0.0, 1.0),
+			std::clamp(std::max(double(view.MaxZ), view.MinZ + (view.MinZ < .5f ? kLeastDepth : 0)), 0.0, 1.0)};
+	}
+
+	void Painter::SetDepthBias()
+	{
+		const DWORD* const render = m_state.render;
+		const bool hasBias = m_targets.depth.picture && render[D3DRS_ZENABLE];
+		[m_commands setDepthBias:0 slopeScale:hasBias ? FloatOf(render[D3DRS_SLOPESCALEDEPTHBIAS]) : 0 clamp:0];
+		// The vertex shader adds the rest (GiveVertex in metal_shader.cpp), before the viewport makes the depths smaller.
+		const auto [nearest, farthest] = DepthsOf(m_state.viewport);
+		const float bias =
+			hasBias && farthest > nearest ? float(FloatOf(render[D3DRS_DEPTHBIAS]) / (farthest - nearest)) : 0;
+		[m_commands setVertexBytes:&bias length:sizeof(bias) atIndex:1];
+	}
+
 	void Painter::SetViewport()
 	{
 		const D3DVIEWPORT9& view = m_state.viewport;
 		// (Direct3D 9 has the middle of a pixel at whole numbers)
-		constexpr double kHalfPixel = .5, kLeastDepth = .001;
-		const double nearest = std::clamp(double(view.MinZ), 0.0, 1.0);
-		const double farthest =
-			std::clamp(std::max(double(view.MaxZ), view.MinZ + (view.MinZ < .5f ? kLeastDepth : 0)), 0.0, 1.0);
+		constexpr double kHalfPixel = .5;
+		const auto [nearest, farthest] = DepthsOf(view);
 		[m_commands setViewport:{view.X + kHalfPixel, view.Y + kHalfPixel, double(view.Width), double(view.Height),
 									nearest, farthest}];
 		Area area = Area{0, 0, i32(m_targets.width), i32(m_targets.height)}.Within(
@@ -776,12 +896,6 @@ namespace justmtl
 	void Painter::SetNumbers()
 	{
 		const DWORD* const render = m_state.render;
-		const Picture* const depth = m_targets.depth.picture;
-		const float step = depth ? DepthStep(depth->GetFormat().plain) : 0;
-		const bool hasBias = depth && render[D3DRS_ZENABLE];
-		[m_commands setDepthBias:hasBias ? FloatOf(render[D3DRS_DEPTHBIAS]) * step : 0
-					  slopeScale:hasBias ? FloatOf(render[D3DRS_SLOPESCALEDEPTHBIAS]) : 0
-						   clamp:0];
 		const D3DCOLOR factor = render[D3DRS_BLENDFACTOR];
 		[m_commands setBlendColorRed:float(factor >> 16 & 0xFF) / 255
 							   green:float(factor >> 8 & 0xFF) / 255
@@ -962,8 +1076,18 @@ namespace justmtl
 		const Program& vertex = *vertexShader->program;
 		const Program& pixel = ShowsPixels(*pixelShader->program) ? *pixelShader->program : NoPixels();
 		const bool isNewPixel = m_pixel != &pixel;
-		if (m_state.changes & (kTexturesChanged | kPipelineChanged) || isNewPixel || !m_commands)
+		if (m_commands && m_state.changes & kPipelineChanged && !(m_targets.depth == OwnDepth()) &&
+			(g_ways.keepsDepth || UsesDepth()))
 		{
+			AttachDepth();
+		}
+		if (m_commands && (m_state.changes & (kTexturesChanged | kPipelineChanged) || isNewPixel))
+		{
+			MakeReadable(pixel);
+		}
+		if (!m_commands)
+		{
+			ChooseDepth(pixel);
 			MakeReadable(pixel);
 		}
 		if (!m_commands)
@@ -994,6 +1118,10 @@ namespace justmtl
 		if (m_state.changes & (kNumbersChanged | kPipelineChanged))
 		{
 			SetNumbers();
+		}
+		if (m_state.changes & (kViewportChanged | kNumbersChanged | kPipelineChanged))
+		{
+			SetDepthBias();
 		}
 		SetConstants(vertex, pixel);
 		if (m_state.changes & kTexturesChanged || isNewPixel)

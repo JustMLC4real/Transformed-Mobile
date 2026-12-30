@@ -127,7 +127,7 @@ namespace justmtl
 			options.preserveInvariance = YES;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-			options.fastMathEnabled = NO; // (what iOS 15 has)
+			options.fastMathEnabled = g_ways.fastMath; // (what iOS 15 has)
 #pragma clang diagnostic pop
 			return options;
 		}();
@@ -153,7 +153,11 @@ namespace justmtl
 				}
 			}
 			std::string error;
-			const Shader shader = Translate(program.Parsed(), variant, error);
+			shader::Program parsed = program.Parsed();
+			shader::KeepPreciseWhereItShows(parsed);
+			Settings settings;
+			settings.usesHalves = g_ways.usesHalves;
+			const Shader shader = Translate(parsed, variant, settings, error);
 			id<MTLFunction> function = nil;
 			if (!shader.text.empty())
 			{

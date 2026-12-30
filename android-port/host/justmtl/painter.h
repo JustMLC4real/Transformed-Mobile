@@ -4,6 +4,7 @@
 #pragma once
 #include "state9.h"
 #include "work.h"
+#include <unordered_map>
 #include <vector>
 
 namespace justmtl
@@ -93,14 +94,24 @@ namespace justmtl
 		Targets WantedTargets() const;
 		// Whether only the depth is drawn: the colours can stay out of the step then.
 		bool IsOnlyDepth() const;
+		// The colours, and how large it all is. The depth is seen to when a step begins, or when it is used.
 		void UseTargets();
+		void SetTargets(const Targets& targets);
+
+		// A depth that is in a step is loaded before it and stored after it, which takes time; and to add one or to take it
+		// away the step has to be cut in two. So it is only there when something in the step uses it, and stays until the end.
+		Target OwnDepth() const { return TargetOf(m_state.depth.Get(), false); }
+		bool UsesDepth() const; // what is drawn now
+		void ChooseDepth(const Program& pixel); // for the step that is about to begin
+		void AttachDepth();						// it is used, and isn't in the step
+		u64 StepKey(const Program* pixel) const;
 		void BeginPass();
 		void NoteClearing(const Clearing& clearing);
 		// Takes it off the list. With nothing in it: there is nothing to be cleared.
 		Clearing TakeClearing(const Target& target);
 		void ClearAlone(const Clearing& clearing);
-		// Whether the depth that is drawn to is read by a shader too.
-		bool ReadsOwnDepth(const Program& pixel) const;
+		// Whether a shader reads this depth, which is in the step.
+		bool Reads(const Program& pixel, const Picture* depth) const;
 
 		bool Prepare(const Drawing& drawing);
 		bool ShowsPixels(const Program& pixel) const;
@@ -110,9 +121,12 @@ namespace justmtl
 		void SetDepthState();
 		void SetNumbers();
 		void SetViewport();
+		void SetDepthBias();
 		void SetConstants(const Program& vertex, const Program& pixel);
 		void SetTextures(const Program& pixel);
 		void SetStreams(const Drawing& drawing);
+		// For measuring: which step it was.
+		std::string DescribePass() const;
 		void DrawFan(const Drawing& drawing, u32 instances);
 
 		State& m_state;
@@ -123,6 +137,9 @@ namespace justmtl
 		bool m_isDepthRead = false;
 		u32 m_passDraws = 0;
 		std::vector<Clearing> m_clearings;
+		u64 m_stepKey = 0;
+		// Steps in which the depth came to be used halfway, by how they began: from then on it is in them from the start.
+		std::unordered_map<u64, Target> m_laterDepths;
 		std::vector<const Picture*> m_mixed; // depths with which colours are drawn halfway a step: those stay in it
 
 		// What is set in this step

@@ -65,12 +65,17 @@ namespace
 	void* ReportFrames(void*)
 	{
 		const int kSeconds = 5;
+		u64 idleBefore = 0;
 		for (int before = 0;;)
 		{
 			sleep(kSeconds);
 			const int frames = g_frames;
-			Log("frames: %d (%.1f a second), %zu MB of memory left, %zu MB of addresses taken", frames,
-				(frames - before) / double(kSeconds), os_proc_available_memory() >> 20, AddressesTaken() >> 20);
+			const u64 idle = g_gpuIdleTime ? g_gpuIdleTime() : 0; // microseconds
+			const double busy = std::max(kSeconds * 1000 - double(idle - idleBefore) / 1000, 0.0);
+			idleBefore = idle;
+			Log("frames: %d (%.1f a second), the chip busy %.1f ms for each, %zu MB of memory left, %zu MB of "
+				"addresses taken", frames, (frames - before) / double(kSeconds), busy / std::max(frames - before, 1),
+				os_proc_available_memory() >> 20, AddressesTaken() >> 20);
 			HostD3DReport(frames - before);
 			before = frames;
 		}

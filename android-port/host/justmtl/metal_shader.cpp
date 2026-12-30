@@ -22,16 +22,17 @@ namespace justmtl
 			return std::to_string(value);
 		}
 
-		std::string FloatType(int size)
+		std::string TypeOf(int size, bool isHalf)
 		{
-			return size == 1 ? "float" : "float" + Number(size);
+			return std::string(isHalf ? "half" : "float") + (size == 1 ? "" : Number(size));
 		}
 
 		class Translator
 		{
 		public:
-			Translator(const Program& program, const justmtl::Variant& variant, std::string& error)
-				: m_program(program), m_variant(variant), m_error(error)
+			Translator(const Program& program, const justmtl::Variant& variant, const justmtl::Settings& settings,
+				std::string& error)
+				: m_program(program), m_variant(variant), m_settings(settings), m_error(error)
 			{
 			}
 
@@ -283,8 +284,15 @@ namespace justmtl
 				}
 			}
 
+			// Registers are always of full precision; what is computed out of them in half is made half first.
+			bool IsHalf(const Instruction& instruction) const
+			{
+				return instruction.target.isHalf && m_settings.usesHalves && instruction.op != Op::kExp &&
+					   instruction.op != Op::kLog && instruction.op != Op::kMovA;
+			}
+
 			// The parts of a source that go with those in the mask.
-			std::string Load(const Source& source, int mask)
+			std::string Load(const Source& source, int mask, bool isHalf = false)
 			{
 				std::string parts;
 				for (int part = 0; part < 4; ++part)
@@ -294,7 +302,11 @@ namespace justmtl
 						parts += kParts[source.Part(part)];
 					}
 				}
-				const std::string value = NameOf(source) + (parts == kParts ? "" : "." + parts);
+				std::string value = NameOf(source) + (parts == kParts ? "" : "." + parts);
+				if (isHalf)
+				{
+					value = TypeOf(CountParts(mask), true) + "(" + value + ")";
+				}
 				switch (source.modifier)
 				{
 				case Modifier::kNegate:
@@ -328,7 +340,7 @@ namespace justmtl
 			}
 
 			// value: as many parts as the mask names, or one for all of them.
-			bool Store(const Target& target, std::string value, bool isOne)
+			bool Store(const Target& target, std::string value, bool isOne, bool isHalf = false)
 			{
 				const int size = CountParts(target.mask);
 				std::string parts;
@@ -343,9 +355,9 @@ namespace justmtl
 				{
 					value = "saturate(" + value + ")";
 				}
-				if (isOne && size > 1)
+				if ((isOne && size > 1) || isHalf)
 				{
-					value = FloatType(size) + "(" + value + ")";
+					value = TypeOf(size, false) + "(" + value + ")";
 				}
 				Line(NameOf(target) + (parts == kParts ? "" : "." + parts) + " = " + value + ";");
 				return m_error.empty();
@@ -399,9 +411,11 @@ namespace justmtl
 			// Those that give the same number to all parts.
 			bool Single(const Instruction& instruction)
 			{
+				const bool isHalf = IsHalf(instruction);
+				const std::string one = isHalf ? "1.0h" : "1.0f", most = isHalf ? "HALF_MAX" : "FLT_MAX";
 				const auto load = [&](int source, int mask)
 				{
-					return Load(instruction.sources[source], mask);
+					return Load(instruction.sources[source], mask, isHalf);
 				};
 				const auto dot = [&](int mask)
 				{
@@ -411,10 +425,10 @@ namespace justmtl
 				switch (instruction.op)
 				{
 				case Op::kRcp:
-					value = "min(1.0f / " + load(0, 1) + ", FLT_MAX)";
+					value = "min(" + one + " / " + load(0, 1) + ", " + most + ")";
 					break;
 				case Op::kRsq:
-					value = "min(rsqrt(abs(" + load(0, 1) + ")), FLT_MAX)";
+					value = "min(rsqrt(abs(" + load(0, 1) + ")), " + most + ")";
 					break;
 				case Op::kExp:
 					value = "min(exp2(" + load(0, 1) + "), FLT_MAX)";
@@ -423,7 +437,7 @@ namespace justmtl
 					value = "max(log2(abs(" + load(0, 1) + ")), -FLT_MAX)";
 					break;
 				case Op::kPow: // (anything to the power of 0 is 1, also 0)
-					value = "(" + load(1, 1) + " != 0 ? pow(abs(" + load(0, 1) + "), " + load(1, 1) + ") : 1.0f)";
+					value = "(" + load(1, 1) + " != 0 ? pow(abs(" + load(0, 1) + "), " + load(1, 1) + ") : " + one + ")";
 					break;
 				case Op::kDp3:
 					value = dot(7);
@@ -435,7 +449,7 @@ namespace justmtl
 					value = dot(3) + " + " + load(2, 1);
 					break;
 				}
-				return Store(instruction.target, value, true);
+				return Store(instruction.target, value, true, isHalf);
 			}
 
 			// x: the cosine, y: the sine.
@@ -459,9 +473,10 @@ namespace justmtl
 			{
 				const Target& target = instruction.target;
 				const int size = CountParts(target.mask);
+				const bool isHalf = IsHalf(instruction);
 				const auto load = [&](int source)
 				{
-					return Load(instruction.sources[source], target.mask);
+					return Load(instruction.sources[source], target.mask, isHalf);
 				};
 				const auto call = [&](const char* function, int count)
 				{
@@ -476,7 +491,7 @@ namespace justmtl
 				{
 					return "select(" + no + ", " + yes + ", " + condition + ")";
 				};
-				const std::string none = FloatType(size) + "(0)", one = FloatType(size) + "(1)";
+				const std::string none = TypeOf(size, isHalf) + "(0)", one = TypeOf(size, isHalf) + "(1)";
 				std::string value;
 				switch (instruction.op)
 				{
@@ -531,8 +546,9 @@ namespace justmtl
 				case Op::kNrm:
 				{
 					// (the length is that of x, y and z, whatever is written)
-					const std::string whole = Load(instruction.sources[0], 7);
-					value = load(0) + " * min(rsqrt(dot(" + whole + ", " + whole + ")), FLT_MAX)";
+					const std::string whole = Load(instruction.sources[0], 7, isHalf);
+					value = load(0) + " * min(rsqrt(dot(" + whole + ", " + whole + ")), " + (isHalf ? "HALF_MAX" : "FLT_MAX") +
+							")";
 					break;
 				}
 				case Op::kCrs:
@@ -541,7 +557,7 @@ namespace justmtl
 				default:
 					return Fail("instruction " + Number(int(instruction.op)));
 				}
-				return Store(target, value, false);
+				return Store(target, value, false, isHalf);
 			}
 
 			std::string Cross(const Instruction& instruction)
@@ -558,7 +574,8 @@ namespace justmtl
 				{
 					Fail("a cross product of four parts");
 				}
-				return "cross(" + Load(instruction.sources[0], 7) + ", " + Load(instruction.sources[1], 7) + ")." + parts;
+				return "cross(" + Load(instruction.sources[0], 7, IsHalf(instruction)) + ", " +
+					   Load(instruction.sources[1], 7, IsHalf(instruction)) + ")." + parts;
 			}
 
 			// ---- textures
@@ -699,6 +716,10 @@ namespace justmtl
 					{
 						// (other shaders draw the same things again, at the very same depth)
 						members += "\tfloat4 " + name + " [[position, invariant]];\n";
+						// Direct3D's depth bias. Metal's own counts in the steps that a float has at that depth, which are
+						// smaller up close; Direct3D's is the same everywhere.
+						AddParameter("constant float& depthBias [[buffer(1)]]");
+						Line(name + ".z += depthBias * " + name + ".w;");
 					}
 					else if (place >= 0)
 					{
@@ -777,6 +798,7 @@ namespace justmtl
 
 			const Program& m_program;
 			const justmtl::Variant& m_variant;
+			const justmtl::Settings& m_settings;
 			std::string& m_error;
 
 			std::string m_types, m_parameters, m_body;
@@ -789,10 +811,11 @@ namespace justmtl
 		};
 	} // namespace
 
-	Shader Translate(const shader::Program& program, const Variant& variant, std::string& error)
+	Shader Translate(
+		const shader::Program& program, const Variant& variant, const Settings& settings, std::string& error)
 	{
 		error.clear();
-		Shader result = Translator(program, variant, error).Run();
+		Shader result = Translator(program, variant, settings, error).Run();
 		return error.empty() ? result : Shader{};
 	}
 } // namespace justmtl

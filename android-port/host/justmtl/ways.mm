@@ -14,6 +14,9 @@ namespace justmtl
 	void ChooseWays()
 	{
 		g_ways.notDirect = IsSet("SASRT_DIRECT", '0');
+		g_ways.fastMath = IsSet("SASRT_FASTMATH", '1');
+		g_ways.usesHalves = IsSet("SASRT_HALVES", '1');
+		g_ways.keepsDepth = IsSet("SASRT_KEEPDEPTH", '1');
 		g_ways.stencilMarks = IsSet("SASRT_NOMARKS", '1');
 	}
 

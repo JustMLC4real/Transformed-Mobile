@@ -1,5 +1,6 @@
 #include "work.h"
 #include "measure.h"
+#include "pass_times.h"
 #include <algorithm>
 
 namespace justmtl
@@ -62,6 +63,22 @@ namespace justmtl
 		[m_copies endEncoding];
 		m_step = nil;
 		m_copies = nil;
+	}
+
+	void Work::EndStep(const std::string& name)
+	{
+		EndStep();
+		Batch& batch = Current();
+		if (batch.before) // (it has to come first)
+		{
+			[m_copiesBefore endEncoding];
+			m_copiesBefore = nil;
+			[batch.before commit];
+			batch.before = nil;
+		}
+		pass_times::Add(batch.commands, name);
+		[batch.commands commit];
+		batch.commands = nil;
 	}
 
 	id<MTLBlitCommandEncoder> Work::Copies()
