@@ -2,6 +2,7 @@
 #include "burst.h"
 #include "device9.h"
 #include "measure.h"
+#include "own_pixel.h"
 #include "pass_times.h"
 #include "quads.h"
 #include "screen.h"
@@ -104,6 +105,14 @@ namespace justmtl
 				isTold = true;
 				Log("%s", what);
 			}
+		}
+
+		// SASRT_LISTPASSES=1: the steps of one frame in so many go to the log.
+		bool IsListing()
+		{
+			constexpr u32 kFrames = 300;
+			static const bool s_isWanted = getenv("SASRT_LISTPASSES");
+			return s_isWanted && g_work.FramesShown() % kFrames == 0;
 		}
 	} // namespace
 
@@ -290,7 +299,7 @@ namespace justmtl
 		{
 			const Target& depth = later->second.depth;
 			const Extent extent = depth.picture->GetExtent().At(depth.level);
-			if (extent.width >= m_targets.width && extent.height >= m_targets.height && !Reads(pixel, depth.picture))
+			if (extent.width >= m_targets.width && extent.height >= m_targets.height && !ReadersOf(pixel, depth.picture))
 			{
 				wanted.depth = depth;
 				wanted.hasStencil = later->second.hasStencil;
@@ -352,6 +361,7 @@ namespace justmtl
 
 	void Painter::BeginPass()
 	{
+		m_hasReadDepth = m_hasReadAround = m_hasDepthChanged = false;
 		MTLRenderPassDescriptor* const step = [MTLRenderPassDescriptor new];
 		for (u32 i = 0; i < kColours; ++i)
 		{
@@ -376,10 +386,8 @@ namespace justmtl
 		{
 			const Clearing clearing = TakeClearing(m_targets.depth);
 			const bool isNew = !picture->hasContent;
-			if (clearing.ofDepth || isNew)
-			{
-				m_isDepthRead = false;
-			}
+			m_hasDepthChanged = clearing.ofDepth || isNew;
+			m_isDepthRead &= !m_hasDepthChanged;
 			step.depthAttachment.texture = picture->Texture();
 			step.depthAttachment.level = m_targets.depth.level;
 			step.depthAttachment.slice = m_targets.depth.layer;
@@ -413,6 +421,7 @@ namespace justmtl
 		m_commands = g_work.BeginStep(step);
 		[m_commands setFrontFacingWinding:MTLWindingClockwise];
 		m_passDraws = 0;
+		m_seeThrough = {};
 		// Nothing is set in a new step.
 		m_pipeline = nil;
 		m_constants = {};
@@ -441,7 +450,26 @@ namespace justmtl
 				burst::NoteShadows(*m_targets.depth.picture, m_passDraws);
 			}
 			m_commands = nil;
+			if (IsListing())
+			{
+				Log("STEP %s: %u draws, %u blended, %u with holes, %u partial", DescribePass().c_str(), m_passDraws,
+					m_seeThrough.blended, m_seeThrough.withHoles, m_seeThrough.partial);
+			}
 			pass_times::IsWanted() ? g_work.EndStep(DescribePass()) : g_work.EndStep();
+		}
+	}
+
+	void Painter::CountDraw()
+	{
+		m_seeThrough.blended += m_pipelineState.isBlended;
+		m_seeThrough.withHoles += m_pipelineState.variant.alphaTest || m_pixel->ChangesShape();
+		for (u32 i = 0; i < kColours; ++i)
+		{
+			if (m_targets.colours[i].picture && m_pipelineState.writes[i] != 15)
+			{
+				++m_seeThrough.partial;
+				return;
+			}
 		}
 	}
 
@@ -452,7 +480,7 @@ namespace justmtl
 		{
 			text += target.picture ? " " + std::to_string(int(target.picture->GetFormat().plain)) : "";
 		}
-		text += m_targets.depth.picture ? m_isDepthRead ? " reads depth" : " depth" : "";
+		text += m_targets.depth.picture ? m_hasReadDepth ? " reads depth" : " depth" : "";
 		text += m_targets.hasStencil ? " stencil" : "";
 		char last[40] = "";
 		if (m_pixel)
@@ -654,7 +682,7 @@ namespace justmtl
 			}
 			return;
 		}
-		if (m_commands && m_isDepthRead && (values.clearsDepth || values.clearsStencil))
+		if (m_commands && values.clearsDepth && (g_ways.cutsAtDepth ? m_hasReadDepth : m_hasReadAround))
 		{
 			EndPass();
 		}
@@ -665,6 +693,7 @@ namespace justmtl
 			BeginPass();
 		}
 		ClearParts(m_commands, FormatsOf(m_formats), values, parts, m_targets.width, m_targets.height);
+		m_hasDepthChanged |= values.clearsDepth;
 		++m_passDraws;
 		m_pipeline = nil;
 		m_constants = {};
@@ -697,21 +726,21 @@ namespace justmtl
 
 	// ---- before something is drawn
 
-	bool Painter::Reads(const Program& pixel, const Picture* depth) const
+	u16 Painter::ReadersOf(const Program& pixel, const Picture* depth) const
 	{
-		if (!depth)
+		u16 readers = 0;
+		for (u32 used = depth ? pixel.Samplers() : 0; used; used &= used - 1)
 		{
-			return false;
+			const u32 sampler = u32(__builtin_ctz(used));
+			const PictureStore* const store = m_state.textures[sampler].store;
+			readers |= u16(store && store->GetPicture() == depth) << sampler;
 		}
-		for (u32 used = pixel.Samplers(); used; used &= used - 1)
-		{
-			const PictureStore* const store = m_state.textures[__builtin_ctz(used)].store;
-			if (store && store->GetPicture() == depth)
-			{
-				return true;
-			}
-		}
-		return false;
+		return readers;
+	}
+
+	bool Painter::WritesDepth() const
+	{
+		return m_state.render[D3DRS_ZENABLE] && m_state.render[D3DRS_ZWRITEENABLE] && m_targets.depth == OwnDepth();
 	}
 
 	// See SlSceneLazyCopy.cpp in the game: the scene as it is until now is only copied when something reads it.
@@ -748,12 +777,16 @@ namespace justmtl
 	// What the shader reads has to be done: that can't be arranged in the middle of a step.
 	void Painter::MakeReadable(const Program& pixel)
 	{
-		const bool writesDepth =
-			m_state.render[D3DRS_ZENABLE] && m_state.render[D3DRS_ZWRITEENABLE] && m_targets.depth == OwnDepth();
-		const bool wantsDepthRead = !writesDepth && Reads(pixel, m_targets.depth.picture);
-		if (m_commands ? (m_isDepthRead ? writesDepth : wantsDepthRead) : m_isDepthRead != wantsDepthRead)
+		const bool writesDepth = WritesDepth();
+		const bool wantsDepthRead = !writesDepth && ReadersOf(pixel, m_targets.depth.picture);
+		const bool isInTheWay = g_ways.cutsAtDepth ? (m_hasReadDepth ? writesDepth : wantsDepthRead)
+												   : (wantsDepthRead && m_hasDepthChanged) || (writesDepth && m_hasReadAround);
+		if (m_commands && isInTheWay)
 		{
 			EndPass();
+		}
+		if (m_isDepthRead != wantsDepthRead)
+		{
 			m_isDepthRead = wantsDepthRead;
 			m_state.changes |= kTexturesChanged;
 		}
@@ -773,6 +806,34 @@ namespace justmtl
 			{
 				ClearNow(*picture);
 			}
+		}
+	}
+
+	// The samplers that a shader reads only at its own pixel, if the picture is as large as what is drawn to.
+	static u16 OwnPixelReaders(const Program& pixel)
+	{
+		static std::unordered_map<const Program*, u16> s_readers;
+		const auto [found, isNew] = s_readers.try_emplace(&pixel);
+		if (isNew)
+		{
+			found->second = StraightSamplers(pixel.Parsed());
+		}
+		return found->second;
+	}
+
+	void Painter::NoteDepthUse(const Program& pixel)
+	{
+		if (!m_targets.depth.picture)
+		{
+			return;
+		}
+		m_hasDepthChanged |= WritesDepth();
+		if (m_isDepthRead)
+		{
+			const Extent extent = m_targets.depth.picture->GetExtent().At(m_targets.depth.level);
+			const bool isSameSize = extent.width == m_targets.width && extent.height == m_targets.height;
+			m_hasReadDepth = true;
+			m_hasReadAround |= !isSameSize || ReadersOf(pixel, m_targets.depth.picture) & ~OwnPixelReaders(pixel);
 		}
 	}
 
@@ -844,6 +905,18 @@ namespace justmtl
 				return factor == D3DBLEND_SRCCOLOR2 || factor == D3DBLEND_INVSRCCOLOR2;
 			};
 			state.variant.blendsTwo = isTwo(state.source) || isTwo(state.destination);
+			// (blending that changes nothing would keep the chip from leaving out what is hidden)
+			const auto isPlain = [](u8 source, u8 destination, u8 operation)
+			{
+				return source == D3DBLEND_ONE && destination == D3DBLEND_ZERO && operation == D3DBLENDOP_ADD;
+			};
+			if (isPlain(state.source, state.destination, state.operation) &&
+				isPlain(state.alphaSource, state.alphaDestination, state.alphaOperation))
+			{
+				state.isBlended = state.source = state.destination = state.operation = 0;
+				state.alphaSource = state.alphaDestination = state.alphaOperation = 0;
+				state.noAlpha = 0;
+			}
 		}
 		else
 		{
@@ -1142,6 +1215,7 @@ namespace justmtl
 		if (m_state.changes & (kPipelineChanged | kTexturesChanged) || isNewPixel || m_vertex != &vertex || !m_pipeline ||
 			drawing.vertices)
 		{
+			NoteDepthUse(pixel);
 			ChoosePipeline(drawing, vertex, pixel);
 			SetDepthState();
 			const DWORD cull = m_state.render[D3DRS_CULLMODE];
@@ -1195,6 +1269,10 @@ namespace justmtl
 		}
 		Count(Counter::kDraws);
 		++m_passDraws;
+		if (IsListing())
+		{
+			CountDraw();
+		}
 		u32 instances = 1;
 		if (!drawing.vertices)
 		{

@@ -110,20 +110,22 @@ namespace justmtl
 		bool UsesStencil() const;
 		bool LacksDepth() const; // it uses what isn't in the step
 		void ChooseDepth(const Program& pixel); // for the step that is about to begin
-		void AttachDepth(bool withStencil);		// it is used, and isn't in the step
+		void AttachDepth(bool withStencil);     // it is used, and isn't in the step
 		u64 StepKey(const Program* pixel) const;
 		void BeginPass();
 		void NoteClearing(const Clearing& clearing);
 		// Takes it off the list. With nothing in it: there is nothing to be cleared.
 		Clearing TakeClearing(const Target& target);
 		void ClearAlone(const Clearing& clearing);
-		// Whether a shader reads this depth, which is in the step.
-		bool Reads(const Program& pixel, const Picture* depth) const;
+		// The samplers with which a shader reads this depth, a bit for each.
+		u16 ReadersOf(const Program& pixel, const Picture* depth) const;
 
 		bool Prepare(const Drawing& drawing);
 		bool ShowsPixels(const Program& pixel) const;
 		void CopySceneWhenRead(const Program& pixel);
+		bool WritesDepth() const; // what is drawn now
 		void MakeReadable(const Program& pixel);
+		void NoteDepthUse(const Program& pixel);
 		void ChoosePipeline(const Drawing& drawing, const Program& vertex, const Program& pixel);
 		void SetDepthState();
 		void SetNumbers();
@@ -134,6 +136,7 @@ namespace justmtl
 		void SetStreams(const Drawing& drawing);
 		// For measuring: which step it was.
 		std::string DescribePass() const;
+		void CountDraw();
 		void DrawFan(const Drawing& drawing, u32 instances);
 
 		State& m_state;
@@ -141,8 +144,21 @@ namespace justmtl
 		Targets m_targets;
 		u16 m_formats = 0;
 		id<MTLRenderCommandEncoder> m_commands; // nil: no step is going on
-		bool m_isDepthRead = false;
+		// Of the depth that is in the step. A shader reads it from the chip's large memory, which gets what the step writes
+		// only when a part of the picture is done. So reading and then writing can go in one step, as long as the reader looks
+		// at no other pixel than its own: another part may be done already. What is written can't be read in the same step.
+		bool m_isDepthRead = false;     // by what is drawn now
+		bool m_hasReadDepth = false;    // by something in the step
+		bool m_hasReadAround = false;   // the same, and maybe at other pixels
+		bool m_hasDepthChanged = false; // in the step: it isn't what the large memory has
 		u32 m_passDraws = 0;
+		// For measuring: draws in this step behind which the chip can't leave out what is hidden.
+		struct SeeThrough
+		{
+			u32 blended, withHoles, partial;
+		};
+
+		SeeThrough m_seeThrough{};
 		std::vector<Clearing> m_clearings;
 		u64 m_stepKey = 0;
 		// Steps in which the depth came to be used halfway, by how they began: from then on it is in them from the start.
