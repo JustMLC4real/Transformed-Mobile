@@ -1,5 +1,5 @@
 """Puts the iOS app together, for an iPhone or iPad: build_ios/TransformedMobile.ipa. It isn't signed: SideStore, AltStore
-and the like do that with the player's own Apple account.
+and the like do that with the player's own Apple account. (xcode_project.py puts the same app on a device of the builder's.)
 
 THIS ONE IS NOT FOR SHARING YET: game.dylib still has the stretches in it that are also in the PC version's program
 (scripts/take_out.py takes them out of Android's).
@@ -15,13 +15,14 @@ import sys
 os.environ['SASRT_PLATFORM'] = 'ios'
 
 from build_host_ios import APP_PROGRAM  # noqa: E402
-from common import BUILD, PORT, run  # noqa: E402
+from common import BUILD, PORT, run, write_text  # noqa: E402
 
 MOLTENVK = PORT / 'third_party/moltenvk/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
 SHADERS = PORT / 'build/shaders'
 PAYLOAD = BUILD / 'app/Payload'
 APP = PAYLOAD / 'TransformedMobile.app'
 PACKAGE = BUILD.parent / 'TransformedMobile.ipa'
+IDENTIFIER = 'nl.sasrt.app'
 
 
 def gather():
@@ -29,7 +30,8 @@ def gather():
     frameworks = APP / 'Frameworks'
     frameworks.mkdir(parents=True)
     shutil.copy2(APP_PROGRAM, APP)
-    shutil.copy2(PORT / 'app_ios/Info.plist', APP)
+    properties = (PORT / 'app_ios/Info.plist').read_text(encoding='utf-8')
+    write_text(APP / 'Info.plist', properties.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', IDENTIFIER))
     for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib'):
         shutil.copy2(library, frameworks)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)

@@ -72,7 +72,7 @@ extern "C"
 			{
 				return;
 			}
-			__builtin_arm_yield();
+			YieldProcessor();
 		}
 		while (__atomic_exchange_n(lock, kHeldWithWaiters, __ATOMIC_ACQUIRE) != kFree)
 		{
