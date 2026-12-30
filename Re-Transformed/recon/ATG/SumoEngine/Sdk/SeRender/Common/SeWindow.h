@@ -328,5 +328,6 @@ public:
 	unsigned int m_shadowSizeAsked;
 	unsigned int m_cascadesAsked;
 	int m_occlusionAsked;
+	bool m_isOcclusionFullSize;
 #endif
 };

@@ -349,6 +349,12 @@ void SeWindowNode::PhoneSettingsAgain(SlRenderContext& context)
 		m_ssaoTask->m_available[0] = occlusion;
 		m_ssaoTask->m_available[1] = occlusion;
 	}
+	const bool isFullSize = SlSceneSSAOTask::s_quality != 0;
+	if (isFullSize != m_isOcclusionFullSize)
+	{
+		m_isOcclusionFullSize = isFullSize;
+		m_ssaoTask->CreateWorkTargets(context, m_ssaoTask->m_source);
+	}
 }
 #endif
 
@@ -469,6 +475,7 @@ void SeWindowNode::CreateDeferredRenderTasks(SlRenderContext& context)
 	m_shadowSizeAsked = shadowSize;
 	m_cascadesAsked = cascades;
 	m_occlusionAsked = SeApp::ms_pSingleton->m_settings.m_ambientOcclusion;
+	m_isOcclusionFullSize = SlSceneSSAOTask::s_quality != 0;
 #endif
 	m_pssmTask->SetSceneCamera(m_shadowCamera);
 	m_pTaskList->Add(SlSceneRef<SlSceneTask>(m_pssmTask));
