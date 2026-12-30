@@ -41,9 +41,24 @@ namespace justvk
 		void MakeAwaited(const Program& program);
 	} // namespace
 
+	// For testing: adds each of the game's shaders to the file SASRT_KEEPSHADERS, as the number of its words and those
+	// (test/metal_shader_test.py).
+	static void KeepWords(const u32* words, size_t count)
+	{
+		static const char* const s_path = getenv("SASRT_KEEPSHADERS");
+		if (FILE* const file = s_path ? fopen(s_path, "ab") : nullptr)
+		{
+			const u32 size = u32(count);
+			fwrite(&size, sizeof(size), 1, file);
+			fwrite(words, sizeof(u32), count, file);
+			fclose(file);
+		}
+	}
+
 	Program::Program(const u32* words, size_t count, u64 sum)
 		: number(u32(s_programs.size())), m_words(words, words + count), m_sum(sum)
 	{
+		KeepWords(words, count);
 		shader::Program program;
 		std::string error;
 		m_isGood = shader::Parse(words, count, program, error);
