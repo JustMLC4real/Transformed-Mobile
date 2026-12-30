@@ -14,10 +14,10 @@ import sys
 
 import bare_game
 import makers_driver
-from device import BUILD, adb, run
+from device import BUILD, TARGET, adb, run
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'scripts'))
-from common import ANDROID_TARGET, CLANGXX, PORT  # noqa: E402
+from common import CLANGXX, PORT  # noqa: E402
 
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_adreno.so'
@@ -32,12 +32,12 @@ CHIPS = {'505': (0x05000500, 0x22000), '506': (0x05000600, 0x22000), '512': (0x0
          '829': (0x44030a20, 0x200000), '830': (0x44050001, 0xc00000),
          '840': (0x44050a31, 0x1200000)}
 RACE = f'SART_AUTORACE=4,1 SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_FRAMECAP=30 {bare_game.HIGH}'
-WRONG = re.compile(r"err:|CRASH|FAKE CHIP|NOT AVAILABLE|not compiled|Failed to compile|Missing:|Skipping:|can't be opened")
+WRONG = re.compile(r"err:|CRASH|FAKE CHIP|NOT AVAILABLE|not compiled|Failed to compile|Missing:|Skipping:|JustVK: vk|the driver is stuck|can't be opened")
 
 
 def prepare(driver):
     """Puts all in its place; the libraries to open before the driver."""
-    built = run(CLANGXX, ANDROID_TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-Wl,-z,global', '-static-libstdc++',
+    built = run(CLANGXX, TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-Wl,-z,global', '-static-libstdc++',
                 PORT / 'dev/fake_adreno.cpp', '-o', LIBRARY)
     if built.returncode:
         sys.exit(built.stderr)
@@ -55,8 +55,8 @@ def environment(chip, before):
 
 
 def start(chip, seconds, before, more=()):
-    return bare_game.start(f'{environment(chip, before)} {" ".join(more)} SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
-                           f'TU_DEBUG=noconform {RACE if seconds else ""}',  # (the word: as host/app/player_driver.cpp)
+    return bare_game.start(f'{environment(chip, before)} SASRT_VULKAN={FOLDER}/driver.so SASRT_OWNWINDOW=1 '
+                           f'TU_DEBUG=noconform {" ".join(more)} {RACE if seconds else ""}',  # (the word: as host/app/player_driver.cpp)
                            seconds)
 
 

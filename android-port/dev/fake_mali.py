@@ -11,9 +11,9 @@ import sys
 
 import bare_game
 import makers_driver
-from device import BUILD, adb
+from device import BUILD, TARGET, adb
 from fake_adreno import RACE, judge
-from common import ANDROID_TARGET, CLANGXX, PORT, run  # (fake_adreno made its folder known)
+from common import CLANGXX, PORT, run  # (fake_adreno made its folder known)
 
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_mali.so'
@@ -25,7 +25,7 @@ CHIPS = {'G52': (0x70021000, 0x3), 'G72': (0x62210010, 0x7), 'G76': (0x70010000,
 
 def prepare(package):
     """Puts all in its place; the libraries to open before the driver."""
-    built = run(CLANGXX, ANDROID_TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-Wl,-z,global', '-static-libstdc++',
+    built = run(CLANGXX, TARGET, '-std=c++20', '-O2', '-shared', '-fPIC', '-Wl,-z,global', '-static-libstdc++',
                 PORT / 'dev/fake_mali.cpp', '-o', LIBRARY)
     if built.returncode:
         sys.exit(built.stderr)

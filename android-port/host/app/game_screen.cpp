@@ -52,8 +52,8 @@ namespace
 	}
 
 	const Export app[] = {
-		{"_h_CameBack", (void*)&h_CameBack},
-		{"_h_BackKey", (void*)&h_BackKey},
+		{"h_CameBack", (void*)&h_CameBack},
+		{"h_BackKey", (void*)&h_BackKey},
 	};
 	EXPORTS(app);
 

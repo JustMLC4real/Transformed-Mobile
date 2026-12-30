@@ -14,7 +14,7 @@ CLANG = TOOLCHAIN / 'bin/clang.exe'
 CLANGXX = TOOLCHAIN / 'bin/clang++.exe'
 ADB = SDK / 'platform-tools/adb.exe'
 
-ANDROID_TARGET = '--target=aarch64-linux-android30'
+ANDROID_TARGET = '--target=aarch64-linux-android28'
 WORKERS = max(1, (os.cpu_count() or 4) - 2)  # the computer stays usable while it builds
 
 

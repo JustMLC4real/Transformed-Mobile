@@ -29,23 +29,24 @@ namespace
 	// MSG
 	struct Message
 	{
-		u32 window, message, wParam;
-		i32 lParam;
+		Handle window;
+		u32 message;
+		u64 wParam;
+		i64 lParam;
 		u32 time;
 		i32 x, y;
 	};
 
 	std::condition_variable g_messageCame;
 	std::deque<Message> g_queue;
-	u32 g_windowProcedure; // in the game
+	typedef i64 WindowProcedure(Handle window, u32 message, u64 wParam, i64 lParam);
+	WindowProcedure* g_windowProcedure; // in the game
 	bool g_isShown;
 	int g_cursorCount;
 
-	i32 Send(u32 message, u32 wParam, i32 lParam)
+	i64 Send(u32 message, u64 wParam, i64 lParam)
 	{
-		typedef u64 WindowProcedure(u64 window, u32 message, u32 wParam, i32 lParam);
-		return g_windowProcedure ? i32(H<WindowProcedure>(g_windowProcedure)(kWindowHandle, message, wParam, lParam))
-								 : 0;
+		return g_windowProcedure ? g_windowProcedure(kWindowHandle, message, wParam, lParam) : 0;
 	}
 
 	// ---- the window
@@ -53,7 +54,8 @@ namespace
 	// The start of WNDCLASSA
 	struct WindowClass
 	{
-		u32 style, procedure;
+		u32 style;
+		WindowProcedure* procedure;
 	};
 
 	u32 U_RegisterClassA(const WindowClass* windowClass)
@@ -62,15 +64,15 @@ namespace
 		return 1;
 	}
 
-	// (four more arguments follow on the stack)
-	gptr U_CreateWindowExA(u32, const char*, const char* title, u32, i32, i32, i32 width, i32 height)
+	// (four more arguments follow)
+	Handle U_CreateWindowExA(u32, const char*, const char* title, u32, i32, i32, i32 width, i32 height)
 	{
 		Log("window \"%s\" %dx%d asked, %dx%d given", title, width, height, g_windowWidth, g_windowHeight);
 		Send(kCreate, 0, 0);
 		return kWindowHandle;
 	}
 
-	int U_ShowWindow(u32, i32 how)
+	int U_ShowWindow(Handle, i32 how)
 	{
 		if (how && !g_isShown)
 		{
@@ -83,7 +85,7 @@ namespace
 		return 1;
 	}
 
-	int U_DestroyWindow(u32)
+	int U_DestroyWindow(Handle)
 	{
 		Send(kDestroy, 0, 0);
 		return 1;
@@ -94,7 +96,7 @@ namespace
 		i32 left, top, right, bottom;
 	};
 
-	int U_GetClientRect(u32, Rectangle* out)
+	int U_GetClientRect(Handle, Rectangle* out)
 	{
 		*out = {0, 0, g_windowWidth, g_windowHeight};
 		return 1;
@@ -121,17 +123,19 @@ namespace
 	// GUITHREADINFO
 	struct GuiThreadInfo
 	{
-		u32 size, flags, activeWindow, focusedWindow;
-		u32 rest[8];
+		u32 size, flags;
+		Handle activeWindow, focusedWindow;
+		Handle otherWindows[4];
+		Rectangle caret;
 	};
 
 	int U_GetGUIThreadInfo(u32, GuiThreadInfo* out)
 	{
-		*out = {out->size, 0, kWindowHandle, kWindowHandle, {}};
+		*out = {out->size, 0, kWindowHandle, kWindowHandle, {}, {}};
 		return 1;
 	}
 
-	u32 U_GetWindowThreadProcessId(u32, u32* process)
+	u32 U_GetWindowThreadProcessId(Handle, u32* process)
 	{
 		if (process)
 		{
@@ -140,14 +144,14 @@ namespace
 		return 1;
 	}
 
-	gptr U_BeginPaint(u32, void* paint)
+	Handle U_BeginPaint(Handle, void* paint)
 	{
-		const size_t kPaintStructSize = 64;
+		const size_t kPaintStructSize = 72;
 		memset(paint, 0, kPaintStructSize);
 		return 0;
 	}
 
-	int U_MessageBoxA(u32, const char* text, const char* title, u32)
+	int U_MessageBoxA(Handle, const char* text, const char* title, u32)
 	{
 		Log("message box: %s: %s", title ? title : "", text ? text : "");
 		return 1;
@@ -158,7 +162,8 @@ namespace
 	// CURSORINFO
 	struct CursorInfo
 	{
-		u32 size, flags, cursor;
+		u32 size, flags;
+		Handle cursor;
 		i32 x, y;
 	};
 
@@ -175,7 +180,7 @@ namespace
 
 	// ---- messages
 
-	int U_PeekMessageA(Message* out, u32, u32, u32, u32 flags)
+	int U_PeekMessageA(Message* out, Handle, u32, u32, u32 flags)
 	{
 		const u32 kRemove = 1;
 		std::lock_guard<std::mutex> hold(g_userLock);
@@ -191,7 +196,7 @@ namespace
 		return 1;
 	}
 
-	i32 U_DispatchMessageA(const Message* message)
+	i64 U_DispatchMessageA(const Message* message)
 	{
 		return Send(message->message, message->wParam, message->lParam);
 	}
@@ -202,7 +207,7 @@ namespace
 	}
 
 	// (the game only waits for messages with it, not for handles)
-	u32 U_MsgWaitForMultipleObjects(u32, u32, u32, u32 milliseconds, u32)
+	u32 U_MsgWaitForMultipleObjects(u32, const Handle*, i32, u32 milliseconds, u32)
 	{
 		const u32 kTimedOut = 258;
 		const auto hasMessage = []
@@ -220,17 +225,17 @@ namespace
 		return 1;
 	}
 
-	gptr U_Nothing()
+	Handle U_Nothing()
 	{
 		return 0;
 	}
 
-	gptr U_TheWindow()
+	Handle U_TheWindow()
 	{
 		return kWindowHandle;
 	}
 
-	gptr U_SomeHandle()
+	Handle U_SomeHandle()
 	{
 		return 0x20020;
 	}
@@ -240,7 +245,7 @@ namespace
 		return 0;
 	}
 
-#define ANSWER(name, answer) {"_" #name, (void*)&U_##answer}
+#define ANSWER(name, answer) {#name, (void*)&U_##answer}
 
 	const Export user[] = {
 		USER_EXPORT(RegisterClassA),
@@ -248,7 +253,7 @@ namespace
 		USER_EXPORT(ShowWindow),
 		USER_EXPORT(DestroyWindow),
 		USER_EXPORT(GetClientRect),
-		{"_GetWindowRect", (void*)&U_GetClientRect},
+		{"GetWindowRect", (void*)&U_GetClientRect},
 		USER_EXPORT(GetSystemMetrics),
 		USER_EXPORT(GetGUIThreadInfo),
 		USER_EXPORT(GetWindowThreadProcessId),
@@ -261,7 +266,7 @@ namespace
 		USER_EXPORT(PostQuitMessage),
 		USER_EXPORT(MsgWaitForMultipleObjects),
 		USER_EXPORT(MapVirtualKeyA),
-		{"_MapVirtualKeyExA", (void*)&U_MapVirtualKeyA},
+		{"MapVirtualKeyExA", (void*)&U_MapVirtualKeyA},
 
 		ANSWER(ClientToScreen, Yes),
 		ANSWER(ClipCursor, Yes),
@@ -305,7 +310,7 @@ u32 MessageTime()
 	return u32(now.tv_sec * 1000 + now.tv_nsec / 1000000);
 }
 
-void HostPostMessage(u32 message, u32 wParam, i32 lParam)
+void HostPostMessage(u32 message, u64 wParam, i64 lParam)
 {
 	{
 		std::lock_guard<std::mutex> hold(g_userLock);

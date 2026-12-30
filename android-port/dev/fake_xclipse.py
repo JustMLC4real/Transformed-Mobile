@@ -12,9 +12,9 @@ import argparse
 
 import bare_game
 import makers_driver
-from device import BUILD, adb, shell
+from device import BUILD, TARGET, adb, shell
 from fake_adreno import RACE, judge
-from common import ANDROID_TARGET, CLANGXX, PORT, run  # (fake_adreno made its folder known)
+from common import CLANGXX, PORT, run  # (fake_adreno made its folder known)
 
 FOLDER = bare_game.FOLDER
 LIBRARY = BUILD / 'libfake_xclipse.so'
@@ -30,7 +30,7 @@ def build():
     for command in ([str(CLANGXX).replace('clang++', 'clang'), '-c', MESA / 'amdgpu_devices.c', '-o', of_mesa],
                     [CLANGXX, '-std=c++20', '-shared', '-Wl,-z,global', '-static-libstdc++', PORT / 'dev/fake_xclipse.cpp',
                      of_mesa, '-o', LIBRARY]):
-        built = run(command[0], ANDROID_TARGET, '-O2', '-fPIC', f'-I{MESA}', *command[1:])
+        built = run(command[0], TARGET, '-O2', '-fPIC', f'-I{MESA}', *command[1:])
         if built.returncode:
             raise SystemExit(built.stderr)
 

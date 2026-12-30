@@ -4,8 +4,9 @@
 
 namespace d3d9
 {
-	// A part of a picture that the game is writing or reading. It has a copy below 4 GB, which goes to DXVK's memory
-	// when it is unlocked. Rows are rows of blocks where a format has those.
+	// A part of a picture that the game is writing or reading. It has a copy, which goes to DXVK's memory when it is
+	// unlocked: in another format where the video chip doesn't know the game's. Rows are rows of blocks where a format
+	// has those.
 	struct PictureLock
 	{
 		u32 part;                 // which of the texture's pictures it is

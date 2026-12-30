@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -47,7 +48,7 @@ public final class DeviceTest {
     try {
       return Files.readAllLines(file.toPath());
     } catch (IOException e) {
-      return List.of();
+      return Collections.emptyList();
     }
   }
 

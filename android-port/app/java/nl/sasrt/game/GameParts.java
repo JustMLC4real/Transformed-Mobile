@@ -15,19 +15,26 @@ import nl.sasrt.files.PcVersion;
  * its functions' names, and the port's own shaders.
  */
 final class GameParts {
-  private static final String MAP = "game.macho.map";
+  private static final String IMAGE = "game.so";
+  private static final String MAP = "game.so.map";
   private static final String SHADERS = "own/shaders";
+  private static final String[] OF_EARLIER_VERSIONS = {"game.macho", "game.macho.map"};
 
   /** Unpacks them once for each version of the app, and gives the file with the game's image. */
   static File unpack(Activity activity, File gameFolder) throws IOException, PackageManager.NameNotFoundException {
     File folder = activity.getFilesDir();
-    File image = new File(folder, "game.macho");
+    File image = new File(folder, IMAGE);
     File stamp = new File(folder, "unpacked"); // its time is that of the app's last update
     long updated = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).lastUpdateTime;
     if (stamp.lastModified() == updated && image.length() != 0) {
       return image;
     }
+    for (String name : OF_EARLIER_VERSIONS) {
+      new File(folder, name).delete();
+    }
+    image.delete(); // the one of an earlier version can't be written to
     Image.make(activity, new File(gameFolder, PcVersion.PROGRAM), image);
+    image.setReadOnly(); // newer versions of Android only run code out of files that can't change
     File map = new File(folder, MAP);
     copyAsset(activity, MAP, map);
     File shaders = new File(folder, "shaders");

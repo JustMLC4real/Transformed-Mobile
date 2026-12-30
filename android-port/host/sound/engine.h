@@ -58,7 +58,7 @@ namespace sound
 
 		// Gives the playing id; 0 when the event isn't in a loaded bank or the object isn't registered.
 		// callbacks: a bit for each Callback::Type that the game wants to hear.
-		Id Post(Id event, Id object, uint32_t callbacks, uint32_t cookie);
+		Id Post(Id event, Id object, uint32_t callbacks, uint64_t cookie);
 
 		std::vector<Id> PlayingOn(Id object);
 		Id EventOf(Id playing); // 0: it is over
@@ -69,7 +69,7 @@ namespace sound
 		void Seek(Id event, Id object, int milliseconds, float part);
 
 		// Sequences are playing ids as well.
-		Id OpenSequence(Id object, uint32_t callbacks, uint32_t cookie);
+		Id OpenSequence(Id object, uint32_t callbacks, uint64_t cookie);
 		void AddToSequence(Id sequence, Id node);
 		void PlaySequence(Id sequence);
 		void CloseSequence(Id sequence); // over after its last item
@@ -97,7 +97,7 @@ namespace sound
 		bool TakeCallback(Callback& callback);
 
 		// The game wants to hear nothing more of all posts with this cookie, or without one, of this playing id.
-		void ForgetCallbacks(uint32_t cookie, Id playing);
+		void ForgetCallbacks(uint64_t cookie, Id playing);
 
 		// ---- the sound thread
 
@@ -148,7 +148,7 @@ namespace sound
 
 		void Do(std::function<void()> call); // at the next Commit
 		Id NewPlaying(Id event, Id object);  // (under m_lock)
-		Playing& Begin(Id id, Id event, Id object, uint32_t callbacks, uint32_t cookie);
+		Playing& Begin(Id id, Id event, Id object, uint32_t callbacks, uint64_t cookie);
 		void Release(Playing& playing); // one hold less; at the last it is over
 		void Tell(const Playing& playing, Callback::Type type, const MusicTiming* timing = nullptr);
 		void ActOnSequence(Id sequence, const std::function<void(Sequence&)>& act);
@@ -277,7 +277,7 @@ namespace sound
 		// Under m_callbackLock.
 		std::mutex m_callbackLock;
 		std::deque<Callback> m_callbacks;
-		std::set<uint32_t> m_silencedCookies; // until the sound thread knows as well
+		std::set<uint64_t> m_silencedCookies; // until the sound thread knows as well
 
 		// The rest belongs to the sound thread.
 		int64_t m_now = 0; // frames made so far

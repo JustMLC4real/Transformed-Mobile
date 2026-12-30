@@ -9,7 +9,8 @@
 // what the engine has to tell the game; type is an AkCallbackType, the times are in seconds
 struct AkTold
 {
-	AkUInt32 type, cookie, object, play, event;
+	AkUInt64 cookie;
+	AkUInt32 type, object, play, event;
 	AkReal32 beat, bar, grid, offset;
 };
 
@@ -28,11 +29,11 @@ extern "C"
 	int h_SndTake(AkTold* told); // 0: nothing left
 
 	// ---- events
-	AkUInt32 h_SndPost(AkUInt32 event, AkUInt32 object, AkUInt32 toldTypes, AkUInt32 cookie); // gives the play
+	AkUInt32 h_SndPost(AkUInt32 event, AkUInt32 object, AkUInt32 toldTypes, AkUInt64 cookie); // gives the play
 	void h_SndSeek(AkUInt32 event, AkUInt32 object, int milliseconds, AkReal32 part); // one of the two; the other is -1
 	void h_SndStop(AkUInt32 object);
 	void h_SndStopPlay(AkUInt32 play, int fadeMilliseconds);
-	void h_SndForget(AkUInt32 cookie, AkUInt32 play);             // tells nothing more to this cookie or of this play
+	void h_SndForget(AkUInt64 cookie, AkUInt32 play);             // tells nothing more to this cookie or of this play
 	int h_SndPlaying(AkUInt32 object, AkUInt32* plays, int room); // gives how many there are
 	AkUInt32 h_SndEventOf(AkUInt32 play);
 
@@ -58,7 +59,7 @@ extern "C"
 	void h_SndShaker(AkUInt32 player, int isOn, int listener); // -1: leave that as it is
 
 	// ---- sounds put one after the other, and the choice of a line of speech
-	AkUInt32 h_SndSequence(AkUInt32 object, AkUInt32 toldTypes, AkUInt32 cookie); // gives the play
+	AkUInt32 h_SndSequence(AkUInt32 object, AkUInt32 toldTypes, AkUInt64 cookie); // gives the play
 	void h_SndSequenceAdd(AkUInt32 play, AkUInt32 node);
 	void h_SndSequencePlay(AkUInt32 play);
 	void h_SndSequenceClose(AkUInt32 play);

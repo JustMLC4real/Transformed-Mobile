@@ -165,21 +165,31 @@ namespace chip
 		}
 	}
 
-	void Painter::PaintColours()
+	void Painter::PaintColours(IDirect3DSurface9* other)
 	{
 		Begin();
+		float x = 0, y = 0; // how far the cells are off in a picture larger than those they were made for
+		D3DSURFACE_DESC size;
+		if (other && SUCCEEDED(other->GetDesc(&size)))
+		{
+			m_device->SetDepthStencilSurface(nullptr);
+			m_device->SetRenderTarget(0, other);
+			m_device->Clear(0, nullptr, D3DCLEAR_TARGET, 0xff000000, 1, 0);
+			x = 1.0f / kSmall - 1.0f / float(size.Width);
+			y = 1.0f / kSmall - 1.0f / float(size.Height);
+		}
 		for (int cell = 0; cell < kCells; ++cell)
 		{
 			Use(cell % 2 ? Program::kPlainToo : Program::kPlain);
-			Cell(cell, .5f, ColourOf(cell));
+			Use(ColourOf(cell));
+			std::vector<Vertex> quad = CellQuad(cell, .5f);
+			for (Vertex& vertex : quad)
+			{
+				vertex.x += x;
+				vertex.y -= y;
+			}
+			Draw(quad);
 		}
-	}
-
-	void Painter::CopyTo(IDirect3DSurface9* other)
-	{
-		Held<IDirect3DSurface9> first;
-		m_first->GetSurfaceLevel(0, first.Out());
-		m_device->StretchRect(first, nullptr, other, nullptr, D3DTEXF_POINT);
 	}
 
 	void Painter::GoOn()
@@ -205,10 +215,14 @@ namespace chip
 		m_device->SetPixelShaderConstantF(0, constants[0], 2);
 	}
 
+	void Painter::Draw(const std::vector<Vertex>& quad)
+	{
+		m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(quad.size() / 3), quad.data(), sizeof(Vertex));
+	}
+
 	void Painter::Cell(int cell, float depth)
 	{
-		const std::vector<Vertex> quad = CellQuad(cell, depth);
-		m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(quad.size() / 3), quad.data(), sizeof(Vertex));
+		Draw(CellQuad(cell, depth));
 	}
 
 	void Painter::Rect(int left, int top, int right, int bottom, float depth, bool isTurned)
@@ -218,7 +232,7 @@ namespace chip
 		{
 			std::reverse(quad.begin(), quad.end());
 		}
-		m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(quad.size() / 3), quad.data(), sizeof(Vertex));
+		Draw(quad);
 	}
 
 	void Painter::ClearStencil(int left, int top, int right, int bottom)

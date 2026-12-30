@@ -1,4 +1,4 @@
-// What app/java/nl/sasrt/VideoDriver.java asks: the Vulkan version of the device's own driver.
+// What app/java/nl/sasrt/common/VideoDriver.java asks: the Vulkan version of the device's own driver.
 #include <dlfcn.h>
 #include <jni.h>
 #include <vector>
@@ -12,7 +12,9 @@ namespace
 	{
 		void* const library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
 		if (!library)
+		{
 			return 0;
+		}
 		const auto find = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(library, "vkGetInstanceProcAddr"));
 		const auto create = reinterpret_cast<PFN_vkCreateInstance>(find(nullptr, "vkCreateInstance"));
 		// (as DXVK asks it: some drivers show no video chip to who names no version)
@@ -22,8 +24,11 @@ namespace
 		info.pApplicationInfo = &application;
 		VkInstance instance;
 		if (create(&info, nullptr, &instance) != VK_SUCCESS)
+		{
 			return 0;
-		const auto list = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(find(instance, "vkEnumeratePhysicalDevices"));
+		}
+		const auto list =
+			reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(find(instance, "vkEnumeratePhysicalDevices"));
 		const auto ask =
 			reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(find(instance, "vkGetPhysicalDeviceProperties"));
 		const auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(find(instance, "vkDestroyInstance"));
@@ -43,7 +48,7 @@ namespace
 	}
 } // namespace
 
-extern "C" JNIEXPORT jint JNICALL Java_nl_sasrt_VideoDriver_version(JNIEnv*, jclass)
+extern "C" JNIEXPORT jint JNICALL Java_nl_sasrt_common_VideoDriver_askVersion(JNIEnv*, jclass)
 {
 	return jint(DriverVersion());
 }

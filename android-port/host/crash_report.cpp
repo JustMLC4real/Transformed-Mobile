@@ -32,7 +32,7 @@ namespace
 
 	struct Name
 	{
-		explicit Name(u64 address) { GuestSymbol(u32(address), text, sizeof text); }
+		explicit Name(u64 address) { FunctionName(reinterpret_cast<const void*>(address), text, sizeof text); }
 
 		char text[600];
 	};
@@ -50,14 +50,7 @@ namespace
 		for (int i = 0; i < kMostCalls && at && !(at & 7) && IsReadable(at); ++i)
 		{
 			const Frame& frame = *reinterpret_cast<const Frame*>(at);
-			if (frame.returnsTo >> 32)
-			{
-				Log("  #%d host %p", i, reinterpret_cast<void*>(frame.returnsTo));
-			}
-			else
-			{
-				Log("  #%d %s", i, Name(frame.returnsTo).text);
-			}
+			Log("  #%d %s", i, Name(frame.returnsTo).text);
 			if (frame.next <= at)
 			{
 				break;
@@ -85,7 +78,7 @@ namespace
 		LogCalls(state.regs[kFrameRegister]);
 		if (g_constructor)
 		{
-			Log("  last constructor: %s", Name(g_constructor).text);
+			Log("  last constructor: %s", Name(u64(g_constructor)).text);
 		}
 		_exit(5);
 	}

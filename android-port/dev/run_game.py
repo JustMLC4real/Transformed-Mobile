@@ -15,7 +15,8 @@ import sys
 
 from device import ADB, BUILD, GAME_FOLDER, adb, make_sheet, run, SERIAL, shell
 
-PROGRAM = [BUILD / 'host/sasrt', BUILD / 'game.macho', BUILD / 'game.macho.map', BUILD / 'dxvk/libdxvk_d3d9.so']
+PROGRAM = [BUILD / 'host/sasrt', BUILD / 'game.so', BUILD / 'game.so.map', BUILD / 'justvk/libjustvk.so',
+           BUILD / 'dxvk/libdxvk_d3d9.so']
 FROM_IOS = [BUILD / name for name in ('touch_ios.tex', 'hud_ios.bin', 'intro_ios.bin', 'pause_ios.bin')]  # test/art_test.py
 RACE = ['SART_AUTORACE=2,1', 'SART_AUTOHUD=1', 'SART_SEED=5', 'SART_SKIPINTRO=1', 'SART_SHADOWLEVEL=2', 'SART_SHADOWQUALITY=1']
 
@@ -37,14 +38,14 @@ def read_arguments():
 
 
 def start(arguments):
-    variables = [f'SASRT_DXVK={GAME_FOLDER}/bin/libdxvk_d3d9.so', f'SASRT_SIZE={arguments.size}',
+    variables = [f'SASRT_LIBRARIES={GAME_FOLDER}/bin', f'SASRT_SIZE={arguments.size}',
                  f'SASRT_SHOTS={arguments.every}', *(RACE if arguments.race else []), *arguments.variables]
     shell(f'mkdir -p {GAME_FOLDER}/bin; rm -f {GAME_FOLDER}/save/shot_*.ppm')
     adb('push', '--sync', *PROGRAM, f'{GAME_FOLDER}/bin/')
     adb('push', '--sync', *(path for path in FROM_IOS if path.exists()), f'{GAME_FOLDER}/')
     adb('push', '--sync', BUILD / 'shaders', f'{GAME_FOLDER}/')  # (shader_variants.py and make_shaders.py)
     command = (f'cd {GAME_FOLDER} && chmod 755 bin/sasrt && env {" ".join(map(shlex.quote, variables))} '
-               f'timeout -s KILL {arguments.seconds} bin/sasrt {GAME_FOLDER} {GAME_FOLDER}/bin/game.macho '
+               f'timeout -s KILL {arguments.seconds} bin/sasrt {GAME_FOLDER} {GAME_FOLDER}/bin/game.so '
                f'{arguments.for_game} 2>&1')
     return run(ADB, '-s', SERIAL, 'shell', command, encoding='utf-8').stdout
 

@@ -415,13 +415,17 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     if (power.isPowerSaveMode()) {
       askBeforeTest(say("BATTERY SAVER IS ON"),
           say("It makes your device slower, so the test would find a level that is too low. Turn it off first."));
-    } else if (power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE
-        || batteryWarmth() >= HOT_BATTERY) {
+    } else if (isHot(power) || batteryWarmth() >= HOT_BATTERY) {
       askBeforeTest(say("YOUR DEVICE IS HOT"),
           say("That makes it slower, so the test would find a level that is too low. Let it cool down first."));
     } else {
       startNewTest();
     }
+  }
+
+  /** Android tells since version 10. */
+  private static boolean isHot(PowerManager power) {
+    return Build.VERSION.SDK_INT >= 29 && power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE;
   }
 
   /** In tenths of a degree Celsius. */

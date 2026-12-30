@@ -41,7 +41,8 @@ LEVELS = {
              'SART_TEXTUREFILTER=4 SART_TEXTURELEVEL=2 SART_MODELLEVEL=2 SART_WATERLEVEL=3 SART_REFLECTIONS=1 SART_MOTIONBLUR=0',
 }
 ALL_TRACKS = [f'{cup},{track}' for cup in range(5) for track in range(4)]
-RACE = 'SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_FRAMECAP=60 SASRT_SOUND=mute'
+# (SASRT_DIRECT=0: a frame that is drawn straight into the window can't be read)
+RACE = 'SASRT_DIRECT=0 SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile SART_FRAMECAP=60 SASRT_SOUND=mute'
 PHONE_FOLDER = f'/sdcard/Android/data/{APP}/files'
 SECONDS_TO_LOAD = 45  # at most, before the race starts
 LIMITS = (2, 8, 32)   # differences of a colour, of 255, that are counted
@@ -88,9 +89,9 @@ def prepare_emulator():
 
 def race_on_emulator(arguments, track):
     """Returns the game's log and where its pictures are."""
-    variables = f'SASRT_DXVK={GAME_FOLDER}/bin/libdxvk_d3d9.so SASRT_SIZE=1386x636 {environment(arguments, track)}'
+    variables = f'SASRT_LIBRARIES={GAME_FOLDER}/bin SASRT_SIZE=1386x636 {environment(arguments, track)}'
     command = (f'cd {GAME_FOLDER} && rm -rf parity && chmod 755 bin/sasrt && env {variables} '
-               f'timeout -s KILL {seconds_allowed(arguments)} bin/sasrt {GAME_FOLDER} {GAME_FOLDER}/bin/game.macho '
+               f'timeout -s KILL {seconds_allowed(arguments)} bin/sasrt {GAME_FOLDER} {GAME_FOLDER}/bin/game.so '
                f'-noaudio{"" if track == "menu" else " -touch"} 2>&1')
     return run(ADB, '-s', SERIAL, 'shell', command, encoding='utf-8').stdout, f'{GAME_FOLDER}/parity'
 

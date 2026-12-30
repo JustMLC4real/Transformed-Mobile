@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
@@ -235,7 +236,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
 
   /** Which way the picture lies on the device, for steering by tilting. */
   private void tellTurned() {
-    Display display = getDisplay();
+    Display display = Lying.screen(this);
     if (display != null) {
       turned(display.getRotation() + (isTurned ? 1 : 0));
     }
@@ -262,8 +263,8 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     if (!Lying.isLarge(this)) {
       return false;
     }
-    Rect window = getWindowManager().getCurrentWindowMetrics().getBounds();
-    return window.height() > window.width();
+    Point window = Lying.window(this);
+    return window.y > window.x;
   }
 
   @Override
@@ -284,11 +285,12 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     SurfaceView surfaceView = new SurfaceView(this);
     surfaceView.getHolder().addCallback(this);
     view = surfaceView;
-    // a thumb that steers from the edge is not the back gesture
-    view.addOnLayoutChangeListener((changed, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-      Rect whole = new Rect(0, 0, right - left, bottom - top);
-      changed.setSystemGestureExclusionRects(Collections.singletonList(whole));
-    });
+    if (Build.VERSION.SDK_INT >= 29) { // (a thumb that steers from the edge is not the back gesture)
+      view.addOnLayoutChangeListener((changed, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+        Rect whole = new Rect(0, 0, right - left, bottom - top);
+        changed.setSystemGestureExclusionRects(Collections.singletonList(whole));
+      });
+    }
     view.setFocusable(true);
     view.setFocusableInTouchMode(true);
     view.setDefaultFocusHighlightEnabled(false); // with a controller Android lays a white haze over what has the focus
@@ -359,8 +361,8 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   }
 
   private int pictureHeight() {
-    Rect window = getWindowManager().getCurrentWindowMetrics().getBounds();
-    return Math.min(window.width(), window.height());
+    Point window = Lying.window(this);
+    return Math.min(window.x, window.y);
   }
 
   @Override
@@ -376,7 +378,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     Surface surface = holder.getSurface();
     setFrameRate(surface);
     // (DXVK sees the same size when it is turned, and has Android turn the picture)
-    surface(surface, Math.max(width, height), Math.min(width, height), getDisplay().getRefreshRate());
+    surface(surface, Math.max(width, height), Math.min(width, height), Lying.screen(this).getRefreshRate());
     if (!isStarted) {
       isStarted = true;
       startGame();
@@ -398,7 +400,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     int rate = cap.find() ? Math.max(USUAL_FRAME_RATE, Integer.parseInt(cap.group(1))) : USUAL_FRAME_RATE;
     if (Build.VERSION.SDK_INT >= 31) {
       surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ALWAYS);
-    } else {
+    } else if (Build.VERSION.SDK_INT >= 30) {
       surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
     }
     holdScreenRate(rate);
@@ -409,9 +411,9 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
    * notification slides in, Android turns the screen up, and at 144 Hz it holds a game of 60 a second to 48.
    */
   private void holdScreenRate(int rate) {
-    Display.Mode now = getDisplay().getMode();
+    Display.Mode now = Lying.screen(this).getMode();
     Display.Mode best = null;
-    for (Display.Mode mode : getDisplay().getSupportedModes()) {
+    for (Display.Mode mode : Lying.screen(this).getSupportedModes()) {
       boolean isSameSize =
           mode.getPhysicalWidth() == now.getPhysicalWidth() && mode.getPhysicalHeight() == now.getPhysicalHeight();
       int hertz = Math.round(mode.getRefreshRate());

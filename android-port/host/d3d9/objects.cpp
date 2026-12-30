@@ -1,5 +1,6 @@
 #include "objects.h"
 #include "picture_locks.h"
+#include <cstdlib>
 #include <unordered_map>
 
 namespace d3d9
@@ -12,49 +13,49 @@ namespace d3d9
 
 		void FreeContents(Object* object)
 		{
-			low::Free(object->buffer.copy);
+			free(object->buffer.copy);
 			delete object->pictureLocks;
 		}
 	} // namespace
 
-	u32 WrapAs(void* host, int kind, bool isNew)
+	Object* WrapAs(void* host, int kind, bool isNew)
 	{
 		if (!host)
 		{
-			return 0;
+			return nullptr;
 		}
 		std::lock_guard<std::mutex> hold(g_objectLock);
 		Object*& object = g_objects[host];
-		if (object && int(object->kind) == kind && !isNew)
+		if (object && object->kind == kind && !isNew)
 		{
-			return G(object);
+			return object;
 		}
 		// A texture that went away took its surfaces with it, without a word: something else can have got their place.
 		if (object)
 		{
 			FreeContents(object);
-			if (int(object->kind) != kind)
+			if (object->kind != kind)
 			{
 				object = nullptr;
 			}
 		}
 		if (!object)
 		{
-			object = (Object*)low::Alloc(sizeof(Object));
+			object = new Object;
 		}
-		memset(object, 0, sizeof(Object));
+		*object = {};
 		object->functions = g_functionTables[kind];
 		object->kind = kind;
-		object->host = u64(uintptr_t(host));
-		return G(object);
+		object->host = host;
+		return object;
 	}
 
 	template <>
-	u32 Wrap(IDirect3DBaseTexture9* texture, bool)
+	Object* Wrap(IDirect3DBaseTexture9* texture, bool)
 	{
 		if (!texture)
 		{
-			return 0;
+			return nullptr;
 		}
 		switch (texture->GetType())
 		{
@@ -69,14 +70,13 @@ namespace d3d9
 
 	void Forget(Object* object)
 	{
-		const auto found = g_objects.find(reinterpret_cast<void*>(object->host));
+		const auto found = g_objects.find(object->host);
 		if (found == g_objects.end() || found->second != object)
 		{
 			return;
 		}
 		g_objects.erase(found);
 		FreeContents(object);
-		object->host = 0;
-		low::Free(object);
+		delete object;
 	}
 } // namespace d3d9

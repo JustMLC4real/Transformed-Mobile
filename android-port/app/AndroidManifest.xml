@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.sasrt.app">
-  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36"/>
-  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true"/>
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <uses-feature android:name="android.hardware.gamepad" android:required="false"/>
   <!-- only for new versions of the app: to look whether there is one, and to hand it to Android when the player wants it -->
@@ -10,8 +10,11 @@
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <!-- a phone that shakes along when the player is hit -->
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <!-- The original game reads a little past the end of some of its memory, which does no harm on Windows. So Android has to give it plain
+       addresses, and may not take samples of its memory to stop the app at such a thing. -->
   <application android:label="Sonic Transformed" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="false"
-               android:hasCode="true" android:extractNativeLibs="false" android:largeHeap="false" android:resizeableActivity="false">
+               android:hasCode="true" android:extractNativeLibs="false" android:largeHeap="false" android:resizeableActivity="false"
+               android:allowNativeHeapPointerTagging="false" android:gwpAsanMode="never">
     <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config"/>
     <meta-data android:name="nl.sasrt.updates" android:value="@string/updates"/>
     <meta-data android:name="nl.sasrt.reports" android:value="@string/reports"/>

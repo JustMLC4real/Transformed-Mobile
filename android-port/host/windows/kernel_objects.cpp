@@ -35,12 +35,12 @@ namespace
 
 	pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 	std::vector<ObjectRef> g_handles;
-	std::vector<u32> g_freeHandles; // the places in g_handles that are empty
+	std::vector<size_t> g_freeHandles; // the places in g_handles that are empty
 
 	// Handles are multiples of 4, as on Windows.
-	const u32 kFirstHandle = 0x100, kHandleStep = 4;
+	const Handle kFirstHandle = 0x100, kHandleStep = 4;
 
-	u32 PlaceOf(u32 handle)
+	size_t PlaceOf(Handle handle)
 	{
 		return (handle - kFirstHandle) / kHandleStep;
 	}
@@ -150,7 +150,7 @@ namespace
 		}
 	}
 
-	bool FindAll(const u32* handles, u32 count, ObjectRef* objects)
+	bool FindAll(const Handle* handles, u32 count, ObjectRef* objects)
 	{
 		for (u32 i = 0; i < count; ++i)
 		{
@@ -184,8 +184,8 @@ namespace
 	}
 
 	// For one of these objects, or all of them at the same time. Returns the number of the one that was ready (0 for
-	// all), kTimedOut or kInvalidHandle.
-	u32 Wait(u32 count, const u32* handles, bool forAll, u32 milliseconds)
+	// all), kTimedOut or kFailed.
+	u32 Wait(u32 count, const Handle* handles, bool forAll, u32 milliseconds)
 	{
 		static thread_local Waiter waiter;
 		const i64 end =
@@ -194,7 +194,7 @@ namespace
 		ObjectRef objects[kMostWaitedFor]; // (they stay as long as the wait, also when their handles are closed)
 		if (count > kMostWaitedFor || !FindAll(handles, count, objects))
 		{
-			return kInvalidHandle;
+			return kFailed;
 		}
 
 		bool isListed = false;
@@ -230,7 +230,7 @@ namespace
 
 	// ---- events
 
-	gptr K_CreateEvent(void*, u32 staysSet, u32 isSet, void*)
+	Handle K_CreateEvent(void*, u32 staysSet, u32 isSet, void*)
 	{
 		const ObjectRef event = std::make_shared<KernelObject>(KernelObject::kEvent);
 		event->staysSet = staysSet != 0;
@@ -239,7 +239,7 @@ namespace
 		return AddHandle(event);
 	}
 
-	int K_SetEvent(u32 handle)
+	int K_SetEvent(Handle handle)
 	{
 		KernelLock lock;
 		const ObjectRef event = FindObjectLocked(handle);
@@ -252,7 +252,7 @@ namespace
 		return 1;
 	}
 
-	int K_ResetEvent(u32 handle)
+	int K_ResetEvent(Handle handle)
 	{
 		KernelLock lock;
 		const ObjectRef event = FindObjectLocked(handle);
@@ -266,7 +266,7 @@ namespace
 
 	// ---- semaphores
 
-	gptr K_CreateSemaphoreA(void*, i32 count, i32, void*)
+	Handle K_CreateSemaphoreA(void*, i32 count, i32, void*)
 	{
 		const ObjectRef semaphore = std::make_shared<KernelObject>(KernelObject::kSemaphore);
 		semaphore->count = count;
@@ -274,7 +274,7 @@ namespace
 		return AddHandle(semaphore);
 	}
 
-	int K_ReleaseSemaphore(u32 handle, i32 count, i32* countBefore)
+	int K_ReleaseSemaphore(Handle handle, i32 count, i32* countBefore)
 	{
 		KernelLock lock;
 		const ObjectRef semaphore = FindObjectLocked(handle);
@@ -293,7 +293,7 @@ namespace
 
 	// ---- timers
 
-	gptr K_CreateWaitableTimerA(void*, u32 staysSet, void*)
+	Handle K_CreateWaitableTimerA(void*, u32 staysSet, void*)
 	{
 		const ObjectRef timer = std::make_shared<KernelObject>(KernelObject::kTimer);
 		timer->staysSet = staysSet != 0;
@@ -301,7 +301,7 @@ namespace
 	}
 
 	// due: in steps of 100 ns; below 0 from now on. (A moment by the calendar isn't used: it goes off at once.)
-	int K_SetWaitableTimer(u32 handle, const i64* due, i32 periodMilliseconds, void*, void*, u32)
+	int K_SetWaitableTimer(Handle handle, const i64* due, i32 periodMilliseconds, void*, void*, u32)
 	{
 		KernelLock lock;
 		const ObjectRef timer = FindObjectLocked(handle);
@@ -316,7 +316,7 @@ namespace
 		return 1;
 	}
 
-	int K_CancelWaitableTimer(u32 handle)
+	int K_CancelWaitableTimer(Handle handle)
 	{
 		KernelLock lock;
 		const ObjectRef timer = FindObjectLocked(handle);
@@ -330,12 +330,12 @@ namespace
 
 	// ---- all of them
 
-	u32 K_WaitForSingleObject(u32 handle, u32 milliseconds)
+	u32 K_WaitForSingleObject(Handle handle, u32 milliseconds)
 	{
 		return Wait(1, &handle, true, milliseconds);
 	}
 
-	u32 K_WaitForMultipleObjects(u32 count, const u32* handles, u32 forAll, u32 milliseconds)
+	u32 K_WaitForMultipleObjects(u32 count, const Handle* handles, u32 forAll, u32 milliseconds)
 	{
 		return Wait(count, handles, forAll != 0, milliseconds);
 	}
@@ -346,8 +346,8 @@ namespace
 	}
 
 	const Export kernelObjects[] = {
-		{"_CreateEventA", (void*)&K_CreateEvent},
-		{"_CreateEventW", (void*)&K_CreateEvent},
+		{"CreateEventA", (void*)&K_CreateEvent},
+		{"CreateEventW", (void*)&K_CreateEvent},
 		KERNEL_EXPORT(SetEvent),
 		KERNEL_EXPORT(ResetEvent),
 		KERNEL_EXPORT(CreateSemaphoreA),
@@ -381,10 +381,10 @@ KernelLock::~KernelLock()
 	pthread_mutex_unlock(&g_lock);
 }
 
-gptr AddHandle(const ObjectRef& object)
+Handle AddHandle(const ObjectRef& object)
 {
 	KernelLock lock;
-	u32 place;
+	size_t place;
 	if (!g_freeHandles.empty())
 	{
 		place = g_freeHandles.back();
@@ -393,13 +393,13 @@ gptr AddHandle(const ObjectRef& object)
 	}
 	else
 	{
-		place = u32(g_handles.size());
+		place = g_handles.size();
 		g_handles.push_back(object);
 	}
 	return kFirstHandle + place * kHandleStep;
 }
 
-ObjectRef FindObjectLocked(u32 handle)
+ObjectRef FindObjectLocked(Handle handle)
 {
 	if (handle == kCurrentThreadHandle)
 	{
@@ -409,7 +409,7 @@ ObjectRef FindObjectLocked(u32 handle)
 	return isHandle ? g_handles[PlaceOf(handle)] : ObjectRef();
 }
 
-ObjectRef FindObject(u32 handle)
+ObjectRef FindObject(Handle handle)
 {
 	KernelLock lock;
 	return FindObjectLocked(handle);
@@ -423,11 +423,11 @@ void WakeWaiters(KernelObject& object)
 	}
 }
 
-int K_CloseHandle(u32 handle)
+int K_CloseHandle(Handle handle)
 {
 	ObjectRef closed; // before the lock, so that the object goes (and its file is closed) after it
 	KernelLock lock;
-	const u32 place = PlaceOf(handle);
+	const size_t place = PlaceOf(handle);
 	if (handle < kFirstHandle || place >= g_handles.size() || !g_handles[place])
 	{
 		return 0;

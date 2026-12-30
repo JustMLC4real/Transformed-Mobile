@@ -77,7 +77,7 @@ public final class Options {
     chosenLevel = keptLevel();
   }
 
-  private static SharedPreferences store(Context context) {
+  static SharedPreferences store(Context context) {
     return context.getSharedPreferences(STORE, Context.MODE_PRIVATE);
   }
 
@@ -194,7 +194,7 @@ public final class Options {
   }
 
   private Controls controlsBeside(int way) {
-    List<Controls> all = new ArrayList<>(List.of(Controls.values()));
+    List<Controls> all = new ArrayList<>(Arrays.asList(Controls.values()));
     if (art.isOnlyWindows()) {
       all.remove(Controls.MOBILE);
     }
@@ -266,6 +266,20 @@ public final class Options {
   /** Whether the player moved buttons of the touch controls that are chosen, or changed their size. */
   public boolean hasOwnButtonPlaces() {
     return buttonPlaces().isChanged();
+  }
+
+  // ---- what draws
+
+  public boolean canUseDxvk() {
+    return Renderer.canBeDxvk(context);
+  }
+
+  public boolean usesDxvk() {
+    return Renderer.isDxvk(context);
+  }
+
+  public void setUsesDxvk(boolean on) {
+    Renderer.setDxvk(context, on);
   }
 
   // ---- the quick start: straight to the title screen, without the logos and the movie before it
@@ -385,6 +399,7 @@ public final class Options {
     }
     text.append(buttonPlaces().environment());
     text.append(playerDriver.environment());
+    text.append(Renderer.environment(context));
     if (hasQuickStart()) {
       text.append("SART_SKIPINTRO=1 ");
     }

@@ -5,7 +5,7 @@
 typedef struct _tagpropertykey
 {
 	GUID fmtid;
-	unsigned long pid;
+	unsigned int pid;
 } PROPERTYKEY;
 
 typedef const PROPERTYKEY& REFPROPERTYKEY;

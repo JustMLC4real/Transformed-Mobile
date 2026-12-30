@@ -1,6 +1,6 @@
 // A graphics driver out of a file, in the place of the device's own (dev/fake_adreno.py). Android's Vulkan library
 // can't be given one from a shell, so this calls the driver itself. What that library adds, a surface on a window, is
-// stood in for here: with SASRT_OWNWINDOW=1 nothing else of it is used (dxvk/vk_own_window.cpp).
+// stood in for here: with SASRT_OWNWINDOW=1 nothing else of it is used (driver/own_window.cpp).
 //
 //   SASRT_VULKAN=<file>    the driver, as Android's packages have it
 //   SASRT_CHIP=<files>     what stands in for its chip (dev/fake_adreno.cpp) and the other libraries that it needs,

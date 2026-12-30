@@ -10,6 +10,7 @@ from common import ADB, BUILD, run  # noqa: E402  (in scripts/)
 SERIAL = os.environ.get('ANDROID_SERIAL', 'emulator-5554')
 GAME_FOLDER = '/data/local/tmp/game'  # Data (the PC version's), bin, save and shaders, for runs without the app
 APP = 'nl.sasrt.app'
+TARGET = '--target=aarch64-linux-android30'  # of the programs for tests: they may use more than the app, which runs on 28
 OPTIONS = f'/sdcard/Android/data/{APP}/files/options.txt'  # read at every start of the game
 
 

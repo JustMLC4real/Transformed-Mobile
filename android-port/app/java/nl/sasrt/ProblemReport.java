@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import nl.sasrt.common.Web;
 import nl.sasrt.common.Words;
@@ -64,7 +65,7 @@ final class ProblemReport {
   private void lookForKnown(Question looking) {
     new Thread(() -> {
       String driver = new RunLogs(GamePlace.inside(launcher)).driver();
-      List<KnownProblem> known = List.of();
+      List<KnownProblem> known = Collections.emptyList();
       try {
         known = KnownProblem.of(driver, Web.read(Updater.manifestText(launcher, KNOWN)));
       } catch (IOException | JSONException | RuntimeException e) {

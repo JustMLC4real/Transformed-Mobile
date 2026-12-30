@@ -1,5 +1,8 @@
 // The Windows interface's types, handles, error values and small macros. Part of windows.h.
+//
+// A LONG and a DWORD are numbers of 32 bits, as on Windows. Android's own long has 64, so it is used nowhere here.
 #pragma once
+#include <stdint.h>
 
 // ---- words that say nothing to this compiler
 
@@ -25,9 +28,9 @@
 typedef int BOOL, INT, WINBOOL;
 typedef BOOL* LPBOOL;
 typedef unsigned int UINT, UINT32;
-typedef long LONG, *PLONG, *LPLONG;
-typedef unsigned long ULONG, DWORD, *PDWORD, *LPDWORD, COLORREF;
-typedef long HRESULT, NTSTATUS;
+typedef int LONG, *PLONG, *LPLONG;
+typedef unsigned int ULONG, DWORD, *PDWORD, *LPDWORD, COLORREF;
+typedef int HRESULT, NTSTATUS;
 typedef short SHORT;
 typedef unsigned short USHORT, WORD, UINT16, ATOM, *LPWORD;
 typedef signed char INT8;
@@ -49,10 +52,8 @@ typedef LPCSTR LPCTSTR;
 
 typedef void *PVOID, *LPVOID;
 typedef const void* LPCVOID;
-typedef int INT_PTR;
-typedef unsigned int UINT_PTR;
-typedef long LONG_PTR;
-typedef unsigned long ULONG_PTR, DWORD_PTR, SIZE_T, *PDWORD_PTR;
+typedef intptr_t INT_PTR, LONG_PTR;
+typedef uintptr_t UINT_PTR, ULONG_PTR, DWORD_PTR, SIZE_T, *PDWORD_PTR;
 
 // ---- handles
 
@@ -85,7 +86,7 @@ typedef UINT_PTR WPARAM;
 typedef LONG_PTR LPARAM, LRESULT;
 typedef LRESULT(CALLBACK* WNDPROC)(HWND, UINT, WPARAM, LPARAM);
 typedef DWORD(WINAPI* LPTHREAD_START_ROUTINE)(LPVOID);
-typedef int(WINAPI* FARPROC)();
+typedef INT_PTR(WINAPI* FARPROC)();
 
 // ---- structures that several parts use
 
@@ -147,18 +148,18 @@ typedef struct _RGNDATA
 
 // ---- how a function of COM or Direct3D went
 
-#define S_OK ((HRESULT)0L)
-#define S_FALSE ((HRESULT)1L)
-#define E_FAIL ((HRESULT)0x80004005L)
-#define E_INVALIDARG ((HRESULT)0x80070057L)
-#define E_NOINTERFACE ((HRESULT)0x80004002L)
-#define E_NOTIMPL ((HRESULT)0x80004001L)
-#define E_OUTOFMEMORY ((HRESULT)0x8007000EL)
-#define E_POINTER ((HRESULT)0x80004003L)
+#define S_OK ((HRESULT)0)
+#define S_FALSE ((HRESULT)1)
+#define E_FAIL ((HRESULT)0x80004005)
+#define E_INVALIDARG ((HRESULT)0x80070057)
+#define E_NOINTERFACE ((HRESULT)0x80004002)
+#define E_NOTIMPL ((HRESULT)0x80004001)
+#define E_OUTOFMEMORY ((HRESULT)0x8007000E)
+#define E_POINTER ((HRESULT)0x80004003)
 #define FAILED(hr) (((HRESULT)(hr)) < 0)
 #define SUCCEEDED(hr) (((HRESULT)(hr)) >= 0)
 #define MAKE_HRESULT(severity, facility, code)                                                                         \
-	((HRESULT)(((unsigned long)(severity) << 31) | ((unsigned long)(facility) << 16) | ((unsigned long)(code))))
+	((HRESULT)(((unsigned int)(severity) << 31) | ((unsigned int)(facility) << 16) | ((unsigned int)(code))))
 #define HRESULT_FROM_WIN32(error)                                                                                      \
 	((HRESULT)(error) <= 0 ? (HRESULT)(error) : (HRESULT)(((error) & 0xFFFF) | 0x80070000))
 

@@ -66,9 +66,9 @@ namespace AK
 		// no more callbacks with this cookie, or of this play (0: none)
 		void Cancel(void* cookie, AkPlayingID play);
 
-		inline AkUInt32 CookieNumber(void* cookie)
+		inline AkUInt64 CookieNumber(void* cookie)
 		{
-			return (AkUInt32)(size_t)cookie;
+			return (AkUInt64)cookie;
 		}
 
 		// ---- starting and stopping. The game starts the host's engine itself (SlAudio_Wwise.cpp, h_SndStart)

@@ -66,8 +66,7 @@ public final class TroubleOffer {
 
   private String endOfGame() {
     long last = told.getLong(LAST_END, 0);
-    for (ApplicationExitInfo end :
-        launcher.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 0)) {
+    for (ApplicationExitInfo end : AppProcess.ends(launcher)) {
       if (!end.getProcessName().endsWith(AppProcess.GAME)) {
         continue;
       }

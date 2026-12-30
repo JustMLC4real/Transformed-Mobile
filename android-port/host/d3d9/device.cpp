@@ -1,5 +1,5 @@
-// Making the device, and showing a frame. Direct3D's structures with a window in them look different to the game, whose
-// window is a number of 32 bits.
+// Making the device, and showing a frame. In Direct3D's structures the game has the number that stands for its window,
+// and DXVK the window itself.
 #include "methods.h"
 #include "objects.h"
 #include "stats.h"
@@ -9,42 +9,25 @@
 
 namespace d3d9
 {
-	struct PresentParameters
-	{
-		u32 width, height, format, bufferCount, sampleType, sampleQuality, swapEffect; // the same as Direct3D's
-		u32 window;
-		u32 isWindowed;
-		u32 hasDepthBuffer, depthFormat;
-		u32 flags, refreshRate, interval;
-	};
-
 	namespace
 	{
-		const size_t kSameBytes = offsetof(PresentParameters, window);
-
 		// The app has no full screen of its own to ask for: to DXVK it is always a window.
-		D3DPRESENT_PARAMETERS FromGame(const PresentParameters& game)
+		D3DPRESENT_PARAMETERS FromGame(const D3DPRESENT_PARAMETERS& game)
 		{
-			D3DPRESENT_PARAMETERS parameters = {};
-			memcpy(&parameters, &game, kSameBytes);
-			parameters.hDeviceWindow = Window(game.window);
+			D3DPRESENT_PARAMETERS parameters = game;
+			parameters.hDeviceWindow = Window(Handle(game.hDeviceWindow));
 			parameters.Windowed = TRUE;
-			parameters.EnableAutoDepthStencil = game.hasDepthBuffer;
-			parameters.AutoDepthStencilFormat = D3DFORMAT(game.depthFormat);
-			parameters.Flags = game.flags;
 			parameters.FullScreen_RefreshRateInHz = 0;
-			parameters.PresentationInterval = game.interval;
 			return parameters;
 		}
 
 		// Tells the game what DXVK made of it. What it said itself about its window stays.
-		void ToGame(const D3DPRESENT_PARAMETERS& parameters, PresentParameters& game)
+		void ToGame(D3DPRESENT_PARAMETERS parameters, D3DPRESENT_PARAMETERS& game)
 		{
-			memcpy(&game, &parameters, kSameBytes);
-			game.hasDepthBuffer = parameters.EnableAutoDepthStencil;
-			game.depthFormat = parameters.AutoDepthStencilFormat;
-			game.flags = parameters.Flags;
-			game.interval = parameters.PresentationInterval;
+			parameters.hDeviceWindow = game.hDeviceWindow;
+			parameters.Windowed = game.Windowed;
+			parameters.FullScreen_RefreshRateInHz = game.FullScreen_RefreshRateInHz;
+			game = parameters;
 		}
 
 		i32 AfterPresent(HRESULT result)
@@ -56,7 +39,7 @@ namespace d3d9
 	} // namespace
 
 	i32 Interface9_CreateDevice(
-		u32 self, u32 adapter, u32 type, u32 window, u32 flags, PresentParameters* parameters, u32* out)
+		Object* self, u32 adapter, u32 type, Handle window, u32 flags, D3DPRESENT_PARAMETERS* parameters, Object** out)
 	{
 		D3DPRESENT_PARAMETERS own = FromGame(*parameters);
 		IDirect3DDevice9* device = nullptr;
@@ -69,7 +52,7 @@ namespace d3d9
 		return i32(result);
 	}
 
-	i32 Device9_Reset(u32 self, PresentParameters* parameters)
+	i32 Device9_Reset(Object* self, D3DPRESENT_PARAMETERS* parameters)
 	{
 		D3DPRESENT_PARAMETERS own = FromGame(*parameters);
 		ForgetSmallPictures();
@@ -79,7 +62,7 @@ namespace d3d9
 		return i32(result);
 	}
 
-	i32 Device9_CreateAdditionalSwapChain(u32 self, PresentParameters* parameters, u32* out)
+	i32 Device9_CreateAdditionalSwapChain(Object* self, D3DPRESENT_PARAMETERS* parameters, Object** out)
 	{
 		D3DPRESENT_PARAMETERS own = FromGame(*parameters);
 		IDirect3DSwapChain9* swapChain = nullptr;
@@ -89,29 +72,23 @@ namespace d3d9
 		return i32(result);
 	}
 
-	i32 Device9_GetCreationParameters(u32 self, u32* out)
+	i32 Device9_GetCreationParameters(Object* self, D3DDEVICE_CREATION_PARAMETERS* out)
 	{
-		D3DDEVICE_CREATION_PARAMETERS parameters;
-		const HRESULT result = Host<IDirect3DDevice9>(self)->GetCreationParameters(&parameters);
-		out[0] = parameters.AdapterOrdinal;
-		out[1] = parameters.DeviceType;
-		out[2] = kWindowHandle;
-		out[3] = parameters.BehaviorFlags;
+		const HRESULT result = Host<IDirect3DDevice9>(self)->GetCreationParameters(out);
+		out->hFocusWindow = HWND(kWindowHandle);
 		return i32(result);
 	}
 
-	i32 SwapChain9_GetPresentParameters(u32 self, PresentParameters* parameters)
+	i32 SwapChain9_GetPresentParameters(Object* self, D3DPRESENT_PARAMETERS* parameters)
 	{
-		D3DPRESENT_PARAMETERS own;
-		parameters->window = kWindowHandle;
-		parameters->isWindowed = 1;
-		parameters->refreshRate = 0;
-		const HRESULT result = Host<IDirect3DSwapChain9>(self)->GetPresentParameters(&own);
-		ToGame(own, *parameters);
+		const HRESULT result = Host<IDirect3DSwapChain9>(self)->GetPresentParameters(parameters);
+		parameters->hDeviceWindow = HWND(kWindowHandle);
+		parameters->Windowed = TRUE;
+		parameters->FullScreen_RefreshRateInHz = 0;
 		return i32(result);
 	}
 
-	i32 Device9_Present(u32 self, const RECT* from, const RECT* to, u32, u32)
+	i32 Device9_Present(Object* self, const RECT* from, const RECT* to, Handle, const RGNDATA*)
 	{
 		static Stat stat("Present");
 		Timer timer(stat);
@@ -126,7 +103,7 @@ namespace d3d9
 		return AfterPresent(device->Present(from, to, nullptr, nullptr));
 	}
 
-	i32 SwapChain9_Present(u32 self, const RECT* from, const RECT* to, u32, u32, u32 flags)
+	i32 SwapChain9_Present(Object* self, const RECT* from, const RECT* to, Handle, const RGNDATA*, u32 flags)
 	{
 		HostFrameWait();
 		IDirect3DSwapChain9* const swapChain = Host<IDirect3DSwapChain9>(self);

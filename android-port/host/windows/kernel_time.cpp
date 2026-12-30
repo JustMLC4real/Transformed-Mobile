@@ -47,7 +47,7 @@ namespace
 	}
 
 	// (On Windows the processor's own cycles: here the nanoseconds that this thread had a processor.)
-	int K_QueryThreadCycleTime(u32, u64* out)
+	int K_QueryThreadCycleTime(Handle, u64* out)
 	{
 		timespec used;
 		clock_gettime(CLOCK_THREAD_CPUTIME_ID, &used);

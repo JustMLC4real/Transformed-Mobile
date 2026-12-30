@@ -121,11 +121,11 @@ namespace
 	}
 
 	const Export withoutApp[] = {
-		{"_h_CameBack", (void*)&h_CameBack},
-		{"_h_BackKey", (void*)&h_BackKey},
-		{"_h_TestAfterUpdate", (void*)&h_NoTest},
-		{"_h_TestHolds", (void*)&h_NoTest},
-		{"_h_TestNewLevel", (void*)&h_NoTest},
+		{"h_CameBack", (void*)&h_CameBack},
+		{"h_BackKey", (void*)&h_BackKey},
+		{"h_TestAfterUpdate", (void*)&h_NoTest},
+		{"h_TestHolds", (void*)&h_NoTest},
+		{"h_TestNewLevel", (void*)&h_NoTest},
 	};
 	EXPORTS(withoutApp);
 } // namespace

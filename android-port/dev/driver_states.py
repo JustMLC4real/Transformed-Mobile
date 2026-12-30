@@ -20,9 +20,9 @@ import chip_readers
 import fake_adreno
 import fake_mali
 import fake_xclipse
-from device import BUILD, adb, shell
+from device import BUILD, TARGET, adb, shell
 from chip_readers import COMPARE
-from common import ANDROID_TARGET, CLANGXX, PORT, run
+from common import CLANGXX, PORT, run
 
 # How our two renderers let settings change: dev/driver_states.cpp tells what the words mean
 MANNERS = {'justvk': (['STATES_ALL=1', 'STATES_MASK=1'], ['readmask', 'writemask', 'reference', 'bias']),
@@ -152,7 +152,7 @@ def judge(log, half):
 def build():
     source = PORT / 'dev/driver_states.cpp'
     if not PROGRAM.exists() or PROGRAM.stat().st_mtime < source.stat().st_mtime:
-        built = run(CLANGXX, ANDROID_TARGET, '-std=c++20', '-O1', '-static-libstdc++', source, '-o', PROGRAM)
+        built = run(CLANGXX, TARGET, '-std=c++20', '-O1', '-static-libstdc++', source, '-o', PROGRAM)
         if built.returncode:
             sys.exit(built.stderr)
 

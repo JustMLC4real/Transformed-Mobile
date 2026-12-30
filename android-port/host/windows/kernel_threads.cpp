@@ -24,8 +24,7 @@ namespace
 			}
 		}
 
-		typedef u64 ThreadFunction(u64 data);
-		const u32 exitCode = u32(H<ThreadFunction>(thread->entry)(thread->data));
+		const u32 exitCode = thread->entry(thread->data);
 		{
 			KernelLock lock;
 			thread->exitCode = exitCode;
@@ -47,21 +46,29 @@ namespace
 		return thread.threadId;
 	}
 
-	gptr StartThread(u32 stack, u32 entry, u32 data, u32* threadId)
+	Handle StartThread(size_t stack, u32 (*entry)(void*), void* data, u32* threadId)
 	{
 		const ObjectRef thread = std::make_shared<KernelObject>(KernelObject::kThread);
 		thread->entry = entry;
 		thread->data = data;
-		const gptr handle = AddHandle(thread);
+		const Handle handle = AddHandle(thread);
 		// the game asks for as little as 16 KB: DXVK's calls run on these threads too
-		const u32 kSmallestStack = 1u << 20;
-		unsigned long started;
-		if (!RunGuestThread(RunThread, new ObjectRef(thread), std::max(stack, kSmallestStack), &started))
+		const size_t kSmallestStack = 1 << 20;
+		pthread_attr_t attributes;
+		pthread_attr_init(&attributes);
+		pthread_attr_setstacksize(&attributes, std::max(stack, kSmallestStack));
+		pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+		pthread_t started;
+		ObjectRef* const forThread = new ObjectRef(thread);
+		const int error = pthread_create(&started, &attributes, RunThread, forThread);
+		pthread_attr_destroy(&attributes);
+		if (error)
 		{
-			Log("no thread");
+			Log("no thread: %s", strerror(error));
+			delete forThread;
+			K_CloseHandle(handle);
 			return 0;
 		}
-		pthread_detach(started);
 		if (threadId)
 		{
 			*threadId = WaitForThreadId(*thread);
@@ -69,12 +76,18 @@ namespace
 		return handle;
 	}
 
-	gptr K_CreateThread(void*, u32 stack, u32 entry, u32 data, u32, u32* threadId)
+	Handle K_CreateThread(void*, size_t stack, u32 (*entry)(void*), void* data, u32, u32* threadId)
 	{
 		return StartThread(stack, entry, data, threadId);
 	}
 
-	int K_GetExitCodeThread(u32 handle, u32* code)
+	// The C library's: the same, with a size of 32 bits.
+	Handle C_beginthreadex(void*, u32 stack, u32 (*entry)(void*), void* data, u32, u32* threadId)
+	{
+		return StartThread(stack, entry, data, threadId);
+	}
+
+	int K_GetExitCodeThread(Handle handle, u32* code)
 	{
 		const ObjectRef thread = FindObject(handle);
 		if (!thread)
@@ -101,7 +114,7 @@ namespace
 		return -priority * 4;
 	}
 
-	int K_SetThreadPriority(u32 handle, i32 priority)
+	int K_SetThreadPriority(Handle handle, i32 priority)
 	{
 		KernelLock lock;
 		const ObjectRef thread = FindObjectLocked(handle);
@@ -118,18 +131,18 @@ namespace
 		return 1;
 	}
 
-	int K_GetThreadPriority(u32 handle)
+	int K_GetThreadPriority(Handle handle)
 	{
 		const ObjectRef thread = FindObject(handle);
 		return thread ? thread->priority : 0;
 	}
 
-	u32 K_SetThreadAffinityMask(u32, u32)
+	u64 K_SetThreadAffinityMask(Handle, u64)
 	{
 		return 0xFF; // Android places the threads
 	}
 
-	gptr K_GetCurrentThread()
+	Handle K_GetCurrentThread()
 	{
 		return kCurrentThreadHandle;
 	}
@@ -164,7 +177,7 @@ namespace
 
 	const Export kernelThreads[] = {
 		KERNEL_EXPORT(CreateThread),
-		{"__beginthreadex", (void*)&K_CreateThread}, // the C library's has the same arguments
+		{"_beginthreadex", (void*)&C_beginthreadex},
 		KERNEL_EXPORT(GetExitCodeThread),
 		KERNEL_EXPORT(SetThreadPriority),
 		KERNEL_EXPORT(GetThreadPriority),
@@ -172,8 +185,8 @@ namespace
 		KERNEL_EXPORT(GetCurrentThread),
 		KERNEL_EXPORT(GetCurrentThreadId),
 		KERNEL_EXPORT(SwitchToThread),
-		{"_h_FutexWait", (void*)&h_FutexWait},
-		{"_h_FutexWake", (void*)&h_FutexWake},
+		{"h_FutexWait", (void*)&h_FutexWait},
+		{"h_FutexWake", (void*)&h_FutexWake},
 	};
 	EXPORTS(kernelThreads);
 } // namespace

@@ -1,9 +1,9 @@
-"""Compiles the game's own source (Re-Transformed) to ARM64 code with 32-bit pointers, as the original program has them.
+"""Compiles the game's own source (Re-Transformed) for 64-bit Android.
 
-usage: python scripts/build_guest.py [filter] [-v] [-i]
+usage: python scripts/build_guest.py [filter] [-v] [-a]
   filter   a regular expression: only the files whose path matches it
   -v       names the files that failed
-  -i       only files that are newer than what was made of them (headers aren't looked at)
+  -a       all files, also those of which nothing changed since they were compiled (headers count too)
 """
 import collections
 import concurrent.futures
@@ -13,57 +13,69 @@ import sys
 import time
 import xml.etree.ElementTree as ElementTree
 
-from common import BUILD, CLANGXX, PORT, RE_TRANSFORMED, TOOLCHAIN, WORKERS, include, run
+from common import ANDROID_TARGET, BUILD, CLANGXX, PORT, RE_TRANSFORMED, WORKERS, include, run, write_if_changed
 
 RECON = RE_TRANSFORMED / 'recon'
 OUT = BUILD / 'guest'
+# A long has 32 bits on Windows and 64 here: the game's source may have none, except in comments and texts.
+NOT_CODE = re.compile(rb'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.S)
+LONG = re.compile(rb'\blong\b(?!\s+(long|double)\b)(?<!long long)')
+FLAGS_USED = OUT / 'flags.txt'  # after a change in it everything is compiled again
 PROJECT_NAMESPACE = '{http://schemas.microsoft.com/developer/msbuild/2003}'
 
-# Diagnostics for Windows, XAudio2, the x86 video decoder and what is for 64-bit builds: replaced in guest/src or left out.
-LEFT_OUT = re.compile(r'SlRenderProbe\.cpp|SlCallStack\.cpp|CriSmpMvSoundPc|/dct/|m2vamc|m2vaprd|DataLayouts|/DataConvert/|'
+# Diagnostics for Windows, XAudio2 and the x86 video decoder: replaced in guest/src or left out.
+LEFT_OUT = re.compile(r'SlRenderProbe\.cpp|SlCallStack\.cpp|CriSmpMvSoundPc|/dct/|m2vamc|m2vaprd|'
                       r'SlDisplayVrr\.cpp|SlFrameLatency\.cpp')
+WITH_EXCEPTIONS = '/DataConvert/'  # the one part of the game that uses them
 
 HEADERS = include(PORT / 'guest/include', RECON, RECON / 'ATG/SumoLibraries/Sdk', RECON / 'ATG/SumoEngine/Sdk')
-SYSTEM_HEADERS = include(
-    PORT / 'third_party/dxvk/include/native/directx',
-    TOOLCHAIN / 'sysroot/usr/include/c++/v1',
-    TOOLCHAIN / 'lib/clang/21/include',
-    TOOLCHAIN / 'sysroot/usr/include/aarch64-linux-android',
-    TOOLCHAIN / 'sysroot/usr/include',
-    option='-isystem')
+SYSTEM_HEADERS = include(PORT / 'third_party/dxvk/include/native/directx', option='-isystem')
 FLAGS = [
-    # The one target of clang that gives ARM64 code with 4-byte pointers; the game's data and save files count on those.
-    '--target=arm64_32-apple-watchos9', '-mcpu=generic+lse', '-mno-outline',
+    ANDROID_TARGET, '-fPIC', '-fvisibility=hidden', '-ffunction-sections', '-fdata-sections',
     '-std=c++17', '-O2', '-g0', '-DNDEBUG',
     # as Microsoft's compiler does it
-    '-fms-extensions', '-fms-volatile', '-fshort-wchar', '-fdelayed-template-parsing', '-fno-exceptions',
+    '-fsigned-char', '-fms-extensions', '-fms-volatile', '-fshort-wchar', '-fdelayed-template-parsing', '-fno-exceptions',
     '-fno-strict-aliasing', '-fno-threadsafe-statics', '-fno-sized-deallocation', '-fwrapv', '-ffp-contract=off', '-frtti',
-    # Android's own headers and not Apple's
-    '-nostdinc', '-U__APPLE__', '-U__MACH__', '-D__ANDROID__', '-D__BIONIC__', '-D__linux__', '-D__ANDROID_API__=30',
-    '-D__ANDROID_MIN_SDK_VERSION__=30', '-DNO_GZIP',
-    '-w', '-Wno-c++11-narrowing', '-Wno-address-of-temporary', '-ferror-limit=0',
+    '-Xclang', '-mno-constructor-aliases',  # each class has its own destructors, for inline_bodies.cpp
+    '-DNO_GZIP',
+    '-Wno-everything', '-ferror-limit=0',
+    # but not a pointer that loses half of itself
+    '-Werror=pointer-to-int-cast', '-Werror=int-to-pointer-cast',
     '-include', str(PORT / 'guest/include/guest_prefix.h'),
     '-include', str(RECON / 'ATG/SumoLibraries/Sdk/SlCore/Common/SlCompat.h'),
 ]
 
 
-def sources(name_filter=''):
-    """The files of Re-Transformed's Visual Studio projects, and those of the port itself."""
-    with_data_layouts = 'DataLayouts' in name_filter
+def sources():
+    """The files that Re-Transformed's Visual Studio projects have for 64 bits, and those of the port itself."""
     found = {}
     for project in RECON.rglob('*.vcxproj'):
         if 'dxvk' in project.name.lower() or 'zlib' in str(project).lower():
             continue
         for entry in ElementTree.parse(project).iter(PROJECT_NAMESPACE + 'ClCompile'):
             name = (entry.get('Include') or '').replace('$(SartRecon)', str(RECON) + '/')
-            if not name or '$(' in name or '*' in name:
+            only_32_bits = "!='x64'" in (entry.get('Condition') or '')
+            if not name or '$(' in name or '*' in name or only_32_bits:
                 continue
             path = pathlib.Path(project.parent / name.replace('\\', '/')).resolve()
-            if path.exists() and (with_data_layouts or not LEFT_OUT.search(path.as_posix())):
+            if path.exists() and not LEFT_OUT.search(path.as_posix()):
                 found[path] = True
     for path in (PORT / 'guest/src').rglob('*.cpp'):
         found[path] = True
     return list(found)
+
+
+def longs():
+    """The places in the game's source where a long is left."""
+    folders = (RECON / 'ATG', RECON / 'Game', RECON / 'Libraries', RECON / 'Tools', PORT / 'guest')
+    files = [path for folder in folders for path in folder.rglob('*') if path.suffix in ('.h', '.inl', '.cpp')]
+    found = []
+    for path in files:
+        data = path.read_bytes()
+        if b'long' in data and not LEFT_OUT.search(path.as_posix()):
+            code = NOT_CODE.sub(lambda match: b'\n' * match.group().count(b'\n'), data)
+            found += [f'{path.name}:{code.count(chr(10).encode(), 0, match.start()) + 1}' for match in LONG.finditer(code)]
+    return found
 
 
 def relative_name(source):
@@ -74,14 +86,35 @@ def object_file(source):
     return OUT / relative_name(source).with_suffix('.o')
 
 
+def changed_at(path, known={}):
+    """When a file was last changed (each is looked at once); one that is gone counts as changed."""
+    if path not in known:
+        try:
+            known[path] = pathlib.Path(path).stat().st_mtime
+        except OSError:
+            known[path] = float('inf')
+    return known[path]
+
+
+def is_up_to_date(target):
+    """Whether nothing that the object was made of, as the compiler listed it, is newer."""
+    listed = target.with_suffix('.d')
+    if not target.exists() or not listed.exists():
+        return False
+    made = target.stat().st_mtime
+    names = listed.read_text(errors='replace').split(': ', 1)[1].replace('\\\n', ' ').replace('\\ ', '\0').split()
+    return all(changed_at(name.replace('\0', ' ')) < made for name in [*names, str(FLAGS_USED)])
+
+
 def compile_one(source):
     """Returns the file's name and what the compiler had against it (None: nothing)."""
     name = relative_name(source).as_posix()
     target = object_file(source)
-    if '-i' in sys.argv and target.exists() and target.stat().st_mtime > source.stat().st_mtime:
+    if '-a' not in sys.argv and is_up_to_date(target):
         return name, None
     target.parent.mkdir(parents=True, exist_ok=True)
-    result = run(CLANGXX, *FLAGS, *HEADERS, *SYSTEM_HEADERS, '-c', source, '-o', target, encoding='utf-8')
+    exceptions = ['-fexceptions'] if WITH_EXCEPTIONS in source.as_posix() else []
+    result = run(CLANGXX, *FLAGS, *exceptions, *HEADERS, *SYSTEM_HEADERS, '-MD', '-c', source, '-o', target, encoding='utf-8')
     if result.returncode == 0:
         return name, None
     target.unlink(missing_ok=True)
@@ -104,8 +137,11 @@ def summary(failed):
 def main():
     filters = [argument for argument in sys.argv[1:] if not argument.startswith('-')]
     name_filter = filters[0] if filters else ''
-    jobs = [source for source in sources(name_filter) if re.search(name_filter, source.as_posix())]
+    jobs = [source for source in sources() if re.search(name_filter, source.as_posix())]
 
+    if found := longs():
+        sys.exit('A long has 64 bits here, and 32 in the game: make it an int. ' + ' '.join(found[:40]))
+    write_if_changed(FLAGS_USED, '\n'.join([*FLAGS, WITH_EXCEPTIONS]))
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         failed = {name: errors for name, errors in pool.map(compile_one, jobs) if errors is not None}

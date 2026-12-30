@@ -1,5 +1,5 @@
-"""Writes build/gen/d3d9_thunks.inl: one host function for each method of Direct3D 9, which takes the game's arguments
-(32-bit pointers, those beyond the eighth packed 4 bytes each on the stack) and calls DXVK's object with them.
+"""Writes build/gen/d3d9_thunks.inl: one host function for each method of Direct3D 9, which calls the same one of DXVK's
+object, with DXVK's objects in the place of the game's (host/d3d9/objects.h).
 Also build/gen/d3d9_kinds.inl: the interfaces, numbered.
 
 usage: python scripts/gen_d3d9.py
@@ -22,8 +22,6 @@ CUSTOM = {
 CUSTOM_FOR_EVERY_INTERFACE = {'QueryInterface', 'AddRef', 'Release'}
 # Not used by the game: reported when called after all.
 NOT_USED = {'GetDC', 'ReleaseDC', 'GetContainer', 'RegisterSoftwareDevice', 'GetAdapterMonitor'}
-
-REGISTERS = 8  # whole numbers and pointers go in the first eight; the object itself takes one
 
 
 class Method(typing.NamedTuple):
@@ -62,64 +60,36 @@ def read_interfaces():
     return interfaces
 
 
-class Arguments:
-    """Gives each argument its place in the host function, the way the game's calls hand them over."""
-
-    def __init__(self):
-        self.declared = ['u32 self']
-        self.registers_used = 1
-        self.stack_used = 0
-
-    def add_float(self, index):
-        self.declared.append(f'float a{index}')
-        return f'a{index}'
-
-    def add_word(self, index):
-        if self.registers_used < REGISTERS:
-            self.registers_used += 1
-            self.declared.append(f'u32 a{index}')
-            return f'a{index}'
-        pair, second = divmod(self.stack_used, 2)  # two arguments of the game in each place of the host's stack
-        self.stack_used += 1
-        if not second:
-            self.declared.append(f'u64 s{pair}')
-        return f'u32(s{pair}{" >> 32" if second else ""})'
-
-
 def thunk(interface, method):
     """The host function for a method that only has to be passed on."""
-    arguments = Arguments()
-    passed, before, after = [], '', ''
+    declared, passed, before, after = ['Object* self'], [], '', ''
     for index, kind in enumerate(method.parameters):
-        if kind in ('float', 'FLOAT'):
-            passed.append(arguments.add_float(index))
-            continue
-        value = arguments.add_word(index)
+        value = f'a{index}'
         if kind == 'HANDLE*':
+            declared.append(f'{kind} {value}')
             passed.append('nullptr')
         elif kind == 'HWND':
+            declared.append(f'Handle {value}')
             passed.append(f'Window({value})')
         elif re.fullmatch(r'IDirect3D\w+\*\*', kind):  # gives an object back
             is_new = ', true' if method.name.startswith('Create') else ''
+            declared.append(f'Object** {value}')
             before += f' {kind[:-1]} r{index} = nullptr;'
             passed.append(f'{value} ? &r{index} : nullptr')
-            after += f' if ({value}) *H<u32>({value}) = Wrap(r{index}{is_new});'
+            after += f' if ({value}) *{value} = Wrap(r{index}{is_new});'
         elif re.fullmatch(r'IDirect3D\w+\*', kind):
+            declared.append(f'Object* {value}')
             passed.append(f'Host<{kind[:-1]}>({value})')
-        elif kind in ('REFGUID', 'REFIID'):
-            passed.append(f'*H<const GUID>({value})')
-        elif kind.endswith('*'):
-            passed.append(f'({kind})H<void>({value})')
         else:
-            passed.append(f'({kind}){value}')
+            declared.append(f'{kind} {value}')
+            passed.append(value)
 
     call = f'Host<{interface.name}>(self)->{method.name}({", ".join(passed)})'
-    returns = 'void' if method.returns == 'void' else 'u64' if method.returns.endswith('*') else 'u32'
-    head = f'{returns} {interface.short}_{method.name}({", ".join(arguments.declared)})'
+    head = f'{method.returns} {interface.short}_{method.name}({", ".join(declared)})'
     timing = f'static Stat stat("{interface.short}.{method.name}"); Timer timer(stat);'
     if method.returns == 'void':
         return f'{head} {{ {timing}{before} {call};{after} }}'
-    return f'{head} {{ {timing}{before} const u32 result = u32({call});{after} return result; }}'
+    return f'{head} {{ {timing}{before} const auto result = {call};{after} return result; }}'
 
 
 def interface_code(number, interface):
@@ -153,10 +123,8 @@ def main():
         lines, table = interface_code(number, interface)
         code += [*lines, table]
         generated += len(lines)
-    tables = ', '.join(f'{{ {interface.short}_table, int(sizeof({interface.short}_table) / sizeof(void*)), "{interface.short}" }}'
-                       for interface in interfaces)
-    code += ['struct Table { void* const* functions; int count; const char* name; };',
-             f'const Table kTables[kKinds] = {{ {tables} }};']
+    tables = ', '.join(f'{interface.short}_table' for interface in interfaces)
+    code.append(f'#define D3D9_TABLES {tables}')
     (OUT / 'd3d9_thunks.inl').write_text('\n'.join(code) + '\n')
     print(len(interfaces), 'interfaces,', generated, 'methods generated')
 

@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.view.Display;
 
 /**
@@ -31,6 +33,18 @@ public final class Lying {
   /** The screen itself, not the part of it that Android has given the app. */
   public static Display screen(Activity activity) {
     return activity.getApplicationContext().getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+  }
+
+  /** The size of what the app has of the screen. */
+  public static Point window(Activity activity) {
+    Point size = new Point();
+    if (Build.VERSION.SDK_INT >= 30) {
+      Rect bounds = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+      size.set(bounds.width(), bounds.height());
+    } else {
+      screen(activity).getRealSize(size);
+    }
+    return size;
   }
 
   /** The screen's size as a text, the same whichever way it is held. */

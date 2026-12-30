@@ -6,7 +6,7 @@ void SlRenderProbe_Attach(IDirect3DDevice9*) {}
 
 void SlRenderProbe_FrameStart(unsigned int) {}
 
-void SlRenderProbe_Lock(IDirect3DResource9*, unsigned long, unsigned int) {}
+void SlRenderProbe_Lock(IDirect3DResource9*, unsigned int, unsigned int) {}
 
 void SlRenderProbe_FrameEnd() {}
 

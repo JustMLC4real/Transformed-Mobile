@@ -100,7 +100,7 @@ namespace
 		return g_movie && g_movie->Take(MovieTime(), to, pitch);
 	}
 
-#define MOVIE(name) {"_h_Movie" #name, (void*)&h_Movie##name}
+#define MOVIE(name) {"h_Movie" #name, (void*)&h_Movie##name}
 	const Export movieCalls[] = {MOVIE(Open), MOVIE(Stop), MOVIE(State), MOVIE(Due), MOVIE(Picture)};
 	EXPORTS(movieCalls);
 } // namespace

@@ -1,6 +1,5 @@
 // A stand-in for <windows.h>: the parts of the Windows interface that the game uses, by subject. The types have the
-// sizes and the identities of those on 32-bit Windows (LONG is long, DWORD is unsigned long): the game's structures and
-// overloads depend on them, and in this build a pointer and a long have 32 bits too.
+// sizes of those on 64-bit Windows: pointers and handles have 64 bits, and LONG and DWORD have 32.
 //
 // The functions are only declared here. Most are in the host (host/windows/kernel_*.cpp, host/windows/user.cpp), some
 // in guest/src/runtime/windows.cpp. Names, values and layouts are Microsoft's. What the game doesn't use is left out.

@@ -799,9 +799,9 @@ namespace
 	}
 
 	const Export deviceTest[] = {
-		{"_h_TestAfterUpdate", (void*)&h_TestAfterUpdate},
-		{"_h_TestHolds", (void*)&h_TestHolds},
-		{"_h_TestNewLevel", (void*)&h_TestNewLevel},
+		{"h_TestAfterUpdate", (void*)&h_TestAfterUpdate},
+		{"h_TestHolds", (void*)&h_TestHolds},
+		{"h_TestNewLevel", (void*)&h_TestNewLevel},
 	};
 	EXPORTS(deviceTest);
 } // namespace

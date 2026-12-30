@@ -1,8 +1,10 @@
-// Vertex and index buffers. While the game has one locked it writes to a copy below 4 GB, which goes to DXVK's memory
-// when it is unlocked.
+// Vertex and index buffers. While the game has one locked it writes to a copy, which goes to DXVK's memory when it is
+// unlocked: that memory may be of the kind that is slow to read and wants to be written in order, and the game does not
+// mind.
 #include "methods.h"
 #include "objects.h"
 #include "stats.h"
+#include <malloc.h>
 
 namespace d3d9
 {
@@ -21,8 +23,8 @@ namespace d3d9
 			isFilled = buffer.isCopyKept && buffer.copy;
 			if (!isFilled)
 			{
-				low::Free(buffer.copy);
-				buffer.copy = (u8*)low::Alloc(buffer.isCopyKept ? buffer.size : size, kAlignment);
+				free(buffer.copy);
+				buffer.copy = static_cast<u8*>(memalign(kAlignment, buffer.isCopyKept ? buffer.size : size));
 			}
 			buffer.lockedAt = buffer.isCopyKept ? at : 0;
 			return buffer.copy ? buffer.copy + buffer.lockedAt : nullptr;
@@ -30,11 +32,11 @@ namespace d3d9
 
 		// size 0: from there to the end.
 		template <class Interface, class Description>
-		i32 Lock(u32 self, u32 at, u32 size, u32* out, u32 flags)
+		i32 Lock(Object* self, u32 at, u32 size, void** out, u32 flags)
 		{
 			static Stat stat("LockBuffer");
 			Timer timer(stat);
-			Buffer& buffer = H<Object>(self)->buffer;
+			Buffer& buffer = self->buffer;
 			Interface* const host = Host<Interface>(self);
 			if (!buffer.size)
 			{
@@ -44,10 +46,11 @@ namespace d3d9
 				buffer.usage = description.Usage;
 			}
 			void* real = nullptr;
+			// (S_FALSE, from our own Vulkan part: nothing is in it that has to be kept)
 			const HRESULT result = host->Lock(at, size, &real, flags);
 			if (FAILED(result) || !real)
 			{
-				*out = 0;
+				*out = nullptr;
 				return i32(result);
 			}
 			if (!size || at + size > buffer.size)
@@ -64,26 +67,30 @@ namespace d3d9
 			if (!copy)
 			{
 				host->Unlock();
-				*out = 0;
+				*out = nullptr;
 				return i32(E_OUTOFMEMORY);
 			}
-			if (!isFilled && !(flags & D3DLOCK_DISCARD))
+			if (result == S_FALSE)
+			{
+				memset(copy, 0, size);
+			}
+			else if (!isFilled && !(flags & D3DLOCK_DISCARD))
 			{
 				memcpy(copy, real, size);
 			}
 			buffer.real = (u8*)real;
 			buffer.lockedSize = size;
 			buffer.isReadOnly = flags & D3DLOCK_READONLY;
-			*out = G(copy);
-			return i32(result);
+			*out = copy;
+			return i32(D3D_OK);
 		}
 
 		template <class Interface>
-		i32 Unlock(u32 self)
+		i32 Unlock(Object* self)
 		{
 			static Stat stat("UnlockBuffer");
 			Timer timer(stat);
-			Buffer& buffer = H<Object>(self)->buffer;
+			Buffer& buffer = self->buffer;
 			if (buffer.real)
 			{
 				if (!buffer.isReadOnly)
@@ -93,7 +100,7 @@ namespace d3d9
 				buffer.real = nullptr;
 				if (!buffer.isCopyKept)
 				{
-					low::Free(buffer.copy);
+					free(buffer.copy);
 					buffer.copy = nullptr;
 				}
 			}
@@ -101,39 +108,39 @@ namespace d3d9
 		}
 
 		// The game locks more than it writes: it says how many bytes it was, so that only those are copied.
-		void h_BufferUsed(u32 object, u32 bytes)
+		void h_BufferUsed(Object* object, u32 bytes)
 		{
 			if (!object)
 			{
 				return;
 			}
-			Buffer& buffer = H<Object>(object)->buffer;
+			Buffer& buffer = object->buffer;
 			if (buffer.real && bytes < buffer.lockedSize)
 			{
 				buffer.lockedSize = bytes;
 			}
 		}
 
-		const Export buffers[] = {{"_h_BufferUsed", (void*)&h_BufferUsed}};
+		const Export buffers[] = {{"h_BufferUsed", (void*)&h_BufferUsed}};
 		EXPORTS(buffers);
 	} // namespace
 
-	i32 VertexBuffer9_Lock(u32 self, u32 at, u32 size, u32* out, u32 flags)
+	i32 VertexBuffer9_Lock(Object* self, u32 at, u32 size, void** out, u32 flags)
 	{
 		return Lock<IDirect3DVertexBuffer9, D3DVERTEXBUFFER_DESC>(self, at, size, out, flags);
 	}
 
-	i32 VertexBuffer9_Unlock(u32 self)
+	i32 VertexBuffer9_Unlock(Object* self)
 	{
 		return Unlock<IDirect3DVertexBuffer9>(self);
 	}
 
-	i32 IndexBuffer9_Lock(u32 self, u32 at, u32 size, u32* out, u32 flags)
+	i32 IndexBuffer9_Lock(Object* self, u32 at, u32 size, void** out, u32 flags)
 	{
 		return Lock<IDirect3DIndexBuffer9, D3DINDEXBUFFER_DESC>(self, at, size, out, flags);
 	}
 
-	i32 IndexBuffer9_Unlock(u32 self)
+	i32 IndexBuffer9_Unlock(Object* self)
 	{
 		return Unlock<IDirect3DIndexBuffer9>(self);
 	}

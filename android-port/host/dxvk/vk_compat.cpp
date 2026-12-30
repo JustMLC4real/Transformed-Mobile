@@ -3,10 +3,10 @@
 //
 // The driver's functions are kept for one device at a time, which is how the game uses Direct3D.
 #include "vk_compat.h"
+#include "driver/faults.h"
+#include "driver/own_window.h"
 #include "vk_empty_slots.h"
-#include "vk_faults.h"
 #include "vk_holes.h"
-#include "vk_own_window.h"
 #include "vk_pipeline_cache.h"
 #include "vk_sampler_table.h"
 #include "util/log/log.h"
@@ -584,10 +584,22 @@ namespace dxvk::vkcompat
 		const PFN_vkVoidFunction chosen = own ? own : real;
 		const PFN_vkVoidFunction kept = PipelineCacheProc(driver, name, chosen);
 		const PFN_vkVoidFunction last =
-			FaultyProc(driver, name, kept ? kept : chosen); // (what follows is not the driver's)
-		return OwnWindowProc(driver, name, HolesProc(name, last));
+			driver::FaultyProc(driver, name, kept ? kept : chosen, g_missing.samplerTable); // (the rest is ours)
+		const PFN_vkVoidFunction withHoles = HolesProc(name, last);
+		if (!g_missing.ownWindow)
+		{
+			return withHoles;
+		}
+		const driver::OwnWindowNeeds needs = {
+			g_missing.graphicsFamily, g_missing.hostMemoryTypes, g_missing.cachedMemoryTypes};
+		return driver::OwnWindowProc(driver, needs, name, withHoles);
 	}
 } // namespace dxvk::vkcompat
+
+void driver::Tell(const char* line)
+{
+	dxvk::Logger::info(line);
+}
 
 // Whether the game has to do without marks in the stencil (Missing::stencilMarks).
 extern "C" __attribute__((visibility("default"))) uint32_t SasrtHangsOnMarks()

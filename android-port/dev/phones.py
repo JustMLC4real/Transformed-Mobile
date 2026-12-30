@@ -1,6 +1,6 @@
 """Makes the connected device pass for the phones of players: with their chip's name and driver, so that the game takes the
-same ways, and without what they lack (SASRT_PHONE, imitatePhone in third_party/dxvk/src/dxvk/dxvk_device_info.cpp). The
-picture is real, but comes from this device's own driver: faults of theirs need SASRT_FAULT.
+same ways, and without what they lack (SASRT_PHONE: host/justvk/phone.cpp, and imitatePhone in
+third_party/dxvk/src/dxvk/dxvk_device_info.cpp). The picture is real, but comes from this device's own driver: faults of theirs need SASRT_FAULT.
 
 usage: python dev/phones.py make <run.log or report.json> [...]
                                                     writes dev/phones/<chip>.txt for each chip in players' logs, or in
@@ -24,13 +24,15 @@ FOLDER = bare_game.FOLDER
 START = 2  # updates since the race began: here it is the same each time to the pixel
 MOMENTS = (START, 60, 180)  # and until about 200 roughly so, as host/app/picture_check.cpp looks at it
 RACE = (f'SART_AUTORACE=2,1 SART_AUTOHUD=1 SART_SEED=5 SART_SKIPINTRO=1 SART_TOUCHMODE=mobile {bare_game.HIGH} '
-        f'SART_PARITY={",".join(map(str, MOMENTS))} SART_PARITY_WAYS=0 SART_PARITY_SETTLE=20')
+        f'SASRT_DIRECT=0 SART_PARITY={",".join(map(str, MOMENTS))} SART_PARITY_WAYS=0 SART_PARITY_SETTLE=20')
 SEEN = 16  # of 255
 MOST = .04  # of the picture: the snow, the engines' glow and the turning place number are never the same
 SQUARES = (12, 9)
 OTHER, MOST_SQUARES = 24, .1
 # VkDriverId, the chip maker's number, and what the maker's own first number of a version is
 MAKERS = {'Adreno': (8, 0x5143, 512), 'Mali': (9, 0x13b5, 0), 'Xclipse': (21, 0x144d, 0), 'PowerVR': (7, 0x1010, 0)}
+
+LIMITS = ('maxImageDimension2D', 'maxImageDimension3D')  # for JustVK (host/justvk/phone.cpp)
 
 # What they can't do with small numbers and rounding: a log doesn't tell, all reports of a maker say the same
 PRESERVE_16, FLUSH_16 = 'shaderDenormPreserveFloat16', 'shaderDenormFlushToZeroFloat16'
@@ -95,7 +97,8 @@ def from_report(report):
     return dict(name=properties['deviceName'], version_text=properties['driverVersionText'], version=properties['driverVersion'],
                 driver=int(driver or next((value[0] for maker, value in MAKERS.items() if maker in properties['deviceName']), 0)),
                 vendor=properties['vendorID'], extensions={one['extensionName'] for one in report['extensions']}, off=off,
-                more=[f'pushdata {properties["limits"]["maxPushConstantsSize"]}', *formats])
+                more=[f'pushdata {properties["limits"]["maxPushConstantsSize"]}', f'api {properties["apiVersion"]}',
+                      *(f'limit {name} {properties["limits"][name]}' for name in LIMITS), *formats])
 
 
 def make(files):

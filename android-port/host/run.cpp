@@ -21,7 +21,6 @@ namespace
 		g_gameThread = gettid();
 		UseOwnStackForCrashes();
 		RunGameConstructors();
-		g_constructor = 0;
 		Log("constructors done");
 		const int result = RunGameMain();
 		Log("the game ended: %d", result);
@@ -85,12 +84,15 @@ void StartGame(const char* imagePath, const std::vector<std::string>& arguments)
 	chdir(g_gameFolder.c_str());
 	ReportCrashes();
 	signal(SIGPIPE, SIG_IGN);
-	RegisterStreams();
 	LoadGame(imagePath, (std::string(imagePath) + ".map").c_str());
 	const size_t kStack = 8 << 20;
-	unsigned long thread;
-	if (!RunGuestThread(RunGame, nullptr, kStack, &thread))
+	pthread_attr_t attributes;
+	pthread_attr_init(&attributes);
+	pthread_attr_setstacksize(&attributes, kStack);
+	pthread_t thread;
+	if (pthread_create(&thread, &attributes, RunGame, nullptr))
 	{
 		Fatal("no thread for the game");
 	}
+	pthread_attr_destroy(&attributes);
 }

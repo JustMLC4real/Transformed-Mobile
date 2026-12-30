@@ -88,7 +88,7 @@ namespace AK
 				if (told.type < kFirstOfMusic)
 				{
 					AkEventCallbackInfo info;
-					info.pCookie = (void*)(size_t)told.cookie;
+					info.pCookie = (void*)told.cookie;
 					info.gameObjID = told.object;
 					info.playingID = told.play;
 					info.eventID = told.event;
@@ -97,7 +97,7 @@ namespace AK
 				else
 				{
 					AkMusicSyncCallbackInfo info;
-					info.pCookie = (void*)(size_t)told.cookie;
+					info.pCookie = (void*)told.cookie;
 					info.gameObjID = told.object;
 					info.playingID = told.play;
 					info.musicSyncType = (AkCallbackType)told.type;
@@ -170,10 +170,10 @@ namespace AK
 // ---- Wwise's sum of a name, which the game's own tables have too: FNV-1 of the name in lower case. (The host has the
 // one for names in bytes, h_SndHash.)
 
-unsigned long AK::SoundEngine::GetIDFromString(const wchar_t* name)
+unsigned int AK::SoundEngine::GetIDFromString(const wchar_t* name)
 {
-	const unsigned long kStart = 2166136261u, kPrime = 16777619u;
-	unsigned long sum = kStart;
+	const unsigned int kStart = 2166136261u, kPrime = 16777619u;
+	unsigned int sum = kStart;
 	for (; *name; ++name)
 	{
 		unsigned letter = *name;

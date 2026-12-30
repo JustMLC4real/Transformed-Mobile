@@ -144,8 +144,8 @@ namespace AK
 		{
 			virtual ~IList() {}
 
-			virtual long AddRef() = 0;
-			virtual long Release() = 0;
+			virtual int AddRef() = 0;
+			virtual int Release() = 0;
 		};
 
 		struct IObject

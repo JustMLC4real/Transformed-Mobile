@@ -27,7 +27,7 @@ namespace
 	{
 		if (!s_progress)
 		{
-			const int memory = memfd_create("progress", MFD_CLOEXEC);
+			const int memory = MemoryFile("progress");
 			ftruncate(memory, off_t(kProgressSize));
 			s_objects[kProgress] = {memory, kProgressSize, uint64_t(kProgress) << kPageBits};
 			static const auto s_map = Real<void* (*)(void*, size_t, int, int, int, off64_t)>("mmap64");

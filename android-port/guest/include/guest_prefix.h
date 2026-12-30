@@ -171,9 +171,12 @@ extern "C" FILE* _wfopen(const wchar_t*, const wchar_t*);
 
 // ---- memory and threads
 
+// The game reads a little past the end of some blocks (Re-Transformed's docs/MasterFindings.md lists where). On Windows there
+// is always something there; behind a large block of Android's there may be nothing, and then that is a crash.
 static inline void* _aligned_malloc(size_t size, size_t alignment)
 {
-	return memalign(alignment, size);
+	const size_t kReadPastEnd = 128;
+	return memalign(alignment, size + kReadPastEnd);
 }
 
 static inline void _aligned_free(void* memory)

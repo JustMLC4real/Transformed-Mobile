@@ -6,21 +6,10 @@
 #include "objects.h"
 #include "stats.h"
 #include <algorithm>
+#include <malloc.h>
 
 namespace d3d9
 {
-	struct LockedRect
-	{
-		i32 pitch;
-		u32 bits;
-	};
-
-	struct LockedBox
-	{
-		i32 pitch, slice;
-		u32 bits;
-	};
-
 	namespace
 	{
 		const size_t kAlignment = 64;
@@ -104,9 +93,9 @@ namespace d3d9
 		};
 
 		// How the game sees rows of these pixels.
-		int GamePitch(u32 self, int realPitch, int width)
+		int GamePitch(const Object* self, int realPitch, int width)
 		{
-			const D3DFORMAT dxt = H<Object>(self)->dxt;
+			const D3DFORMAT dxt = self->dxt;
 			if (!dxt)
 			{
 				return realPitch;
@@ -125,14 +114,16 @@ namespace d3d9
 			}
 		}
 
-		// Gives the address of the copy that the game may use, or 0 when DXVK gave no memory.
-		u32 AddLock(u32 self, u32 part, void* real, int pitch, int slice, D3DFORMAT format, Extent extent, u32 flags)
+		// Gives the address of the copy that the game may use, or nullptr when DXVK gave no memory. isEmpty: there is
+		// nothing yet to be kept of the picture.
+		u8* AddLock(Object* self, u32 part, void* real, int pitch, int slice, D3DFORMAT format, Extent extent,
+			u32 flags, bool isEmpty)
 		{
 			if (!real)
 			{
-				return 0;
+				return nullptr;
 			}
-			const D3DFORMAT dxt = H<Object>(self)->dxt;
+			const D3DFORMAT dxt = self->dxt;
 			const Block block = BlockOf(dxt ? dxt : format);
 			PictureLock lock = {};
 			lock.part = part;
@@ -147,7 +138,7 @@ namespace d3d9
 			lock.height = extent.height;
 			lock.dxt = dxt;
 			lock.isReadOnly = flags & D3DLOCK_READONLY;
-			lock.copy = (u8*)low::Alloc(lock.CopyBytes(), kAlignment);
+			lock.copy = static_cast<u8*>(memalign(kAlignment, lock.CopyBytes()));
 			if (!lock.copy)
 			{
 				Fatal("no memory for a picture of %dx%dx%d", extent.width, extent.height, extent.depth);
@@ -160,26 +151,29 @@ namespace d3d9
 					WarnOfReading();
 				}
 			}
+			else if (isEmpty)
+			{
+				memset(lock.copy, 0, lock.CopyBytes());
+			}
 			else if (!(flags & D3DLOCK_DISCARD))
 			{
 				CopyToGame(lock);
 			}
 
 			std::lock_guard<std::mutex> hold(g_objectLock);
-			Object* const object = H<Object>(self);
-			if (!object->pictureLocks)
+			if (!self->pictureLocks)
 			{
-				object->pictureLocks = new std::vector<PictureLock>;
+				self->pictureLocks = new std::vector<PictureLock>;
 			}
-			object->pictureLocks->push_back(lock);
-			return G(lock.copy);
+			self->pictureLocks->push_back(lock);
+			return lock.copy;
 		}
 
 		// False: it isn't locked.
-		bool TakeLock(u32 self, u32 part, PictureLock& lock)
+		bool TakeLock(Object* self, u32 part, PictureLock& lock)
 		{
 			std::lock_guard<std::mutex> hold(g_objectLock);
-			std::vector<PictureLock>* const locks = H<Object>(self)->pictureLocks;
+			std::vector<PictureLock>* const locks = self->pictureLocks;
 			if (!locks)
 			{
 				return false;
@@ -195,7 +189,7 @@ namespace d3d9
 			return true;
 		}
 
-		void EndLock(u32 self, u32 part)
+		void EndLock(Object* self, u32 part)
 		{
 			static Stat stat("EndLock");
 			Timer timer(stat);
@@ -215,13 +209,13 @@ namespace d3d9
 					CopyFromGame(lock);
 				}
 			}
-			low::Free(lock.copy);
+			free(lock.copy);
 		}
 
 		// ---- the same for every kind of picture. lockReal: DXVK's own method. rect and box: nullptr for all of it.
 
 		template <class LockReal>
-		i32 LockRect(u32 self, u32 part, const D3DSURFACE_DESC& description, LockedRect* out, const RECT* rect,
+		i32 LockRect(Object* self, u32 part, const D3DSURFACE_DESC& description, D3DLOCKED_RECT* out, const RECT* rect,
 			u32 flags, LockReal lockReal)
 		{
 			static Stat stat("LockPicture");
@@ -234,18 +228,19 @@ namespace d3d9
 				extent.width = rect->right - rect->left;
 				extent.height = rect->bottom - rect->top;
 			}
-			out->pitch = GamePitch(self, locked.Pitch, extent.width);
-			out->bits = 0;
+			out->Pitch = GamePitch(self, locked.Pitch, extent.width);
+			out->pBits = nullptr;
 			if (SUCCEEDED(result))
 			{
-				out->bits = AddLock(self, part, locked.pBits, locked.Pitch, 0, description.Format, extent, flags);
+				out->pBits = AddLock(
+					self, part, locked.pBits, locked.Pitch, 0, description.Format, extent, flags, result == S_FALSE);
 			}
-			return i32(result);
+			return i32(FAILED(result) ? result : D3D_OK);
 		}
 
 		template <class LockReal>
-		i32 LockBox(u32 self, u32 part, const D3DVOLUME_DESC& description, LockedBox* out, const D3DBOX* box, u32 flags,
-			LockReal lockReal)
+		i32 LockBox(Object* self, u32 part, const D3DVOLUME_DESC& description, D3DLOCKED_BOX* out, const D3DBOX* box,
+			u32 flags, LockReal lockReal)
 		{
 			D3DLOCKED_BOX locked = {};
 			const HRESULT result = lockReal(&locked);
@@ -254,17 +249,17 @@ namespace d3d9
 			{
 				extent = {int(box->Right - box->Left), int(box->Bottom - box->Top), int(box->Back - box->Front)};
 			}
-			const D3DFORMAT dxt = H<Object>(self)->dxt;
+			const D3DFORMAT dxt = self->dxt;
 			const Block block = BlockOf(dxt ? dxt : description.Format);
-			out->pitch = GamePitch(self, locked.RowPitch, extent.width);
-			out->slice = out->pitch * CountBlocks(extent.height, block.height); // as the copy has them
-			out->bits = 0;
+			out->RowPitch = GamePitch(self, locked.RowPitch, extent.width);
+			out->SlicePitch = out->RowPitch * CountBlocks(extent.height, block.height); // as the copy has them
+			out->pBits = nullptr;
 			if (SUCCEEDED(result))
 			{
-				out->bits = AddLock(
-					self, part, locked.pBits, locked.RowPitch, locked.SlicePitch, description.Format, extent, flags);
+				out->pBits = AddLock(self, part, locked.pBits, locked.RowPitch, locked.SlicePitch, description.Format,
+					extent, flags, result == S_FALSE);
 			}
-			return i32(result);
+			return i32(FAILED(result) ? result : D3D_OK);
 		}
 
 		u32 PartOfCube(u32 face, u32 level)
@@ -275,7 +270,7 @@ namespace d3d9
 
 	// ---- textures
 
-	i32 Texture9_LockRect(u32 self, u32 level, LockedRect* out, const RECT* rect, u32 flags)
+	i32 Texture9_LockRect(Object* self, u32 level, D3DLOCKED_RECT* out, const RECT* rect, u32 flags)
 	{
 		IDirect3DTexture9* const texture = Host<IDirect3DTexture9>(self);
 		D3DSURFACE_DESC description;
@@ -287,13 +282,13 @@ namespace d3d9
 			[&](D3DLOCKED_RECT* locked) { return texture->LockRect(level, locked, rect, flags); });
 	}
 
-	i32 Texture9_UnlockRect(u32 self, u32 level)
+	i32 Texture9_UnlockRect(Object* self, u32 level)
 	{
 		EndLock(self, level);
 		return i32(Host<IDirect3DTexture9>(self)->UnlockRect(level));
 	}
 
-	i32 CubeTexture9_LockRect(u32 self, u32 face, u32 level, LockedRect* out, const RECT* rect, u32 flags)
+	i32 CubeTexture9_LockRect(Object* self, u32 face, u32 level, D3DLOCKED_RECT* out, const RECT* rect, u32 flags)
 	{
 		IDirect3DCubeTexture9* const texture = Host<IDirect3DCubeTexture9>(self);
 		D3DSURFACE_DESC description;
@@ -305,13 +300,13 @@ namespace d3d9
 			{ return texture->LockRect(D3DCUBEMAP_FACES(face), level, locked, rect, flags); });
 	}
 
-	i32 CubeTexture9_UnlockRect(u32 self, u32 face, u32 level)
+	i32 CubeTexture9_UnlockRect(Object* self, u32 face, u32 level)
 	{
 		EndLock(self, PartOfCube(face, level));
 		return i32(Host<IDirect3DCubeTexture9>(self)->UnlockRect(D3DCUBEMAP_FACES(face), level));
 	}
 
-	i32 VolumeTexture9_LockBox(u32 self, u32 level, LockedBox* out, const D3DBOX* box, u32 flags)
+	i32 VolumeTexture9_LockBox(Object* self, u32 level, D3DLOCKED_BOX* out, const D3DBOX* box, u32 flags)
 	{
 		IDirect3DVolumeTexture9* const texture = Host<IDirect3DVolumeTexture9>(self);
 		D3DVOLUME_DESC description;
@@ -323,7 +318,7 @@ namespace d3d9
 			[&](D3DLOCKED_BOX* locked) { return texture->LockBox(level, locked, box, flags); });
 	}
 
-	i32 VolumeTexture9_UnlockBox(u32 self, u32 level)
+	i32 VolumeTexture9_UnlockBox(Object* self, u32 level)
 	{
 		EndLock(self, level);
 		return i32(Host<IDirect3DVolumeTexture9>(self)->UnlockBox(level));
@@ -331,7 +326,7 @@ namespace d3d9
 
 	// ---- a single picture of a texture, or a surface of its own
 
-	i32 Surface9_LockRect(u32 self, LockedRect* out, const RECT* rect, u32 flags)
+	i32 Surface9_LockRect(Object* self, D3DLOCKED_RECT* out, const RECT* rect, u32 flags)
 	{
 		IDirect3DSurface9* const surface = Host<IDirect3DSurface9>(self);
 		D3DSURFACE_DESC description;
@@ -343,13 +338,13 @@ namespace d3d9
 			[&](D3DLOCKED_RECT* locked) { return surface->LockRect(locked, rect, flags); });
 	}
 
-	i32 Surface9_UnlockRect(u32 self)
+	i32 Surface9_UnlockRect(Object* self)
 	{
 		EndLock(self, 0);
 		return i32(Host<IDirect3DSurface9>(self)->UnlockRect());
 	}
 
-	i32 Volume9_LockBox(u32 self, LockedBox* out, const D3DBOX* box, u32 flags)
+	i32 Volume9_LockBox(Object* self, D3DLOCKED_BOX* out, const D3DBOX* box, u32 flags)
 	{
 		IDirect3DVolume9* const volume = Host<IDirect3DVolume9>(self);
 		D3DVOLUME_DESC description;
@@ -361,7 +356,7 @@ namespace d3d9
 			[&](D3DLOCKED_BOX* locked) { return volume->LockBox(locked, box, flags); });
 	}
 
-	i32 Volume9_UnlockBox(u32 self)
+	i32 Volume9_UnlockBox(Object* self)
 	{
 		EndLock(self, 0);
 		return i32(Host<IDirect3DVolume9>(self)->UnlockBox());

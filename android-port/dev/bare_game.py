@@ -5,8 +5,8 @@ import os
 
 from device import APP, BUILD, adb, shell
 
-FOLDER = os.environ.get('SASRT_FOLDER', '/data/local/tmp/bare')
-PROGRAM = [BUILD / name for name in ('host/sasrt', 'dxvk/libdxvk_d3d9.so', 'game.macho', 'game.macho.map')]
+FOLDER = os.environ.get('SASRT_FOLDER', '/data/local/tmp/justvk')
+PROGRAM = [BUILD / name for name in ('host/sasrt', 'justvk/libjustvk.so', 'dxvk/libdxvk_d3d9.so', 'game.so')]
 HIGH = ('SASRT_SCENE=100 SART_SHADOWLEVEL=2 SART_SHADOWQUALITY=1 SART_AMBIENTOCCLUSION=1 SART_ANTIALIAS=1 SART_TEXTUREFILTER=2 '
         'SART_TEXTURELEVEL=2 SART_MODELLEVEL=1 SART_WATERLEVEL=2')
 
@@ -21,8 +21,8 @@ def prepare(*more, game=f'/sdcard/Android/data/{APP}/files'):
 
 def start(variables, seconds):
     """The game, as if for the first time; its log. Without seconds only the chip test, with its result after the log."""
-    what = f'{FOLDER}/game {FOLDER}/game.macho -noaudio -touch' if seconds else f'chip {FOLDER}'
-    return shell(f'cd {FOLDER} && rm -rf cache save/* result.txt game/parity && env SASRT_DXVK={FOLDER}/libdxvk_d3d9.so '
+    what = f'{FOLDER}/game {FOLDER}/game.so -noaudio -touch' if seconds else f'chip {FOLDER}'
+    return shell(f'cd {FOLDER} && rm -rf cache save/* result.txt game/parity && env SASRT_LIBRARIES={FOLDER} '
                  f'SASRT_SAVE={FOLDER}/save SASRT_SIZE=1280x590 {variables} timeout -s KILL {seconds or 60} ./sasrt {what} 2>&1; '
                  f'echo; cat result.txt 2>/dev/null; true')
 

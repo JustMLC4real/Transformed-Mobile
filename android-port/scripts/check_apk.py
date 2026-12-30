@@ -21,8 +21,8 @@ from common import BUILD
 BELONGS = re.compile(
     r'AndroidManifest\.xml|classes\.dex|resources\.arsc|META-INF/[\w./-]+'
     r'|res/(xml|drawable|mipmap-anydpi-v26)/[\w-]+\.xml|res/drawable-nodpi-v4/own_icon\.png'
-    r'|lib/arm64-v8a/(libsasrt|libdxvk_d3d9|libhook_impl|libmain_hook)\.so'
-    r'|assets/(own_manifest\.bin|licenses\.txt|credits\.txt|game\.macho|game\.macho\.map|holes\.bin|signatures/[0-9a-f]{64}|own/shaders/[0-9a-f]{16}\.cso)')
+    r'|lib/arm64-v8a/(libsasrt|libjustvk|libdxvk_d3d9|libhook_impl|libmain_hook)\.so'
+    r'|assets/(own_manifest\.bin|licenses\.txt|credits\.txt|game\.so|game\.so\.map|holes\.bin|signatures/[0-9a-f]{64}|own/shaders/[0-9a-f]{16}\.cso)')
 MADE_BY_THE_APP = ('touch_ios.tex', 'hud_ios.bin', 'intro_ios.bin', 'pause_ios.bin', 'music/Data/sound/SoundBanks.pck',
                    'music/Data/sound/StreamsMulti.pck', 'music/Data/sound/books.bin')
 

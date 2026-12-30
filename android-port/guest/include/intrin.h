@@ -15,7 +15,7 @@ static inline unsigned long long __rdtsc()
 #define _ReadWriteBarrier() __asm__ volatile("" ::: "memory")
 #define __debugbreak() __builtin_trap()
 
-static inline void __movsd(unsigned long* to, const unsigned long* from, size_t count)
+static inline void __movsd(unsigned int* to, const unsigned int* from, size_t count)
 {
 	for (size_t i = 0; i < count; ++i)
 	{

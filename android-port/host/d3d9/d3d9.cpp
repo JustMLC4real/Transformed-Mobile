@@ -1,9 +1,10 @@
-// Direct3D 9 for the game, by way of DXVK, which makes Vulkan of it.
+// Direct3D 9 for the game, by way of what makes Vulkan of it: our own part (host/justvk), or DXVK, which came before it
+// and is still there to choose (SASRT_RENDERER=dxvk). Both are a library of their own with the same way in, and where
+// "DXVK" is said in this folder, either is meant.
 //
-// The game has small objects below 4 GB (objects.h) whose tables of functions lead to the functions here, each of
-// which calls the same method of DXVK's object. Most of them are generated (scripts/gen_d3d9.py); those that do more
-// are in methods.h. Memory that the game may write to is a copy below 4 GB, written to DXVK's own when it is
-// unlocked.
+// The game has small objects (objects.h) whose tables of functions lead to the functions here, each of which calls the
+// same method of DXVK's object. Most of them are generated (scripts/gen_d3d9.py); those that do more are in methods.h.
+// Memory that the game may write to is a copy, written to DXVK's own when it is unlocked.
 #include "direct3d.h"
 #include "formats.h"
 #include "methods.h"
@@ -11,7 +12,9 @@
 #include "stats.h"
 #include "run.h"
 #include <cstdlib>
+#include <cstring>
 #include <dlfcn.h>
+#include <utility>
 
 u64 (*g_gpuIdleTime)();
 u32 (*g_framesOnScreen)();
@@ -22,14 +25,12 @@ static u32 (*g_hangsOnMarks)();
 
 namespace d3d9
 {
-	u32 g_functionTables[kKinds];
-
 	namespace
 	{
 		// ---- the methods that every object has
 
 		template <class Interface>
-		i32 Custom_QueryInterface(u32 self, const GUID*, u32* out)
+		i32 Custom_QueryInterface(Object* self, const GUID&, Object** out)
 		{
 			Host<Interface>(self)->AddRef();
 			*out = self;
@@ -37,13 +38,13 @@ namespace d3d9
 		}
 
 		template <class Interface>
-		u32 Custom_AddRef(u32 self)
+		u32 Custom_AddRef(Object* self)
 		{
 			return u32(Host<Interface>(self)->AddRef());
 		}
 
 		template <class Interface>
-		u32 Custom_Release(u32 self)
+		u32 Custom_Release(Object* self)
 		{
 			static Stat stat("Release");
 			Timer timer(stat);
@@ -52,7 +53,7 @@ namespace d3d9
 			const u32 left = u32(Host<Interface>(self)->Release());
 			if (!left)
 			{
-				Forget(H<Object>(self));
+				Forget(self);
 			}
 			return left;
 		}
@@ -70,31 +71,13 @@ namespace d3d9
 			return u32(D3DERR_INVALIDCALL);
 		}
 
-#include "d3d9_thunks.inl" // the other methods, and kTables
+#include "d3d9_thunks.inl" // the other methods, and the table of each interface
 
-		void MakeFunctionTables()
-		{
-			if (g_functionTables[0])
-			{
-				return;
-			}
-			for (int kind = 0; kind < kKinds; ++kind)
-			{
-				const Table& table = kTables[kind];
-				u32* const functions = (u32*)low::Alloc(table.count * sizeof(u32));
-				for (int i = 0; i < table.count; ++i)
-				{
-					functions[i] = GuestThunk(table.functions[i]);
-				}
-				g_functionTables[kind] = G(functions);
-			}
-		}
+		// ---- starting the renderer
 
-		// ---- starting DXVK
-
-		// What it is set to by the environment. Of the options in DXVK_CONFIG the later ones win, so that those given
-		// from outside can change these.
-		void ConfigureDxvk()
+		// What it is set to by the environment. Of DXVK's options in DXVK_CONFIG the later ones win, so that those
+		// given from outside can change these.
+		void Configure()
 		{
 			std::string options = "d3d9.useFP16 = True;" // half precision where the shaders ask for it
 								  "d3d9.dpiAware = False;"
@@ -113,14 +96,14 @@ namespace d3d9
 			setenv("HOME", g_saveFolder.c_str(), 0);
 		}
 
-		// nullptr: there is no DXVK, or no video chip that it can use.
-		IDirect3D9* OpenDxvk()
+		// nullptr: it isn't there, or there is no video chip that it can use.
+		IDirect3D9* OpenRenderer(const char* name)
 		{
-			const char* const file = getenv("SASRT_DXVK");
-			void* const library = dlopen(file ? file : "libdxvk_d3d9.so", RTLD_NOW);
+			const char* const folder = getenv("SASRT_LIBRARIES"); // (for a run without the app)
+			void* const library = dlopen(folder ? (std::string(folder) + "/" + name).c_str() : name, RTLD_NOW);
 			if (!library)
 			{
-				Log("DXVK: %s", dlerror());
+				Log("%s: %s", name, dlerror());
 				return nullptr;
 			}
 			g_gpuIdleTime = (u64 (*)())dlsym(library, "SasrtGpuIdle");
@@ -136,18 +119,17 @@ namespace d3d9
 			const auto create = (IDirect3D9 * (*)(UINT)) dlsym(library, "Direct3DCreate9");
 			IDirect3D9* const direct3D = create(D3D_SDK_VERSION);
 			const UINT adapters = direct3D ? direct3D->GetAdapterCount() : 0;
-			Log("DXVK: %u adapters", adapters);
+			Log("%s: %u adapters", name, adapters);
 			return adapters ? direct3D : nullptr;
 		}
 
-		gptr Create(u32)
+		Object* Create(u32)
 		{
-			MakeFunctionTables();
 			g_isCounting = getenv("SASRT_D3D_STATS") != nullptr;
 			IDirect3D9* const direct3D = OpenDirect3D();
 			if (!direct3D)
 			{
-				return 0;
+				return nullptr;
 			}
 			ChooseDxtStorage(direct3D);
 			return Wrap(direct3D);
@@ -166,17 +148,26 @@ namespace d3d9
 		}
 
 		const Export direct3D9[] = {
-			{"_Direct3DCreate9", (void*)&Create},
-			{"_h_BlendsTwo", (void*)&h_BlendsTwo},
-			{"_h_HangsOnMarks", (void*)&h_HangsOnMarks},
+			{"Direct3DCreate9", (void*)&Create},
+			{"h_BlendsTwo", (void*)&h_BlendsTwo},
+			{"h_HangsOnMarks", (void*)&h_HangsOnMarks},
 		};
 		EXPORTS(direct3D9);
 	} // namespace
 
+	void* const* const g_functionTables[kKinds] = {D3D9_TABLES};
+
 	IDirect3D9* OpenDirect3D()
 	{
-		ConfigureDxvk();
-		return OpenDxvk();
+		Configure();
+		const char *first = "libjustvk.so", *second = "libdxvk_d3d9.so";
+		const char* const asked = getenv("SASRT_RENDERER");
+		if (asked && !strcmp(asked, "dxvk"))
+		{
+			std::swap(first, second);
+		}
+		IDirect3D9* const direct3D = OpenRenderer(first);
+		return direct3D ? direct3D : OpenRenderer(second);
 	}
 
 	bool HangsOnMarks()

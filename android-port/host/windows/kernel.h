@@ -8,9 +8,10 @@
 #include <vector>
 
 // An entry of a table for EXPORTS: the game's name for K_name.
-#define KERNEL_EXPORT(name) {"_" #name, (void*)&K_##name}
+#define KERNEL_EXPORT(name) {#name, (void*)&K_##name}
 
-const u32 kInvalidHandle = 0xFFFFFFFF; // also what a wait or a move in a file gives when it fails
+const Handle kInvalidHandle = ~Handle(0);
+const u32 kFailed = 0xFFFFFFFF; // what a wait or a move in a file gives then
 
 // Windows' error numbers, as far as they are given
 enum ErrorCode : u32
@@ -69,11 +70,12 @@ struct KernelObject
 	size_t nextName = 0;
 
 	// A thread
-	u32 entry = 0, data = 0; // the function in the game, and its argument
-	int threadId = 0;        // Android's; 0 until it has started
-	int priority = 0;        // as Windows counts them
-	int nice = 0;            // and as Android does
-	u32 exitCode = 259;      // (it still runs)
+	u32 (*entry)(void*) = nullptr; // the function in the game
+	void* data = nullptr;          // and its argument
+	int threadId = 0;              // Android's; 0 until it has started
+	int priority = 0;              // as Windows counts them
+	int nice = 0;                  // and as Android does
+	u32 exitCode = 259;            // (it still runs)
 };
 
 typedef std::shared_ptr<KernelObject> ObjectRef;
@@ -87,15 +89,15 @@ public:
 	KernelLock(const KernelLock&) = delete;
 };
 
-gptr AddHandle(const ObjectRef& object);
-ObjectRef FindObject(u32 handle);       // or none
-ObjectRef FindObjectLocked(u32 handle); // for who holds the lock already
-void WakeWaiters(KernelObject& object); // with the lock
+Handle AddHandle(const ObjectRef& object);
+ObjectRef FindObject(Handle handle);       // or none
+ObjectRef FindObjectLocked(Handle handle); // for who holds the lock already
+void WakeWaiters(KernelObject& object);    // with the lock
 
-extern thread_local ObjectRef t_thisThread;  // the object of the thread that runs, if the game made it
-const u32 kCurrentThreadHandle = 0xFFFFFFFE; // that stands for it in every thread
+extern thread_local ObjectRef t_thisThread;     // the object of the thread that runs, if the game made it
+const Handle kCurrentThreadHandle = ~Handle(1); // that stands for it in every thread
 
-int K_CloseHandle(u32 handle);
+int K_CloseHandle(Handle handle);
 
 // ---- kernel_files.cpp
 

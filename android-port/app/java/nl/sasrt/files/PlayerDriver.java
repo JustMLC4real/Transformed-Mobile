@@ -70,7 +70,11 @@ public final class PlayerDriver {
 
   /** Whether the graphics chip is one for which there are such drivers: an Adreno, or a Mali. */
   public static boolean isKnownChip() {
-    return new File("/dev/kgsl-3d0").exists() || new File("/dev/mali0").exists();
+    return isAdreno() || new File("/dev/mali0").exists();
+  }
+
+  public static boolean isAdreno() {
+    return new File("/dev/kgsl-3d0").exists();
   }
 
   /** There is one, used or not. */

@@ -33,10 +33,11 @@ final class SettingsPage extends MenuPage {
   private static final int TOUCH_SHAKE = 4;
   private static final int PAD_BUTTONS = 5;
   private static final int GRAPHICS_DRIVER = 6;
-  private static final int QUICK_START = 7;
-  private static final int READOUT = 8;
-  private static final int UNLOCK_ALL = 9;
-  private static final int GENERAL_COUNT = 10;
+  private static final int RENDERER = 7;
+  private static final int QUICK_START = 8;
+  private static final int READOUT = 9;
+  private static final int UNLOCK_ALL = 10;
+  private static final int GENERAL_COUNT = 11;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -317,6 +318,8 @@ final class SettingsPage extends MenuPage {
       fillPadButtonsRow();
     } else if (number == GRAPHICS_DRIVER) {
       fillDriverRow();
+    } else if (number == RENDERER) {
+      fillRendererRow();
     } else if (number == QUICK_START) {
       fillQuickStartRow();
     } else if (number == READOUT) {
@@ -375,6 +378,27 @@ final class SettingsPage extends MenuPage {
     row.label = driver.isUsed() ? driver.name() : say("This device's own");
     row.isChanged = driver.isUsed();
     row.open = PlayerDriver.isPossible() ? menu.host::chooseDriver : () -> {};
+  }
+
+  private void fillRendererRow() {
+    boolean isDxvk = options.usesDxvk();
+    row.name = say("Renderer");
+    boolean hasChoice = options.canUseDxvk();
+    row.help = say(hasChoice ? "What turns the game's drawing into work for the graphics chip. JustVK was made for this game. If something looks wrong, try DXVK, which was used before."
+                             : "What turns the game's drawing into work for the graphics chip. The other one, DXVK, needs Vulkan 1.3, which this device does not have.");
+    row.label = isDxvk ? "DXVK" : "JustVK";
+    row.canGoLower = isDxvk;
+    row.canGoHigher = !isDxvk && hasChoice;
+    row.step = this::stepRenderer;
+  }
+
+  private boolean stepRenderer(int way) {
+    boolean isDxvk = way > 0;
+    if (isDxvk == options.usesDxvk() || !options.canUseDxvk()) {
+      return false;
+    }
+    options.setUsesDxvk(isDxvk);
+    return true;
   }
 
   private void fillQuickStartRow() {

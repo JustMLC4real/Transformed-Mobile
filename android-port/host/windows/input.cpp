@@ -31,10 +31,13 @@ namespace
 	struct Finger
 	{
 		i32 x, y; // in hundredths of a pixel
-		u32 source, id, flags, mask, time, extra, width, height;
+		Handle source;
+		u32 id, flags, mask, time;
+		u64 extra;
+		u32 width, height;
 	};
 
-	static_assert(sizeof(Finger) == 40, "as the game has it");
+	static_assert(sizeof(Finger) == 48, "as the game has it");
 
 	bool GoesUp(const Finger& finger)
 	{
@@ -50,11 +53,11 @@ namespace
 	// The last changes, one after the other in a ring: long enough for the game to fetch each in time. A handle tells
 	// the place in the ring.
 	const u32 kKeptChanges = 64;
-	const u32 kFirstTouchHandle = 0x30000, kTouchHandleStep = 16;
+	const Handle kFirstTouchHandle = 0x30000, kTouchHandleStep = 16;
 	Fingers g_changes[kKeptChanges];
 	u32 g_nextChange;
 
-	int U_GetTouchInputInfo(u32 handle, u32 count, Finger* out, i32)
+	int U_GetTouchInputInfo(Handle handle, u32 count, Finger* out, i32)
 	{
 		std::lock_guard<std::mutex> hold(g_userLock);
 		const Fingers& change = g_changes[handle / kTouchHandleStep % kKeptChanges];
@@ -79,7 +82,7 @@ namespace
 	// Keeps a change in the ring, and posts the message with which the game fetches it.
 	void PostChange(const Finger* fingers, int count)
 	{
-		u32 handle;
+		Handle handle;
 		{
 			std::lock_guard<std::mutex> hold(g_userLock);
 			const u32 place = g_nextChange++ % kKeptChanges;
@@ -88,7 +91,7 @@ namespace
 			std::copy(fingers, fingers + count, change.fingers);
 			handle = kFirstTouchHandle + place * kTouchHandleStep;
 		}
-		HostPostMessage(kTouch, u32(count), i32(handle));
+		HostPostMessage(kTouch, u32(count), i64(handle));
 	}
 
 	// The change in which only the first of the fingers that go up does so: the others of them still touch.
@@ -264,12 +267,12 @@ namespace
 		USER_EXPORT(GetTouchInputInfo),
 		USER_EXPORT(CloseTouchInputHandle),
 		USER_EXPORT(RegisterTouchWindow),
-		{"_h_KeyState", (void*)&h_KeyState},
+		{"h_KeyState", (void*)&h_KeyState},
 		USER_EXPORT(XInputGetState),
 		USER_EXPORT(XInputSetState),
-		{"_h_PadThere", (void*)&h_PadThere},
-		{"_h_PadDrives", (void*)&h_PadDrives},
-		{"_h_PadUsed", (void*)&h_PadUsed},
+		{"h_PadThere", (void*)&h_PadThere},
+		{"h_PadDrives", (void*)&h_PadDrives},
+		{"h_PadUsed", (void*)&h_PadUsed},
 	};
 	EXPORTS(input);
 } // namespace

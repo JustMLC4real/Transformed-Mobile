@@ -25,6 +25,7 @@ import nl.sasrt.common.SafeFiles;
 import nl.sasrt.files.GamePlace;
 import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.install.Updater;
+import nl.sasrt.settings.Renderer;
 
 /**
  * Tries the graphics chip with small pictures of which it is known what must come out (host/chip), and finds the ways
@@ -62,10 +63,10 @@ public final class ChipTest {
     this.frame = frame;
   }
 
-  /** What the test depends on: the driver comes with the version of Android, or is the player's own. */
+  /** What the test depends on: the renderer, and the driver, which comes with Android or is the player's own. */
   private String subject() {
     return Updater.version(context) + " " + Build.FINGERPRINT + " " + (playerDriver.isUsed() ? playerDriver.name() : "")
-        + " " + GamePlace.standingOptions(context);
+        + " " + Renderer.environment(context) + GamePlace.standingOptions(context);
   }
 
   /** The ways to take, for the game; null when the chip has not been tested yet. */
@@ -84,10 +85,15 @@ public final class ChipTest {
     return ways == null ? "" : ways;
   }
 
+  private List<Way> ways() {
+    return Way.all(Renderer.isDxvk(context), Renderer.canBeDxvk(context),
+        playerDriver.isUsed() && PlayerDriver.isAdreno());
+  }
+
   /** For the game: the ways that are not taken yet and can change how it draws. */
   public List<String> otherWays() {
     List<String> others = new ArrayList<>();
-    for (Way way : Way.values()) {
+    for (Way way : ways()) {
       if (!way.isForScreen() && !environment().contains(way.option)) {
         others.add(way.option);
       }
@@ -158,6 +164,7 @@ public final class ChipTest {
 
   private void test(String subject) {
     report.setLength(0);
+    report.append(Renderer.isDxvk(context) ? "DXVK" : "JustVK").append('\n');
     try {
       know(subject, findWays());
     } catch (IOException | RuntimeException e) { // (Android starts no service when the app has just left the screen)
@@ -182,7 +189,7 @@ public final class ChipTest {
     }
     List<Way> ways = new ArrayList<>();
     boolean isPlayers = playerDriver.isUsed(); // (then there is another one to go back to)
-    for (Way way : Way.inOrderFor(best, isPlayers)) {
+    for (Way way : Way.inOrderFor(best, ways(), isPlayers)) {
       ways.add(way);
       ChipResult result = run(options(ways));
       if (result == null || !result.isBetterThan(best) || !isSoAgain(options(ways), result)) {
@@ -245,7 +252,8 @@ public final class ChipTest {
     AppProcess.kill(context, AppProcess.CHIP_TEST);
     waitUntilGone();
     file.delete();
-    String all = "SASRT_CHIPTEST=1 " + GamePlace.standingOptions(context) + playerDriver.environment() + ways;
+    String all = "SASRT_CHIPTEST=1 " + GamePlace.standingOptions(context) + Renderer.environment(context)
+        + playerDriver.environment() + ways;
     Intent start = new Intent(context, ChipService.class)
                        .putExtra(ChipService.FOLDER, folder.getPath())
                        .putExtra(ChipService.OPTIONS, all);

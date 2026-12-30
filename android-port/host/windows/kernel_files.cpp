@@ -60,7 +60,7 @@ namespace
 		}
 	}
 
-	gptr K_CreateFileA(const char* name, u32 access, u32, void*, u32 creation, u32, u32)
+	Handle K_CreateFileA(const char* name, u32 access, u32, void*, u32 creation, u32, Handle)
 	{
 		const std::string path = HostPath(name, (access & kGenericWrite) != 0);
 		const int flags = OpenFlags(access, creation);
@@ -101,13 +101,13 @@ namespace
 
 	// ---- reading and writing
 
-	ObjectRef FindFile(u32 handle)
+	ObjectRef FindFile(Handle handle)
 	{
 		const ObjectRef object = FindObject(handle);
 		return object && object->file >= 0 ? object : ObjectRef();
 	}
 
-	int K_ReadFile(u32 handle, void* to, u32 size, u32* sizeRead, void*)
+	int K_ReadFile(Handle handle, void* to, u32 size, u32* sizeRead, void*)
 	{
 		if (sizeRead)
 		{
@@ -143,7 +143,7 @@ namespace
 		return 1;
 	}
 
-	int K_WriteFile(u32 handle, const void* from, u32 size, u32* sizeWritten, void*)
+	int K_WriteFile(Handle handle, const void* from, u32 size, u32* sizeWritten, void*)
 	{
 		if (sizeWritten)
 		{
@@ -176,7 +176,7 @@ namespace
 	}
 
 	// from: 0 the start, 1 where it is, 2 the end, as lseek has them.
-	int K_SetFilePointerEx(u32 handle, i64 distance, i64* place, u32 from)
+	int K_SetFilePointerEx(Handle handle, i64 distance, i64* place, u32 from)
 	{
 		const ObjectRef object = FindFile(handle);
 		if (!object)
@@ -196,14 +196,14 @@ namespace
 	}
 
 	// The older one, with the distance and the place in two halves.
-	u32 K_SetFilePointer(u32 handle, i32 low, i32* high, u32 from)
+	u32 K_SetFilePointer(Handle handle, i32 low, i32* high, u32 from)
 	{
 		const i64 distance = high ? i64(u64(u32(*high)) << 32 | u32(low)) : low;
 		i64 place = 0;
 		if (!K_SetFilePointerEx(handle, distance, &place, from))
 		{
 			t_lastError = kErrorInvalidParameter;
-			return kInvalidHandle;
+			return kFailed;
 		}
 		if (high)
 		{
@@ -213,7 +213,7 @@ namespace
 		return u32(place);
 	}
 
-	int K_GetFileSizeEx(u32 handle, i64* size)
+	int K_GetFileSizeEx(Handle handle, i64* size)
 	{
 		const ObjectRef object = FindObject(handle);
 		struct stat about;
@@ -317,7 +317,7 @@ namespace
 		return names;
 	}
 
-	gptr K_FindFirstFileExA(const char* windowsPattern, u32, FindData* out, u32, void*, u32)
+	Handle K_FindFirstFileExA(const char* windowsPattern, u32, FindData* out, u32, void*, u32)
 	{
 		std::string path = windowsPattern;
 		std::replace(path.begin(), path.end(), '\\', '/');
@@ -337,7 +337,7 @@ namespace
 		return AddHandle(search);
 	}
 
-	int K_FindNextFileA(u32 handle, FindData* out)
+	int K_FindNextFileA(Handle handle, FindData* out)
 	{
 		const ObjectRef search = FindObject(handle);
 		return search && TellNext(*search, out);
@@ -353,7 +353,7 @@ namespace
 		KERNEL_EXPORT(GetFileSizeEx),
 		KERNEL_EXPORT(FindFirstFileExA),
 		KERNEL_EXPORT(FindNextFileA),
-		{"_FindClose", (void*)&K_CloseHandle},
+		{"FindClose", (void*)&K_CloseHandle},
 	};
 	EXPORTS(kernelFiles);
 } // namespace

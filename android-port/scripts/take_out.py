@@ -1,8 +1,8 @@
-"""Takes out of build/game.macho every stretch that is, byte for byte, also in the PC version's program (its ready-made
+"""Takes out of build/game.so every stretch that is, byte for byte, also in the PC version's program (its ready-made
 shaders, tables and texts, which Re-Transformed's source repeats). The app puts them back out of the player's own program
 (app/java/nl/sasrt/game/Image.java).
 
-Made: build/share_image/game.macho, the image with those stretches empty, and holes.bin:
+Made: build/share_image/game.so, the image with those stretches empty, and holes.bin:
   how many there are (int32)
   the sha256 of the stretches, one after the other, and that of the whole image
   for each: its place in the image, its place in the program and its length (int32 each)
@@ -83,7 +83,7 @@ def find_holes(image, program):
 
 
 def main():
-    image = (BUILD / 'game.macho').read_bytes()
+    image = (BUILD / 'game.so').read_bytes()
     program = paths.pc_program().read_bytes()
     holes = find_holes(np.frombuffer(image, np.uint8), np.frombuffer(program, np.uint8))
 
@@ -97,7 +97,7 @@ def main():
 
     stretches = b''.join(program[hole.in_program:hole.in_program + hole.length] for hole in holes)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / 'game.macho').write_bytes(emptied)
+    (OUT / 'game.so').write_bytes(emptied)
     (OUT / 'holes.bin').write_bytes(struct.pack('<i', len(holes)) + hashlib.sha256(stretches).digest()
                                     + hashlib.sha256(image).digest() + b''.join(struct.pack('<3i', *hole) for hole in holes))
     print(f'taken out of the image: {len(stretches)} bytes in {len(holes)} stretches')

@@ -4,6 +4,7 @@
 //
 // What is summed up: the entry point, the target and the macros, one a line, an empty line, and the source.
 #include "guest.h"
+#include <atomic>
 #include <cstdlib>
 #include <d3d9.h>
 #include <vector>
@@ -14,83 +15,54 @@ namespace
 
 	// ---- an ID3DBlob, in which the game gets a shader or an error
 
-	struct Blob
+	class Blob final
 	{
-		u32 functions;
-		u32 references;
-		u32 size;
-		u32 unused; // so that the data after it starts at a multiple of 16
-	};
+	public:
+		Blob(const char* data, size_t size) : m_data(data, data + size) {}
 
-	i32 Blob_QueryInterface(u32, void*, u32* out)
-	{
-		*out = 0;
-		return i32(E_NOINTERFACE);
-	}
-
-	u32 Blob_AddRef(Blob* blob)
-	{
-		return __atomic_add_fetch(&blob->references, 1, __ATOMIC_SEQ_CST);
-	}
-
-	u32 Blob_Release(Blob* blob)
-	{
-		const u32 left = __atomic_sub_fetch(&blob->references, 1, __ATOMIC_SEQ_CST);
-		if (!left)
+		// (the game calls these by their order)
+		virtual HRESULT QueryInterface(const GUID&, void** out)
 		{
-			low::Free(blob);
+			*out = nullptr;
+			return E_NOINTERFACE;
 		}
-		return left;
-	}
 
-	gptr Blob_GetBufferPointer(Blob* blob)
-	{
-		return G(blob + 1);
-	}
+		virtual ULONG AddRef() { return ++m_references; }
 
-	u32 Blob_GetBufferSize(Blob* blob)
-	{
-		return blob->size;
-	}
-
-	u32 BlobFunctions()
-	{
-		static u32 table;
-		if (!table)
+		virtual ULONG Release()
 		{
-			void* const functions[] = {(void*)&Blob_QueryInterface, (void*)&Blob_AddRef, (void*)&Blob_Release,
-				(void*)&Blob_GetBufferPointer, (void*)&Blob_GetBufferSize};
-			u32* const guest = (u32*)low::Alloc(sizeof(u32) * std::size(functions));
-			for (size_t i = 0; i < std::size(functions); ++i)
+			const ULONG left = --m_references;
+			if (!left)
 			{
-				guest[i] = GuestThunk(functions[i]);
+				delete this;
 			}
-			table = G(guest);
+			return left;
 		}
-		return table;
-	}
 
-	u32 MakeBlob(const void* data, u32 size)
-	{
-		Blob* const blob = (Blob*)low::Alloc(sizeof(Blob) + size);
-		blob->functions = BlobFunctions();
-		blob->references = 1;
-		blob->size = size;
-		memcpy(blob + 1, data, size);
-		return G(blob);
-	}
+		virtual void* GetBufferPointer() { return m_data.data(); }
+
+		virtual size_t GetBufferSize() { return m_data.size(); }
+
+	private:
+		std::atomic<ULONG> m_references{1};
+		std::vector<char> m_data;
+	};
 
 	// ---- finding a shader
 
-	// macros: names and values by turns, until a name that is 0 (D3D_SHADER_MACRO).
+	// D3D_SHADER_MACRO: the last one of a list has no name.
+	struct Macro
+	{
+		const char *name, *value;
+	};
+
 	std::string DescribeShader(
-		const char* source, u32 size, const u32* macros, const char* entryPoint, const char* target)
+		const char* source, size_t size, const Macro* macros, const char* entryPoint, const char* target)
 	{
 		std::string text = std::string(entryPoint) + "\n" + target + "\n";
-		for (; macros && macros[0]; macros += 2)
+		for (; macros && macros->name; ++macros)
 		{
-			const char* const value = macros[1] ? H<char>(macros[1]) : "";
-			text += std::string(H<char>(macros[0])) + "=" + value + "\n";
+			text += std::string(macros->name) + "=" + (macros->value ? macros->value : "") + "\n";
 		}
 		text += "\n";
 		text.append(source, size);
@@ -116,25 +88,24 @@ namespace
 		return file ? file : fopen(second.c_str(), "rb");
 	}
 
-	// Direct3D's D3DCompile. Its last arguments are packed: flags and code, then errors.
-	i32 CompileShader(const char* source, u32 size, const char* name, const u32* macros, u32, const char* entryPoint,
-		const char* target, u32, u64 flagsAndCode, u64 errorsPlace)
+	// Direct3D's D3DCompile. errors may be nullptr.
+	i32 CompileShader(const char* source, size_t size, const char* name, const Macro* macros, void*,
+		const char* entryPoint, const char* target, u32, u32, Blob** code, Blob** errors)
 	{
-		const u32 code = u32(flagsAndCode >> 32), errors = u32(errorsPlace);
 		const std::string text = DescribeShader(source, size, macros, entryPoint, target);
 		const std::string file = ShaderName(text);
 		const std::string base = g_saveFolder + "/.." + file;
 		if (errors)
 		{
-			*H<u32>(errors) = 0;
+			*errors = nullptr;
 		}
-		*H<u32>(code) = 0;
+		*code = nullptr;
 		if (FILE* const compiled = OpenEither(base + ".cso", g_gameFolder + file + ".cso"))
 		{
 			std::vector<char> data(kLargestShader);
-			const u32 read = u32(fread(data.data(), 1, data.size(), compiled));
+			const size_t read = fread(data.data(), 1, data.size(), compiled);
 			fclose(compiled);
-			*H<u32>(code) = MakeBlob(data.data(), read);
+			*code = new Blob(data.data(), read);
 			return 0;
 		}
 
@@ -148,11 +119,11 @@ namespace
 		if (errors)
 		{
 			static const char kMessage[] = "not available";
-			*H<u32>(errors) = MakeBlob(kMessage, sizeof(kMessage));
+			*errors = new Blob(kMessage, sizeof(kMessage));
 		}
 		return i32(E_FAIL);
 	}
 
-	const Export shaders[] = {{"_D3DCompile", (void*)&CompileShader}};
+	const Export shaders[] = {{"D3DCompile", (void*)&CompileShader}};
 	EXPORTS(shaders);
 } // namespace

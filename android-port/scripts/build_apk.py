@@ -148,7 +148,7 @@ def compile_java():
     must('javac', '-encoding', 'UTF-8', '--release', '17', '-Xlint:-options', '-cp', android_jar(), '-d', classes,
          *(APP / 'java').rglob('*.java'))
     packed = shutil.make_archive(WORK / 'classes', 'zip', classes)  # (all their names together are too long for a command)
-    must(newest('build-tools') / 'd8.bat', '--min-api', '30', '--lib', android_jar(), '--output', WORK, packed)
+    must(newest('build-tools') / 'd8.bat', '--min-api', '28', '--lib', android_jar(), '--output', WORK, packed)
     return WORK / 'classes.dex'
 
 
@@ -176,8 +176,8 @@ def add_contents(apk, own_manifest_data):
             archive.write(path, name, zipfile.ZIP_DEFLATED)
 
         packed(compile_java(), 'classes.dex')
-        for library in (BUILD / 'host/libsasrt.so', BUILD / 'dxvk/libdxvk_d3d9.so', BUILD / 'host/libhook_impl.so',
-                        BUILD / 'host/libmain_hook.so'):
+        for library in (BUILD / 'host/libsasrt.so', BUILD / 'justvk/libjustvk.so', BUILD / 'dxvk/libdxvk_d3d9.so',
+                        BUILD / 'host/libhook_impl.so', BUILD / 'host/libmain_hook.so'):
             stripped = WORK / library.name
             must(TOOLCHAIN / 'bin/llvm-strip.exe', '--strip-unneeded', '-o', stripped, library)
             archive.write(stripped, f'lib/arm64-v8a/{library.name}', zipfile.ZIP_STORED)
@@ -186,7 +186,7 @@ def add_contents(apk, own_manifest_data):
         archive.writestr('assets/licenses.txt', licenses(), zipfile.ZIP_DEFLATED)
         for shader in sorted((BUILD / 'shaders').glob('*.cso')):  # (make_shaders.py)
             packed(shader, f'assets/own/shaders/{shader.name}')
-        for path in (take_out.OUT / 'game.macho', take_out.OUT / 'holes.bin', BUILD / 'game.macho.map'):
+        for path in (take_out.OUT / 'game.so', take_out.OUT / 'holes.bin', BUILD / 'game.so.map'):
             packed(path, f'assets/{path.name}')
 
 

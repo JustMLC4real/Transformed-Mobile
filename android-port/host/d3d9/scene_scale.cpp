@@ -117,7 +117,7 @@ namespace
 		return FixedPercent() ? FixedPercent() : g_percent;
 	}
 
-	const Export sceneScale[] = {{"_h_SceneScale", (void*)&h_SceneScale}};
+	const Export sceneScale[] = {{"h_SceneScale", (void*)&h_SceneScale}};
 	EXPORTS(sceneScale);
 } // namespace
 

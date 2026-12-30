@@ -5,14 +5,15 @@ namespace
 {
 	const int kLeftTrigger = 16, kRightTrigger = 17, kSticks = 18, kButtons = kSticks + 8;
 	const int kStart = 4, kLeftShoulder = 8, kRightShoulder = 9, kA = 12, kX = 14;
-	const int kLeftX = kSticks, kLeftY = kSticks + 2, kRightX = kSticks + 4, kRightY = kSticks + 6; // less; one on is more
+	const int kLeftX = kSticks, kLeftY = kSticks + 2, kRightX = kSticks + 4,
+			  kRightY = kSticks + 6; // less; one on is more
 	const float kIsPressed = 0.5f;
 
 	// Which button the game has for an action (g_ControlMappings_Default in ControlScheme.cpp).
 	int GamesOwn(int action, bool isOtherStyle)
 	{
-		static const int kOwn[PadButtons::kActions] = {kRightTrigger, kLeftTrigger, kA, kX, kRightY + 1, kRightY, kRightX,
-			kRightX + 1, kLeftX, kLeftX + 1, kLeftY + 1, kLeftY, kStart};
+		static const int kOwn[PadButtons::kActions] = {kRightTrigger, kLeftTrigger, kA, kX, kRightY + 1, kRightY,
+			kRightX, kRightX + 1, kLeftX, kLeftX + 1, kLeftY + 1, kLeftY, kStart};
 		static const int kOther[] = {kRightShoulder, kLeftShoulder, kX, kA};
 		return isOtherStyle && action <= PadButtons::kLookBack ? kOther[action] : kOwn[action];
 	}

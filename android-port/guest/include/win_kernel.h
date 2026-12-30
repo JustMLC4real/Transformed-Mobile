@@ -11,10 +11,10 @@ typedef struct _SECURITY_ATTRIBUTES
 
 // ---- errors and messages for the programmer
 
-#define ERROR_SUCCESS 0L
-#define NO_ERROR 0L
-#define ERROR_ALREADY_EXISTS 183L
-#define ERROR_NOT_FOUND 1168L
+#define ERROR_SUCCESS 0
+#define NO_ERROR 0
+#define ERROR_ALREADY_EXISTS 183
+#define ERROR_NOT_FOUND 1168
 
 #define EXCEPTION_EXECUTE_HANDLER 1
 #define EXCEPTION_CONTINUE_EXECUTION (-1)
@@ -179,7 +179,7 @@ extern "C"
 // clang-format on
 extern "C"
 {
-	SL_INTERLOCKED(long, )
+	SL_INTERLOCKED(int, )
 	SL_INTERLOCKED(long long, 64)
 }
 

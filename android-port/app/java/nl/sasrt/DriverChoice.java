@@ -1,6 +1,7 @@
 package nl.sasrt;
 
 import android.net.Uri;
+import nl.sasrt.common.VideoDriver;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.PlayerDriver;
 
@@ -82,8 +83,8 @@ final class DriverChoice {
       return false;
     }
     String text = version.isEmpty()
-        ? say("The game needs Vulkan 1.3, and the graphics driver of this device does not have Vulkan. So it cannot run here.")
-        : say("The game needs Vulkan 1.3. The graphics driver of this device only has Vulkan %s, so it cannot run here.",
+        ? say("The game needs Vulkan 1.1, and the graphics driver of this device does not have Vulkan. So it cannot run here.")
+        : say("The game needs Vulkan 1.1. The graphics driver of this device only has Vulkan %s, so it cannot run here.",
             version);
     if (PlayerDriver.isPossible() && PlayerDriver.isKnownChip()) {
       launcher.menu().ask(say("DEVICE NOT SUPPORTED"),

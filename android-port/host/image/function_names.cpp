@@ -1,30 +1,30 @@
 // The names of the game's functions, for the log and the crash report: from the list that link_guest.py makes beside
-// the image. Without that list a place in the game is told by its number.
+// the library, which has none itself. Without that list a place in the game is told by its number.
 #include "guest.h"
 #include "loader.h"
 #include <algorithm>
+#include <dlfcn.h>
 #include <vector>
 
 namespace
 {
 	struct Function
 	{
-		u32 start; // from the image's start
+		u64 start, size; // from the library's start
 		std::string name;
 	};
 
 	std::vector<Function> g_functions; // in the order of their places
-	u32 g_imageStart, g_imageSize;
+	const void* g_libraryStart;
 } // namespace
 
-void SetImagePlace(u32 start, u32 size)
+size_t ReadFunctionNames(const void* address, const char* mapPath)
 {
-	g_imageStart = start;
-	g_imageSize = size;
-}
-
-size_t ReadFunctionNames(const char* mapPath)
-{
+	Dl_info library;
+	if (dladdr(address, &library))
+	{
+		g_libraryStart = library.dli_fbase;
+	}
 	FILE* const file = mapPath ? fopen(mapPath, "r") : nullptr;
 	if (!file)
 	{
@@ -33,34 +33,38 @@ size_t ReadFunctionNames(const char* mapPath)
 	char line[2048], name[1800];
 	while (fgets(line, sizeof line, file))
 	{
-		u32 start, size, objectNumber;
-		if (sscanf(line, "0x%x 0x%x [%u] %1799[^\n]", &start, &size, &objectNumber, name) == 4)
+		unsigned long long start, size;
+		if (sscanf(line, "%llx %llx %1799[^\n]", &start, &size, name) == 3)
 		{
-			g_functions.push_back({start, name});
+			g_functions.push_back({start, size, name});
 		}
 	}
 	fclose(file);
-	std::stable_sort(
-		g_functions.begin(), g_functions.end(), [](const Function& a, const Function& b) { return a.start < b.start; });
 	return g_functions.size();
 }
 
-const char* GuestSymbol(u32 address, char* out, size_t size)
+const char* FunctionName(const void* address, char* out, size_t size)
 {
-	const u32 place = address - g_imageStart;
-	if (address < g_imageStart || place >= g_imageSize)
+	Dl_info library;
+	if (!dladdr(address, &library) || !library.dli_fbase)
 	{
-		snprintf(out, size, "%08x", address);
+		snprintf(out, size, "%p", address);
 		return out;
 	}
-	const auto next = std::upper_bound(g_functions.begin(), g_functions.end(), place,
-		[](u32 wanted, const Function& function) { return wanted < function.start; });
-	if (next == g_functions.begin())
+	const u64 place = u64(address) - u64(library.dli_fbase);
+	if (library.dli_fbase == g_libraryStart)
 	{
-		snprintf(out, size, "game+%x", place);
-		return out;
+		const auto next = std::upper_bound(g_functions.begin(), g_functions.end(), place,
+			[](u64 wanted, const Function& function) { return wanted < function.start; });
+		if (next != g_functions.begin() && place < std::prev(next)->start + std::prev(next)->size)
+		{
+			const Function& function = *std::prev(next);
+			snprintf(out, size, "%s+%llx", function.name.c_str(), (unsigned long long)(place - function.start));
+			return out;
+		}
 	}
-	const Function& function = *std::prev(next);
-	snprintf(out, size, "%s+%x", function.name.c_str(), place - function.start);
+	const char* const path = library.dli_fname ? library.dli_fname : "?";
+	const char* const slash = strrchr(path, '/');
+	snprintf(out, size, "%s+%llx", slash ? slash + 1 : path, (unsigned long long)place);
 	return out;
 }

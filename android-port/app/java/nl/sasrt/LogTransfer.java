@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import nl.sasrt.common.AppProcess;
 import nl.sasrt.common.SafeFiles;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.GamePlace;
@@ -60,7 +61,7 @@ final class LogTransfer {
         Updater.version(launcher), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, memory.totalMem >> 20,
         memory.availMem >> 20));
     int ends = 0;
-    for (ApplicationExitInfo end : manager.getHistoricalProcessExitReasons(null, 0, 0)) { // (the last one first)
+    for (ApplicationExitInfo end : AppProcess.ends(launcher)) { // (the last one first)
       if (end.getProcessName().endsWith(":game") && ++ends <= MOST_ENDS) { // (as the manifest calls it)
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date(end.getTimestamp()));
         text.append(String.format(Locale.ROOT, "game ended %s: %s, status %d, in memory %d MB, %s\n", time,

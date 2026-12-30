@@ -24,6 +24,7 @@
 #include <sys/mman.h>
 #include <dirent.h>
 #include <sys/syscall.h>
+#include <linux/memfd.h>
 #include <thread>
 #include <time.h>
 #include <ucontext.h>
@@ -45,6 +46,11 @@ namespace
 	std::map<uint32_t, Object> s_objects;
 	uint32_t s_lastObject;
 	uint64_t s_nextAddress = 0x500000000;
+
+	int MemoryFile(const char* name)
+	{
+		return int(syscall(__NR_memfd_create, name, MFD_CLOEXEC)); // (Android has a name for it since 11)
+	}
 
 	template <class Function>
 	Function Real(const char* name)
@@ -155,7 +161,7 @@ namespace
 		size = (size + (1 << kPageBits) - 1) >> kPageBits << kPageBits;
 		if (memory < 0)
 		{
-			memory = memfd_create("object", MFD_CLOEXEC);
+			memory = MemoryFile("object");
 			ftruncate(memory, off_t(size));
 		}
 		s_objects[++s_lastObject] = {memory, size, s_nextAddress};

@@ -126,9 +126,9 @@ namespace
 	}
 
 	const Export testTilt[] = {
-		{"_h_HasTilt", (void*)&h_HasTilt},
-		{"_h_WantTilt", (void*)&h_WantTilt},
-		{"_h_Tilt", (void*)&h_Tilt},
+		{"h_HasTilt", (void*)&h_HasTilt},
+		{"h_WantTilt", (void*)&h_WantTilt},
+		{"h_Tilt", (void*)&h_Tilt},
 	};
 	EXPORTS(testTilt);
 } // namespace

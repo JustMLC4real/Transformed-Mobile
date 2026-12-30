@@ -78,7 +78,7 @@ change those on both.
 | the app's folder on the shared storage (`Android/data/<app>/files`) | the PC version's files, in `Data/` and the program beside it |
 | the app's private folder (`getFilesDir`) | `menu/` and `sound/` for the start screen; `ios/` (with the icons), `touch_ios.tex` and `*_ios.bin` for the touch buttons and the race screen; `menu_made.N` and `touch_made.N`, which say that those are whole, and of which version |
 | the same | `save/ast_save.bin`, the progress, and `save_before.bin`, the one before the last that was loaded; `test.txt`, what the test found |
-| the same | `game.macho`, `game.macho.map` and `shaders/`, unpacked out of the app once for each version (`unpacked`) |
+| the same | `game.so`, `game.so.map` and `shaders/`, unpacked out of the app once for each version (`unpacked`) |
 | the app's preferences (`menu`) | the settings |
 | the cache folder | only what is being made or fetched |
 

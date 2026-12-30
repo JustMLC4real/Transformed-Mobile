@@ -9,7 +9,9 @@ usage: python dev/translators.py collect [--as <phone>] [cup,track ...]     driv
        python dev/translators.py qualcomm <aoc.exe> [chip ...]   (Adreno GPU Offline Compiler)
        python dev/translators.py amd <rga.exe> [chip ...]        (Radeon GPU Analyzer)
        python dev/translators.py imagination <ProfilingCompilerCLIWrapper.exe> [number ...]     (Profiling Compilers)
-ANDROID_SERIAL names a device with a 64-bit ARM processor.
+ANDROID_SERIAL names a device with a 64-bit ARM processor. PROGRAMS names a folder with other programs for all chips, such
+as build/shader_test_out: every program of the game, as JustVK makes them (test/shader_test.py). With EVERY=<n> each chip
+gets one of so many, and the next chip the next one.
 """
 import collections
 import concurrent.futures
@@ -30,6 +32,7 @@ PROGRAMS = BUILD / 'programs'
 # look them up in a table; the last one's blend by two colours.
 OLD_MALI, POWERVR = 'Mali-G52-MC2-49.1.0', 'PowerVR-Rogue-GE8300-1.598.191'
 ADRENO, NEW_MALI = 'Adreno-740-0.676.1', 'Mali-G57-49.1.0'
+GIVEN, EVERY = os.environ.get('PROGRAMS'), int(os.environ.get('EVERY') or 1)
 TRACKS = [f'{cup},{track}' for cup in range(5) for track in range(4)]
 SECONDS = int(os.environ.get('SECONDS_A_RACE') or 60)  # (a phone needs 40)
 MALIS = ('Mali-G31', 'Mali-G52', 'Mali-G72', 'Mali-G76', 'Mali-G57', 'Mali-G78', 'Mali-G610', 'Mali-G615', 'Mali-G720', 'Mali-G1')
@@ -58,6 +61,11 @@ def collect(names, tracks):
     bare_game.tidy()
 
 
+def programs_of(phone, turn):
+    """turn: counts the chips up."""
+    return sorted((pathlib.Path(GIVEN).resolve() if GIVEN else PROGRAMS / phone).glob('*.spv'))[turn % EVERY::EVERY]
+
+
 def translate(commands):
     """What each refused program was refused for, by how many."""
     def one(command):
@@ -77,18 +85,18 @@ def tell(chip, count, refused):
 
 
 def arm(tool, chips):
-    for chip in chips or MALIS:
-        programs = sorted((PROGRAMS / (OLD_MALI if chip in BIFROST else NEW_MALI)).glob('*.spv'))
+    for turn, chip in enumerate(chips or MALIS):
+        programs = programs_of(OLD_MALI if chip in BIFROST else NEW_MALI, turn)
         tell(chip, len(programs), translate(
-            [tool, '--vulkan', '--spirv', '-c', chip, f'--{KINDS[path.suffixes[0][1:]]}', '-n', 'main', path] for path in programs))
+            [tool, '--vulkan', '--spirv', '-c', chip, f'--{KINDS[path.suffixes[-2][1:]]}', '-n', 'main', path] for path in programs))
 
 
 def amd(tool, chips):
-    programs = sorted((PROGRAMS / ADRENO).glob('*.spv'))
+    programs = programs_of(ADRENO, 0)
     for chip in chips or ('gfx1103',):
         with tempfile.TemporaryDirectory() as folder:
             tell(chip, len(programs), translate(
-                [tool, '-s', 'vk-spv-offline', '-c', chip, '--isa', f'{folder}/{number}.txt', f'--{path.suffixes[0][1:]}', path]
+                [tool, '-s', 'vk-spv-offline', '-c', chip, '--isa', f'{folder}/{number}.txt', f'--{path.suffixes[-2][1:]}', path]
                 for number, path in enumerate(programs)))
 
 
@@ -102,8 +110,8 @@ def qualcomm(tool, chips):
         lines = [line.strip() for line in text.splitlines() if line.strip() and not re.search('Adreno Offline|^ *-+$|Version', line)]
         return ' / '.join(lines[:3])[:240] or f'ended with {said.returncode}'
 
-    programs = sorted((PROGRAMS / ADRENO).glob('*.spv'))
-    for chip in chips or ADRENOS:
+    for turn, chip in enumerate(chips or ADRENOS):
+        programs = programs_of(ADRENO, turn)
         with concurrent.futures.ThreadPoolExecutor(12) as workers:
             tell(chip, len(programs), collections.Counter(filter(None, workers.map(
                 lambda path: one([tool, f'-arch={chip}', '-api=Vulkan', path]), programs))))
@@ -124,8 +132,8 @@ def imagination(tool, chips):
         outcome = outcome[1].strip() if outcome else (said.stdout + said.stderr).strip()[-160:] or 'no answer'
         return '' if outcome == 'Success' else outcome[:160]
 
-    for chip in chips or POWERVRS:
-        programs = sorted((PROGRAMS / (POWERVR if chip in NO_TABLE else ADRENO)).glob('*.spv'))
+    for turn, chip in enumerate(chips or POWERVRS):
+        programs = programs_of(POWERVR if chip in NO_TABLE else ADRENO, turn)
         with tempfile.TemporaryDirectory() as folder, concurrent.futures.ThreadPoolExecutor(12) as workers:
             tell(chip, len(programs), collections.Counter(filter(None, workers.map(lambda path: one(chip, folder, path), programs))))
 

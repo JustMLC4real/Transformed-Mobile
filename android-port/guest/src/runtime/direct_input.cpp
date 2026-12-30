@@ -18,7 +18,7 @@ extern "C"
 namespace
 {
 	const unsigned int kPads = 4;
-	const unsigned long kPadId = 0x50414400; // "PAD", and its number: Data1 of the GUID that a pad gets
+	const unsigned int kPadId = 0x50414400; // "PAD", and its number: Data1 of the GUID that a pad gets
 
 	struct Keyboard : IDirectInputDevice8A
 	{
@@ -103,7 +103,6 @@ namespace
 
 extern "C" HRESULT DirectInput8Create(HINSTANCE, DWORD, REFIID, LPVOID* out, LPUNKNOWN)
 {
-	static_assert(sizeof(void*) == 4, "the game's build");
 	*out = &g_input;
 	return DI_OK;
 }

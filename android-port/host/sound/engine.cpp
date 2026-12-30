@@ -104,7 +104,7 @@ namespace sound
 		return m_lastPlaying;
 	}
 
-	Id Engine::Post(Id event, Id object, uint32_t callbacks, uint32_t cookie)
+	Id Engine::Post(Id event, Id object, uint32_t callbacks, uint64_t cookie)
 	{
 		Id id;
 		{
@@ -205,7 +205,7 @@ namespace sound
 			});
 	}
 
-	Id Engine::OpenSequence(Id object, uint32_t callbacks, uint32_t cookie)
+	Id Engine::OpenSequence(Id object, uint32_t callbacks, uint64_t cookie)
 	{
 		Id id;
 		{
@@ -382,7 +382,7 @@ namespace sound
 		return true;
 	}
 
-	void Engine::ForgetCallbacks(uint32_t cookie, Id id)
+	void Engine::ForgetCallbacks(uint64_t cookie, Id id)
 	{
 		std::lock_guard<std::mutex> hold(m_callbackLock);
 		const auto isForgotten = [=](const Callback& callback)
@@ -420,7 +420,7 @@ namespace sound
 		{
 			return;
 		}
-		Callback callback = {type, playing.cookie, playing.object->id, playing.id, playing.event, 0, 0, 0, 0};
+		Callback callback = {playing.cookie, type, playing.object->id, playing.id, playing.event, 0, 0, 0, 0};
 		if (timing)
 		{
 			callback.beat = float(timing->Beat()) / 1000;
@@ -437,7 +437,7 @@ namespace sound
 
 	// ---- the life of a playing id
 
-	Playing& Engine::Begin(Id id, Id event, Id object, uint32_t callbacks, uint32_t cookie)
+	Playing& Engine::Begin(Id id, Id event, Id object, uint32_t callbacks, uint64_t cookie)
 	{
 		std::unique_ptr<Playing>& playing = m_playing[id];
 		playing.reset(new Playing{id, event, &m_values.Object(object), callbacks, cookie, 1});

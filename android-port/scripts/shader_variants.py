@@ -1,5 +1,5 @@
 """Writes every variant the game can ask for of its own shaders to build/shaders, for make_shaders.py to compile.
-Their sources are inside build/game.macho, as texts.
+Their sources are inside build/game.so, as texts.
 
 A file is what the host sums up to find the shader again (host/d3d9/shaders.cpp): the entry point, the target, the macros
 one a line, an empty line, and the source. Its name is that sum.
@@ -27,7 +27,7 @@ def fnv64(data):
 
 class Variants:
     def __init__(self):
-        self.image = (BUILD / 'game.macho').read_bytes()
+        self.image = (BUILD / 'game.so').read_bytes()
         self.wanted = set()
 
     def source(self, start):

@@ -210,6 +210,17 @@ final class MenuPainter {
     canvas.drawPath(path, line);
   }
 
+  /** The bar that a setting's value is in. */
+  void drawValue(Canvas canvas, float left, float top, float right, float bottom) {
+    if (parts != null) {
+      parts.value(canvas, left, top, right, bottom);
+      return;
+    }
+    box.set(left, top, right, bottom);
+    fill.setColor(0xff123a9c);
+    canvas.drawRoundRect(box, 4, 4, fill);
+  }
+
   // ---- panels
 
   /** The menus' see-through blue panel with its fine stripes and its title bar. */

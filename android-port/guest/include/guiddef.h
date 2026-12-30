@@ -6,7 +6,7 @@
 
 typedef struct _GUID
 {
-	unsigned long Data1;
+	unsigned int Data1;
 	unsigned short Data2, Data3;
 	unsigned char Data4[8];
 } GUID;

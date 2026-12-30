@@ -2,8 +2,9 @@
 
 Transformed Mobile runs the PC version of Sonic & All-Stars Racing Transformed on Android. The game's source is not in
 this folder: it is [Re-Transformed](https://github.com/Tyaap/Re-Transformed) by Tyaap, which this builds on. It was
-written for 32-bit Windows, and it is compiled here nearly as it is. That compiled game is called the *guest*. The
-Android program that loads it and stands in for Windows is the *host* (`host/README.md`).
+written for Windows, and it is compiled here nearly as it is, with 64 bits as in Tyaap's own 64-bit version. That
+compiled game is called the *guest*. The Android program that loads it and stands in for Windows is the *host*
+(`host/README.md`).
 
 This folder has what the compiler needs for that and a phone doesn't have: headers with the names of Windows, Wwise,
 Steam and x86, and a handful of source files.
@@ -12,22 +13,26 @@ Steam and x86, and a handful of source files.
 
 1. `scripts/build_guest.py` takes the list of files from Re-Transformed's Visual Studio projects and adds those in `src/`.
    A few files are left out (`LEFT_OUT` in the script, and the table below).
-2. Clang compiles each to ARM64 code **with pointers and longs of 4 bytes**. The game's data files and structures count
-   on that size, so nothing in them has to be converted. Android's own compiler target has 8 bytes; the one that gives
-   4 is Apple's for its watch, `arm64_32`. Only the format of the objects comes from there: the C headers are Android's.
+2. Clang compiles each for 64-bit Android, with a few habits of Microsoft's compiler (`FLAGS` in the script). The game's data
+   files are those of a 32-bit program: their classes have pointers of 4 bytes. Re-Transformed's own `DataConvert` turns
+   each file into this build's layouts as it is loaded. Saved games are the same in both.
 3. Before every file comes `include/guest_prefix.h`, with what Microsoft's compiler knows by itself. The folder
    `include` is searched before all others, so `#include <windows.h>` in the game finds the one here.
-4. `scripts/link_guest.py` links all objects to one image, `build/game.macho`. What is not in it, such as `CreateFileA`,
-   `malloc` or `h_SndPost`, stays open; `build/undefined.txt` lists those names.
-5. On the phone the host copies the image below 4 GB, connects each open name to a function of its own, and calls the
-   game's `WinMain`.
+4. `scripts/link_guest.py` links all objects to one library, `build/game.so`, with a list in it of what the host has to
+   give, such as `CreateFileA` or `h_SndPost` (`include/GameImage.h`); `build/undefined.txt` has those names too. The C
+   library's functions, such as `malloc`, come from Android itself.
+5. On the phone the host loads the library as any other, fills in that list, and calls the game's `WinMain`.
+
+**A long has 64 bits on Android and 32 on Windows.** So the game's source has none left: they are `int` there. After an update
+of Re-Transformed the new ones have to be changed too; `build_guest.py` stops at a `long` that it finds.
 
 After a change to a file here or in the game:
 
     python scripts/build_guest.py "<part of the path>" -v     (must end with "0 failed")
     python scripts/link_guest.py                              (must end with "0 errors")
 
-A change to a header needs all files that include it; without a pattern everything is compiled, which takes minutes.
+Only what changed is compiled again, with every file that includes a changed header. All of it takes minutes: that happens
+the first time, with `-a`, and after a change of the compiler's options.
 
 ## include/
 
@@ -36,6 +41,7 @@ game's code and data depend on them. Many headers are only there because the gam
 
 | Files | Stand in for |
 |---|---|
+| `GameImage.h` | nothing: what the game's library and the host give each other |
 | `guest_prefix.h` | what Microsoft's compiler and C library have and clang with Android's headers has not |
 | `windows.h` | Windows, by subject in `win_types.h`, `win_kernel.h`, `win_user.h`, `win_shell.h`, `unknwn.h` (COM), `guiddef.h` |
 | `dinput.h`, `xinput.h`, `sensorsapi.h` | keyboard and game pads, and the tilt sensor |
@@ -54,8 +60,10 @@ Direct3D 9's headers come from DXVK (`third_party/dxvk`).
 | File | What it is |
 |---|---|
 | **`runtime/`** | **what the game expects of Visual C++, Windows and other libraries** |
-| `text_functions.cpp`, `text_format.cpp`, `text_scan.cpp`, `sort.h` | the C library's `printf`, `scanf`, `strtok`, `rand` and `qsort`, as Visual C++ has them (`qsort` step for step: equal racers keep the PC's order). Functions with `...` pass their arguments in another way in the guest than in the host, so they can't be the host's |
-| `windows.cpp` | locks, counting between threads, and what the C++ compiler and library ask for |
+| `text_functions.cpp`, `text_format.cpp`, `text_scan.cpp`, `sort.h` | the C library's `printf`, `scanf`, `strtok`, `rand` and `qsort`, as Visual C++ has them (`qsort` step for step: equal racers keep the PC's order) |
+| `windows.cpp` | locks, and counting between threads |
+| `game_image.cpp` | what the host gets to see of the game's library |
+| `host_layouts.cpp` | checks that the structures the host shares with the game have the same layout in both |
 | `direct_input.cpp` | DirectInput: a keyboard and the game pads |
 | `sound.cpp` | the part of the Wwise stand-in that calls back into the game |
 | `steam_storage.cpp` | the save game, as a file on the device |
@@ -80,5 +88,4 @@ These files of the game are left out, and those in `replaced/` stand in for them
 | `SlCallStack.cpp` | walks an x86 stack | the same name |
 | `SlDisplayVrr.cpp`, `SlFrameLatency.cpp` | pace frames for PC screens and drivers | the same names |
 | `SlDxvk.cpp` | starts the DXVK that is linked into the PC version | the same name: the host's Direct3D 9 is DXVK already |
-| `DataConvert/`, `DataLayouts` | turns data files into the layout of a 64-bit build | `DataConvert.cpp`: pointers have 32 bits here |
 | `CriSmpMvSoundPc.cpp`, `m2vamc`, `m2vaprd`, `dct/` | the movies' sound and x86 picture decoder | `CriMovie.cpp`: the host plays the movies |

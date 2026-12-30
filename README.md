@@ -6,7 +6,7 @@ Unofficial Android port of *Sonic & All-Stars Racing Transformed* by JustMLC, ba
 
 <a href="https://github.com/JustMLC4real/Transformed-Mobile/releases/latest"><img height="28" alt="Download the latest version" src="https://img.shields.io/badge/Download-latest%20version-1a73e8?style=for-the-badge&logo=android&logoColor=white"></a>
 
-[![Newest version](https://img.shields.io/github/v/release/JustMLC4real/Transformed-Mobile?label=version&color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases/latest) [![Downloads](https://img.shields.io/github/downloads/JustMLC4real/Transformed-Mobile/total?color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases) ![Android 11 or newer, Vulkan 1.3](https://img.shields.io/badge/Android%2011%2B-Vulkan%201.3-3ddc84?logo=android&logoColor=white) [![GPL 3](https://img.shields.io/badge/license-GPL%203-555)](LICENSE.txt)
+[![Newest version](https://img.shields.io/github/v/release/JustMLC4real/Transformed-Mobile?label=version&color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases/latest) [![Downloads](https://img.shields.io/github/downloads/JustMLC4real/Transformed-Mobile/total?color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases) ![Android 9 or newer, Vulkan 1.1](https://img.shields.io/badge/Android%209%2B-Vulkan%201.1-3ddc84?logo=android&logoColor=white) [![GPL 3](https://img.shields.io/badge/license-GPL%203-555)](LICENSE.txt)
 
 ![Sonic's car, about to leave the start line on Ocean View](android-port/docs/race.jpg)
 
@@ -14,7 +14,7 @@ Unofficial Android port of *Sonic & All-Stars Racing Transformed* by JustMLC, ba
 
 ## What you need
 
-- A 64-bit phone or tablet with Android 11 or newer and Vulkan 1.3, and about 8 GB of free space
+- A 64-bit phone or tablet with Android 9 or newer and Vulkan 1.1, and about 8 GB of free space
 - Your own copy of the PC version (Steam): the tracks, cars, sound and movies come from it
 - Optional: your own copy of the iOS version (an `.ipa` file), for its touch buttons, race screen and icon
 
@@ -37,6 +37,7 @@ New versions come through the app itself. Your files, settings and saves stay.
 - Five picture levels, from Very low to Ultra, and a test that tells which one fits your device
 - The DLC that comes with the PC version: Outrun Bay, Metal Sonic and Ryo Hazuki
 - You can load your save from the PC version, and export it again
+- JustVK, a renderer made for this game: faster and lighter than DXVK, which is still there to choose
 - A graphics driver of your own, such as Turnip
 - Settings for quick start, unlocking everything, an FPS counter and a limit of 30 frames a second
 
@@ -53,7 +54,7 @@ The app leaves your own copies as they are, unless you choose under Files to hav
 
 Under Files you can also move the game to an SD card, and back.
 
-**Another graphics driver**: Settings, General, Graphics driver. Choose the `.zip` as you downloaded it. If the game does not get going with it, the app goes back to the driver of your device. A phone without Vulkan 1.3 may run the game this way.
+**Another graphics driver**: Settings, General, Graphics driver. Choose the `.zip` as you downloaded it. If the game does not get going with it, the app goes back to the driver of your device. A phone without Vulkan 1.1 may run the game this way.
 
 </details>
 

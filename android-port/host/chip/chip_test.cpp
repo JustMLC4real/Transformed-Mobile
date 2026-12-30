@@ -56,7 +56,7 @@ namespace
 		std::map<std::string, int> m_wrong;
 	};
 
-	// For testing: a chip that hangs on the marks in the stencil (vk_faults.cpp has the other faults).
+	// For testing: a chip that hangs on the marks in the stencil (driver/faults.cpp has the other faults).
 	bool IsHangAsked()
 	{
 		const char* const fault = getenv("SASRT_FAULT");
@@ -91,10 +91,12 @@ namespace
 		const u32 shownBefore = g_framesOnScreen ? g_framesOnScreen() : 0;
 		for (int frame = 0; frame < kFrames; ++frame)
 		{
-			painter.PaintColours();
+			// (straight into the window's picture, as the game ends each of its frames)
 			chip::Held<IDirect3DSurface9> window;
 			device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, window.Out());
-			painter.CopyTo(window);
+			device->BeginScene();
+			painter.PaintColours(window);
+			device->EndScene();
 			device->Present(nullptr, nullptr, nullptr, nullptr);
 			usleep(kBetweenFrames);
 		}

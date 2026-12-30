@@ -26,12 +26,14 @@ To build only what you changed, in this order:
 |---|---|
 | The game's source or `guest\` | `python scripts\build_guest.py "<part of the path>" -v` (must end with `0 failed`), then `python scripts\link_guest.py` (`0 errors`) |
 | The text of a shader | `python scripts\shader_variants.py`, then `python scripts\make_shaders.py local`: Android has no Direct3D compiler, so every variant is made beforehand |
-| The rest of `host\` | `python scripts\build_host.py` |
+| The rest of `host\` (not `justvk\`, `driver\` or `dxvk\`) | `python scripts\build_host.py` |
+| `host\justvk\` | `python scripts\build_justvk.py` |
+| `host\driver\` | both of the next two: it goes in each renderer |
 | DXVK or `host\dxvk\` | `python scripts\build_dxvk.py -i` |
 | `app\`, and after any of the above | `python scripts\build_apk.py`, or with `install` |
 | Before sharing | `python scripts\check_apk.py` |
 
-A header of the game that changed needs every file that uses it to be compiled again: when in doubt, leave the part of the path out.
+Without a part of the path everything that changed is compiled, also what uses a changed header.
 
 ## Signing
 
@@ -65,6 +67,7 @@ Keep a copy of that folder in a second place, and never share it: with it anyone
 | `python dev\parity_runs.py <run> <run>` | Compares the start line pictures of two such runs: what a setting of the whole run changes, such as a texture format |
 | `python dev\packs.py list <pc or ios> <pack>` | Shows what is in one of the game's packs |
 | `python dev\check_words.py` | Checks the start screen's texts in all languages |
+| `python dev\ios_versions.py <file.ipa> [...]` | On a phone: the buttons and the pause menu out of several iOS versions, in the game |
 | `python dev\check_android_versions.py` | Lists what the app calls that the oldest Android it runs on doesn't have |
 | `python test\art_test.py` | What the app makes out of the game's files: the same as it should be, bit for bit |
 | `python test\sound_test.py`, `movie_test.py`, `swipe_test.py` | The sound engine, the movies and the swipes on the touch buttons |

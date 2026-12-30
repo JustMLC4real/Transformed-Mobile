@@ -75,7 +75,7 @@ public final class Image {
   }
 
   static void make(Context context, File programFile, File to) throws IOException {
-    byte[] image = asset(context, "game.macho");
+    byte[] image = asset(context, "game.so");
     byte[] program = Files.readAllBytes(programFile.toPath());
     Holes holes = new Holes(context);
     for (int i = 0; i < holes.count; i++) {

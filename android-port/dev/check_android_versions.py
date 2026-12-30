@@ -42,6 +42,9 @@ def needed_version(classes, name, method):
 def main():
     oldest, classes = oldest_version(), read_list()
     dump = must(newest('build-tools') / 'dexdump.exe', '-d', WORK / 'classes.dex')
+    # (the app's own classes, so that what they have from Android's is known when it is called as theirs)
+    for name, parent in re.findall(r"Class descriptor  : 'L([^;]+);'.*?Superclass        : 'L([^;]+);'", dump, flags=re.S):
+        classes.setdefault(name, (1, [parent], {}))
     caller, newer = '', set()
     for line in dump.splitlines():
         if start := re.search(r'\|\[\w+\] (\S+?):', line):

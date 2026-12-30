@@ -56,7 +56,7 @@ abstract class MenuPage {
     }
     float valueLeft = right - 8 - valueWide;
     float y = (top + bottom) / 2 + 6;
-    painter.parts.value(canvas, valueLeft, top + 7, right - 8, bottom - 7);
+    painter.drawValue(canvas, valueLeft, top + 7, right - 8, bottom - 7);
     painter.drawFitted(canvas, painter.bold, name, left + 18, y, 15, valueLeft - left - 30, Letters.FROM_X, Color.WHITE);
     painter.drawFitted(
         canvas, painter.din, value, (valueLeft + right - 8) / 2, y, 16, valueWide - 16, Letters.ROUND_X, Color.WHITE);

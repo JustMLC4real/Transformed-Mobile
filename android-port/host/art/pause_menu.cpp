@@ -78,6 +78,21 @@ namespace art
 			return result;
 		}
 
+		// Without the addresses from one place up to another: the game refuses a file with an address where it expects none.
+		Bytes WithoutPlaces(const Bytes& relocations, uint32_t from, uint32_t to)
+		{
+			std::vector<uint32_t> places;
+			for (size_t at = 0; at + 8 <= relocations.size() && ReadU32(relocations, at) == 1; at += 8)
+			{
+				const uint32_t place = ReadU32(relocations, at + 4);
+				if (place < from || place >= to)
+				{
+					places.push_back(place);
+				}
+			}
+			return RelocationsOf(places);
+		}
+
 		void AddChunk(Bytes& to, const std::string& name, const Bytes& data)
 		{
 			const uint32_t kHead = 16, kMark = 0x44332211;
@@ -332,6 +347,8 @@ namespace art
 		class Renamer
 		{
 		public:
+			static const uint32_t kEntry = 16; // the size of a place in that table
+
 			Renamer(Bytes& objectData, const IosScene& scene, const std::set<Id>& names)
 				: m_data(objectData), m_scene(scene), m_names(names)
 			{
@@ -379,7 +396,6 @@ namespace art
 
 			void RenameTable()
 			{
-				const size_t kEntry = 16;
 				const uint32_t count = ReadU32(m_data, 8), displacements = ReadU32(m_data, 12),
 							   entries = ReadU32(m_data, 16);
 				std::map<Id, Bytes> entryOf; // iOS version 1.7 has an object twice: the last counts, as in Scene::objects
@@ -433,7 +449,9 @@ namespace art
 				CollectParts(scene, BackButton(), names);
 				Renamer(data, scene, names).Run();
 			}
-			return {"OBJS", data, scene.relocations.at("OBJS")};
+			const uint32_t entries = ReadU32(data, 16), before = ReadU32(scene.ObjectData(), 8), now = ReadU32(data, 8);
+			return {"OBJS", data,
+				WithoutPlaces(scene.relocations.at("OBJS"), entries + Renamer::kEntry * now, entries + Renamer::kEntry * before)};
 		}
 
 		// ---- the file

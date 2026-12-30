@@ -1,6 +1,5 @@
 // What the C library's text functions are made of: text_functions.cpp has the functions that the game calls,
-// text_format.cpp does the work of printf and text_scan.cpp that of scanf. They are compiled with the game, because the
-// host's functions with "..." expect their arguments in another layout.
+// text_format.cpp does the work of printf and text_scan.cpp that of scanf. They stand in for Android's own.
 //
 // The formats are Visual C++'s: %I64d, %S, a long of 32 bits, %p in upper case. Numbers with a fraction go to the host,
 // already apart from the rest of the text.

@@ -7,15 +7,15 @@
 
 typedef unsigned char AkUInt8;
 typedef unsigned short AkUInt16;
-typedef unsigned long AkUInt32;
+typedef unsigned int AkUInt32;
 typedef unsigned long long AkUInt64;
 typedef signed char AkInt8;
 typedef short AkInt16;
-typedef long AkInt32;
+typedef int AkInt32;
 typedef long long AkInt64;
 typedef float AkReal32;
 typedef wchar_t AkOSChar;
-typedef unsigned long AkUIntPtr;
+typedef uintptr_t AkUIntPtr;
 
 // Wwise calls events, sounds, buses and so on by a number: a sum of the name (h_SndHash).
 typedef AkUInt32 AkUniqueID;
@@ -29,6 +29,7 @@ typedef HANDLE AkFileHandle;
 static const AkGameObjectID AK_INVALID_GAME_OBJECT = (AkGameObjectID)-1;
 #define AK_INVALID_DEVICE_ID ((AkDeviceID)(-1))
 #define AK_INVALID_POOL_ID (-1)
+#define AK_INVALID_PLAYING_ID (0)
 #define AK_DEFAULT_POOL_ID (-1)
 #define AK_DEFAULT_PRIORITY 50
 

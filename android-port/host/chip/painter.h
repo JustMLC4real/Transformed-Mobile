@@ -93,11 +93,8 @@ namespace chip
 		// programs write a second picture beside it.
 		void Begin(bool isSecondUsed = false);
 
-		// Each cell in the colour of its number.
-		void PaintColours();
-
-		// The first picture, as large as the other.
-		void CopyTo(IDirect3DSurface9* other);
+		// Each cell in the colour of its number. other: all over that picture, of any size.
+		void PaintColours(IDirect3DSurface9* other = nullptr);
 
 		// On with the picture that was begun, after painting elsewhere.
 		void GoOn();
@@ -138,6 +135,7 @@ namespace chip
 
 	private:
 		void UseTargets(bool isSecondUsed);
+		void Draw(const std::vector<Vertex>& quad);
 
 		IDirect3DDevice9* m_device;
 		const int m_pixels;

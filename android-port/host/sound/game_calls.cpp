@@ -221,7 +221,7 @@ namespace
 		return g_engine && g_engine->TakeCallback(*callback);
 	}
 
-	void h_SndForget(u32 cookie, u32 playing)
+	void h_SndForget(u64 cookie, u32 playing)
 	{
 		if (g_engine)
 		{
@@ -251,7 +251,7 @@ namespace
 			banks.c_str());
 	}
 
-	u32 h_SndPost(u32 event, u32 object, u32 callbacks, u32 cookie)
+	u32 h_SndPost(u32 event, u32 object, u32 callbacks, u64 cookie)
 	{
 		if (!g_engine)
 		{
@@ -309,7 +309,7 @@ namespace
 		}
 	}
 
-	u32 h_SndSequence(u32 object, u32 callbacks, u32 cookie)
+	u32 h_SndSequence(u32 object, u32 callbacks, u64 cookie)
 	{
 		return g_engine ? g_engine->OpenSequence(object, callbacks, cookie) : 0;
 	}
@@ -491,7 +491,7 @@ namespace
 		}
 	}
 
-#define SOUND(name) {"_h_Snd" #name, (void*)&h_Snd##name}
+#define SOUND(name) {"h_Snd" #name, (void*)&h_Snd##name}
 	const Export soundCalls[] = {
 		SOUND(Hash),
 		SOUND(Start),

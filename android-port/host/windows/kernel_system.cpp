@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <stdlib.h>
 #include <strings.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 namespace
@@ -11,9 +12,9 @@ namespace
 	// ---- the program and its libraries
 
 	// The numbers that stand for them; the game only hands them back.
-	const u32 kGameModule = 0x400000, kUserModule = 0x500000, kKernelModule = 0x600000;
+	const Handle kGameModule = 0x400000, kUserModule = 0x500000, kKernelModule = 0x600000;
 
-	gptr K_GetModuleHandleA(const char* name)
+	Handle K_GetModuleHandleA(const char* name)
 	{
 		if (!name)
 		{
@@ -26,18 +27,18 @@ namespace
 		return !strncasecmp(name, "kernel32", 8) ? kKernelModule : 0;
 	}
 
-	gptr K_GetModuleHandleW(const u16* name)
+	Handle K_GetModuleHandleW(const u16* name)
 	{
 		return name ? kKernelModule : kGameModule;
 	}
 
-	gptr K_GetProcAddress(u32 module, const char* name)
+	void* K_GetProcAddress(Handle module, const char* name)
 	{
 		if (module == kGameModule || !module)
 		{
-			return 0;
+			return nullptr;
 		}
-		const u32 address = GuestImport((std::string("_") + name).c_str());
+		void* const address = HostFunction(name);
 		if (!address)
 		{
 			Log("GetProcAddress: no %s", name);
@@ -45,9 +46,9 @@ namespace
 		return address;
 	}
 
-	gptr K_GetCommandLineA()
+	const char* K_GetCommandLineA()
 	{
-		return G(low::String(g_commandLine.c_str()));
+		return g_commandLine.c_str();
 	}
 
 	// Returns the text's length, or the room it needs when that is more than there is.
@@ -102,17 +103,17 @@ namespace
 		_exit(int(code));
 	}
 
-	gptr K_GetCurrentProcess()
+	Handle K_GetCurrentProcess()
 	{
-		return 0xFFFFFFFF;
+		return ~Handle(0);
 	}
 
-	gptr K_FindResourceA(u32, u32 name, u32)
+	Handle K_FindResourceA(Handle, const char* name, const char*)
 	{
-		const u32 kLastNumber = 0xFFFF; // up to here it is a number, and from there the address of a name
-		if (name > kLastNumber)
+		const uintptr_t kLastNumber = 0xFFFF; // up to here it is a number, and from there the address of a name
+		if (uintptr_t(name) > kLastNumber)
 		{
-			Log("resource %s: not available", H<char>(name));
+			Log("resource %s: not available", name);
 		}
 		return 0;
 	}
@@ -122,21 +123,22 @@ namespace
 	// SYSTEM_INFO
 	struct SystemInfo
 	{
-		u32 processorKind, pageSize, lowestAddress, highestAddress, processors, processorCount, processorType, mapStep,
-			processorVersion;
+		u32 processorKind, pageSize;
+		u64 lowestAddress, highestAddress, processors;
+		u32 processorCount, processorType, mapStep, processorVersion;
 	};
 
 	void K_GetSystemInfo(SystemInfo* out)
 	{
-		const u32 kPentium = 586;
+		const u32 kX64 = 8664;
 		const u32 count = u32(sysconf(_SC_NPROCESSORS_CONF));
-		*out = {0, 4096, 0x10000, 0xFFFE0000, (1u << count) - 1, count, kPentium, 0x10000, 0};
+		*out = {0, 4096, 0x10000, 0x7FFFFFFEFFFF, (1ull << count) - 1, count, kX64, 0x10000, 0};
 	}
 
-	int K_GetProcessAffinityMask(u32, u32* ofProcess, u32* ofSystem)
+	int K_GetProcessAffinityMask(Handle, u64* ofProcess, u64* ofSystem)
 	{
 		const int count = int(sysconf(_SC_NPROCESSORS_CONF));
-		*ofProcess = *ofSystem = count >= 32 ? 0xFFFFFFFF : (1u << count) - 1;
+		*ofProcess = *ofSystem = (1ull << count) - 1;
 		return 1;
 	}
 
@@ -161,7 +163,7 @@ namespace
 	}
 
 	// Whichever folder is asked for: the one for the saved game.
-	i32 K_SHGetFolderPathW(u32, u32, u32, u32, u16* out)
+	i32 K_SHGetFolderPathW(Handle, i32, Handle, u32, u16* out)
 	{
 		const size_t kLongest = 259;
 		const size_t length = std::min(g_saveFolder.size(), kLongest);
@@ -174,24 +176,23 @@ namespace
 	}
 
 	// Called once, for the one large block that the game's own memory manager divides.
-	gptr K_VirtualAlloc(u32 at, u32 size, u32, u32)
+	void* K_VirtualAlloc(void* at, size_t size, u32, u32)
 	{
 		if (at) // it only wants to use what it has already
 		{
 			return at;
 		}
-		const int kReadAndWrite = 3;
-		void* const memory = low::Map(size, kReadAndWrite);
-		Log("VirtualAlloc %u MB: %p", size >> 20, memory);
-		return G(memory);
+		void* const memory = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		Log("VirtualAlloc %zu MB: %p", size >> 20, memory);
+		return memory == MAP_FAILED ? nullptr : memory;
 	}
 
-	u32 K_GetProcessHeaps(u32, u32*)
+	u32 K_GetProcessHeaps(u32, Handle*)
 	{
 		return 0;
 	}
 
-	int K_HeapValidate(u32, u32, u32)
+	int K_HeapValidate(Handle, u32, const void*)
 	{
 		return 1;
 	}
@@ -293,7 +294,7 @@ namespace
 		K_OutputDebugStringA(text.c_str());
 	}
 
-	void K_RaiseException(u32 code, u32, u32, u32)
+	void K_RaiseException(u32 code, u32, u32, const u64*)
 	{
 		const u32 kThreadName = 0x406D1388; // Visual C++'s way to tell a debugger what a thread is called
 		if (code != kThreadName)
@@ -321,17 +322,17 @@ namespace
 
 	void K_CoUninitialize() {}
 
-	i32 K_CoCreateInstance(void*, u32, u32, void*, u32* out)
+	i32 K_CoCreateInstance(void*, void*, u32, void*, void** out)
 	{
 		const u32 kClassNotRegistered = 0x80040154;
 		if (out)
 		{
-			*out = 0;
+			*out = nullptr;
 		}
 		return i32(kClassNotRegistered);
 	}
 
-	gptr K_Zero()
+	Handle K_Zero()
 	{
 		return 0;
 	}
@@ -339,7 +340,7 @@ namespace
 	const Export kernelSystem[] = {
 		KERNEL_EXPORT(GetModuleHandleA),
 		KERNEL_EXPORT(GetModuleHandleW),
-		{"_LoadLibraryA", (void*)&K_GetModuleHandleA},
+		{"LoadLibraryA", (void*)&K_GetModuleHandleA},
 		KERNEL_EXPORT(GetProcAddress),
 		KERNEL_EXPORT(GetCommandLineA),
 		KERNEL_EXPORT(GetEnvironmentVariableA),
@@ -348,9 +349,9 @@ namespace
 		KERNEL_EXPORT(ExitProcess),
 		KERNEL_EXPORT(GetCurrentProcess),
 		KERNEL_EXPORT(FindResourceA),
-		{"_LoadResource", (void*)&K_Zero},
-		{"_LockResource", (void*)&K_Zero},
-		{"_SizeofResource", (void*)&K_Zero},
+		{"LoadResource", (void*)&K_Zero},
+		{"LockResource", (void*)&K_Zero},
+		{"SizeofResource", (void*)&K_Zero},
 		KERNEL_EXPORT(GetSystemInfo),
 		KERNEL_EXPORT(GetProcessAffinityMask),
 		KERNEL_EXPORT(GetVersionExA),
@@ -364,9 +365,9 @@ namespace
 		KERNEL_EXPORT(OutputDebugStringW),
 		KERNEL_EXPORT(RaiseException),
 		KERNEL_EXPORT(IsDebuggerPresent),
-		{"_h_Fatal", (void*)&h_Fatal},
+		{"h_Fatal", (void*)&h_Fatal},
 		KERNEL_EXPORT(CoInitialize),
-		{"_CoInitializeEx", (void*)&K_CoInitialize},
+		{"CoInitializeEx", (void*)&K_CoInitialize},
 		KERNEL_EXPORT(CoUninitialize),
 		KERNEL_EXPORT(CoCreateInstance),
 	};

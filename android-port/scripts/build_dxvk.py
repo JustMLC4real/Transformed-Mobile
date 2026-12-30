@@ -24,7 +24,7 @@ ONLY_CHANGED = '-i' in sys.argv
 HEADERS = include(
     GENERATED, PORT / 'host/dxvk', DXVK / 'include', DXVK / 'include/vulkan/include', DXVK / 'include/spirv/include',
     DXVK / 'include/native', DXVK / 'include/native/windows', DXVK / 'include/native/directx', DXVK / 'src', DXVK / 'src/d3d9',
-    DXVK / 'src/dxvk', DXVK / 'src/dxvk/hud', TRANSLATOR, TRANSLATOR / 'submodules/spirv_headers/include')
+    DXVK / 'src/dxvk', DXVK / 'src/dxvk/hud', TRANSLATOR, TRANSLATOR / 'submodules/spirv_headers/include', PORT / 'host')
 FLAGS = [ANDROID_TARGET, '-O2', '-fPIC', '-ffunction-sections', '-fvisibility=hidden', '-DNDEBUG', '-DDXVK_WSI_ANDROID',
          '-DNOMINMAX', '-DDXBC_SPV_ENABLE_SM3', '-DDXBC_SPV_ENABLE_SPIRV', '-w', '-ferror-limit=15']
 
@@ -38,7 +38,7 @@ def listed(folder, suffixes):
 def sources():
     files = [path for part in ('util', 'spirv', 'vulkan', 'dxvk', 'd3d9') for path in listed(DXVK / 'src' / part, 'cpp|c')]
     files += [DXVK / 'src/wsi/wsi_platform.cpp']
-    files += sorted((PORT / 'host/dxvk').glob('*.cpp'))
+    files += [path for folder in ('dxvk', 'driver') for path in sorted((PORT / 'host' / folder).glob('*.cpp'))]
     return files + [path for path in listed(TRANSLATOR, 'cpp') if path.parent.name != 'dxbc']
 
 

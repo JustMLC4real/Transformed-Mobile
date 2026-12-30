@@ -58,6 +58,7 @@ namespace d3d9
 
 		Copy s_copies[kFramesLater];
 		int s_next;
+		bool s_isWanted; // (a renderer may have to do the next frames another way first)
 	} // namespace
 
 	void TakeSmallPicture(IDirect3DDevice9* device, IDirect3DSurface9* frame)
@@ -68,11 +69,13 @@ namespace d3d9
 		{
 			copy.HandOver();
 		}
-		if (HostWantsSmallPicture() && copy.Make(device))
+		s_isWanted = HostWantsSmallPicture() || s_isWanted;
+		if (s_isWanted && copy.Make(device))
 		{
 			frame->GetDesc(&copy.of);
 			copy.isTaken = SUCCEEDED(device->StretchRect(frame, nullptr, copy.onChip, nullptr, D3DTEXF_LINEAR)) &&
 						   SUCCEEDED(device->GetRenderTargetData(copy.onChip, copy.inMemory));
+			s_isWanted = !copy.isTaken;
 		}
 	}
 

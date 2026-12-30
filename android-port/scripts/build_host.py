@@ -24,7 +24,7 @@ SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # t
 ONLY_IN_THE_APP = ('app', 'art')
 ONLY_IN_THE_PROGRAM = ('shell',)
 # What the image asks for and nothing may give: the insides of the game's own movie player, which never runs (host/movie).
-NOT_MADE = re.compile(r'_(DCT_|mpvcdec_|mpvidct_|mpvlib_|mpvmc_|mpvsl_)\w+')
+NOT_MADE = re.compile(r'(DCT_|mpvcdec_|mpvidct_|mpvlib_|mpvmc_|mpvsl_)\w+')
 
 NO_BUILD_PATHS = f'-ffile-prefix-map={PORT}=.'  # where it was built is nobody's business
 OWN_FLAGS = ['-std=c++17', '-O2', '-g1', '-fPIC', NO_BUILD_PATHS, '-fno-strict-aliasing', '-Wall', '-Wno-return-type-c-linkage',
@@ -123,7 +123,7 @@ def missing_functions(library):
     wanted = BUILD / 'undefined.txt'
     if not wanted.exists():
         return []
-    names = set(re.findall(rb'(?<=\0)_\w+(?=\0)', library.read_bytes()))
+    names = set(re.findall(rb'(?<=\0)\w+(?=\0)', library.read_bytes()))
     return [name for name in wanted.read_text().split() if name.encode() not in names and not NOT_MADE.fullmatch(name)]
 
 

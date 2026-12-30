@@ -3,7 +3,7 @@
 
 namespace d3d9
 {
-	// Starts DXVK. nullptr: there is none, or no video chip that it can use.
+	// Starts what draws. nullptr: there is none, or no video chip that it can use.
 	IDirect3D9* OpenDirect3D();
 
 	// Whether the graphics chip hangs on marks in the stencil while the depth beside them is read. The game does

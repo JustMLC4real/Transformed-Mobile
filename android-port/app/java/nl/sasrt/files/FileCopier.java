@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import nl.sasrt.common.SafeFiles;
@@ -20,7 +22,7 @@ import nl.sasrt.sound.Sounds;
 final class FileCopier {
   /** What the start screen itself needs comes first: for its pictures and for its sound. */
   private static final List<String> FIRST =
-      List.of(PcVersion.FRONTEND_LIST, PcVersion.FRONTEND_PART, PcVersion.PROGRAM, Sounds.BANKS, Sounds.STREAMS);
+      Arrays.asList(PcVersion.FRONTEND_LIST, PcVersion.FRONTEND_PART, PcVersion.PROGRAM, Sounds.BANKS, Sounds.STREAMS);
   private static final long SPACE_TO_LEAVE = 200L << 20;
   /**
    * Originals this large go as soon as each is copied, to make room for the next. The others go at the end: the player
@@ -58,8 +60,8 @@ final class FileCopier {
   /** Does all of it. Gives what is wrong with the player's files, or null; other problems come as an exception. */
   String run() throws IOException {
     listWhatIsLeft();
-    chosen.addAll(files.pc == null ? List.of() : files.pc.values());
-    chosen.addAll(files.ios == null ? List.of() : files.ios.values());
+    chosen.addAll(files.pc == null ? Collections.emptyList() : files.pc.values());
+    chosen.addAll(files.ios == null ? Collections.emptyList() : files.ios.values());
     if (files.folder.getUsableSpace() < roomNeeded() + SPACE_TO_LEAVE) {
       throw new IOException(Words.say("there is not enough free space on the device."));
     }

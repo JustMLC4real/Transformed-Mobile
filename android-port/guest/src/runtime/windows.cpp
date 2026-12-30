@@ -1,10 +1,6 @@
-// The functions of Windows and of the C++ library that need nothing of the host, or only its waiting: compiled with the
-// game, so that a call to them doesn't leave the guest.
+// The functions of Windows that need nothing of the host, or only its waiting: compiled with the game, so that a call
+// to them doesn't leave it.
 #include <windows.h>
-#include <string>
-#include <algorithm>
-#include <chrono>
-#include <mutex>
 
 // ---- the host's part (host/windows/kernel_threads.cpp, host/windows/kernel_system.cpp)
 
@@ -21,35 +17,35 @@ extern "C"
 	// (In windows.h they are inline functions. This file includes that, so here they need another name, and theirs only
 	// for the linker.)
 
-	LONG rt_Increment(volatile LONG* at) __asm("_InterlockedIncrement");
+	LONG rt_Increment(volatile LONG* at) __asm("InterlockedIncrement");
 
 	LONG rt_Increment(volatile LONG* at)
 	{
 		return __atomic_add_fetch(at, 1, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_Decrement(volatile LONG* at) __asm("_InterlockedDecrement");
+	LONG rt_Decrement(volatile LONG* at) __asm("InterlockedDecrement");
 
 	LONG rt_Decrement(volatile LONG* at)
 	{
 		return __atomic_sub_fetch(at, 1, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_Exchange(volatile LONG* at, LONG value) __asm("_InterlockedExchange");
+	LONG rt_Exchange(volatile LONG* at, LONG value) __asm("InterlockedExchange");
 
 	LONG rt_Exchange(volatile LONG* at, LONG value)
 	{
 		return __atomic_exchange_n(at, value, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_ExchangeAdd(volatile LONG* at, LONG value) __asm("_InterlockedExchangeAdd");
+	LONG rt_ExchangeAdd(volatile LONG* at, LONG value) __asm("InterlockedExchangeAdd");
 
 	LONG rt_ExchangeAdd(volatile LONG* at, LONG value)
 	{
 		return __atomic_fetch_add(at, value, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected) __asm("_InterlockedCompareExchange");
+	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected) __asm("InterlockedCompareExchange");
 
 	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected)
 	{
@@ -113,7 +109,7 @@ extern "C"
 
 	void EnterCriticalSection(CRITICAL_SECTION* section)
 	{
-		const HANDLE self = (HANDLE)GetCurrentThreadId();
+		const HANDLE self = (HANDLE)(uintptr_t)GetCurrentThreadId();
 		if (__atomic_load_n(&section->OwningThread, __ATOMIC_RELAXED) == self)
 		{
 			++section->RecursionCount;
@@ -175,116 +171,10 @@ extern "C"
 
 	// ---- what the compiler itself calls
 
-	// (what has to be done at the end of the program: nothing, as the host ends the process at once)
+	// What has to be done at the end of the program: nothing, as the host ends the process at once. (Doing it would
+	// take things away from threads that still run.)
 	int __cxa_atexit(void (*)(void*), void*, void*)
 	{
 		return 0;
 	}
-
-	void __cxa_pure_virtual()
-	{
-		h_Fatal("pure virtual function called");
-	}
-
-	// The guard is against mistakes and not against attackers, as nothing but the game's own files gets here: a fixed
-	// value is enough.
-	extern const unsigned int __stack_chk_guard;
-	const unsigned int __stack_chk_guard = 0x5A3C7E19;
-
-	void __stack_chk_fail()
-	{
-		h_Fatal("stack overwritten");
-	}
-
-	// The tables that the description of every class points to. The game compares the descriptions but never calls
-	// anything through them (no dynamic_cast), so only their addresses matter.
-	char ti0[64] __asm("__ZTVN10__cxxabiv117__class_type_infoE");
-	char ti1[64] __asm("__ZTVN10__cxxabiv120__si_class_type_infoE");
-	char ti2[64] __asm("__ZTVN10__cxxabiv121__vmi_class_type_infoE");
-}
-
-// ---- the parts of the C++ library that are not in its headers
-
-_LIBCPP_BEGIN_NAMESPACE_STD
-template void string::__grow_by_and_replace(
-	size_type, size_type, size_type, size_type, size_type, size_type, const char*);
-template string& string::append(const char*);
-template string& string::append(const char*, size_t);
-
-// the sizes of hash tables
-size_t __next_prime(size_t number)
-{
-	if (number < 3)
-	{
-		return number ? 2 : 0;
-	}
-	for (number |= 1;; number += 2)
-	{
-		bool isPrime = true;
-		for (size_t divisor = 3; divisor * divisor <= number; divisor += 2)
-		{
-			if (number % divisor == 0)
-			{
-				isPrime = false;
-				break;
-			}
-		}
-		if (isPrime)
-		{
-			return number;
-		}
-	}
-}
-
-void __libcpp_verbose_abort(const char* format, ...) _NOEXCEPT
-{
-	va_list arguments;
-	va_start(arguments, format);
-	char text[512];
-	vsnprintf(text, sizeof text, format, arguments);
-	h_Fatal(text);
-	__builtin_trap();
-}
-
-namespace chrono
-{
-	steady_clock::time_point steady_clock::now() _NOEXCEPT
-	{
-		LARGE_INTEGER time; // in steps of 100 nanoseconds
-		QueryPerformanceCounter(&time);
-		return time_point(nanoseconds(time.QuadPart * 100));
-	}
-} // namespace chrono
-
-// The C++ library's lock, which Re-Transformed guards its list of racing line trackers with. What it is made of is
-// Android's lock for a process with 32-bit pointers: one number, free at 0, as the locks above are.
-static_assert(sizeof(mutex) == sizeof(int), "std::mutex is one number here");
-
-void mutex::lock()
-{
-	::Lock(reinterpret_cast<int*>(this));
-}
-
-void mutex::unlock() _NOEXCEPT
-{
-	::Unlock(reinterpret_cast<int*>(this));
-}
-
-mutex::~mutex() _NOEXCEPT {}
-
-_LIBCPP_END_NAMESPACE_STD
-
-// std::sort for unsigned int, which libc++ has ready-made: this is the name that its header calls
-extern "C" void rt_SortUnsigned(unsigned* first, unsigned* last, void*) __asm(
-	"__ZNSt6__ndk16__sortIRNS_6__lessIjjEEPjEEvT0_S5_T_");
-
-static int CompareUnsigned(const void* first, const void* second)
-{
-	const unsigned a = *(const unsigned*)first, b = *(const unsigned*)second;
-	return a < b ? -1 : a > b;
-}
-
-extern "C" void rt_SortUnsigned(unsigned* first, unsigned* last, void*)
-{
-	qsort(first, last - first, sizeof(unsigned), CompareUnsigned);
 }

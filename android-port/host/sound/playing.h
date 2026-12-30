@@ -29,7 +29,8 @@ namespace sound
 			kAllMusic = 0xff00
 		};
 
-		uint32_t type, cookie; // cookie: a number that the game gave with the post
+		uint64_t cookie; // the pointer that the game gave with the post
+		uint32_t type;
 		Id object, playing, event;
 		float beat, bar, grid, gridOffset; // of music: how long these take, in seconds
 	};
@@ -41,7 +42,7 @@ namespace sound
 		Id id, event;
 		GameObject* object;
 		uint32_t callbacks; // those that the game wants
-		uint32_t cookie;
+		uint64_t cookie;
 		int holds;
 	};
 
@@ -149,8 +150,8 @@ namespace sound
 		const Node* node;
 		Playing* playing;
 		const Shake* shake;
-		int64_t played = 0;        // frames
-		bool isEndless = false;    // until it is stopped
+		int64_t played = 0;     // frames
+		bool isEndless = false; // until it is stopped
 		Ramp fade{};
 		int pauses = 0;
 		bool isStopping = false;
