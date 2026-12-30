@@ -18,7 +18,7 @@ LIBRARY = OUT / 'libjustvk.so'
 # (Direct3D's and Vulkan's own headers come with DXVK)
 HEADERS = PORT / 'third_party/dxvk/include'
 FLAGS = [ANDROID_TARGET, '-std=c++17', '-O2', '-fPIC', '-fvisibility=hidden', '-ffunction-sections', '-DNDEBUG', '-Wall',
-         '-Wextra', '-Wno-missing-field-initializers', *include(SOURCE, PORT / 'host'),
+         '-Wextra', '-Wno-missing-field-initializers', *include(SOURCE, SOURCE / 'vulkan', PORT / 'host'),
          *include(HEADERS / 'vulkan/include', HEADERS / 'spirv/include', HEADERS / 'native/windows', HEADERS / 'native/directx',
                   option='-isystem')]
 

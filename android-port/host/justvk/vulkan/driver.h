@@ -123,6 +123,24 @@ namespace justvk
 
 	extern Functions vk;
 
+	// What Direct3D's side (the folder above) calls these. Metal's (host/justmtl) has its own under the same names.
+	typedef VkCommandBuffer Commands; // to which drawing is added
+	typedef VkSemaphore Signal;       // told when a batch is done
+	typedef VkIndexType IndexType;
+	constexpr IndexType kIndex16 = VK_INDEX_TYPE_UINT16, kIndex32 = VK_INDEX_TYPE_UINT32;
+	extern const char* const kRendererName;
+
+	// Of the graphics chip, for Direct3D's own lists of what it can do.
+	struct ChipFacts
+	{
+		const char* name;
+		u32 maker, number;
+		u32 largestPicture, largestVolume; // a side of it, in pixels
+		float largestPoint;
+	};
+
+	ChipFacts FactsOfChip();
+
 	struct Chip
 	{
 		VkInstance instance;
@@ -142,9 +160,9 @@ namespace justvk
 
 	extern Chip g_chip;
 
-	// getProc: of a driver that the player chose, or nullptr for the phone's own. False: there is none that will do;
+	// getProc: vkGetInstanceProcAddr of a driver that the player chose, or nullptr for the phone's own. False: there is none that will do;
 	// the log tells what it lacks.
-	bool OpenDriver(PFN_vkGetInstanceProcAddr getProc);
+	bool OpenDriver(void* getProc);
 	// Makes the device, the first time that it is asked for.
 	bool OpenDevice();
 

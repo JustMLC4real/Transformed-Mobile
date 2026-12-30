@@ -1,5 +1,5 @@
 """Makes the connected device pass for the phones of players: with their chip's name and driver, so that the game takes the
-same ways, and without what they lack (SASRT_PHONE: host/justvk/phone.cpp, and imitatePhone in
+same ways, and without what they lack (SASRT_PHONE: host/justvk/vulkan/phone.cpp, and imitatePhone in
 third_party/dxvk/src/dxvk/dxvk_device_info.cpp). The picture is real, but comes from this device's own driver: faults of theirs need SASRT_FAULT.
 
 usage: python dev/phones.py make <run.log or report.json> [...]
@@ -32,7 +32,7 @@ OTHER, MOST_SQUARES = 24, .1
 # VkDriverId, the chip maker's number, and what the maker's own first number of a version is
 MAKERS = {'Adreno': (8, 0x5143, 512), 'Mali': (9, 0x13b5, 0), 'Xclipse': (21, 0x144d, 0), 'PowerVR': (7, 0x1010, 0)}
 
-LIMITS = ('maxImageDimension2D', 'maxImageDimension3D')  # for JustVK (host/justvk/phone.cpp)
+LIMITS = ('maxImageDimension2D', 'maxImageDimension3D')  # for JustVK (host/justvk/vulkan/phone.cpp)
 
 # What they can't do with small numbers and rounding: a log doesn't tell, all reports of a maker say the same
 PRESERVE_16, FLUSH_16 = 'shaderDenormPreserveFloat16', 'shaderDenormFlushToZeroFloat16'

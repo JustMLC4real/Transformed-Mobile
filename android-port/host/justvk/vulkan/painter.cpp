@@ -468,7 +468,7 @@ namespace justvk
 			}
 			const Clearing clearing = m_clearings[i];
 			m_clearings.erase(m_clearings.begin() + i);
-			const VkCommandBuffer commands = g_device9->CommandsToCopy(picture, Use::kCopyTo);
+			const VkCommandBuffer commands = CommandsToCopy(picture, Use::kCopyTo);
 			const VkImageSubresourceRange range = {
 				clearing.aspects, clearing.target.level, 1, clearing.target.layer, 1};
 			if (clearing.aspects & VK_IMAGE_ASPECT_COLOR_BIT)
@@ -573,6 +573,43 @@ namespace justvk
 		vk.CmdClearAttachments(
 			g_work.Commands(), u32(attachments.size()), attachments.data(), u32(parts.size()), parts.data());
 		m_state.changes |= kStreamsChanged | kIndicesChanged; // (an Adreno loses these by it, as Skia found)
+	}
+
+	// ---- filling and copying
+
+	VkCommandBuffer Painter::CommandsToFill(Picture& picture)
+	{
+		// What the batch didn't use yet can be filled before it all, without cutting a step in two.
+		ClearNow(picture);
+		const bool isUsed = picture.lastBatch == g_work.Now();
+		if (isUsed)
+		{
+			EndPass();
+		}
+		const VkCommandBuffer commands = isUsed ? g_work.Commands() : g_work.Before();
+		Barriers barriers;
+		barriers.Add(picture, Use::kCopyTo);
+		barriers.Record(commands);
+		return commands;
+	}
+
+	void Painter::Filled(Picture& picture)
+	{
+		Barriers barriers;
+		barriers.Add(picture, Use::kRead);
+		barriers.Record(picture.lastBatch == g_work.Now() ? g_work.Commands() : g_work.Before());
+	}
+
+	VkCommandBuffer Painter::CommandsToCopy(Picture& picture, Use use)
+	{
+		ClearNow(picture);
+		EndPass();
+		Barriers barriers;
+		barriers.Add(picture, use);
+		barriers.Record(g_work.Commands());
+		picture.lastBatch = g_work.Now();
+		Written(picture);
+		return g_work.Commands();
 	}
 
 	// ---- before something is drawn
@@ -1335,9 +1372,9 @@ namespace justvk
 			picture = std::make_unique<Picture>(FormatOf(D3DFMT_A8R8G8B8), kind, Extent{1, 1, 1}, 1, false);
 			const VkClearColorValue black = {{0, 0, 0, 1}};
 			const VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, picture->Layers()};
-			const VkCommandBuffer commands = g_device9->CommandsToFill(*picture);
+			const VkCommandBuffer commands = g_device9->GetPainter().CommandsToFill(*picture);
 			vk.CmdClearColorImage(commands, picture->Image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
-			g_device9->Filled(*picture);
+			g_device9->GetPainter().Filled(*picture);
 		}
 		return *picture;
 	}

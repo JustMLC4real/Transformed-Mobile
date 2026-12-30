@@ -11,7 +11,7 @@ namespace justvk
 	const char* const kSurfaceExtension = "VK_KHR_android_surface";
 	const bool kIsBlueFirst = false;
 
-	VkExtent2D SizeOf(ANativeWindow* window)
+	WindowSize SizeOf(ANativeWindow* window)
 	{
 		return {u32(ANativeWindow_getWidth(window)), u32(ANativeWindow_getHeight(window))};
 	}

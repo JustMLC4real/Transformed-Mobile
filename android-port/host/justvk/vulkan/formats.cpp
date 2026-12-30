@@ -150,6 +150,23 @@ namespace justvk
 		return s_formats.emplace(u32(name), format).first->second;
 	}
 
+	bool CanBeUsed(const Format& format, DWORD usage, D3DRESOURCETYPE type)
+	{
+		const bool isTarget = usage & D3DUSAGE_RENDERTARGET, isDepth = usage & D3DUSAGE_DEPTHSTENCIL;
+		const bool isSrgb = usage & (D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE);
+		if (format.name == D3DFMT_UNKNOWN || (isDepth && !format.IsDepth()) ||
+			(isSrgb && format.srgb == VK_FORMAT_UNDEFINED) || (isTarget && type == D3DRTYPE_VOLUMETEXTURE))
+		{
+			return false;
+		}
+		VkFormatFeatureFlags features = type == D3DRTYPE_SURFACE ? 0 : VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+		features |= isTarget ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT : 0;
+		features |= isDepth ? VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT : 0;
+		features |= usage & D3DUSAGE_QUERY_FILTER ? VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT : 0;
+		features |= usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT : 0;
+		return CanUse(isSrgb ? format.srgb : format.plain, features);
+	}
+
 	VkFormat FormatOfVertex(D3DDECLTYPE type)
 	{
 		switch (type)

@@ -31,7 +31,7 @@ namespace justvk
 			bool isIndexed;
 			const void *vertices, *indices;
 			u32 vertexCount, stride;
-			VkIndexType indexType;
+			IndexType indexType;
 		};
 
 		void Draw(const Drawing& drawing);
@@ -40,6 +40,12 @@ namespace justvk
 		void EndPass();
 		// What was to be cleared of this picture is done now: it is used otherwise than to draw to it.
 		void ClearNow(Picture& picture);
+
+		// Where to put commands that fill all or a part of a picture, which is made ready for that; Filled ends it.
+		VkCommandBuffer CommandsToFill(Picture& picture);
+		void Filled(Picture& picture);
+		// The same for a copy from or to a picture that was drawn to.
+		VkCommandBuffer CommandsToCopy(Picture& picture, Use use);
 
 		bool IsDrawing() const { return m_isInPass; }
 

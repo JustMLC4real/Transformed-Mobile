@@ -1,6 +1,7 @@
 // Direct3D 9's device, made of Vulkan: IDirect3DDevice9 with only what the game uses of it.
 #pragma once
 #include "painter.h"
+#include "pixel_count.h"
 #include "state9.h"
 #include <memory>
 
@@ -18,13 +19,8 @@ namespace justvk
 
 		// ---- for the resources
 
-		// Where to put commands that fill all or a part of a picture, which is made ready for that; Filled ends it.
-		VkCommandBuffer CommandsToFill(Picture& picture);
-		void Filled(Picture& picture);
-		// The same for a copy from or to a picture that was drawn to.
-		VkCommandBuffer CommandsToCopy(Picture& picture, Use use);
 		// ready: told when it is done; may be null.
-		void Submit(VkSemaphore ready = VK_NULL_HANDLE);
+		void Submit(Signal ready = {});
 		void WaitFor(u64 batch);
 		// Sends off what there is as soon as no step of drawing would be cut in two by that.
 		void SendWhenCalm();
@@ -183,25 +179,17 @@ namespace justvk
 		HRESULT Issue(DWORD flags) override;
 		HRESULT GetData(void* data, DWORD size, DWORD flags) override;
 
-		// Vulkan counts within a step at most: the painter starts and stops a count with each.
-		void Start(VkCommandBuffer commands);
-		void Stop(VkCommandBuffer commands);
+		// The chip counts within a step at most: the painter starts and stops a count with each.
+		void Start(Commands commands) { m_count.Start(commands); }
+
+		void Stop(Commands commands) { m_count.Stop(commands); }
 
 	private:
-		struct Count
-		{
-			VkQueryPool pool;
-			u32 index;
-		};
-
-		bool Add();
-		void GiveBack();
-
 		Device9* const m_device;
 		const D3DQUERYTYPE m_type;
 		u64 m_batch = 0; // in which it ended
-		bool m_isOn = false, m_isCounting = false, m_isKnown = false;
-		std::vector<Count> m_counts;
+		bool m_isOn = false, m_isKnown = false;
+		PixelCount m_count;
 		u64 m_sum = 0;
 	};
 } // namespace justvk

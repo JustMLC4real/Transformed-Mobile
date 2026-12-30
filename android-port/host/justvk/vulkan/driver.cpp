@@ -240,9 +240,18 @@ namespace justvk
 		return false;
 	}
 
-	bool OpenDriver(PFN_vkGetInstanceProcAddr getProc)
+	const char* const kRendererName = "JustVK";
+
+	ChipFacts FactsOfChip()
 	{
-		vk.GetInstanceProcAddr = getProc;
+		const VkPhysicalDeviceProperties& chip = g_chip.properties;
+		return {chip.deviceName, chip.vendorID, chip.deviceID, chip.limits.maxImageDimension2D,
+			chip.limits.maxImageDimension3D, chip.limits.pointSizeRange[1]};
+	}
+
+	bool OpenDriver(void* getProc)
+	{
+		vk.GetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(getProc);
 		if (!getProc)
 		{
 			void* const library = dlopen(kVulkanLibrary, RTLD_NOW);

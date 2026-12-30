@@ -1,7 +1,7 @@
 """Checks JustMTL's shader translator (host/justmtl): this Mac's Metal compiles what it makes of the shaders in a folder.
 
 usage: python3 test/metal_shader_test.py [folder or file ...]     (without one: build/shaders, those of the port itself)
-A file is what the game wrote with SASRT_KEEPSHADERS=<file> (host/justvk/programs.cpp): all the shaders that it used.
+A file is what the game wrote with SASRT_KEEPSHADERS=<file> (host/justvk/program.cpp): all the shaders that it used.
 The texts are left in build_ios/metal_shaders.
 """
 import array

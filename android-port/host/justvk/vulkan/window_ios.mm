@@ -17,7 +17,7 @@ namespace justvk
 		}
 	} // namespace
 
-	VkExtent2D SizeOf(ANativeWindow* window)
+	WindowSize SizeOf(ANativeWindow* window)
 	{
 		const CGSize size = LayerOf(window).drawableSize;
 		return {u32(size.width), u32(size.height)};

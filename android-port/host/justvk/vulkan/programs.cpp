@@ -1,7 +1,9 @@
 #include "programs.h"
 #include "measure.h"
 #include "formats.h"
+#include "sum.h"
 #include "ways.h"
+#include "work.h"
 #include <algorithm>
 #include <condition_variable>
 #include <cstdio>
@@ -16,83 +18,6 @@
 
 namespace justvk
 {
-	namespace
-	{
-		constexpr u64 kSumStart = 14695981039346656037ull, kSumStep = 1099511628211ull;
-
-		u64 SumOf(const void* data, size_t size, u64 sum = kSumStart)
-		{
-			const u8* const bytes = static_cast<const u8*>(data);
-			for (size_t i = 0; i < size; ++i)
-			{
-				sum = (sum ^ bytes[i]) * kSumStep;
-			}
-			return sum;
-		}
-	} // namespace
-
-	// ---- Program
-
-	namespace
-	{
-		std::vector<std::unique_ptr<Program>> s_programs;
-		std::unordered_map<u64, Program*> s_bySum;
-
-		void MakeAwaited(const Program& program);
-	} // namespace
-
-	// For testing: adds each of the game's shaders to the file SASRT_KEEPSHADERS, as the number of its words and those
-	// (test/metal_shader_test.py).
-	static void KeepWords(const u32* words, size_t count)
-	{
-		static const char* const s_path = getenv("SASRT_KEEPSHADERS");
-		if (FILE* const file = s_path ? fopen(s_path, "ab") : nullptr)
-		{
-			const u32 size = u32(count);
-			fwrite(&size, sizeof(size), 1, file);
-			fwrite(words, sizeof(u32), count, file);
-			fclose(file);
-		}
-	}
-
-	Program::Program(const u32* words, size_t count, u64 sum)
-		: number(u32(s_programs.size())), m_words(words, words + count), m_sum(sum)
-	{
-		KeepWords(words, count);
-		shader::Program program;
-		std::string error;
-		m_isGood = shader::Parse(words, count, program, error);
-		if (!m_isGood)
-		{
-			Log("NOT AVAILABLE: shader %016llx: %s", (unsigned long long)sum, error.c_str());
-			return;
-		}
-		m_kinds = program.samplers;
-		m_places = shader::PlacesOf(program);
-		for (int i = 0; i < shader::kSamplers; ++i)
-		{
-			m_samplers |= u16(program.samplers[i] != shader::TextureKind::kNone) << i;
-		}
-		m_constants = shader::ConstantsOf(program);
-		m_isEmpty = program.instructions.empty();
-		for (const shader::Instruction& instruction : program.instructions)
-		{
-			if (instruction.hasTarget && instruction.target.file == shader::File::kPixelOut)
-			{
-				m_outputs |= 1 << instruction.target.index;
-			}
-			m_changesShape |= instruction.op == shader::Op::kTexKill ||
-							  (instruction.hasTarget && instruction.target.file == shader::File::kDepthOut);
-		}
-		for (const shader::Declaration& declaration : program.declarations)
-		{
-			if (program.stage == shader::Stage::kVertex && declaration.file == shader::File::kInput)
-			{
-				m_inputs.push_back(declaration.semantic);
-			}
-		}
-	}
-
 	// For testing: writes each program into the folder SASRT_PROGRAMS as the driver gets it (dev/translators.py).
 	static void KeepForLooking(const std::vector<u32>& code, shader::Stage stage)
 	{
@@ -112,19 +37,19 @@ namespace justvk
 		}
 	}
 
-	VkShaderModule Program::MakeModule(const shader::Variant& variant) const
+	// Null: it can't be made. For any thread.
+	static VkShaderModule MakeModule(const Program& of, const shader::Variant& variant)
 	{
-		shader::Program program;
+		shader::Program program = of.Parsed();
 		std::string error;
 		shader::Settings settings;
 		settings.canDemote = g_chip.canDemote && !g_ways.endsAtHoles;
 		settings.givesDepth = g_ways.depthOfHoles;
-		shader::Parse(m_words.data(), m_words.size(), program, error);
 		shader::KeepPreciseWhereItShows(program);
 		const shader::Shader made = shader::Translate(program, variant, settings, error);
 		if (made.code.empty())
 		{
-			Log("NOT AVAILABLE: shader %016llx: %s", (unsigned long long)m_sum, error.c_str());
+			Log("NOT AVAILABLE: shader %016llx: %s", (unsigned long long)of.Sum(), error.c_str());
 			return VK_NULL_HANDLE;
 		}
 		KeepForLooking(made.code, program.stage);
@@ -136,36 +61,10 @@ namespace justvk
 		return module;
 	}
 
-	Program* FindProgram(const u32* words)
-	{
-		const size_t count = shader::CountWords(words);
-		const u64 sum = SumOf(words, count * sizeof(u32));
-		Program*& program = s_bySum[sum];
-		if (!program)
-		{
-			s_programs.push_back(std::make_unique<Program>(words, count, sum));
-			program = s_programs.back().get();
-			if (program->IsGood())
-			{
-				MakeAwaited(*program);
-			}
-		}
-		return program->IsGood() ? program : nullptr;
-	}
-
-	const Program& NoPixels()
-	{
-		static const u32 kWords[] = {0xFFFF0300, 0x0000FFFF}; // (a pixel shader of model 3 that ends at once)
-		static const Program* const s_program = FindProgram(kWords);
-		return *s_program;
-	}
-
 	// ---- layouts
 
 	namespace
 	{
-		std::vector<VertexLayout> s_layouts;
-
 		VkDescriptorSetLayout MakeSetLayout(const std::vector<VkDescriptorSetLayoutBinding>& bindings)
 		{
 			VkDescriptorSetLayoutCreateInfo info = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -176,17 +75,6 @@ namespace justvk
 			return layout;
 		}
 	} // namespace
-
-	u16 NumberOf(const VertexLayout& layout)
-	{
-		const auto found = std::find(s_layouts.begin(), s_layouts.end(), layout);
-		const u16 number = u16(found - s_layouts.begin());
-		if (found == s_layouts.end())
-		{
-			s_layouts.push_back(layout);
-		}
-		return number;
-	}
 
 	VkDescriptorSetLayout ConstantsLayout()
 	{
@@ -381,7 +269,7 @@ namespace justvk
 				hold.lock();
 			}
 			const VkShaderModule modules[] = {
-				vertex.MakeModule({}), pixel.IsEmpty() ? VK_NULL_HANDLE : pixel.MakeModule(state.variant)};
+				MakeModule(vertex, {}), pixel.IsEmpty() ? VK_NULL_HANDLE : MakeModule(pixel, state.variant)};
 			VkPipelineShaderStageCreateInfo stages[2] = {};
 			for (int i = 0; i < 2; ++i)
 			{
@@ -589,42 +477,8 @@ namespace justvk
 
 		Job JobFor(const Program& vertex, const Program& pixel, const PipelineState& state, Pipeline* pipeline)
 		{
-			return {&vertex, &pixel, state, s_layouts[state.layout], FormatsOf(state.formats), AnyPass(state.formats),
+			return {&vertex, &pixel, state, LayoutOf(state.layout), FormatsOf(state.formats), AnyPass(state.formats),
 				FindLayout(u32(__builtin_popcount(pixel.Samplers()))), pipeline};
-		}
-
-		// Makes what an earlier start needed of this shader, when the other one is there too.
-		void MakeAwaited(const Program& program)
-		{
-			const auto [first, last] = s_awaited.equal_range(program.Sum());
-			for (auto it = first; it != last; ++it)
-			{
-				const Record& record = it->second;
-				const auto vertex = s_bySum.find(record.vertex), pixel = s_bySum.find(record.pixel);
-				if (vertex == s_bySum.end() || pixel == s_bySum.end() || !vertex->second || !pixel->second ||
-					!vertex->second->IsGood() || !pixel->second->IsGood())
-				{
-					continue;
-				}
-				PipelineKey key;
-				memset(&key, 0, sizeof(key));
-				key.vertex = vertex->second->number;
-				key.pixel = pixel->second->number;
-				key.state = record.state;
-				key.state.formats = NumberOf(record.formats);
-				key.state.layout = NumberOf(record.layout);
-				std::unique_ptr<Pipeline>& pipeline = s_pipelines[key];
-				if (pipeline)
-				{
-					continue;
-				}
-				pipeline = std::make_unique<Pipeline>();
-				{
-					std::lock_guard<std::mutex> hold(s_jobs.lock);
-					s_jobs.list.push_back(JobFor(*vertex->second, *pixel->second, key.state, pipeline.get()));
-				}
-				s_jobs.isLonger.notify_one();
-			}
 		}
 
 		// ---- on the device
@@ -721,8 +575,41 @@ namespace justvk
 		}
 	} // namespace
 
+	void MakeAwaited(const Program& program)
+	{
+		const auto [first, last] = s_awaited.equal_range(program.Sum());
+		for (auto it = first; it != last; ++it)
+		{
+			const Record& record = it->second;
+			const Program *const vertex = KnownProgram(record.vertex), *const pixel = KnownProgram(record.pixel);
+			if (!vertex || !pixel)
+			{
+				continue;
+			}
+			PipelineKey key;
+			memset(&key, 0, sizeof(key));
+			key.vertex = vertex->number;
+			key.pixel = pixel->number;
+			key.state = record.state;
+			key.state.formats = NumberOf(record.formats);
+			key.state.layout = NumberOf(record.layout);
+			std::unique_ptr<Pipeline>& pipeline = s_pipelines[key];
+			if (pipeline)
+			{
+				continue;
+			}
+			pipeline = std::make_unique<Pipeline>();
+			{
+				std::lock_guard<std::mutex> hold(s_jobs.lock);
+				s_jobs.list.push_back(JobFor(*vertex, *pixel, key.state, pipeline.get()));
+			}
+			s_jobs.isLonger.notify_one();
+		}
+	}
+
 	void StartPipelines()
 	{
+		g_work.Start(ConstantsLayout());
 		const std::vector<u8> data = ReadCache();
 		VkPipelineCacheCreateInfo info = {VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
 		info.initialDataSize = data.size();
@@ -750,7 +637,7 @@ namespace justvk
 		if (!pipeline)
 		{
 			pipeline = std::make_unique<Pipeline>();
-			s_records.push_back({vertex.Sum(), pixel.Sum(), state, FormatsOf(state.formats), s_layouts[state.layout]});
+			s_records.push_back({vertex.Sum(), pixel.Sum(), state, FormatsOf(state.formats), LayoutOf(state.layout)});
 			s_framesSince = 0;
 			const Timed timed(Counter::kPipelinesMade);
 			Finish(JobFor(vertex, pixel, state, pipeline.get()));

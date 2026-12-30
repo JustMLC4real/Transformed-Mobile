@@ -10,7 +10,12 @@ namespace justvk
 	extern const char* const kSurfaceExtension; // that Vulkan needs to draw on such a window
 	extern const bool kIsBlueFirst;             // in its pictures: else a pixel begins with its red
 
-	VkExtent2D SizeOf(ANativeWindow* window);
+	struct WindowSize
+	{
+		u32 width, height;
+	};
+
+	WindowSize SizeOf(ANativeWindow* window);
 
 	// False: it can't be drawn on.
 	bool MakeSurface(ANativeWindow* window, VkSurfaceKHR& surface);

@@ -18,7 +18,7 @@ ONLY_FOR_ANDROID = re.compile(r'_android$|^own_window$')
 # (Direct3D's and Vulkan's own headers come with DXVK)
 HEADERS = PORT / 'third_party/dxvk/include'
 FLAGS = [TARGET, '-std=c++17', '-O2', '-fvisibility=hidden', '-DNDEBUG', '-Wall', '-Wextra', '-Wno-missing-field-initializers',
-         *include(HOST / 'justvk', HOST),
+         *include(HOST / 'justvk', HOST / 'justvk/vulkan', HOST),
          *include(HEADERS / 'vulkan/include', HEADERS / 'spirv/include', HEADERS / 'native/windows', HEADERS / 'native/directx',
                   option='-isystem')]
 if IS_SIMULATOR:

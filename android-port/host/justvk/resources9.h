@@ -121,7 +121,7 @@ namespace justvk
 			return D3D_OK;
 		}
 
-		VkIndexType Type() const { return m_format == D3DFMT_INDEX32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16; }
+		IndexType Type() const { return m_format == D3DFMT_INDEX32 ? kIndex32 : kIndex16; }
 
 	private:
 		const D3DFORMAT m_format;

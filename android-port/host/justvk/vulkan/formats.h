@@ -28,6 +28,9 @@ namespace justvk
 
 	const Format& FormatOf(D3DFORMAT name);
 
+	// Whether the game can use it like that. usage: D3DUSAGE_...
+	bool CanBeUsed(const Format& format, DWORD usage, D3DRESOURCETYPE type);
+
 	// For a part of a vertex. Undefined: it has none.
 	VkFormat FormatOfVertex(D3DDECLTYPE type);
 } // namespace justvk

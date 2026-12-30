@@ -300,8 +300,8 @@ namespace justvk
 		to.use = Use::kNew;
 		Picture& from = *m_picture->GetPicture();
 		const Extent size = m_picture->GetExtent();
-		m_device.CommandsToCopy(from, Use::kCopyFrom);
-		const VkCommandBuffer commands = m_device.CommandsToCopy(to, Use::kCopyTo);
+		m_device.GetPainter().CommandsToCopy(from, Use::kCopyFrom);
+		const VkCommandBuffer commands = m_device.GetPainter().CommandsToCopy(to, Use::kCopyTo);
 		VkImageBlit blit = {};
 		blit.srcSubresource = blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
 		blit.srcOffsets[1] = {i32(size.width), i32(size.height), 1};

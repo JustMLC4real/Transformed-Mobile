@@ -1,13 +1,9 @@
-// The game's shaders, and what Vulkan calls pipelines: a vertex and a pixel shader together with nearly everything else
-// that says how something is drawn. A driver takes long to make one, so each is made once, and what they were is kept
-// on the device: at the next start they are made on another thread as soon as the game brings their shaders.
+// The game's shaders and its vertices as Direct3D's side knows them. What the graphics chip gets of them is in programs.h, of
+// Vulkan or of Metal.
 #pragma once
 #include "driver.h"
-#include "passes.h"
 #include "shader/translate.h"
 #include <array>
-#include <atomic>
-#include <memory>
 #include <vector>
 
 namespace justvk
@@ -43,8 +39,8 @@ namespace justvk
 		// Whether there is anything in it (NoPixels).
 		bool IsEmpty() const { return m_isEmpty; }
 
-		// nullptr: it can't be made. For any thread.
-		VkShaderModule MakeModule(const shader::Variant& variant) const;
+		// It, taken apart anew: to make a program for the chip of it. For any thread.
+		shader::Program Parsed() const;
 
 		const u32 number; // counts up from 0
 
@@ -62,6 +58,8 @@ namespace justvk
 
 	// The one with these words, which ends where the shader ends. It stays until the game ends.
 	Program* FindProgram(const u32* words);
+	// The one with this sum, or nullptr: the game didn't bring it yet.
+	Program* KnownProgram(u64 sum);
 
 	// The pixel shader for what is drawn only for its depth: none at all, which saves the chip all work on pixels.
 	const Program& NoPixels();
@@ -87,52 +85,10 @@ namespace justvk
 
 	// A number for such a layout, the same each time.
 	u16 NumberOf(const VertexLayout& layout);
+	const VertexLayout& LayoutOf(u16 number);
 
-	// ---- pipelines
+	// ---- pipelines (programs.h), as far as Direct3D's side has to do with them
 
-	struct StencilWay
-	{
-		u8 test, fail, depthFail, pass; // D3DCMPFUNC and D3DSTENCILOP
-	};
-
-	// All that a pipeline is made of besides its shaders, as Direct3D has it. Without gaps: it is compared as bytes.
-	struct PipelineState
-	{
-		shader::Variant variant;
-		u16 formats; // NumberOf(TargetFormats)
-		u16 layout;  // NumberOf(VertexLayout)
-		std::array<u16, kStreams> strides;
-		u8 instanced; // streams that go on with each instance, a bit for each
-		u8 primitive; // D3DPRIMITIVETYPE
-		u8 cull, fill;
-		u8 isBlended, source, destination, operation, alphaSource, alphaDestination, alphaOperation;
-		u8 noAlpha;                      // targets without alpha, a bit for each: it counts as 1
-		std::array<u8, kColours> writes; // which parts of each colour
-		u8 testsDepth, writesDepth, depthTest;
-		u8 hasStencil, isTwoSided, stencilWrites; // the last: whether any bit is written
-		StencilWay front, back;
-		u8 hasBias; // the depth is moved a little, for shadows
-		u8 rest;
-	};
-
-	struct PipelineKey
-	{
-		u32 vertex, pixel; // Program::number
-		PipelineState state;
-	};
-
-	// Makes the threads and reads what was kept.
-	void StartPipelines();
-
-	// What all of them share. count: of textures.
-	VkPipelineLayout FindLayout(u32 count);
-	VkDescriptorSetLayout ConstantsLayout();
-	VkDescriptorSetLayout TexturesLayout(u32 count);
-
-	// Waits for it when it isn't ready. Null: it can't be made.
-	VkPipeline FindPipeline(const Program& vertex, const Program& pixel, const PipelineState& state);
-
-	// Writes what was made since the last time to the device's memory, when there was something and nothing new came
-	// for a while. Called once a frame.
-	void KeepPipelines();
+	// The game brought this one: what an earlier start made with it can be made now.
+	void MakeAwaited(const Program& program);
 } // namespace justvk

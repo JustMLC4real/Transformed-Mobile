@@ -1,11 +1,11 @@
 #include "device9.h"
 #include "caps9.h"
+#include "copies.h"
 #include "measure.h"
 #include "pass_times.h"
 #include "screen.h"
 #include <algorithm>
 #include <cstring>
-#include <deque>
 
 namespace justvk
 {
@@ -98,7 +98,6 @@ namespace justvk
 	{
 		g_device9 = this;
 		StartMeasuring();
-		g_work.Start(ConstantsLayout());
 		StartPipelines();
 		m_screen = std::make_unique<Screen>(*this, window);
 		SetDefaults();
@@ -158,42 +157,7 @@ namespace justvk
 
 	// ---- commands
 
-	VkCommandBuffer Device9::CommandsToFill(Picture& picture)
-	{
-		// What the batch didn't use yet can be filled before it all, without cutting a step in two.
-		m_painter.ClearNow(picture);
-		const bool isUsed = picture.lastBatch == g_work.Now();
-		if (isUsed)
-		{
-			m_painter.EndPass();
-		}
-		const VkCommandBuffer commands = isUsed ? g_work.Commands() : g_work.Before();
-		Barriers barriers;
-		barriers.Add(picture, Use::kCopyTo);
-		barriers.Record(commands);
-		return commands;
-	}
-
-	void Device9::Filled(Picture& picture)
-	{
-		Barriers barriers;
-		barriers.Add(picture, Use::kRead);
-		barriers.Record(picture.lastBatch == g_work.Now() ? g_work.Commands() : g_work.Before());
-	}
-
-	VkCommandBuffer Device9::CommandsToCopy(Picture& picture, Use use)
-	{
-		m_painter.ClearNow(picture);
-		m_painter.EndPass();
-		Barriers barriers;
-		barriers.Add(picture, use);
-		barriers.Record(g_work.Commands());
-		picture.lastBatch = g_work.Now();
-		m_painter.Written(picture);
-		return g_work.Commands();
-	}
-
-	void Device9::Submit(VkSemaphore ready)
+	void Device9::Submit(Signal ready)
 	{
 		m_painter.EndPass();
 		g_work.Submit(m_screen->TakeWait(), ready);
@@ -448,31 +412,8 @@ namespace justvk
 		const RECT aAll = {0, 0, LONG(aExtent.width), LONG(aExtent.height)};
 		const RECT bAll = {0, 0, LONG(bExtent.width), LONG(bExtent.height)};
 		const RECT aRect = fromRect ? *fromRect : aAll, bRect = toRect ? *toRect : bAll;
-		CommandsToCopy(a, Use::kCopyFrom);
-		const VkCommandBuffer commands = CommandsToCopy(b, Use::kCopyTo);
-		const VkImageAspectFlags aspects = a.GetFormat().aspects & b.GetFormat().aspects;
-		const VkImageSubresourceLayers aLayer = {aspects, source->Level(), source->Layer(), 1};
-		const VkImageSubresourceLayers bLayer = {aspects, target->Level(), target->Layer(), 1};
-		const bool isSameSize = aRect.right - aRect.left == bRect.right - bRect.left &&
-								aRect.bottom - aRect.top == bRect.bottom - bRect.top;
-		if (isSameSize && a.GetFormat().plain == b.GetFormat().plain)
-		{
-			const VkImageCopy copy = {aLayer, {aRect.left, aRect.top, 0}, bLayer, {bRect.left, bRect.top, 0},
-				{u32(aRect.right - aRect.left), u32(aRect.bottom - aRect.top), 1}};
-			vk.CmdCopyImage(commands, a.Image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b.Image(),
-				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-			return D3D_OK;
-		}
-		VkImageBlit blit = {};
-		blit.srcSubresource = aLayer;
-		blit.srcOffsets[0] = {aRect.left, aRect.top, 0};
-		blit.srcOffsets[1] = {aRect.right, aRect.bottom, 1};
-		blit.dstSubresource = bLayer;
-		blit.dstOffsets[0] = {bRect.left, bRect.top, 0};
-		blit.dstOffsets[1] = {bRect.right, bRect.bottom, 1};
-		const bool isSmooth = filter > D3DTEXF_POINT && !a.GetFormat().IsDepth();
-		vk.CmdBlitImage(commands, a.Image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b.Image(),
-			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, isSmooth ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+		CopyPart(a, {source->Level(), source->Layer(), aRect}, b, {target->Level(), target->Layer(), bRect},
+			filter > D3DTEXF_POINT && !a.GetFormat().IsDepth());
 		return D3D_OK;
 	}
 
@@ -488,12 +429,7 @@ namespace justvk
 		{
 			return D3D_OK;
 		}
-		Picture& picture = *target->GetPicture();
-		const VkClearColorValue value = {{float(colour >> 16 & 0xFF) / 255, float(colour >> 8 & 0xFF) / 255,
-			float(colour & 0xFF) / 255, float(colour >> 24) / 255}};
-		const VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, target->Level(), 1, target->Layer(), 1};
-		vk.CmdClearColorImage(CommandsToCopy(picture, Use::kCopyTo), picture.Image(),
-			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
+		FillColour(*target->GetPicture(), target->Level(), target->Layer(), colour);
 		return D3D_OK;
 	}
 
@@ -912,7 +848,7 @@ namespace justvk
 	HRESULT Device9::DrawPrimitive(D3DPRIMITIVETYPE kind, UINT firstVertex, UINT count)
 	{
 		Guard guard(g_deviceLock);
-		m_painter.Draw({kind, count, i32(firstVertex), 0, false, nullptr, nullptr, 0, 0, VK_INDEX_TYPE_UINT16});
+		m_painter.Draw({kind, count, i32(firstVertex), 0, false, nullptr, nullptr, 0, 0, kIndex16});
 		return D3D_OK;
 	}
 
@@ -920,7 +856,7 @@ namespace justvk
 		D3DPRIMITIVETYPE kind, INT firstVertex, UINT, UINT, UINT firstIndex, UINT count)
 	{
 		Guard guard(g_deviceLock);
-		m_painter.Draw({kind, count, firstVertex, firstIndex, true, nullptr, nullptr, 0, 0, VK_INDEX_TYPE_UINT16});
+		m_painter.Draw({kind, count, firstVertex, firstIndex, true, nullptr, nullptr, 0, 0, kIndex16});
 		return D3D_OK;
 	}
 
@@ -932,7 +868,7 @@ namespace justvk
 								: kind == D3DPT_LINESTRIP  ? count + 1
 								: kind == D3DPT_POINTLIST  ? count
 														   : count + 2;
-		m_painter.Draw({kind, count, 0, 0, false, vertices, nullptr, vertexCount, stride, VK_INDEX_TYPE_UINT16});
+		m_painter.Draw({kind, count, 0, 0, false, vertices, nullptr, vertexCount, stride, kIndex16});
 		return D3D_OK;
 	}
 
@@ -941,84 +877,15 @@ namespace justvk
 	{
 		Guard guard(g_deviceLock);
 		m_painter.Draw({kind, count, 0, 0, true, vertices, indices, first + vertexCount, stride,
-			format == D3DFMT_INDEX32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16});
+			format == D3DFMT_INDEX32 ? kIndex32 : kIndex16});
 		return D3D_OK;
 	}
 
 	// ---- queries
 
-	namespace
-	{
-		constexpr u32 kQueriesInPool = 256;
-
-		// Places for counts, given back when they have been read.
-		struct QueryPlace
-		{
-			VkQueryPool pool;
-			u32 index;
-			u64 batch; // that used it last
-		};
-
-		std::deque<QueryPlace> s_spareQueries; // the longest ago first
-	} // namespace
-
-	bool Query9::Add()
-	{
-		if (s_spareQueries.empty() || !g_work.IsDone(s_spareQueries.front().batch))
-		{
-			VkQueryPoolCreateInfo info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-			info.queryType = VK_QUERY_TYPE_OCCLUSION;
-			info.queryCount = kQueriesInPool;
-			VkQueryPool pool = VK_NULL_HANDLE;
-			if (!Check(vk.CreateQueryPool(g_chip.device, &info, nullptr, &pool), "vkCreateQueryPool"))
-			{
-				return false;
-			}
-			for (u32 i = 0; i < kQueriesInPool; ++i)
-			{
-				s_spareQueries.push_front({pool, i, 0});
-			}
-		}
-		const QueryPlace place = s_spareQueries.front();
-		s_spareQueries.pop_front();
-		m_counts.push_back({place.pool, place.index});
-		vk.CmdResetQueryPool(g_work.Before(), place.pool, place.index, 1);
-		return true;
-	}
-
-	void Query9::GiveBack()
-	{
-		for (const Count& count : m_counts)
-		{
-			s_spareQueries.push_back({count.pool, count.index, g_work.Now()});
-		}
-		m_counts.clear();
-	}
-
 	Query9::~Query9()
 	{
 		m_device->GetPainter().End(*this);
-		GiveBack();
-	}
-
-	void Query9::Start(VkCommandBuffer commands)
-	{
-		if (Add())
-		{
-			const Count& count = m_counts.back();
-			vk.CmdBeginQuery(commands, count.pool, count.index,
-				g_chip.features.occlusionQueryPrecise ? VK_QUERY_CONTROL_PRECISE_BIT : 0);
-			m_isCounting = true;
-		}
-	}
-
-	void Query9::Stop(VkCommandBuffer commands)
-	{
-		if (m_isCounting)
-		{
-			vk.CmdEndQuery(commands, m_counts.back().pool, m_counts.back().index);
-			m_isCounting = false;
-		}
 	}
 
 	HRESULT Query9::Issue(DWORD flags)
@@ -1035,7 +902,7 @@ namespace justvk
 			{
 				m_device->GetPainter().End(*this);
 			}
-			GiveBack(); // (nobody wants those any more)
+			m_count.Forget(); // (nobody wants that any more)
 			m_isOn = true;
 			m_isKnown = false;
 			m_sum = 0;
@@ -1075,14 +942,7 @@ namespace justvk
 		}
 		if (!m_isKnown)
 		{
-			for (const Count& count : m_counts)
-			{
-				u64 pixels = 0;
-				vk.GetQueryPoolResults(g_chip.device, count.pool, count.index, 1, sizeof(pixels), &pixels,
-					sizeof(pixels), VK_QUERY_RESULT_64_BIT);
-				m_sum += pixels;
-			}
-			GiveBack();
+			m_sum = m_count.Take();
 			m_isKnown = true;
 		}
 		if (data && size >= sizeof(DWORD))
