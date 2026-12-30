@@ -88,7 +88,8 @@ def start(command):
     """Runs a test program on the emulator; gives whether it went well, and what it said."""
     result = subprocess.run([str(ADB), '-s', SERIAL, 'shell', f'cd {ON_DEVICE} && {command} 2>&1'], capture_output=True,
                             text=True, errors='replace', stdin=subprocess.DEVNULL)
-    return result.returncode == 0, result.stdout
+    ended = f'\nended with {result.returncode} {result.stderr}' if result.returncode else ''
+    return result.returncode == 0, result.stdout + ended
 
 
 def told(text, what):
