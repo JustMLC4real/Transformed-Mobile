@@ -35,8 +35,8 @@ SlEventSlow g_WaterSceneTask_RenderDone;  // 0x00EC0554
 SlEventSlow g_WaterSceneTask_TrailDone;  // 0x00EC055C
 float g_WaterSceneTask_StepBehind = 0.0f;
 // not in the original: the commands queued and the commands done (WaterSceneTask_WaitIdle)
-static volatile long g_WaterSceneTask_Queued = 0;
-static volatile long g_WaterSceneTask_Done = 0;
+static volatile int g_WaterSceneTask_Queued = 0;
+static volatile int g_WaterSceneTask_Done = 0;
 
 WaterSceneTaskCreationParams_Platform::WaterSceneTaskCreationParams_Platform()
 {

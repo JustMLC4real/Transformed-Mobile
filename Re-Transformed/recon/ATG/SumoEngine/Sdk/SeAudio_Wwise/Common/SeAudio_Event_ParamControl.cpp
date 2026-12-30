@@ -364,10 +364,10 @@ int SeAudio_Wwise_ParamControl_InstanceNode::OnCreate()
 {
 	ModifyNodeBaseFlags(0, SeNodeBaseFlag_NoUpdateCallback);
 	const char* name = GetName();
-	unsigned long hash = kFnvOffsetBasis;
+	unsigned int hash = kFnvOffsetBasis;
 	for (; *name != '\0'; ++name)
 	{
-		hash = hash * kFnvPrime ^ static_cast<long>(*name);
+		hash = hash * kFnvPrime ^ static_cast<int>(*name);
 	}
 	m_gameObject = hash;
 	return 1;

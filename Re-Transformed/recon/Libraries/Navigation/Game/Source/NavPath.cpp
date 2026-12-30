@@ -327,7 +327,7 @@ void NavPathNodeInstanceNode::OnUpdate()
 
 void NavPathNodeInstanceNode::OnRegisterAttributes(SeAttribute* attributes, SeMenu*)
 {
-	char name[32];
+	char name[16];
 	for (int i = 0; i < 8; ++i)
 	{
 		if (i == 0)
@@ -518,7 +518,7 @@ int NavPathNodeInstanceNode::OnScheduledForDeletion()
 	return SeInstanceTransformNode::OnScheduledForDeletion();
 }
 
-long NavPathNodeInstanceNode::RemoveFromGraph(unsigned int recursive)
+int NavPathNodeInstanceNode::RemoveFromGraph(unsigned int recursive)
 {
 	return SeGraphNode::RemoveFromGraph(recursive);
 }

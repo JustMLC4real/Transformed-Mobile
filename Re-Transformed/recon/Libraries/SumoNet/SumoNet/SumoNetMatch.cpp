@@ -147,12 +147,12 @@ namespace SumoNet
 
 	unsigned int NetMatch::GetLocalCharacterNetworkId(int local)
 	{
-		if (!IsRunning())
+		if (!IsRunning() || local < 0)  // not in the original: the second test
 		{
 			return 0xFFFFFFFF;
 		}
-		const unsigned int slot = m_locals.m_players[local].m_padIndex;
-		return static_cast<unsigned int>(m_locals.m_players[slot].m_character.m_data) >> 1;
+		// (the original took the player's pad index for its place in the list here)
+		return static_cast<unsigned int>(m_locals.m_players[local].m_character.m_data) >> 1;
 	}
 
 	bool NetMatch::IsChannelInitialised(SumoNet::NetPacketManager::DeliveryType type, int channel, bool, bool) const
@@ -253,7 +253,7 @@ namespace SumoNet
 		{
 			return 0;
 		}
-		const int player = id.m_uData & 7;
+		const int player = id.m_uData & kUserNumMask;
 		if (player >= peer->m_numPlayers)
 		{
 			return 0;
@@ -459,7 +459,7 @@ void SumoNet::NetMatch::OnHostChanged(SumoNet::NetMatchPeer* newHost, bool oldHo
 			highest = other->m_id.m_uData;
 		}
 	}
-	g_SumoNet_NextPeerBase = highest & 0xFFF8;
+	g_SumoNet_NextPeerBase = highest & kPeerIdMask;
 	if (m_hostMine && m_pMyPeer->m_status != SumoNet::NetMatchPeer::kStatus_Playing)
 	{
 		EndRound();
@@ -572,7 +572,7 @@ namespace SumoNet
 	// the peer whose id is the machine part (bits 3 and up) of the id, if it is in the round
 	SumoNet::NetMatchPeer* NetMatch::GetPeerInRound(SumoNet::NetId id) const
 	{
-		const unsigned short base = id.m_uData & 0xFFF8;
+		const unsigned short base = id.m_uData & kPeerIdMask;
 		for (unsigned int i = 0; i < m_numPeers; ++i)
 		{
 			SumoNet::NetMatchPeer* const peer = m_pPeers[i];
@@ -863,7 +863,7 @@ namespace SumoNet
 	// a local's character cleared (its first byte) on every local sharing the slot, then sent
 	void NetMatch::ResetLocalCharacter(int local)
 	{
-		if (!IsRunning())
+		if (!IsRunning() || local < 0)  // not in the original: the second test
 		{
 			return;
 		}

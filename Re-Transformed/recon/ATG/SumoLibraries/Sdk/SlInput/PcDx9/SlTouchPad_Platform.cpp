@@ -65,7 +65,7 @@ int SlTouchPad_Platform::FindFreeTouch() const
 
 const SlTouch* SlTouchPad_Platform::GetTouch(unsigned int id, int previous) const
 {
-	const unsigned int slot = id & 0xF;
+	const unsigned int slot = id & kTouchId_SlotMask;
 	if (slot >= kMaxTouches)  // (15 in the original, for arrays of 10)
 	{
 		return 0;
@@ -99,12 +99,12 @@ void SlTouchPad_Platform::ClearAllTouches(int keep)
 		}
 		else
 		{
-			record->m_id += 0x10;
+			record->m_id += kTouchId_CountStep;
 			record->m_touch.m_flags = 0;
 			record->m_state = kTouch_None;
-			if ((record->m_id & 0xFFF0) == 0)
+			if ((record->m_id & kTouchId_CountMask) == 0)
 			{
-				record->m_id += 0x10;
+				record->m_id += kTouchId_CountStep;
 			}
 		}
 	}
@@ -122,7 +122,7 @@ void SlTouchPad_Platform::ClearAllTouches(int keep)
 // a touch ended (or, cancelled while it still runs, made to end next frame)
 void SlTouchPad_Platform::ClearTouch(short id, int cancel)
 {
-	const unsigned int slot = id & 0xF;
+	const unsigned int slot = id & kTouchId_SlotMask;
 	const short shortId = id;
 	if (slot >= kMaxTouches || shortId == 0)  // (15 in the original, for arrays of 10)
 	{
@@ -134,10 +134,10 @@ void SlTouchPad_Platform::ClearTouch(short id, int cancel)
 		{
 			m_records[slot].m_touch.m_flags = 0;
 			m_records[slot].m_state = kTouch_None;
-			m_records[slot].m_id += 0x10;
-			if ((m_records[slot].m_id & 0xFFF0) == 0)
+			m_records[slot].m_id += kTouchId_CountStep;
+			if ((m_records[slot].m_id & kTouchId_CountMask) == 0)
 			{
-				m_records[slot].m_id += 0x10;
+				m_records[slot].m_id += kTouchId_CountStep;
 			}
 		}
 		else if (m_records[slot].m_state != kTouch_None)
@@ -213,10 +213,10 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 	{
 		SlTouchRecord* const record = &m_records[i];
 		m_lastRecords[i].m_id = 0;
-		record->m_touch.m_flags &= 0xFE;
+		record->m_touch.m_flags &= ~kTouch_New;
 		if (record->m_state == kTouch_Began)
 		{
-			record->m_touch.m_flags |= 4;
+			record->m_touch.m_flags |= kTouch_WasDown;
 			record->m_state = kTouch_Held;
 		}
 		else if (record->m_state == kTouch_Ending)
@@ -226,20 +226,25 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 				m_events[kList_Ended][m_eventCounts[kList_Ended]] = record->m_id;
 				++m_eventCounts[kList_Ended];
 			}
-			record->m_touch.m_flags &= 0xF0;
+			record->m_touch.m_flags &= ~kTouch_PadBits;
 			record->m_state = kTouch_None;
 			memcpy(&m_lastRecords[i], record, sizeof(SlTouchRecord));
-			record->m_id += 0x10;
-			if ((record->m_id & 0xFFF0) == 0)
+			record->m_id += kTouchId_CountStep;
+			if ((record->m_id & kTouchId_CountMask) == 0)
 			{
-				record->m_id += 0x10;
+				record->m_id += kTouchId_CountStep;
 			}
 		}
 	}
-	// the queued Windows touch input taken in
-	for (unsigned int b = 0; b < g_SlTouchPad_Platform_queue.size(); ++b)
+	// the queued Windows touch input taken in (the original walked the queue and freed its batches before taking the
+	// lock, while the window procedure, on the render thread, may add one: the queue moved under the walk or a batch lost)
+	std::vector<SlTouchInputBatch*> queue;
+	g_SlTouchPad_Platform_queueLock.Lock();
+	queue.swap(g_SlTouchPad_Platform_queue);
+	g_SlTouchPad_Platform_queueLock.Unlock();
+	for (unsigned int b = 0; b < queue.size(); ++b)
 	{
-		SlTouchInputBatch* const batch = g_SlTouchPad_Platform_queue[b];
+		SlTouchInputBatch* const batch = queue[b];
 		const unsigned int count = batch->m_count;
 		// mapped touches missing from the batch end
 		for (unsigned int k = 0; k < m_mapped; ++k)
@@ -264,7 +269,7 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 			m_windowsIds[k] = m_windowsIds[m_mapped];
 			if (id != 0)
 			{
-				const unsigned int slot = id & 0xF;
+				const unsigned int slot = id & kTouchId_SlotMask;
 				SlTouchRecord* const record = &m_records[slot];
 				if (slot < kMaxTouches && record->m_id == id)
 				{
@@ -279,13 +284,13 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 							m_events[kList_Ended][m_eventCounts[kList_Ended]] = record->m_id;
 							++m_eventCounts[kList_Ended];
 						}
-						record->m_touch.m_flags &= 0xF0;
+						record->m_touch.m_flags &= ~kTouch_PadBits;
 						record->m_state = kTouch_None;
 						memcpy(&m_lastRecords[slot], record, sizeof(SlTouchRecord));
-						record->m_id += 0x10;
-						if ((record->m_id & 0xFFF0) == 0)
+						record->m_id += kTouchId_CountStep;
+						if ((record->m_id & kTouchId_CountMask) == 0)
 						{
-							record->m_id += 0x10;
+							record->m_id += kTouchId_CountStep;
 						}
 					}
 				}
@@ -311,7 +316,7 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 				{
 					continue;
 				}
-				const unsigned int slot = id & 0xF;
+				const unsigned int slot = id & kTouchId_SlotMask;
 				SlTouchRecord* const record = &m_records[slot];
 				if (slot < kMaxTouches && record->m_id == id)
 				{
@@ -323,7 +328,7 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 					record->m_x = static_cast<float>(input.x);
 					record->m_y = static_cast<float>(input.y);
 					Transform(&record->m_touch.m_x, static_cast<float>(input.x), static_cast<float>(input.y));
-					record->m_touch.m_flags &= 0xF7;
+					record->m_touch.m_flags &= ~kTouch_Moved;
 					record->m_touch.m_touchState = 0;
 				}
 				else
@@ -333,7 +338,9 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 				continue;
 			}
 			const int freeSlot = FindFreeTouch();
-			if (freeSlot == -1)
+			// (the limit is not in the original: touches with no record are mapped too, so there can be a free record
+			// with every map entry used)
+			if (freeSlot == -1 || m_mapped >= kMaxTouches)
 			{
 				continue;
 			}
@@ -362,7 +369,7 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 			record->m_startY = static_cast<float>(input.y);
 			record->m_touch.m_heldSeconds = 0.0f;
 			record->m_touch.m_frame = m_frame;
-			record->m_touch.m_flags = 3;
+			record->m_touch.m_flags = kTouch_New | kTouch_Down;
 			Transform(&record->m_touch.m_x, static_cast<float>(input.x), static_cast<float>(input.y));
 			record->m_touch.m_startX = record->m_touch.m_x;
 			record->m_touch.m_startY = record->m_touch.m_y;
@@ -371,9 +378,6 @@ void SlTouchPad_Platform::UpdateTouchDatabase()
 		delete[] batch->m_inputs;
 		delete batch;
 	}
-	g_SlTouchPad_Platform_queueLock.Lock();
-	g_SlTouchPad_Platform_queue.clear();
-	g_SlTouchPad_Platform_queueLock.Unlock();
 	m_isFirstUpdate = 0;
 	// this frame's events
 	for (unsigned int i = 0; i < kMaxTouches; ++i)
@@ -451,13 +455,23 @@ void SlTouchPad_Platform::QueueTouchInput(unsigned int count, void* handleIn)
 	typedef BOOL(WINAPI* CloseFn)(HTOUCHINPUT);
 	const GetInfoFn getInfo = reinterpret_cast<GetInfoFn>(g_SlInput_Platform_GetTouchInputInfo);
 	const CloseFn close = reinterpret_cast<CloseFn>(g_SlInput_Platform_CloseTouchInputHandle);
-	if (g_SlTouchPad_Platform_queue.size() > 32 || getInfo == 0 || close == 0)
+	if (getInfo == 0 || close == 0)
 	{
+		return;
+	}
+	// (read under the lock, and the handle closed on every way out: not in the original)
+	g_SlTouchPad_Platform_queueLock.Lock();
+	const bool full = g_SlTouchPad_Platform_queue.size() > 32;
+	g_SlTouchPad_Platform_queueLock.Unlock();
+	if (full)
+	{
+		close(handle);
 		return;
 	}
 	SlTouchInputBatch* const batch = new SlTouchInputBatch;
 	if (batch == 0)
 	{
+		close(handle);
 		return;
 	}
 	batch->m_inputs = 0;
@@ -465,11 +479,13 @@ void SlTouchPad_Platform::QueueTouchInput(unsigned int count, void* handleIn)
 	batch->m_inputs = new TOUCHINPUT[count];
 	if (batch->m_inputs == 0)
 	{
+		close(handle);
 		delete batch;
 		return;
 	}
 	if (!getInfo(handle, batch->m_count, batch->m_inputs, sizeof(TOUCHINPUT)))
 	{
+		close(handle);
 		delete[] batch->m_inputs;
 		delete batch;
 		return;

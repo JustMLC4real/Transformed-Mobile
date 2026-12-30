@@ -13,32 +13,32 @@ public:
 	}
 
 	// the value, read with a full barrier
-	long Get()
+	int Get()
 	{
 		return InterlockedExchangeAdd(&m_value, 0);
 	}
 
 	// stores the value and returns the old one
-	long Set(long value)
+	int Set(int value)
 	{
 		return InterlockedExchange(&m_value, value);
 	}
 
-	long Increment()
+	int Increment()
 	{
 		return InterlockedIncrement(&m_value);
 	}
 
-	long Decrement()
+	int Decrement()
 	{
 		return InterlockedDecrement(&m_value);
 	}
 
 	// stores exchange when the value is comparand; returns the value before
-	long CompareExchange(long exchange, long comparand)
+	int CompareExchange(int exchange, int comparand)
 	{
 		return InterlockedCompareExchange(&m_value, exchange, comparand);
 	}
 
-	long volatile m_value; // +0x0
+	int volatile m_value; // +0x0
 };

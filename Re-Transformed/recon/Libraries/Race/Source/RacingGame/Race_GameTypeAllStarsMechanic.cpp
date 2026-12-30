@@ -695,7 +695,7 @@ void AllStarMechanics_WaveObject::SetBehaviour(int behaviour)
 		}
 		break;
 	case kBehaviour_Hit:
-		if ((m_hitFlags & 1) != 0)
+		if ((m_hitFlags & kHitFlag_SpedUp) != 0)
 		{
 			return;
 		}
@@ -704,7 +704,7 @@ void AllStarMechanics_WaveObject::SetBehaviour(int behaviour)
 			CopyMatrix(matrix, GetNode()->m_world);
 			m_pMode->AddPopupScore(matrix.r3, 10);
 		}
-		m_hitFlags |= 1;
+		m_hitFlags |= kHitFlag_SpedUp;
 		m_speed = m_speed * 1.5f;
 		return;
 	case kBehaviour_Done:
@@ -829,11 +829,11 @@ void Race_GameTypeAllStarsMechanic::WaveObjectHitByWeapon(int, int index)
 		return;
 	}
 	AllStarMechanics_WaveObject* const wave = &m_waves[index];
-	if (wave->m_behaviour != AllStarMechanics_WaveObject::kBehaviour_Hit && (wave->m_hitFlags & 1) == 0)
+	if (wave->m_behaviour != AllStarMechanics_WaveObject::kBehaviour_Hit && (wave->m_hitFlags & AllStarMechanics_WaveObject::kHitFlag_SpedUp) == 0)
 	{
 		SlSimdMath::SlMatrix4 matrix = wave->GetNode()->m_world;
 		wave->m_pMode->AddPopupScore(matrix.row[3], 10);
-		wave->m_hitFlags |= 1;
+		wave->m_hitFlags |= AllStarMechanics_WaveObject::kHitFlag_SpedUp;
 		wave->m_speed = wave->m_speed * 1.5f;
 	}
 }
@@ -883,7 +883,7 @@ void Race_GameTypeAllStarsMechanic::DebugDrawScores()
 		SlColourRGBA colour = SlColourStatic<SlColourRGBA>::YELLOW;
 		const float x = cornerX[slot] * 32.0f + 32.0f;
 		float y = cornerY[slot] * 32.0f + 33.0f;
-		char text[260];
+		char text[256];
 		sprintf(text, "Racer:%d", racer + 1);
 		const SlSimdMath::SlVector4 namePosition = SlSimdMath::SlVec(x, y, 0.0f, 0.0f);
 		SeDebugRenderManager::ms_pSE_RTTI_SINGLETON->Text2D(namePosition, text, colour, 5, 2.0f, 2.0f);
@@ -1388,7 +1388,7 @@ void Race_GameTypeAllStarsMechanic::TriggerObjectUpdate(float dt)
 			object->MoveGhost(dt);
 			break;
 		}
-		if ((object->m_hitFlags & 1) != 0)
+		if ((object->m_hitFlags & AllStarMechanics_WaveObject::kHitFlag_SpedUp) != 0)
 		{
 			object->m_hitFlags &= 0xFFFFFFFE;
 			object->m_speed = object->m_speed / 1.5f;
@@ -1422,7 +1422,11 @@ void Race_GameTypeAllStarsMechanic::ModeUpdate(float dt)
 		m_settings.m_breaksDuration -= dt;
 		if (m_settings.m_breaksDuration < 0.0f)
 		{
-			++m_stageIndex;
+			// not in the original: the last stage repeats (the original reads on past the event's four stages)
+			if (m_stageIndex < kASM_NumStages - 1)
+			{
+				++m_stageIndex;
+			}
 			m_time = 0.0f;
 			m_settings = m_events[GetClass()].m_stages[m_stageIndex];
 			m_totalBreaks = m_settings.m_driftBreaks + m_settings.m_weaponBreaks + m_settings.m_visionBreaks + m_settings.m_steeringBreaks;
@@ -1430,8 +1434,12 @@ void Race_GameTypeAllStarsMechanic::ModeUpdate(float dt)
 		m_time += dt;
 		if (m_events[GetClass()].m_stages[m_stageIndex].m_breaksDuration / static_cast<float>(m_totalBreaks) < m_time)
 		{
-			const int racer = m_faults.m_order.m_racers[static_cast<signed char>(GetProbableRacer())];
-			DamageRacer(racer, GetProbableFault(m_totalBreaks));
+			// not in the original: the test (the order holds four racers; for the others it read past it)
+			const int slot = GetProbableRacer();
+			if (slot < static_cast<int>(sizeof(m_faults.m_order.m_racers)))
+			{
+				DamageRacer(m_faults.m_order.m_racers[slot], GetProbableFault(m_totalBreaks));
+			}
 			unsigned int value = RandGame.genrand_u32();
 			m_time = static_cast<float>(static_cast<int>(value % 4000 - 2000)) / 1000.0f;
 		}

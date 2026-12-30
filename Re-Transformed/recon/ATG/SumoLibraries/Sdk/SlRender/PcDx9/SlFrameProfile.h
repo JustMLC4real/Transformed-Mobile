@@ -49,9 +49,9 @@ void SlFrameProfile_SetMark(double mark, unsigned int transforms, unsigned int f
 // game thread: the mark last set (-1 before the race sets one)
 double SlFrameProfile_GetMark();
 // game thread: the number of the frame begun last (0: none)
-long SlFrameProfile_GetFrame();
+int SlFrameProfile_GetFrame();
 // any thread: the GPU has finished a frame, so long after the time it shows
-void SlFrameProfile_FrameFinished(long frame, __int64 latency);
+void SlFrameProfile_FrameFinished(int frame, __int64 latency);
 // game thread: nonzero once the benchmark window has been passed (the self-test then quits)
 unsigned int SlFrameProfile_BenchDone();
 // game thread: time spent waiting for the render thread (SlRenderer::Sync)

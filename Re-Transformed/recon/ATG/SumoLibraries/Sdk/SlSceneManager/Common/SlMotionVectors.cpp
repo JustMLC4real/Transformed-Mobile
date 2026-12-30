@@ -197,7 +197,7 @@ namespace
 			shader->AddRef();
 			UINT size = 0;
 			shader->GetFunction(0, &size);
-			std::vector<unsigned long> code(size / 4 + 1);
+			std::vector<unsigned int> code(size / 4 + 1);
 			if (size != 0 && shader->GetFunction(&code[0], &size) == D3D_OK)
 			{
 				for (unsigned int i = 0; i < 2; ++i)

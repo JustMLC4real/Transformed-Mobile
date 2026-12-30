@@ -64,7 +64,7 @@ public:
 	unsigned char m_unknown24; // +0x24
 	unsigned char m_singlePiece; // +0x25 the output is one piece (no flush mid-way)
 	unsigned char m_pad26[2]; // +0x26
-	long volatile m_refCount; // +0x28
+	int volatile m_refCount; // +0x28
 };
 
 // copies its input straight through

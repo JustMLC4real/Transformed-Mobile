@@ -381,12 +381,12 @@ double SlFrameProfile_GetMark()
 	return g_SlFrameProfile_mark;
 }
 
-long SlFrameProfile_GetFrame()
+int SlFrameProfile_GetFrame()
 {
 	return g_SlFrameProfile_frame;
 }
 
-void SlFrameProfile_FrameFinished(long frame, __int64 latency)
+void SlFrameProfile_FrameFinished(int frame, __int64 latency)
 {
 	SlFrameProfileRecord& record = SlFrameProfile_Slot(frame);
 	if (g_SlFrameProfile_enabled > 0 && frame != 0 && record.m_frame == frame)

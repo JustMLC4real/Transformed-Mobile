@@ -17,6 +17,13 @@ public:
 class SeResourceHandle : public SeDefinitionNode
 {
 public:
+	// m_loadFlags. Guessed: the names.
+	enum
+	{
+		kLoad_NoWait = 1,  // the render thread's registering is not waited for
+		kLoad_NoFile = 2  // the file is not kept with the job
+	};
+
 	virtual ~SeResourceHandle(); // 0x00562340
 	virtual int OnScheduledForDeletion() override; // 0x00562250
 	virtual void ProcessJob(); // 0x00561CA0
@@ -85,7 +92,7 @@ public:
 
 	std::map<unsigned int, SeRegisteredFileResourceType*>* m_pFileHandlers; // +0xD4
 	Se_TRefCountPtrArray<SeNodeBase> m_jobs; // +0xD8
-	long m_unknownE4; // +0xE4
+	int m_unknownE4; // +0xE4
 	SlMutex m_jobLock; // +0xE8
 	SlThread_Platform m_thread; // +0x104
 	int m_quit; // +0x11C

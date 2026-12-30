@@ -14,6 +14,20 @@ class SeMessageBase;
 class SeInstanceNode : public SeGraphNode
 {
 public:
+	enum
+	{
+		kGraphFlag_InGraph = 1,
+		kGraphFlag_InScene = 2  // its entity or task is with the scene manager
+	};
+
+	// m_sgFlags: the time frame and the definition link; m_graphFlags. Guessed: the names.
+	enum
+	{
+		kSgFlag_TimeFrameMask = 0xF,
+		kSgFlag_HasDefinition = 0x10,
+		kSgFlag_DefinitionFromFile = 0x20
+	};
+
 	// the time frame (m_sgFlags & 0xF, the "TimeFrame" attribute).
 	enum
 	{
@@ -67,4 +81,10 @@ public:
 	float m_time; // +0x74
 	unsigned int m_sgFlags; // +0x78
 	unsigned int m_graphFlags; // +0x7C
+
+	// Not in the original: bits of m_graphFlags changed in one step. In a light or a decal the main thread owns bit 1
+	// (asked into the scene) and the render thread bit 2 (in the scene); each rewrote the whole word and could undo the
+	// other's change, which left the node in the scene for good.
+	void SetGraphFlags(unsigned int bits);
+	void ClearGraphFlags(unsigned int bits);
 };

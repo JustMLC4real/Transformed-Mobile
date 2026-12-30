@@ -26,7 +26,7 @@ public:
 	}
 
 	// the kernel semaphore made once
-	void Create(long initial, long maximum)
+	void Create(int initial, int maximum)
 	{
 		if (m_hSemaphore == reinterpret_cast<void*>(-1))
 		{
@@ -35,7 +35,7 @@ public:
 	}
 
 	// takes a unit, waiting up to the time given (0xFFFFFFFF: for ever); true when one was taken
-	bool Wait(unsigned long milliseconds)
+	bool Wait(unsigned int milliseconds)
 	{
 		return WaitForSingleObject(m_hSemaphore, milliseconds) == 0;
 	}

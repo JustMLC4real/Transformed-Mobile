@@ -74,6 +74,6 @@ public:
 		}
 	}
 
-	long m_state; // +0x00 0 clear, 1 set, 2 waited on
+	int m_state; // +0x00 0 clear, 1 set, 2 waited on
 	void* m_hEvent; // +0x04 the kernel event (-1 until Create)
 };

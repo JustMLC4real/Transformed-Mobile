@@ -73,6 +73,14 @@ namespace
 		kFilter_Friends = 2,
 		kNumFilters = 3
 	};
+
+	// the picture of a record's character (network id + 1, 0 none); the original only tests for 0, but a record can hold a
+	// number no racer has
+	unsigned int CharacterIcon(unsigned int character)
+	{
+		const RacerInfo* const racer = character != 0 ? GameDatabase::GetRacerFromNetworkID(static_cast<int>(character) - 1) : 0;
+		return racer != 0 ? static_cast<unsigned int>(racer->m_charSelectIconHash) : Hash("HalfUnlocked_Normal.tga");
+	}
 }
 
 bool cFriendsMenu::m_bTriggeredFriends;                                     // cFriendsMenu::m_bTriggeredFriends
@@ -231,7 +239,7 @@ void cFriendsMenu::OverrideInfo()
 	char icon[64];
 	char column[64];
 	char position[64];
-	char gamertag[68];
+	char gamertag[64];
 	const char* const prefix = m_prefix;
 	const int count = Leaderboards_GetNumRecords(m_filter);
 	for (int record = 0; record < count; ++record)
@@ -240,7 +248,7 @@ void cFriendsMenu::OverrideInfo()
 		sprintf_s(position, sizeof(position), "FRIENDSMENU\\%sPOS_TEXT_%d", prefix, number);
 		sprintf_s(m_posTexts[record]->m_pBuffer, kTextSize, "%d", Leaderboards_GetRank(m_filter, record));
 		ToolSceneManager()->ChangeTextObjectString(Hash(position), m_posTexts[record]);
-		sprintf_s(gamertag, 64, "FRIENDSMENU\\%sGAMERTAG_%d", prefix, number);
+		sprintf_s(gamertag, sizeof(gamertag), "FRIENDSMENU\\%sGAMERTAG_%d", prefix, number);
 		sprintf_s(m_gamertagTexts[record]->m_pBuffer, kTextSize, "%s", Leaderboards_GetName(m_filter, record));
 		ToolSceneManager()->ChangeTextObjectString(Hash(gamertag), m_gamertagTexts[record]);
 		sprintf_s(column, sizeof(column), "FRIENDSMENU\\%s%s_%d", prefix, m_column, number);
@@ -255,7 +263,7 @@ void cFriendsMenu::OverrideInfo()
 			const unsigned int character = Leaderboards_GetCharacter(m_filter, record);
 			sprintf_s(icon, sizeof(icon), "FRIENDSMENU\\%sP_R_PLAYER_ICON_%d", prefix, number);
 			ToolSceneManager()->SetNewTexture(Hash(icon),
-				character == 0 ? Hash("HalfUnlocked_Normal.tga") : GameDatabase::GetRacerFromNetworkID(static_cast<int>(character) - 1)->m_charSelectIconHash,
+				CharacterIcon(character),
 				Hash("MENUSCENE"));
 			ToolSceneManager()->ShowObject(Hash(icon), true);
 			sprintf_s(difficulty, sizeof(difficulty), "FRIENDSMENU\\%sDIFFICULTY_%d", prefix, number);
@@ -288,7 +296,7 @@ void cFriendsMenu::OverrideInfo()
 			const unsigned int character = Leaderboards_GetCharacter(m_filter, record);
 			sprintf_s(difficulty, sizeof(difficulty), "FRIENDSMENU\\%sP_R_PLAYER_ICON_%d", prefix, number);
 			ToolSceneManager()->SetNewTexture(Hash(difficulty),
-				character == 0 ? Hash("HalfUnlocked_Normal.tga") : GameDatabase::GetRacerFromNetworkID(static_cast<int>(character) - 1)->m_charSelectIconHash,
+				CharacterIcon(character),
 				Hash("MENUSCENE"));
 			ToolSceneManager()->ShowObject(Hash(difficulty), true);
 			sprintf_s(icon, sizeof(icon), "FRIENDSMENU\\GHOST_%d", number);

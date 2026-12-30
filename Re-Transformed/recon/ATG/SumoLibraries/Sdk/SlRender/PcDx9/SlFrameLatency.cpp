@@ -21,7 +21,7 @@ namespace
 	{
 		__int64 m_shown;     // the time the frame shows
 		__int64 m_started;   // when the render thread began it (0: not yet)
-		long m_profile;      // its number in the frame profile
+		int m_profile;      // its number in the frame profile
 	};
 
 	// (the lock: the game thread, the render thread and DXVK's thread that waits for the GPU)

@@ -43,6 +43,12 @@ void SeBinaryFile::RegisterResourcesRenderTask(SlRenderContext& context, void* d
 	SlDebugPrintf(SlDebugLevel_Info, "SeBinaryFile::RegisterResourcesRenderTask Gpu Is Registering Data for file: %s ...", job->m_pHandle->m_fileName.AsChar());
 	SeNodeBase::SetOwnerFile(job->m_pFile);
 	job->m_result = SlResourceDatabase_RegisterData(job->m_pCpuData, job->m_cpuDataSize, job->m_pGpuData, job->m_gpuDataSize, &context, 0);
+#ifdef __ANDROID__
+	if (job->m_pCpuData != 0)
+	{
+		DataConvert::EmptyFile(job->m_pCpuData, job->m_cpuDataSize);
+	}
+#endif
 	SeNodeBase::SetOwnerFile(0);
 	const char* const result = job->m_result != 0 ? "Failed" : "Ok";
 	SlDebugPrintf(SlDebugLevel_Info, "SeBinaryFile::RegisterResourcesRenderTask Gpu Is Registering Data for file: %s ... <Done><%s>", job->m_pHandle->m_fileName.AsChar(), result);

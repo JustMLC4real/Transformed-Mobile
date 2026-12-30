@@ -35,9 +35,11 @@ public:
 	{
 		if (this != &other)
 		{
-			Release(m_pResource);
+			// (released last, as in SlSceneRef)
+			T* const old = m_pResource;
 			m_pResource = other.m_pResource;
 			AddRef(m_pResource);
+			Release(old);
 		}
 		return *this;
 	}
@@ -47,9 +49,10 @@ public:
 	{
 		if (m_pResource != resource)
 		{
-			Release(m_pResource);
+			T* const old = m_pResource;
 			m_pResource = resource;
 			AddRef(m_pResource);
+			Release(old);
 		}
 		return *this;
 	}
@@ -75,19 +78,19 @@ public:
 	{
 		if (resource != 0)
 		{
-			InterlockedIncrement(const_cast<long volatile*>(&resource->m_refCount));
+			InterlockedIncrement(const_cast<int volatile*>(&resource->m_refCount));
 		}
 	}
 
 	// drops one reference of a resource that is not null; true when it was the last one
 	static bool DropRef(T* resource)
 	{
-		return InterlockedDecrement(const_cast<long volatile*>(&resource->m_refCount)) == 0;
+		return InterlockedDecrement(const_cast<int volatile*>(&resource->m_refCount)) == 0;
 	}
 
 	static void Release(T* resource)
 	{
-		if (resource != 0 && InterlockedDecrement(const_cast<long volatile*>(&resource->m_refCount)) == 0 && resource != 0)
+		if (resource != 0 && InterlockedDecrement(const_cast<int volatile*>(&resource->m_refCount)) == 0 && resource != 0)
 		{
 			SlResPtrFree<T>::Free(resource);
 		}

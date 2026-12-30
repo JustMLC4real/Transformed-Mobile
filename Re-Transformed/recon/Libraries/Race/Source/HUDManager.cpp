@@ -204,7 +204,7 @@ namespace HUD
 
 	void HUDManager::HandleMessage(MsgID id, unsigned int viewport, const MsgParam* params, unsigned int count)
 	{
-		if (viewport != 0xFFFFFFFF && viewport <= 5 && m_instances[viewport] != 0)
+		if (viewport < kMaxInstances && m_instances[viewport] != 0)  // (up to 5 in the original, one past the list)
 		{
 			m_instances[viewport]->HandleMessage(id, params, count);
 		}
@@ -293,11 +293,11 @@ namespace HUD
 	// callback; then the viewport overlay instance and the overlay scene are made. Flag 0x10 marks the manager created.
 	void HUDManager::Create(unsigned int players, unsigned int secondScreen, unsigned int flags)
 	{
-		m_mask |= 0x10;
+		m_mask |= MessageReceiver::kGroup_HUD;
 		m_numInstances = players;
 		const char* const layout = SceneNamePrefixes[(secondScreen != 0 ? players - 1 : players) - 1];
 		const char* names[kMaxInstances];
-		unsigned int numbers[6];
+		unsigned int numbers[kMaxInstances];
 		if (players != 0)
 		{
 			for (unsigned int i = 0; i < players; ++i)

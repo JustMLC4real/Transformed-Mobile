@@ -161,7 +161,7 @@ public:
 	unsigned int m_tutorialReset; // +0xAAC
 	unsigned int m_tutorialScene; // +0xAB0
 	UserTutorialState m_tutorialState; // +0xAB4
-	unsigned long m_tutorialSound; // +0xAB8
+	unsigned int m_tutorialSound; // +0xAB8
 	SlQuickRand32 m_random; // +0xABC
 	unsigned char m_ratedGames; // +0xAC0
 	signed char m_weightedRating; // +0xAC1

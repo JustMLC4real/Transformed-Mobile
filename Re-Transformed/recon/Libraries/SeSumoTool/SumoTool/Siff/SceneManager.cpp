@@ -10,10 +10,21 @@
 #include "SiffLoader.h"
 #include "QUEUE_ID.h"
 
+// Not in the original, which had no lock: the file thread links a loading package and so adds to the scenes, the font packs
+// and the quick lookup libraries while the main thread searches them. Held for one search or change only, with no other
+// lock taken inside. What a search finds stays valid without it: only the main thread uses the entries and takes them out.
+SlMutex g_SiffRegistryLock;
+
+CSceneEntry* SceneManager::FindScene(unsigned int hash) const
+{
+	SlMutexLock lock(g_SiffRegistryLock);
+	return m_scenes.Find(hash);
+}
+
 // a created scene only counts one more user; otherwise it is created in the given viewport
 bool SceneManager::CreateScene(unsigned int hash, bool active, unsigned int viewport)
 {
-	CSceneEntry* const scene = m_scenes.Find(hash);
+	CSceneEntry* const scene = FindScene(hash);
 	if (scene == 0)
 	{
 		return false;
@@ -32,7 +43,7 @@ bool SceneManager::CreateScene(unsigned int hash, bool active, unsigned int view
 
 void SceneManager::KillScene(unsigned int hash)
 {
-	CSceneEntry* const scene = m_scenes.Find(hash);
+	CSceneEntry* const scene = FindScene(hash);
 	if (scene != 0)
 	{
 		scene->KillScene();
@@ -41,7 +52,7 @@ void SceneManager::KillScene(unsigned int hash)
 
 void SceneManager::SetSceneActive(unsigned int hash, bool active)
 {
-	CSceneEntry* const scene = m_scenes.Find(hash);
+	CSceneEntry* const scene = FindScene(hash);
 	if (scene != 0)
 	{
 		scene->SetSceneActive(active);
@@ -215,7 +226,7 @@ bool SceneManager::ChangeTextObjectString(unsigned int hash, unsigned int text, 
 {
 	HudRequests::NoteText(hash, text, sceneHash);
 	CTextObject* const object = g_object_manager.GetTextObject(hash);
-	const CSceneEntry* const scene = m_scenes.Find(sceneHash);
+	const CSceneEntry* const scene = FindScene(sceneHash);
 	if (scene == 0 || object == 0)
 	{
 		return false;
@@ -228,7 +239,7 @@ bool SceneManager::SetNewTexture(unsigned int hash, unsigned int texture, unsign
 {
 	HudRequests::NotePicture(hash, texture, sceneHash);
 	CTextureObject* const object = g_object_manager.GetTextureObject(hash);
-	const CSceneEntry* const scene = m_scenes.Find(sceneHash);
+	const CSceneEntry* const scene = FindScene(sceneHash);
 	if (scene == 0 || object == 0)
 	{
 		return false;
@@ -260,7 +271,7 @@ unsigned int SceneManager::GetOverrideType(unsigned int hash)
 // a string of the scene's text (CSceneEntry::GetTextString)
 char* SceneManager::GetTextString(unsigned int scene, unsigned int hash)
 {
-	const CSceneEntry* const entry = m_scenes.Find(scene);
+	const CSceneEntry* const entry = FindScene(scene);
 	if (entry == 0)
 	{
 		return 0;
@@ -270,7 +281,7 @@ char* SceneManager::GetTextString(unsigned int scene, unsigned int hash)
 
 bool SceneManager::IsSceneCreated(unsigned int hash)
 {
-	const CSceneEntry* const scene = m_scenes.Find(hash);
+	const CSceneEntry* const scene = FindScene(hash);
 	if (scene == 0)
 	{
 		return 0;
@@ -290,7 +301,7 @@ int SceneManager::GetStringPixelWidth(unsigned int hash)
 
 bool SceneManager::HideScene(unsigned int hash)
 {
-	CSceneEntry* const scene = m_scenes.Find(hash);
+	CSceneEntry* const scene = FindScene(hash);
 	if (scene == 0)
 	{
 		return 0;
@@ -300,7 +311,7 @@ bool SceneManager::HideScene(unsigned int hash)
 
 bool SceneManager::ShowScene(unsigned int hash)
 {
-	CSceneEntry* const scene = m_scenes.Find(hash);
+	CSceneEntry* const scene = FindScene(hash);
 	if (scene == 0)
 	{
 		return 0;
@@ -385,6 +396,7 @@ void SceneManager::RegisterSceneLibrary(const char* library, SiffLoadSet* loadSe
 	for (unsigned int i = 0; i < count; ++i)
 	{
 		CSceneEntry* const entry = new CSceneEntry(&scenes->m_scenes[i], loadSet);
+		SlMutexLock lock(g_SiffRegistryLock);
 		g_SceneManager.m_scenes.Find(entry->m_hash);
 		g_SceneManager.m_scenes.Insert(entry);
 	}
@@ -398,17 +410,20 @@ void SceneManager::UnregisterSceneLibrary(const char* library)
 	for (unsigned int i = 0; i < count; ++i)
 	{
 		const unsigned int hash = scenes->m_scenes[i].m_hash;
-		CSceneEntry* const entry = g_SceneManager.m_scenes.Find(hash);
+		CSceneEntry* const entry = g_SceneManager.FindScene(hash);
 		if (entry == 0)
 		{
 			continue;
 		}
-		CSceneEntry* const live = g_SceneManager.m_scenes.Find(hash);
+		CSceneEntry* const live = g_SceneManager.FindScene(hash);
 		if (live != 0)
 		{
 			live->KillScene();
 		}
-		g_SceneManager.m_scenes.Remove(entry);
+		{
+			SlMutexLock lock(g_SiffRegistryLock);
+			g_SceneManager.m_scenes.Remove(entry);
+		}
 		if (entry->m_pObjects != 0)
 		{
 			SumoToolGlobalFree(entry->m_pObjects, 1);

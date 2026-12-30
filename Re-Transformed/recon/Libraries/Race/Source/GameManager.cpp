@@ -210,15 +210,6 @@ namespace
 		kUserEvent_SignInChanged = 1
 	};
 
-	const char* const kResidentResources[] = {
-		"ui\\frontend\\SmallLoading\\SmallLoading",
-		"ui\\frontend\\Pop_Ups\\Pop_Ups",
-		"ui\\frontend\\CommonProjects\\CommonProjects",
-		"ui\\frontend\\goaltext\\goaltext",
-		"ui\\frontend\\worldtoureventstext\\worldtoureventstext",
-		"ui\\frontend\\StickersText\\StickersText",
-	};
-
 	enum
 	{
 		kPackage_StreamsMulti = 0,
@@ -1306,10 +1297,12 @@ void GameManager::OnDeleteObjects()
 {
 	GameDatabase::CleanUp();
 	m_GlobalAudioData.UnloadResources();
-	for (unsigned int i = 0; i < sizeof(kResidentResources) / sizeof(kResidentResources[0]); ++i)
-	{
-		g_pResourceManager->UnloadResource(SlStringT<char>(kResidentResources[i]));
-	}
+	g_pResourceManager->UnloadResource("ui\\frontend\\SmallLoading\\SmallLoading");
+	g_pResourceManager->UnloadResource("ui\\frontend\\Pop_Ups\\Pop_Ups");
+	g_pResourceManager->UnloadResource("ui\\frontend\\CommonProjects\\CommonProjects");
+	g_pResourceManager->UnloadResource("ui\\frontend\\goaltext\\goaltext");
+	g_pResourceManager->UnloadResource("ui\\frontend\\worldtoureventstext\\worldtoureventstext");
+	g_pResourceManager->UnloadResource("ui\\frontend\\StickersText\\StickersText");
 	SlAudio_Wwise::UnloadAllFilePackages();
 }
 
@@ -1520,71 +1513,6 @@ int GameManager::ValidateGame(SePtr<SeInstanceEntityNode> entity, SlStringT<char
 	return valid;
 }
 
-SumoPresenceData PresenceCallBackFunc(SumoUser* user)
-{
-	SumoPresenceData presence;
-	const EControlTypes control = static_cast<EControlTypes>(user->m_pImpl->m_pad);
-	SlStringT<char> text(static_cast<const char*>(0));
-	if (RaceHandler::GetRacerOfControlType(control) != 0)
-	{
-		switch (cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode)
-		{
-		case eFrontEndMode_SingleRace:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_RACE"));
-			break;
-		case eFrontEndMode_WorldTour:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_WORLDTOUR"));
-			break;
-		case eFrontEndMode_GrandPrix:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_GRANDPRIX"));
-			break;
-		case eFrontEndMode_TimeAttack:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_TIMEATTACK"));
-			break;
-		case eFrontEndMode_Online:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_ONLINE"));
-			if (RaceHandler::m_eRaceType == eRaceType_Arena)
-			{
-				text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_ONLINE_ARENA"));
-			}
-			if (RaceHandler::m_eRaceType == eRaceType_Race)
-			{
-				text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_ONLINE_RACE"));
-			}
-			break;
-		case eFrontEndMode_PartyPlay:
-			text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_CUSTOMGAME"));
-			break;
-		}
-	}
-	else if (cFrontEndManager::ms_pSE_RTTI_SINGLETON->IsInFrontEnd() != 0)
-	{
-		text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_FRONTEND"));
-	}
-	if (text == static_cast<const char*>(0))
-	{
-		text = ToolSceneManager()->GetTextString(Hash("POP_UP_SAVINIG_ICON"), Hash("PRESENCE_IDLE"));
-	}
-	if (text == static_cast<const char*>(0))
-	{
-		text = "IDLE";
-	}
-	presence.m_unknown20 = 0;
-	presence.m_unknown24 = 0;
-	presence.m_id = text;
-	presence.m_text28 = text;
-	presence.m_text48 = text;
-	presence.m_unknown68 = 0;
-	presence.m_unknown6C = 1;
-	SlStringT<wchar_t> wide;
-	SlStringtoSlString16(text, wide);
-	presence.m_wideText70 = wide;
-	presence.m_unknown90 = 0;
-	presence.m_unknown94 = 0;
-	presence.m_unknown98 = 0;
-	return presence;
-}
-
 void GameManager::OnPostManagersInitialised()
 {
 	SumoPlatform* const platform = SumoPlatform::GetInstance();
@@ -1659,7 +1587,8 @@ void GameManager::OnPostManagersInitialised()
 	init.m_freeSpaceRequiredKB = SeMemoryCardManager::ms_pSE_RTTI_SINGLETON->GetFreeSpaceRequiredKB();
 	platform->Init(init);
 	platform->m_userManager.AddUserCallbackFunc(OnSumoUserEvent);
-	platform->m_userManager.SetPresenceCallbackFunc(PresenceCallBackFunc);
+	// (the original set a presence callback here, which made the text for the player's status once a second on the platform
+	// thread, reading the racers and the scenes without a lock. SumoPresence::Update drops what it returns, so it is left out.)
 	platform->AddEventListener(GameManager_OnPlatformEvent, 0);
 	RaceNetworkManager::ms_pSE_RTTI_SINGLETON->Init();
 	SeAudio_WwiseManager::ms_pSE_RTTI_SINGLETON->m_enabled = 1;
@@ -1810,7 +1739,7 @@ SeOnGameResult GameManager::OnGameStart(unsigned int type)
 			SlDebugPrintfNoLevel("%s(%d)\n", "..\\..\\Libraries\\Race\\Source\\GameManager.cpp", 1800);
 			SlDebugPrintf(SlDebugLevel_Error, "No gamepad found. Attach a gamepad and restart.");
 			SeOnGameResult stopped;
-			stopped.m_flags = 1;
+			stopped.m_flags = SeOnGameResult::Fail;
 			return stopped;
 		}
 		if (!ValidateGame(level, &track, 1))
@@ -1818,7 +1747,7 @@ SeOnGameResult GameManager::OnGameStart(unsigned int type)
 			SlDebugPrintfNoLevel("%s(%d)\n", "..\\..\\Libraries\\Race\\Source\\GameManager.cpp", 1808);
 			SlDebugPrintf(SlDebugLevel_Error, "Game was stopped. Game is not valid!");
 			SeOnGameResult stopped;
-			stopped.m_flags = 1;
+			stopped.m_flags = SeOnGameResult::Fail;
 			return stopped;
 		}
 		if (level != 0)
@@ -1830,7 +1759,7 @@ SeOnGameResult GameManager::OnGameStart(unsigned int type)
 				SlDebugPrintfNoLevel("%s(%d)\n", "..\\..\\Libraries\\Race\\Source\\GameManager.cpp", 1820);
 				SlDebugPrintf(SlDebugLevel_Error, "Game was stopped. GameMode data %s not loaded!", mode.AsChar());
 				SeOnGameResult stopped;
-				stopped.m_flags = 1;
+				stopped.m_flags = SeOnGameResult::Fail;
 				return stopped;
 			}
 			g_GameConfig.AddCar(car, static_cast<EControlTypes>(pad), 0);

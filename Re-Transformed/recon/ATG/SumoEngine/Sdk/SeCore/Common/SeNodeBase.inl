@@ -10,7 +10,7 @@ class SeNodeBase;
 
 inline bool SeNodeBase::ExchangeFlags(unsigned int from, unsigned int to)
 {
-	return InterlockedCompareExchange(reinterpret_cast<volatile long*>(&m_nodeFlags), static_cast<long>(to), static_cast<long>(from)) == static_cast<long>(from);
+	return InterlockedCompareExchange(reinterpret_cast<volatile int*>(&m_nodeFlags), static_cast<int>(to), static_cast<int>(from)) == static_cast<int>(from);
 }
 
 inline void SeNodeBase::SetFlagBits(unsigned int bits)
@@ -49,7 +49,7 @@ inline void SeNodeBase::ModifyNodeBaseFlags(unsigned int set, unsigned int clear
 			SeNode_OnFlagsChanged(this, flags, changed);
 			if (SeNodeBase::ms_SystemIsInEditMode != 0)
 			{
-				m_editFlags = changed & ~8u;
+				m_editFlags = changed & ~SeNodeBaseFlag_EnableRenderDebug;
 			}
 			return;
 		}
@@ -57,9 +57,9 @@ inline void SeNodeBase::ModifyNodeBaseFlags(unsigned int set, unsigned int clear
 }
 
 // the node's count drops; at zero the node is handed on to OnRefCount0, below zero the error is printed.
-inline long SeNodeBase::Release()
+inline int SeNodeBase::Release()
 {
-	const long remaining = m_refCount.Decrement();
+	const int remaining = m_refCount.Decrement();
 	if (m_refCount.Get() > 0)
 	{
 		return remaining;

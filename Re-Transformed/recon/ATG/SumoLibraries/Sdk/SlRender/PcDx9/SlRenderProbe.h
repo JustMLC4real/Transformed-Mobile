@@ -20,7 +20,7 @@ void SlRenderProbe_Attach(IDirect3DDevice9* device);
 // render thread, as each frame's commands start: whether the frame is in the window
 void SlRenderProbe_FrameStart(unsigned int inWindow);
 // any thread: a vertex or index buffer was locked (with its lock flags and the bytes it asked for, 0 all)
-void SlRenderProbe_Lock(IDirect3DResource9* buffer, unsigned long flags, unsigned int bytes);
+void SlRenderProbe_Lock(IDirect3DResource9* buffer, unsigned int flags, unsigned int bytes);
 // render thread, after the frame's present
 void SlRenderProbe_FrameEnd();
 // render thread: the device was reset (the state it holds is the defaults again)

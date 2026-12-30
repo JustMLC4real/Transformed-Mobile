@@ -32,7 +32,7 @@ struct SlShaderProgram
 	unsigned int m_sourceSize; // +0x00
 	unsigned int m_unknown4; // +0x04
 	unsigned int m_codeSize; // +0x08
-	const unsigned long* m_pCode; // +0x0C the device code (in the second buffer)
+	const unsigned int* m_pCode; // +0x0C the device code (in the second buffer)
 	unsigned int m_constantSlots; // +0x10 the constant buffer slots it reads
 	char m_unknown14[0x8];
 	const SlShaderProgram* m_pProgram; // +0x1C the program itself (in every file)

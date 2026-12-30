@@ -107,7 +107,7 @@ public:
 	{
 		if (InterlockedExchangeAdd(&m_count, 0) == InterlockedExchangeAdd(&m_capacity, 0))
 		{
-			const long capacity = InterlockedExchangeAdd(&m_capacity, 0) == 0 ? 4 : InterlockedExchangeAdd(&m_capacity, 0) + InterlockedExchangeAdd(&m_capacity, 0) / 2;
+			const int capacity = InterlockedExchangeAdd(&m_capacity, 0) == 0 ? 4 : InterlockedExchangeAdd(&m_capacity, 0) + InterlockedExchangeAdd(&m_capacity, 0) / 2;
 			T** const items = new (16u) T*[capacity];
 			memcpy(items, m_items, InterlockedExchangeAdd(&m_count, 0) * sizeof(T*));
 			delete[] m_items;
@@ -123,8 +123,8 @@ public:
 		InterlockedExchangeAdd(&m_count, 0);
 	}
 
-	volatile long m_count; // +0x0
-	volatile long m_capacity; // +0x4
+	volatile int m_count; // +0x0
+	volatile int m_capacity; // +0x4
 	T** m_items; // +0x8
 };
 
@@ -135,7 +135,7 @@ inline SePtr<T> Se_TRefCountPtrArray<T>::RemoveAt(unsigned int index, T** moved)
 {
 	SePtr<T> removed(m_items[index]);
 	InterlockedDecrement(&m_count);
-	const long last = InterlockedExchangeAdd(&m_count, 0);
+	const int last = InterlockedExchangeAdd(&m_count, 0);
 	m_items[index] = m_items[last];
 	if (moved != 0)
 	{

@@ -17,13 +17,13 @@ void* SeAudio_WwiseManager_AudioAlloc(size_t size)
 	return SlGlobalMalloc(static_cast<unsigned int>(size), 16, 0, 0);
 }
 
-void* SeAudio_WwiseManager_AudioVirtualAlloc(void*, size_t size, unsigned long, unsigned long)
+void* SeAudio_WwiseManager_AudioVirtualAlloc(void*, size_t size, unsigned int, unsigned int)
 {
 	return SlGlobalMalloc(static_cast<unsigned int>(size), 16, 0, 0);
 }
 
 // the virtual free: the heap's free, the size and type ignored (one function on PC with SeSceneGraphCache_v2::Free, 0x0050C7D0; name guessed)
-void SeAudio_WwiseManager_AudioVirtualFree(void* memory, size_t, unsigned long)
+void SeAudio_WwiseManager_AudioVirtualFree(void* memory, size_t, unsigned int)
 {
 	SlGlobalFree(memory, 0);
 }

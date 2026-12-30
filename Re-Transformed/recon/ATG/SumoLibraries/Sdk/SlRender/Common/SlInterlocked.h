@@ -14,17 +14,17 @@ struct _SECURITY_ATTRIBUTES;
 #define InterlockedExchangeAdd _InterlockedExchangeAdd
 #define InterlockedCompareExchange _InterlockedCompareExchange
 #else
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* addend);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* addend);
-extern "C" __declspec(dllimport) long __stdcall InterlockedExchange(long volatile* target, long value);
-extern "C" __declspec(dllimport) long __stdcall InterlockedExchangeAdd(long volatile* addend, long value);
-extern "C" __declspec(dllimport) long __stdcall InterlockedCompareExchange(long volatile* destination, long exchange, long comparand);
+extern "C" __declspec(dllimport) int __stdcall InterlockedIncrement(int volatile* addend);
+extern "C" __declspec(dllimport) int __stdcall InterlockedDecrement(int volatile* addend);
+extern "C" __declspec(dllimport) int __stdcall InterlockedExchange(int volatile* target, int value);
+extern "C" __declspec(dllimport) int __stdcall InterlockedExchangeAdd(int volatile* addend, int value);
+extern "C" __declspec(dllimport) int __stdcall InterlockedCompareExchange(int volatile* destination, int exchange, int comparand);
 #endif
 extern "C" __declspec(dllimport) int __stdcall SwitchToThread();
 extern "C" __declspec(dllimport) int __stdcall CloseHandle(void* handle);
-extern "C" __declspec(dllimport) void* __stdcall CreateSemaphoreA(struct _SECURITY_ATTRIBUTES* attributes, long initialCount, long maximumCount, const char* name);
-extern "C" __declspec(dllimport) int __stdcall ReleaseSemaphore(void* semaphore, long releaseCount, long* previousCount);
-extern "C" __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void* handle, unsigned long milliseconds);
+extern "C" __declspec(dllimport) void* __stdcall CreateSemaphoreA(struct _SECURITY_ATTRIBUTES* attributes, int initialCount, int maximumCount, const char* name);
+extern "C" __declspec(dllimport) int __stdcall ReleaseSemaphore(void* semaphore, int releaseCount, int* previousCount);
+extern "C" __declspec(dllimport) unsigned int __stdcall WaitForSingleObject(void* handle, unsigned int milliseconds);
 extern "C" __declspec(dllimport) void* __stdcall CreateEventA(struct _SECURITY_ATTRIBUTES* attributes, int manualReset, int initialState, const char* name);
 extern "C" __declspec(dllimport) int __stdcall SetEvent(void* event);
 #endif

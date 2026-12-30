@@ -35,8 +35,6 @@
 
 namespace
 {
-	const unsigned int kSystemFlag_WorldSpace = 0x1;        // SeDefinitionParticleSystemNode::m_flags
-
 	const unsigned int kUnset = 0xADADADAD;
 }
 
@@ -92,7 +90,7 @@ void SeInstanceParticleAffectorNode::SetMetaFileSerialise(unsigned int serialise
 	m_SE_RTTI.m_metaFileSerialise = serialise;
 }
 
-long SeInstanceParticleAffectorNode::RemoveFromGraph(unsigned int deleting)
+int SeInstanceParticleAffectorNode::RemoveFromGraph(unsigned int deleting)
 {
 	if (deleting != 0 && InterlockedExchangeAdd(&SlParticle::ms_ParticleThreadsActive.m_value, 0) != 0)
 	{
@@ -150,7 +148,7 @@ void SeInstanceParticleAffectorNode::OnUpdatedWorldMatrix()
 	SlSimdMath::SlMatrix4& out = affector->m_transform;
 	const SeDefinitionParticleSystemNode* const systemDefinition = static_cast<const SeDefinitionParticleSystemNode*>(system->m_pDefinition.Get());
 	if ((system->m_nodeFlags & SeNodeBaseFlag_DefinitionUnresolved) == 0 && systemDefinition != 0 &&
-		(systemDefinition->m_flags & kSystemFlag_WorldSpace) != 0)
+		(systemDefinition->m_flags & SeDefinitionParticleSystemNode::kSystemFlag_WorldSpace) != 0)
 	{
 		SlSimdMath::CopyMatrix(affector->m_transform, m_world);
 		return;

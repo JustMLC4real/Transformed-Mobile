@@ -67,6 +67,7 @@ namespace DataConvert
 	// a SumoTool file's chunk by its four character code, 0 for a code not known; the navigation data
 	const Layout* FindSumoToolLayout(unsigned int id);
 	const Layout* GetNavigationLayout();
+	const Layout* GetScreenFileLayout();   // ScreenFile.h
 
 	// every layout of each kind of file, for the tests
 	const Layout* const* GetAllLayouts(unsigned int* count);

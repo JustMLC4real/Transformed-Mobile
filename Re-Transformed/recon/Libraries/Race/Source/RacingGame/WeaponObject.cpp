@@ -1,4 +1,5 @@
 #include "SeCore/Common/SeNodeRelease.h"
+#include "Libraries/Race/Source/RacingGame/CollisionMaterial.h"
 #include "CollisionTypes.h"
 #include "Libraries/Race/Source/GenHashTable_GameHashes.h"
 #include "Libraries/Navigation/Game/Source/NavRacingLineTracker.h"
@@ -111,7 +112,7 @@
 
 namespace SMS { class MsgParam; }
 
-extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+extern "C" __declspec(dllimport) unsigned int __stdcall GetTickCount(void);
 
 // Collisions: the collision helper does the phantom check; a racer that is hit is kept
 // once in the hit list (at most ten) while every hit is counted. Racers with the flags
@@ -175,7 +176,7 @@ WeaponLaunchProperties::WeaponLaunchProperties()
 	m_surface = WeaponSurfaceTypes_Land;
 	m_launcher = 1;
 	m_alternate = 0;
-	m_flags = 1;
+	m_flags = kLaunchFlag_Default;
 	m_targetIndex = -1;
 	m_vectorB = g_SlVector4_Zero;
 	ms_DefaultPosition.Store(m_targetPosition);
@@ -215,7 +216,8 @@ void WeaponObject::PlaySound(int kind, AudioNodesType onRacer, unsigned int once
 	GameAudioManager* const audio = RaceHandler::m_pWorld->m_pAudioManager;
 	if (onRacer == AudioNodesType_Weapon && m_pAudio != 0)
 	{
-		const int event = audio->GetEventId(kind, m_type, m_pOwnerRacer->m_pRacerInfo->m_hash);
+		// Not in the original: the owner test (a network message can launch an explosion with no owner).
+		const int event = audio->GetEventId(kind, m_type, m_pOwnerRacer != 0 ? m_pOwnerRacer->m_pRacerInfo->m_hash : 0);
 		if (once == 0 || m_pAudio->IsPlaying(event) == 0)
 		{
 			m_pAudio->PlayEvent(event, 1);
@@ -354,7 +356,7 @@ void WeaponObject::Destroy(unsigned int flags)
 	default:
 		break;
 	}
-	m_tracker.m_navObjectInfo.Setup(eNavObjectType_None, 0.0f, 0.0f, 0.0f, 0x102, 0.0f);
+	m_tracker.m_navObjectInfo.Setup(eNavObjectType_None, 0.0f, 0.0f, 0.0f, NavObjectInfo::kKind_Static | NavObjectInfo::kFlag_Inactive, 0.0f);
 	const int type = m_type;
 	if (-1 < type && type < 47 && RaceNetworkManager::ms_pSE_RTTI_SINGLETON != 0 && WeaponManager::IsTypeContinualFiring(type) == 0)
 	{
@@ -994,7 +996,7 @@ void WeaponObject::Explode(Racer* hitRacer)
 		weapons->LaunchEX(&props);
 		return;
 	}
-	if ((props.m_flags & 4) != 0)
+	if ((props.m_flags & WeaponLaunchProperties::kLaunchFlag_NoLauncher) != 0)
 	{
 		if (Network_IsNetworkGame() && !Network_AmIHost())
 		{
@@ -1018,7 +1020,7 @@ int WeaponObject::GetSurfacePoint(const SlSimdMath::SlVector4& position, const S
 	using namespace SlSimdMath;
 	const SlVector4 start = SplatX(SlVec(offset)) * SlVec(direction) + SlVec(position);
 	const SlVector4 ray = SplatX(SlVec(length)) * SlVec(direction);
-	if (m_ray.RayCast(start, ray, CollisionTypes_World, 0, 0, 0.0f, 1) == 0)
+	if (m_ray.RayCast(start, ray, CollisionTypes_World, 0, 0, 0.0f, CollisionMaterial_Ground) == 0)
 	{
 		return 0;
 	}
@@ -1054,7 +1056,7 @@ void WeaponObject::PickRandomSafeRacingLineForDriveMode(eDriveMode mode, unsigne
 		flags = 0x28;
 		break;
 	}
-	flags |= 0x280;
+	flags |= Siff::NavData::NavRacingLine::eLineFlag_Disabled | Siff::NavData::NavRacingLine::eLineFlag_Blocked;
 	FindRacingLineParams query;
 	query.m_trackDist = 0;
 	query.m_maxTrackDistance = 0;
@@ -1556,7 +1558,7 @@ void WeaponObject::OnCollisionNetMessage(Racer* racer)
 			if (type == kWPN_BLAST)
 			{
 				const int attacker = m_pOwnerRacer->m_index;
-				const unsigned long ticks = GetTickCount();
+				const unsigned int ticks = GetTickCount();
 				racer->m_burnAttacker = attacker;
 				racer->m_burnTime = static_cast<float>(ticks) / 1000.0f;
 				Racer* const owner = m_pOwnerRacer;
@@ -2399,7 +2401,7 @@ void WeaponObject::RessolveCollisionForObject(const SlCollisionPoint* point, con
 		return;
 	}
 	const unsigned int pointFlags = point->m_material[0];
-	if ((pointFlags & 0x600000) != 0 && (pointFlags & 0xFF9FFFFF) == 0)
+	if ((pointFlags & CollisionMaterial_AllStarOnly) != 0 && (pointFlags & ~CollisionMaterial_AllStarOnly) == 0)
 	{
 		return;
 	}
@@ -2412,12 +2414,12 @@ void WeaponObject::RessolveCollisionForObject(const SlCollisionPoint* point, con
 			return;
 		}
 		const unsigned int flags = object->m_pShape->m_collisionType;
-		if ((flags & 0x80) != 0)
+		if ((flags & CollisionTypes_Weapon) != 0)
 		{
 			RessolveCollisionWithWeapon(static_cast<WeaponObjectCollision*>(listener));
 			return;
 		}
-		if ((flags & 0x1000) == 0)
+		if ((flags & CollisionTypes_Trigger) == 0)
 		{
 			return;
 		}
@@ -2456,22 +2458,22 @@ void WeaponObject::RessolveCollisionForObject(const SlCollisionPoint* point, con
 		return;
 	}
 	const unsigned int bodyFlags = body->m_pShape->m_collisionType;
-	if ((bodyFlags & 0x10) != 0)
+	if ((bodyFlags & CollisionTypes_Racer) != 0)
 	{
 		RessolveCollision(body);
 		return;
 	}
-	if ((bodyFlags & 2) == 0 || AllowCollisionWithSurface() == 0)
+	if ((bodyFlags & CollisionTypes_World) == 0 || AllowCollisionWithSurface() == 0)
 	{
 		return;
 	}
-	if ((pointFlags & 4) == 0)
+	if ((pointFlags & CollisionMaterial_Wall) == 0)
 	{
 		if (m_surfaceType == WeaponSurfaceTypes_Air)
 		{
 			HandleCollisionWithSurface(*point, *object);
 		}
-		else if ((pointFlags & 0x20) != 0 && m_type == KWPN_RC_HOMING_MISSILE)
+		else if ((pointFlags & CollisionMaterial_Respot) != 0 && m_type == KWPN_RC_HOMING_MISSILE)
 		{
 			m_age = -1.0f;
 		}

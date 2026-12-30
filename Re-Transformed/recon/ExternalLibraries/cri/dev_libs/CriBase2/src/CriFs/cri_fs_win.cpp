@@ -227,7 +227,7 @@ extern "C"
 	}
 
 	// the file pointer moved; the new position when asked for
-	int criFsWin_Seek(void* file, long low, unsigned long high, unsigned long method, unsigned long* position)
+	int criFsWin_Seek(void* file, int low, unsigned int high, unsigned int method, unsigned int* position)
 	{
 		LONG highPart = static_cast<LONG>(high);
 		const DWORD lowPart = SetFilePointer(file, low, &highPart, method);
@@ -238,7 +238,7 @@ extern "C"
 		if (position != 0)
 		{
 			position[0] = lowPart;
-			position[1] = static_cast<unsigned long>(highPart);
+			position[1] = static_cast<unsigned int>(highPart);
 		}
 		return 1;
 	}
@@ -275,7 +275,7 @@ int criFsWin_Read(CriFsWinFile* file, long long offset, long long readSize, void
 	}
 	if (size > 0)
 	{
-		criFsWin_Seek(file->m_handle, static_cast<long>(offset), static_cast<unsigned long>(static_cast<unsigned long long>(offset) >> 32), FILE_BEGIN, 0);
+		criFsWin_Seek(file->m_handle, static_cast<int>(offset), static_cast<unsigned int>(static_cast<unsigned long long>(offset) >> 32), FILE_BEGIN, 0);
 		DWORD done;
 		if (ReadFile(file->m_handle, buffer, static_cast<DWORD>(size), &done, 0) == 0)
 		{
@@ -297,7 +297,7 @@ int criFsWin_Write(CriFsWinFile* file, long long offset, long long writeSize, co
 	{
 		return 0;
 	}
-	criFsWin_Seek(file->m_handle, static_cast<long>(offset), static_cast<unsigned long>(static_cast<unsigned long long>(offset) >> 32), FILE_BEGIN, 0);
+	criFsWin_Seek(file->m_handle, static_cast<int>(offset), static_cast<unsigned int>(static_cast<unsigned long long>(offset) >> 32), FILE_BEGIN, 0);
 	DWORD done;
 	if (WriteFile(file->m_handle, buffer, static_cast<DWORD>(size), &done, 0) == 0)
 	{
@@ -314,7 +314,7 @@ int criFsWin_Write(CriFsWinFile* file, long long offset, long long writeSize, co
 // the file cut or grown to the size
 int criFsWin_ResizeFile(CriFsWinFile* file, long long size)
 {
-	criFsWin_Seek(file->m_handle, static_cast<long>(size), static_cast<unsigned long>(static_cast<unsigned long long>(size) >> 32), FILE_BEGIN, 0);
+	criFsWin_Seek(file->m_handle, static_cast<int>(size), static_cast<unsigned int>(static_cast<unsigned long long>(size) >> 32), FILE_BEGIN, 0);
 	if (SetEndOfFile(file->m_handle) == 0)
 	{
 		criErr_Notify1(0, "E2007060105:Can not resize file. (err = %d)", GetLastError());

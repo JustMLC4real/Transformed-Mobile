@@ -417,7 +417,7 @@ int RaceHandler::StartGame(GameConfig* config)
 	m_pCurrentEvent = config->m_pEvent;
 	if (m_pCurrentEvent != 0)
 	{
-		m_pCurrentGame = GameDatabase::GetGame(static_cast<unsigned int>(m_pCurrentEvent->m_round1));
+		m_pCurrentGame = GameDatabase::GetGame(m_pCurrentEvent->m_round1);
 		if (m_pCurrentGame != 0)
 		{
 			m_pRaceHandler->m_stateMachine->Flush();
@@ -1343,7 +1343,7 @@ void SeWindowNode::SetUseSceneManagerTasks(SlRenderContext& context, void* data)
 	{
 		OnDeactivateTaskList(context, 0);
 	}
-	m_bUseSceneManagerTasks = static_cast<unsigned int>(reinterpret_cast<size_t>(data));
+	SetWindowFlag(WindowFlag_UseSceneManagerTasks, (reinterpret_cast<size_t>(data) & 1) != 0);
 }
 
 void RaceHandler::ExposeVariables()
@@ -1826,8 +1826,14 @@ char RaceHandler::StartPostRaceTimer()
 
 void RaceHandler::PerformTimeOutAction()
 {
-	for (int i = m_iNumFinishers; i < m_iNumActiveRacers; ++i)
+	// not in the original: every place is looked at (it began after as many places as there are finishers,
+	// which misses a racer when a finisher's place is further back)
+	for (int i = 0; i < m_iNumActiveRacers; ++i)
 	{
+		if (GetIsFinished(m_pRacePositions[i].m_racer))
+		{
+			continue;
+		}
 		const Racer* const racer = RaceHandler::GetCar(m_pRacePositions[i].m_racer);
 		racer->m_pRacerStats->m_finishTime = m_fTimeLimit;
 		SlDebugPrintfNoLevel("Adding Racer %u finisher. PerformTimeOutAction().\n", static_cast<unsigned int>(racer->m_index));
@@ -1853,9 +1859,13 @@ void RaceHandler::ForceRacersToFinish()
 	{
 		m_pGameSecondaryType->OnCustomForceFinish();
 	}
-	for (int i = m_iNumFinishers; i < m_iNumActiveRacers; ++i)
+	for (int i = 0; i < m_iNumActiveRacers; ++i)
 	{
 		const int racer = m_pRacePositions[i].m_racer;
+		if (GetIsFinished(racer))  // not in the original: as in PerformTimeOutAction
+		{
+			continue;
+		}
 		SlDebugPrintfNoLevel("Adding Racer %u finisher. ForceRacersToFinish().\n", racer);
 		int reason;
 		if (EstimateTime(racer, referenceTime, referenceDistance) < kNoEstimateLimit)
@@ -2431,18 +2441,18 @@ static void RaceHandler_SetControlElements(Racer* racer, HUD::HUDInstance* insta
 	HUD::MsgParam altLayout(0);
 	if (racer->m_pUser->m_controlOptions.GetActiveAltControl() == UserControlOptions::kAltControl_Touch)
 	{
-		altLayout.m_int = 0x30000;
-		layout.m_int = 0x50000;
+		altLayout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TouchControls;
+		layout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TiltControls;
 	}
 	else if (racer->m_pUser->m_controlOptions.GetActiveAltControl() == UserControlOptions::kAltControl_Tilt)
 	{
-		altLayout.m_int = 0x50000;
-		layout.m_int = 0x30000;
+		altLayout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TiltControls;
+		layout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TouchControls;
 #ifdef __ANDROID__
 		if (TouchMode::IsMobile())
 		{
-			altLayout.m_int = 0x30000;  // the one item button (TouchLayout.h)
-			layout.m_int = 0x50000 & ~0x10000;
+			altLayout.m_int = HUD::HUDElementFlag_TabletControls | HUD::HUDElementFlag_TouchControls;  // the one item button (TouchLayout.h)
+			layout.m_int = HUD::HUDElementFlag_TiltControls;
 		}
 #endif
 	}
@@ -2455,11 +2465,11 @@ static void RaceHandler_SetControlElements(Racer* racer, HUD::HUDInstance* insta
 #endif
 	if (!hasLookBack)
 	{
-		layout.m_int |= 0x80000;
+		layout.m_int |= HUD::HUDElementFlag_TabletRearView;
 	}
 	else if (user->m_controlOptions.GetActiveAltControl() != UserControlOptions::kAltControl_Pad)
 	{
-		altLayout.m_int |= 0x80000;
+		altLayout.m_int |= HUD::HUDElementFlag_TabletRearView;
 	}
 	instance->HandleMessage(HUD::HUD_MSG_DISABLE_ELEMENTS, &layout, 1);
 	instance->HandleMessage(HUD::HUD_MSG_HIDE_ELEMENTS, &layout, 1);
@@ -2800,7 +2810,7 @@ void RaceHandler_TriggerNodeEmitters(SePtr<SeNodeBase> node)
 		SlInstanceParticleEmitter* const emitter = static_cast<SlInstanceParticleEmitter*>(owner->m_pSystem->m_emitters.m_ppData[i]);
 		if (emitter != 0)
 		{
-			emitter->m_uFlags |= 1;
+			emitter->m_bOn = 1;
 			emitter->Trigger();
 		}
 	}
@@ -3133,6 +3143,7 @@ void RaceHandler::DestroyGameWorld()
 		m_pWorld->m_pMiniMapManager->Destroy();
 	}
 
+	g_RaceHandler_stuntTest.m_car = 0;  // not in the original: the stunt test reads its car at every keyboard update
 	m_pTrack = 0;
 	for (int i = 0; i < m_iNumCarsInRace; ++i)
 	{
@@ -3327,7 +3338,7 @@ void RaceHandler::StopGame()
 		*lists[i] = 0;
 	}
 	DynamicObjectManager::ms_pSE_RTTI_SINGLETON->Enable(0);
-	SeWindowManager::GetDefaultWindow().Get()->m_flags |= 1;
+	SeWindowManager::GetDefaultWindow().Get()->SetWindowFlag(SeWindowNode::WindowFlag_ClearColourRGBA, true);
 }
 
 // The race starts from nothing (no game types, race type none, no racers or drivers) with a new world and the game
@@ -3772,7 +3783,7 @@ int RaceHandler::SetupGameWorld_Internal(bool immediately)
 			unsigned int flags = m_pCurrentGame->m_flags;
 			if (numViews > 1)
 			{
-				flags &= ~2u;
+				flags &= ~HUD::HUDElementFlag_MiniMap;
 			}
 			m_pWorld->m_pHUDManager->Setup(numViews, secondScreen, flags, immediately);
 			HUD::HUDManager* const hud = m_pWorld->m_pHUDManager;

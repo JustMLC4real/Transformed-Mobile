@@ -14,7 +14,7 @@ struct SlMemoryChunk
 	SlMemoryChunk* m_pPreviousFree; // +0x10
 	unsigned int m_uState; // +0x14
 	unsigned int m_uSize; // +0x18
-#ifdef _WIN64
+#if defined(_WIN64) || defined(__LP64__)
 	unsigned int m_uPadding[3]; // the header a multiple of 32 bytes: the data after it is 32-byte aligned
 #endif
 	unsigned int m_uGuardEnd; // +0x1C "}GAT"

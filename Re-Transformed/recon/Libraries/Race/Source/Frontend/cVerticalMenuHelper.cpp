@@ -270,8 +270,16 @@ void cVerticalMenuHelper::SetHighlighter(unsigned int row, bool instant, bool do
 		else if (type == PauseMenuOptionType_Toggle || type == PauseMenuOptionType_OnOff)
 		{
 			sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", m_sceneName, item + 1);
-			const char* const side = m_values[index] == 0 ? "RIGHT_TOGGLE" : "LEFT_TOGGLE";
-			ToolSceneManager()->PlayObjectAnimByHash(Hash(name), Hash(side), Hash(side), PLAYBACK_LINEAR, true);
+			if (m_values[index] == 0)
+			{
+				ToolSceneManager()->PlayObjectAnimByHash(Hash(name), Hash("RIGHT_TOGGLE"), Hash("RIGHT_TOGGLE"),
+					PLAYBACK_LINEAR, true);
+			}
+			else
+			{
+				ToolSceneManager()->PlayObjectAnimByHash(Hash(name), Hash("LEFT_TOGGLE"), Hash("LEFT_TOGGLE"),
+					PLAYBACK_LINEAR, true);
+			}
 		}
 		else if (type == PauseMenuOptionType_Three)
 		{
@@ -379,9 +387,9 @@ void cVerticalMenuHelper::SetThreeOptionValue(unsigned int row, unsigned int val
 	const unsigned int oldText = m_optionTexts[row][m_values[row]];
 	m_values[row] = static_cast<int>(value);
 	const unsigned int newText = m_optionTexts[row][value];
-	char text1[52];
-	char text2[52];
-	char object[52];
+	char text1[50];
+	char text2[50];
+	char object[50];
 	sprintf(text1, g_VerticalMenuObjectNames[size][kName_ThreeWayText1], row + 1);
 	sprintf(text2, g_VerticalMenuObjectNames[size][kName_ThreeWayText2], row + 1);
 	sprintf(object, g_VerticalMenuObjectNames[size][kName_ThreeWayObject], row + 1);
@@ -914,7 +922,7 @@ void cVerticalMenuHelper::SetOption(unsigned int row, unsigned int text, unsigne
 void cVerticalMenuHelper::SetThreeOptionTexts(cVerticalMenuHelper* menu, int rowArgument, ...)
 {
 	const unsigned int row = static_cast<unsigned int>(rowArgument);
-	if (row > 10 || menu->m_types[row] != PauseMenuOptionType_Three)
+	if (row >= sizeof(menu->m_types) / sizeof(menu->m_types[0]) || menu->m_types[row] != PauseMenuOptionType_Three)  // (row > 10 in the original)
 	{
 		return;
 	}
@@ -929,9 +937,9 @@ void cVerticalMenuHelper::SetThreeOptionTexts(cVerticalMenuHelper* menu, int row
 	const int size = menu->m_small != 0;
 	const unsigned int oldText = menu->m_optionTexts[row][menu->m_values[row]];
 	const unsigned int newText = menu->m_optionTexts[row][menu->m_values[row]];
-	char text1[52];
-	char text2[52];
-	char object[52];
+	char text1[50];
+	char text2[50];
+	char object[50];
 	sprintf(text1, g_VerticalMenuObjectNames[size][kName_ThreeWayText1], row + 1);
 	sprintf(text2, g_VerticalMenuObjectNames[size][kName_ThreeWayText2], row + 1);
 	sprintf(object, g_VerticalMenuObjectNames[size][kName_ThreeWayObject], row + 1);

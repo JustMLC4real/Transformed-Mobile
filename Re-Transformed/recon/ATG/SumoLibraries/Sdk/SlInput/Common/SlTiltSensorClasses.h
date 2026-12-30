@@ -31,8 +31,8 @@ typedef struct tagMSG
 class SlTiltSensor_Platform;
 
 // the data fields a usable sensor must have (SlTiltSensorClasses.cpp; S_OK when it has them all)
-long SlTiltSensor_SupportsOrientation(ISensor* sensor);  // 0x00618FD0
-long SlTiltSensor_SupportsAccelerometer(ISensor* sensor);  // 0x00619180
+int SlTiltSensor_SupportsOrientation(ISensor* sensor);  // 0x00618FD0
+int SlTiltSensor_SupportsAccelerometer(ISensor* sensor);  // 0x00619180
 
 // the sensor map's order: the ids' bytes
 bool operator<(const GUID& a, const GUID& b);  // 0x00614070
@@ -126,17 +126,17 @@ public:
 	virtual HRESULT __stdcall OnSensorEnter(ISensor* sensor, SensorState state);  // 0x00615F80
 	virtual ~SlTiltSensor_Platform();  // 0x00615200
 
-	long SetReportInterval(ISensor* sensor);  // 0x006142B0
+	int SetReportInterval(ISensor* sensor);  // 0x006142B0
 	int GetSensorCount(int kind);  // 0x00614B70
 	GUID GetSensorId(int index, int kind);  // 0x00614BE0
 	int GetSensorState(GUID id);  // 0x00614FA0
 	void AddSensorType(GUID type);  // 0x00615040
-	long GetData(const GUID& id, void* out);  // 0x006150D0
-	long StoreSensorProperty(GUID id, ISensor* sensor, const PROPERTYKEY& key);  // 0x00615700
+	int GetData(const GUID& id, void* out);  // 0x006150D0
+	int StoreSensorProperty(GUID id, ISensor* sensor, const PROPERTYKEY& key);  // 0x00615700
 	void SetSensorState(GUID id, int state);  // 0x006158C0
-	long RemoveSensor(const GUID& id);  // 0x00615950
-	static long Init(SlTiltSensor_Platform* sensor, int typeCount, ...);  // 0x006159D0
-	long AddSensor(ISensor* sensor);  // 0x00615CE0
+	int RemoveSensor(const GUID& id);  // 0x00615950
+	static int Init(SlTiltSensor_Platform* sensor, int typeCount, ...);  // 0x006159D0
+	int AddSensor(ISensor* sensor);  // 0x00615CE0
 
 	int m_state; // +0x4  of no sensor in particular
 	SensorMap m_sensors; // +0x8

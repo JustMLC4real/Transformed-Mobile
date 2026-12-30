@@ -106,7 +106,7 @@ void Doppelganger::Update(SlSimdMath::SlMatrix4& transform, int model, unsigned 
 		return;
 	}
 	const SlSimdMath::SlMatrix4& m = transform;
-	if (model != m_model)
+	if (model != m_model && m_models[model] != 0)  // the model test is not in the original (a ghost whose character is missing)
 	{
 		GameEffectParticleSystem* const smoke = static_cast<GameEffectParticleSystem*>(
 			RaceHandler::m_pWorld->m_pEffectsManager->GetFreeFromPool(GameEffectHash_RC_Transform));
@@ -480,7 +480,7 @@ void Doppelganger::Summon(unsigned int racerHash)
 		SlRenderer::AddRenderTask(this, &Doppelganger::CreateAssets_Task, 0, 0);
 		for (int form = 0; form < 3; ++form)
 		{
-			char name[260];
+			char name[256];
 			sprintf(name, szPostFix[form], m_pRacer->m_pName);
 			const unsigned int count = static_cast<unsigned int>(InterlockedExchangeAdd(&root->m_definitions.m_count, 0));
 			for (unsigned int i = 0; i < count; ++i)

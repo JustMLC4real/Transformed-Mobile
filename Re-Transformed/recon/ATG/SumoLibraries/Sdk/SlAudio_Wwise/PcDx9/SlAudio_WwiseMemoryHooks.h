@@ -6,5 +6,5 @@
 
 typedef void* (*SlAudio_WwiseAllocHookFn)(size_t size);
 typedef void (*SlAudio_WwiseFreeHookFn)(void* memory);
-typedef void* (*SlAudio_WwiseVirtualAllocHookFn)(void* address, size_t size, unsigned long type, unsigned long protect);
-typedef void (*SlAudio_WwiseVirtualFreeHookFn)(void* address, size_t size, unsigned long freeType);
+typedef void* (*SlAudio_WwiseVirtualAllocHookFn)(void* address, size_t size, unsigned int type, unsigned int protect);
+typedef void (*SlAudio_WwiseVirtualFreeHookFn)(void* address, size_t size, unsigned int freeType);

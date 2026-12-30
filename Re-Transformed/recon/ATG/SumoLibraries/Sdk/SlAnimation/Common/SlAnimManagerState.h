@@ -18,7 +18,7 @@ struct SlAnimManager::State
 	SlInterlockedS32 m_jobWrite; // +0x04 the next ring slot a job is queued in
 	SlSemaphoreSlow m_semaphore; // +0x08 taken while the queue is changed
 	Slot* m_pRing; // +0x14 the job ring (8-byte slots: state, job)
-	long m_ringSize; // +0x18 slots in the ring
+	int m_ringSize; // +0x18 slots in the ring
 	int m_ringBits; // +0x1C
 	int m_tagShift; // +0x20
 	unsigned int m_slotMask; // +0x24

@@ -78,7 +78,7 @@ public:
 	// casters coarser than what is seen: with less, they shade the road and flash over the cars.
 	static const float kWorldBias;
 	SlSimdMath::SlMatrix4 m_lightLast;  // the light in the last frame (FollowsLight)
-	unsigned long m_lightTurned;  // when it was last another than in the frame before, in milliseconds
+	unsigned int m_lightTurned;  // when it was last another than in the frame before, in milliseconds
 	static const unsigned int kMostQuality = 3;
 	// the split's cell: its column and row in the grid
 	void GetCell(unsigned int split, unsigned int& column, unsigned int& row) const { column = split % m_columns; row = split / m_columns; }

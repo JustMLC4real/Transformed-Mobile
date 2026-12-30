@@ -1,6 +1,7 @@
 // The layouts of the SumoTool files' chunks (menus, HUD, texts, fonts).
 #include "DataLayout.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffFont.h"
+#include "Libraries/SeSumoTool/SumoTool/Siff/ScreenFile.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffKeyFrame.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffStringTable.h"
 #include "Libraries/SeSumoTool/SumoToolEm/ST_TexturePack.h"
@@ -320,6 +321,38 @@ namespace
 	};
 	DC_LAYOUT(ObjectHeader, 0x14);
 
+	// Siff/ScreenFile.h
+	typedef ScreenFile::Header ScreenHeader;
+	using ScreenFile::TextPair;
+
+	DC_MEMBERS(TextPair)
+	{
+		DC_POINTER(TextPair, m_pWindows, 0x0),
+		DC_POINTER(TextPair, m_pMobile, 0x4),
+	};
+	DC_LAYOUT(TextPair, 0x8);
+
+	DC_MEMBERS(ScreenHeader)
+	{
+		DC_PLAIN(ScreenHeader, m_mark, 0x0),
+		DC_PLAIN(ScreenHeader, m_size, 0x4),
+		DC_POINTER(ScreenHeader, m_pFixups, 0x8),
+		DC_PLAIN(ScreenHeader, m_fixupCount, 0xC),
+		DataConvert::MakePointer<ObjectHeader*, 0x10, offsetof(ScreenHeader, m_pLibrary)>(&kObjectHeader, DataConvert::kCount_One, 0),
+		DC_ARRAY(ScreenHeader, m_pKeyFrames, 0x14, CKeyFrameEntry, m_keyFrameCount),
+		DC_PLAIN(ScreenHeader, m_keyFrameCount, 0x18),
+		DataConvert::MakePointer<FontHeader*, 0x1C, offsetof(ScreenHeader, m_pFonts)>(&kFontHeader, DataConvert::kCount_One, 0),
+		DC_POINTER(ScreenHeader, m_pRoots, 0x20),
+		DC_PLAIN(ScreenHeader, m_rootCount, 0x24),
+		DC_PLAIN(ScreenHeader, m_mainObject, 0x28),
+		DC_PLAIN(ScreenHeader, m_noticeLetters, 0x2C),
+		DC_PLAIN(ScreenHeader, m_firstKeyFrame, 0x30),
+		DC_ARRAY(ScreenHeader, m_pTexts, 0x34, TextPair, m_textCount),
+		DC_PLAIN(ScreenHeader, m_textCount, 0x38),
+		DC_PLAIN(ScreenHeader, m_pad, 0x3C),
+	};
+	DC_LAYOUT(ScreenHeader, 0x40);
+
 	const DataConvert::Layout* const kAllLayouts[] =
 	{
 		&kTexture, &kTextureEntry, &kTexturePack, &kSiffStringEntry, &kTextHeader, &kGlyph, &kFontData, &kFontPointer, &kFontHeader,
@@ -342,6 +375,11 @@ const DataConvert::Layout* DataConvert::FindSumoToolLayout(unsigned int id)
 	case 'SJBO': return &kObjectHeader;
 	}
 	return 0;
+}
+
+const DataConvert::Layout* DataConvert::GetScreenFileLayout()
+{
+	return &kScreenHeader;
 }
 
 const DataConvert::Layout* const* DataConvert::GetSumoToolLayouts(unsigned int* count)

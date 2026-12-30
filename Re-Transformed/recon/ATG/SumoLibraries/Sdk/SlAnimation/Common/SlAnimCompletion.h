@@ -9,7 +9,7 @@
 class SlAnimCompletion
 {
 public:
-	volatile long m_state; // +0x00
+	volatile int m_state; // +0x00
 
 	// whether the evaluation that reports here is done
 	bool IsDone() { return (InterlockedExchangeAdd(&m_state, 0) & 7) != 0; }

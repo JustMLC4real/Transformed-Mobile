@@ -171,6 +171,62 @@ bool DataConvert::ConvertSumoTool(const char* data, unsigned int size, const cha
 	return true;
 }
 
+bool DataConvert::ConvertScreenFile(const char* data, unsigned int size, std::vector<char>& converted,
+	std::vector<unsigned int>& pointers, Failure& failure)
+{
+	// the header's own addresses, which the file's list does not have; the first two are of the list itself
+	const unsigned int kHeaderAddresses[] = { 0x8, 0x10, 0x14, 0x1C, 0x20, 0x34 };
+	const unsigned int kFixups = 0x8, kFixupCount = 0xC;
+	const unsigned int kSize = GetScreenFileLayout()->m_fileSize;
+	const auto word = [data](size_t offset)
+	{
+		unsigned int value;
+		memcpy(&value, data + offset, sizeof(value));
+		return value;
+	};
+
+	failure.m_error = kError_None;
+	try
+	{
+		if (size < kSize || word(kFixups) > size || word(kFixupCount) > (size - word(kFixups)) / sizeof(unsigned int))
+		{
+			Fail(kError_Damaged, 0);
+		}
+		std::vector<SlResourceReloc> relocs;
+		const auto add = [&relocs](unsigned int offset)
+		{
+			SlResourceReloc reloc;
+			reloc.m_flags = kReloc_Offset;
+			reloc.m_offset = offset;
+			relocs.push_back(reloc);
+		};
+		for (const unsigned int offset : kHeaderAddresses)
+		{
+			if (word(offset) != 0)
+			{
+				add(offset);
+			}
+		}
+		for (unsigned int i = 0; i < word(kFixupCount); ++i)
+		{
+			add(word(word(kFixups) + i * sizeof(unsigned int)));
+		}
+		ChunkConverter converter(reinterpret_cast<const unsigned char*>(data), size, &relocs[0], static_cast<unsigned int>(relocs.size()));
+		converter.Convert(*GetScreenFileLayout());
+		converted.assign(converter.m_newData.begin(), converter.m_newData.end());
+		for (const SlResourceReloc& reloc : converter.m_newRelocs)
+		{
+			pointers.push_back(reloc.m_offset);
+		}
+		return true;
+	}
+	catch (const Stop& stop)
+	{
+		SetFailure(&failure, stop, 0, 0);
+		return false;
+	}
+}
+
 void* DataConvert::ConvertNavigation(const void* data, unsigned int size, unsigned int* newSize, Failure* failure)
 {
 	const char* const bytes = static_cast<const char*>(data);

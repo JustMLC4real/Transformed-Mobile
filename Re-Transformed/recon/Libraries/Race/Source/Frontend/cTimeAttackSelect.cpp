@@ -132,11 +132,11 @@ bool cTimeAttackSelect::IsTrackSelectable(unsigned int gp, unsigned int track)
 	const std::vector<GPInfo*> gps = FeGameDatabaseHelpers::GetAllGPs();
 	GPInfo* const cup = gps[gp];
 	const unsigned int index = track;
-	if (static_cast<unsigned int>(cup->m_events[index].m_track) == Hash("seasidehill"))
+	if (cup->m_events[index].m_track == Hash("seasidehill"))
 	{
 		cup->m_events[index].m_track = static_cast<int>(Hash("seasidehill2"));
 	}
-	TrackInfo* const record = GameDatabase::GetTrack(static_cast<unsigned int>(cup->m_events[index].m_track));
+	TrackInfo* const record = GameDatabase::GetTrack(cup->m_events[index].m_track);
 	if (record != 0 && (cup->m_events[index].m_mirrored ? record->m_mirrorUnlocked : record->m_unlocked))
 	{
 		return true;
@@ -259,6 +259,17 @@ void cTimeAttackSelect::SetupSpectreMetaData(int record)
 	{
 		delete[] static_cast<char*>(spectre->m_pData);
 		spectre->m_pData = 0;
+	}
+	if (index < 0)
+	{
+		// not in the original, which read record -1: the player leads the board, so there is no ghost ahead
+		spectre->m_time = 0.0f;
+		spectre->m_character = 0;
+		spectre->m_rank = 0;
+		spectre->m_racer = 0;
+		memset(spectre->m_name, 0, sizeof(spectre->m_name));
+		memset(spectre->m_reserved, 0, sizeof(spectre->m_reserved));
+		return;
 	}
 	const unsigned int score = (m_caches[m_selectedBoard].m_count != 0 && m_caches[m_selectedBoard].m_count != -1) ? m_caches[m_selectedBoard].m_scores[index] : 0;
 	spectre->m_time = static_cast<float>(score) / 1000.0f;
@@ -399,7 +410,7 @@ void cTimeAttackSelect::UpdateProfileRank()
 	{
 		GPInfo* const cup = FeGameDatabaseHelpers::GetAllGPs()[m_uiSelectedTA];
 		mirrored = cup->m_events[m_uiSelectedTATrack].m_mirrored;
-		track = GameDatabase::GetTrack(static_cast<unsigned int>(cup->m_events[m_uiSelectedTATrack].m_track));
+		track = GameDatabase::GetTrack(cup->m_events[m_uiSelectedTATrack].m_track);
 	}
 	const unsigned int hash = track->m_nameHash;
 	unsigned int stored = 0xFFFFFFFF;
@@ -437,7 +448,7 @@ void cTimeAttackSelect::OverrideTrackTextures(bool gpScene)
 			sprintf_s(name, sizeof(name), titleFormat, cell);
 			ToolSceneManager()->ChangeTextObjectString(Hash(name), Hash(track->m_pSumoToolRefString), Hash("BUTTON_BAR"));
 			sprintf_s(name, sizeof(name), iconFormat, cell);
-			ToolSceneManager()->SetNewTexture(Hash(name), static_cast<unsigned int>(mirrored ? track->m_dLCTrackImageMirrorHash : track->m_trackImageHash));
+			ToolSceneManager()->SetNewTexture(Hash(name), mirrored ? track->m_dLCTrackImageMirrorHash : track->m_trackImageHash);
 			ToolSceneManager()->ShowObject(Hash(name), true);
 			sprintf_s(name, sizeof(name), "ALT_GP_SELECT\\OPTION_%d_LOCKED", cell);
 			ToolSceneManager()->HideObject(Hash(name), true);
@@ -489,9 +500,9 @@ void cTimeAttackSelect::OverrideTrackTextures(bool gpScene)
 	{
 		sprintf_s(name, sizeof(name), titleFormat, cell);
 		ToolSceneManager()->ChangeTextObjectString(Hash(name),
-			static_cast<unsigned int>(cup->m_events[cell - 1].m_trackNameHash), Hash("BUTTON_BAR"));
+			cup->m_events[cell - 1].m_trackNameHash, Hash("BUTTON_BAR"));
 		sprintf_s(name, sizeof(name), iconFormat, cell);
-		ToolSceneManager()->SetNewTexture(Hash(name), static_cast<unsigned int>(cup->m_events[cell - 1].m_trackImageHash));
+		ToolSceneManager()->SetNewTexture(Hash(name), cup->m_events[cell - 1].m_trackImageHash);
 		if (IsTrackSelectable(m_uiSelectedTA, cell - 1) == 0)
 		{
 			if (!gpScene)
@@ -717,7 +728,7 @@ void cTimeAttackSelect::OverrideInfoOffline(bool gpScene)
 	unsigned int character = 0;
 	g_ASNProfile->GetGhostCharacter(hash, character, mirrored);
 	unsigned int characterPicture = 0;
-	if (character != 0)
+	if (GameDatabase::GetRacer(character) != 0)  // (character != 0 in the original)
 	{
 		characterPicture = static_cast<unsigned int>(GameDatabase::GetRacer(character)->m_charSelectIconHash);
 	}
@@ -879,7 +890,7 @@ void cTimeAttackSelect::OverrideInfoMixed(bool gpScene)
 	unsigned int character = 0;
 	g_ASNProfile->GetGhostCharacter(hash, character, mirrored);
 	unsigned int characterPicture = 0;
-	if (character != 0)
+	if (GameDatabase::GetRacer(character) != 0)  // (character != 0 in the original)
 	{
 		characterPicture = static_cast<unsigned int>(GameDatabase::GetRacer(character)->m_charSelectIconHash);
 	}
@@ -1689,21 +1700,29 @@ void cTimeAttackSelect::Update()
 	{
 		if ((buttons & cFrontEndManager::Button_Accept) != 0)
 		{
-			if (m_uiSelectedTA == kDlcGP || IsGPSelectable(m_uiSelectedTA) != 0)
+			if (m_uiSelectedTA != kDlcGP)
+			{
+				if (IsGPSelectable(m_uiSelectedTA) != 0)
+				{
+					PlaySound(kSound_Select, OutputRouting_Main);
+					ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\GP_SELECT_GROUP"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
+					ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\TRACK_SELECT_GROUP"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
+					ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\TIME_ATTACK_STATS"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
+					ClearSlots(false);
+					ClearSlots(true);
+					Navigate(0);
+					m_idleTime = 0.0f;
+					m_updateStep = kStep_ToTracks;
+					cFrontEndManager::ms_pSE_RTTI_SINGLETON->StartTransition();
+				}
+			}
+			else
 			{
 				PlaySound(kSound_Select, OutputRouting_Main);
 				ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\GP_SELECT_GROUP"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
 				ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\TRACK_SELECT_GROUP"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
 				ToolSceneManager()->PlayObjectAnimByHash(Hash("ALT_GP_SELECT\\TIME_ATTACK_STATS"), Hash("OFF_START"), Hash("OFF_END"), PLAYBACK_LINEAR, true);
-				if (m_uiSelectedTA == kDlcGP)
-				{
-					cTimeAttackSelect::m_uiSelectedTATrack = 0;
-				}
-				else
-				{
-					ClearSlots(false);
-					ClearSlots(true);
-				}
+				cTimeAttackSelect::m_uiSelectedTATrack = 0;
 				Navigate(0);
 				m_idleTime = 0.0f;
 				m_updateStep = kStep_ToTracks;

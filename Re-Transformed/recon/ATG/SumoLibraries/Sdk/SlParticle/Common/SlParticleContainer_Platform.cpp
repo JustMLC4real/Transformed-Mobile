@@ -648,7 +648,7 @@ unsigned int SlParticle_SystemUpdateAABB(void* data)
 	do
 	{
 		value = InterlockedExchangeAdd(&count, 0);
-		if (static_cast<unsigned long>(maximumCount - value) < 1)
+		if (static_cast<unsigned int>(maximumCount - value) < 1)
 		{
 			return 0;
 		}

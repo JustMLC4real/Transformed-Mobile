@@ -339,7 +339,7 @@ void __stdcall SlModel_DrawCullTree(const SlMeshCullTree& tree, SlRenderContext&
 	const SlVec absRow1 = Abs(SlVec(viewProjection.row[1]));
 	const SlVec absRow2 = Abs(SlVec(viewProjection.row[2]));
 	const SlVec zero = SlVec(g_SlVector4_Zero);
-	const SlMeshCullNode* stack[67];
+	const SlMeshCullNode* stack[64];
 	stack[0] = tree.m_pNodes;
 	int top = 0;
 	do
@@ -390,7 +390,7 @@ void __fastcall SlModel_DrawCullTreeList(SlRenderContext& context, const unsigne
 	unsigned short root = *roots++;
 	while (root != kNone)
 	{
-		unsigned short stack[66];
+		unsigned short stack[64];
 		stack[0] = root;
 		int top = 0;
 		do
@@ -1722,7 +1722,7 @@ void __fastcall SlModel_DrawMesh(SlRenderContext& context, SlModelDrawState& sta
 		SlMaterial2* const material = state.m_pNextMaterial;
 		if (material != 0)
 		{
-			SlMaterial2_Platform::Set(context, &material->m_platform, state.m_pass, 0, false);
+			SlMaterial2_Platform::Set(context, &material->m_platform, state.m_pass, 0, true);
 		}
 		if (state.m_pass == 10)
 		{

@@ -857,6 +857,11 @@ int MakeCharacterFilename(SlStringT<char> folder, RacerInfo* racer, SlStringT<ch
 void GetRacerFilenameFromHash(unsigned int hash, SlStringT<char>& out)
 {
 	RacerInfo* const racer = GameDatabase::GetRacer(hash);
+	if (racer == 0)  // not in the original: a downloaded ghost can name a character this game does not have
+	{
+		SlStringT<char>::IntAssign(out, "", 0);
+		return;
+	}
 	bool tryLocal = g_GameConfig.m_replayMode == EReplayMode_Playing || g_GameConfig.IsAllAI() != 0;
 	SlStringT<char> folder("Racers\\");
 	if (g_GameConfig.m_numLocal == 1)
@@ -885,6 +890,10 @@ void Race_GameTypeHotLap::LoadSpectreResource(unsigned int racerHash)
 	}
 	SlStringT<char> file;
 	GetRacerFilenameFromHash(racerHash, file);
+	if (file.m_uLength == 0)  // not in the original
+	{
+		return;
+	}
 	m_resources.AddResource(file, eResourceType_SumoEngine, false);
 	m_resourcesLoaded = 0;
 }
@@ -1200,7 +1209,7 @@ void Race_GameTypeHotLap::RaceEventInterface(int racerIndex, int event, int, voi
 			inventory->AddWeapon(kWPN_BOOST, 0, 0, 0, 1);
 		}
 		m_timing = 1;
-		m_spectreTracker.m_navObjectInfo.Setup(eNavObjectType_Racer, 1.5f, -20.0f, 300.0f, 0x4441, 100.0f);
+		m_spectreTracker.m_navObjectInfo.Setup(eNavObjectType_Racer, 1.5f, -20.0f, 300.0f, NavObjectInfo::kFlag_HasVelocity | NavObjectInfo::kKind_SameLine | NavObjectInfo::kClass_High | NavObjectInfo::kFlag_Level1, 100.0f);
 		break;
 	}
 }

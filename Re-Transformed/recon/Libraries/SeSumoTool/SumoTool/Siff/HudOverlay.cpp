@@ -2,12 +2,15 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 #include "TouchMode.h"
 #include "HudRequests.h"
 #include "SiffLoader.h"
 #include "FontManager.h"
 #include "ObjectDefManager.h"
 #include "SceneManager.h"
+#include "ScreenFile.h"
+#include "Libraries/DataConvert/Common/DataConvert.h"
 #include "Libraries/SeSumoTool/SumoToolEm/ST_EmSumoToolManager.h"
 #include "Libraries/Race/Source/GenHashTable_TextHashes.h"
 
@@ -40,37 +43,11 @@ namespace HudOverlay
 			kSide_ComesInLeft = 5  // the same, and hangs from the left
 		};
 
-		struct Root
-		{
-			unsigned int m_id;
-			int m_side;
-			unsigned int m_keyFrames;
-		};
-
-		struct File
-		{
-			char m_mark[4];
-			unsigned int m_size;
-			unsigned int m_fixups;  // the places of its addresses
-			unsigned int m_fixupCount;
-			unsigned int m_library;
-			unsigned int m_keyFrames;
-			unsigned int m_keyFrameCount;
-			unsigned int m_fonts;
-			unsigned int m_roots;
-			unsigned int m_rootCount;
-			unsigned int m_mainObject;  // POS_GROUP: the library with it is the race HUD's
-			float m_noticeLetters;  // the width of the iOS version's own letters in a notice, to these
-			unsigned int m_firstKeyFrame;  // the names of the key frame lists, from here on
-			unsigned int m_strings;  // pairs: what the Windows version says, and the iOS version
-			unsigned int m_stringCount;
-			unsigned int m_pad;
-		};
-
 		struct State
 		{
-			char* m_pFile;  // as read, or 0
-			char* m_pLive;  // the copy in use
+			std::vector<char> m_file;  // as read, in this build's layouts; empty without one
+			std::vector<unsigned int> m_pointers;  // the places of its pointers, which are places in it
+			std::vector<char> m_live;  // the copy in use
 			SiffLoadSet* m_pLoadSet;  // that it is in, or 0
 			bool m_read;
 			bool m_fontsIn;
@@ -191,6 +168,17 @@ namespace HudOverlay
 			return s_states[screen];
 		}
 
+		// a fresh copy of the file, with its addresses set
+		void MakeLive(State& state)
+		{
+			state.m_live = state.m_file;
+			for (const unsigned int place : state.m_pointers)
+			{
+				char*& pointer = *reinterpret_cast<char**>(&state.m_live[place]);
+				pointer = &state.m_live[0] + reinterpret_cast<size_t>(pointer);
+			}
+		}
+
 		void Read(State& state, int screen)
 		{
 			if (state.m_read)
@@ -213,8 +201,8 @@ namespace HudOverlay
 			const unsigned int size = static_cast<unsigned int>(ftell(file));
 			fseek(file, 0, SEEK_SET);
 			char* const data = new char[size];
-			const bool whole = size > sizeof(File) && fread(data, 1, size, file) == size && memcmp(data, "HIOS", 4) == 0 &&
-				reinterpret_cast<File*>(data)->m_size == size;
+			const bool whole = size > 2 * sizeof(unsigned int) && fread(data, 1, size, file) == size && memcmp(data, "HIOS", 4) == 0 &&
+				memcmp(data + 4, &size, sizeof(size)) == 0;
 			fclose(file);
 			if (!whole)
 			{
@@ -222,19 +210,22 @@ namespace HudOverlay
 				delete[] data;
 				return;
 			}
-			state.m_pFile = data;
-			state.m_pLive = new char[size];
+			DataConvert::Failure failure;
+			if (!DataConvert::ConvertScreenFile(data, size, state.m_file, state.m_pointers, failure))
+			{
+				char text[160];
+				sprintf_s(text, "hud_ios.bin or intro_ios.bin: %s at %x: the Windows look stays\n",
+					DataConvert::GetErrorText(failure.m_error), failure.m_offset);
+				OutputDebugStringA(text);
+				state.m_file.clear();
+			}
+			delete[] data;
+			MakeLive(state);
 		}
 
-		template <class T>
-		T* At(const State& state, unsigned int offset)
+		const ScreenFile::Header& Head(const State& state)
 		{
-			return reinterpret_cast<T*>(state.m_pLive + offset);
-		}
-
-		const File& Head(const State& state)
-		{
-			return *reinterpret_cast<const File*>(state.m_pFile);
+			return *reinterpret_cast<const ScreenFile::Header*>(state.m_live.data());
 		}
 
 		// the file's objects in front of the Windows version's, or aside
@@ -245,7 +236,7 @@ namespace HudOverlay
 				return;
 			}
 			state.m_inFront = inFront;
-			Siff::Object::Header* const library = At<Siff::Object::Header>(state, Head(state).m_library);
+			Siff::Object::Header* const library = Head(state).m_pLibrary;
 			SiffObjectDefManager& objects = state.m_pLoadSet->m_objectDefs;
 			if (inFront)
 			{
@@ -266,22 +257,10 @@ namespace HudOverlay
 			PutInFront(state, false);
 			if (state.m_fontsIn)
 			{
-				g_font_manager.UnregisterFontPack(At<Siff::Font::Header>(state, Head(state).m_fonts));
+				g_font_manager.UnregisterFontPack(Head(state).m_pFonts);
 			}
 			state.m_fontsIn = false;
 			state.m_pLoadSet = 0;
-		}
-
-		// a fresh copy of the file, with its addresses set
-		void MakeLive(State& state)
-		{
-			const File& head = Head(state);
-			memcpy(state.m_pLive, state.m_pFile, head.m_size);
-			const unsigned int* const fixups = At<unsigned int>(state, head.m_fixups);
-			for (unsigned int i = 0; i < head.m_fixupCount; ++i)
-			{
-				*At<unsigned int>(state, fixups[i]) += reinterpret_cast<unsigned int>(state.m_pLive);
-			}
 		}
 
 		// on a screen wider than 16:9 what hangs from its sides goes out with them, as the buttons do
@@ -316,8 +295,8 @@ namespace HudOverlay
 		// and on a narrower one to its top and bottom
 		void MoveToTopAndBottom(const State& state, const SiffScreenFit::Axis& down)
 		{
-			const File& head = Head(state);
-			const Siff::Object::Header* const library = At<Siff::Object::Header>(state, head.m_library);
+			const ScreenFile::Header& head = Head(state);
+			const Siff::Object::Header* const library = head.m_pLibrary;
 			for (unsigned int i = 0; i < kEdgeCount; ++i)
 			{
 				const Siff::Object::TableEntry* const entry = FindEntry(library, kEdges[i].m_id);
@@ -325,7 +304,7 @@ namespace HudOverlay
 				{
 					const unsigned int name = *static_cast<const unsigned int*>(entry->m_pData) - head.m_firstKeyFrame;
 					const int side = kEdges[i].m_id == kVersusGauge ? -1 : kEdges[i].m_down;
-					Shift(At<CKeyFrameEntry>(state, head.m_keyFrames)[name], 0.0f, EdgeShift(side, down));
+					Shift(head.m_pKeyFrames[name], 0.0f, EdgeShift(side, down));
 				}
 			}
 		}
@@ -335,7 +314,7 @@ namespace HudOverlay
 		{
 			State& state = Get(screen);
 			Read(state, screen);
-			if (state.m_pFile == 0 || FindEntry(library, Head(state).m_mainObject) == 0)
+			if (state.m_file.empty() || FindEntry(library, reinterpret_cast<const ScreenFile::Header*>(&state.m_file[0])->m_mainObject) == 0)
 			{
 				return;
 			}
@@ -346,12 +325,11 @@ namespace HudOverlay
 			}
 			Detach(state);
 			MakeLive(state);
-			const File& head = Head(state);
+			const ScreenFile::Header& head = Head(state);
 			const SiffScreenFit::Fit fit = SiffScreenFit::Current();
-			const Root* const roots = At<Root>(state, head.m_roots);
 			for (unsigned int i = 0; i < head.m_rootCount; ++i)
 			{
-				MoveRootToSide(At<CKeyFrameEntry>(state, head.m_keyFrames)[roots[i].m_keyFrames], roots[i].m_side, fit.m_x);
+				MoveRootToSide(head.m_pKeyFrames[head.m_pRoots[i].m_keyFrames], head.m_pRoots[i].m_side, fit.m_x);
 			}
 			if (screen == kScreen_Race)
 			{
@@ -365,7 +343,7 @@ namespace HudOverlay
 		const Siff::Object::TableEntry* FindOwn(unsigned int id, int screen)
 		{
 			const State& state = Get(screen);
-			return state.m_inFront ? FindEntry(At<Siff::Object::Header>(state, Head(state).m_library), id) : 0;
+			return state.m_inFront ? FindEntry(Head(state).m_pLibrary, id) : 0;
 		}
 	}
 
@@ -408,7 +386,7 @@ namespace HudOverlay
 		if (state.m_pLoadSet == loadSet && loadSet != 0 && !state.m_fontsIn)
 		{
 			state.m_fontsIn = true;
-			g_font_manager.RegisterFontPack(At<Siff::Font::Header>(state, Head(state).m_fonts), loadSet);
+			g_font_manager.RegisterFontPack(Head(state).m_pFonts, loadSet);
 		}
 	}
 
@@ -437,11 +415,11 @@ namespace HudOverlay
 			{
 				continue;
 			}
-			const File& head = Head(state);
+			const ScreenFile::Header& head = Head(state);
 			const unsigned int number = hash - head.m_firstKeyFrame;
 			if (hash >= head.m_firstKeyFrame && number < head.m_keyFrameCount)
 			{
-				return &At<CKeyFrameEntry>(state, head.m_keyFrames)[number];
+				return &head.m_pKeyFrames[number];
 			}
 		}
 		return 0;
@@ -492,10 +470,10 @@ namespace HudOverlay
 			{
 				continue;
 			}
-			const Root* const roots = At<Root>(state, Head(state).m_roots);
-			for (unsigned int i = 0; i < Head(state).m_rootCount; ++i)
+			const ScreenFile::Header& head = Head(state);
+			for (unsigned int i = 0; i < head.m_rootCount; ++i)
 			{
-				if (roots[i].m_id == id)
+				if (head.m_pRoots[i].m_id == id)
 				{
 					return true;
 				}
@@ -518,13 +496,12 @@ namespace HudOverlay
 		{
 			++text;
 		}
-		const State& state = Get(kScreen_Intro);
-		const char* const* const strings = At<const char*>(state, Head(state).m_strings);
-		for (unsigned int i = 0; i < Head(state).m_stringCount; ++i)
+		const ScreenFile::Header& head = Head(Get(kScreen_Intro));
+		for (unsigned int i = 0; i < head.m_textCount; ++i)
 		{
-			if (strcmp(strings[i * 2], text) == 0)
+			if (strcmp(head.m_pTexts[i].m_pWindows, text) == 0)
 			{
-				return strings[i * 2 + 1];
+				return head.m_pTexts[i].m_pMobile;
 			}
 		}
 		return text;

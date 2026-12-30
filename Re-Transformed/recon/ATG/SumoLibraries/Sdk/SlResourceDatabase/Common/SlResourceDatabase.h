@@ -18,7 +18,7 @@ public:
 
 	void Release();  // 0x00447190
 
-	volatile long m_refCount; // +0x4
+	volatile int m_refCount; // +0x4
 };
 class SlResourceEntryTable;
 class SlResourceHandlerTable;
@@ -33,7 +33,7 @@ struct SlResourceHeader
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_pName; // +0x4
-	volatile long m_refCount; // +0x8
+	volatile int m_refCount; // +0x8
 };
 
 // told when resources change (UnregisterData); kept in a list through m_pNext, added once

@@ -73,9 +73,9 @@ public:
 	GameEffectParticleSystem* m_pLargeSplash; // +0xAC
 	GameEffectParticleSystem* m_pWaterSplash; // +0xB0
 	int m_aircraftSplashCreated; // +0xB4
-	unsigned long m_playSplashes; // +0xB8
-	unsigned long m_playWaterSurfaces; // +0xBC
-	unsigned long m_stopWaterSurfaces; // +0xC0
+	unsigned int m_playSplashes; // +0xB8
+	unsigned int m_playWaterSurfaces; // +0xBC
+	unsigned int m_stopWaterSurfaces; // +0xC0
 	GameEffect* m_pLandEffectC4; // +0xC4
 	GameEffect* m_pLandEffectC8; // +0xC8
 	GameEffect* m_pLandEffectCC; // +0xCC

@@ -69,7 +69,7 @@ HRESULT __stdcall SlTiltSensor_Platform::QueryInterface(REFIID iid, void** objec
 }
 
 // the report interval asked of a sensor (30 ms)
-long SlTiltSensor_Platform::SetReportInterval(ISensor* sensor)
+int SlTiltSensor_Platform::SetReportInterval(ISensor* sensor)
 {
 	IPortableDeviceValues* values = 0;
 	IPortableDeviceValues* results = 0;
@@ -168,7 +168,7 @@ void SlTiltSensor_Platform::AddSensorType(GUID type)
 }
 
 // the sensor's latest report through its reader (the reader's default when there is none)
-long SlTiltSensor_Platform::GetData(const GUID& id, void* out)
+int SlTiltSensor_Platform::GetData(const GUID& id, void* out)
 {
 	HRESULT hr = E_FAIL;
 	ISensorDataReport* report = 0;
@@ -225,7 +225,7 @@ SlTiltSensor_Platform::SlTiltSensor_Platform()
 
 // a wide string property kept as the sensor's name (only the friendly name is wanted; the
 // name is passed to sprintf as the format)
-long SlTiltSensor_Platform::StoreSensorProperty(GUID id, ISensor* sensor, const PROPERTYKEY& key)
+int SlTiltSensor_Platform::StoreSensorProperty(GUID id, ISensor* sensor, const PROPERTYKEY& key)
 {
 	PROPVARIANT value;
 	PropVariantInit(&value);
@@ -261,7 +261,7 @@ void SlTiltSensor_Platform::SetSensorState(GUID id, int state)
 }
 
 // a sensor gone: marked removed and released
-long SlTiltSensor_Platform::RemoveSensor(const GUID& id)
+int SlTiltSensor_Platform::RemoveSensor(const GUID& id)
 {
 	if (!m_sensors.empty())
 	{
@@ -282,7 +282,7 @@ long SlTiltSensor_Platform::RemoveSensor(const GUID& id)
 
 // the sensor manager's sensors: the wanted types are given as typeCount GUIDs after it; those
 // sensors get a permission request and are added
-long SlTiltSensor_Platform::Init(SlTiltSensor_Platform* sensor, int typeCount, ...)
+int SlTiltSensor_Platform::Init(SlTiltSensor_Platform* sensor, int typeCount, ...)
 {
 	va_list types;
 	va_start(types, typeCount);
@@ -366,7 +366,7 @@ long SlTiltSensor_Platform::Init(SlTiltSensor_Platform* sensor, int typeCount, .
 
 // a sensor of a wanted type, usable and with permission: its name, kind and reader kept, its
 // events and a 30 ms report interval asked for, and marked ready
-long SlTiltSensor_Platform::AddSensor(ISensor* sensor)
+int SlTiltSensor_Platform::AddSensor(ISensor* sensor)
 {
 	SENSOR_ID id = GUID_NULL;
 	if (sensor == 0)

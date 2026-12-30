@@ -42,9 +42,9 @@ public:
 	// every reference dropped (the storage kept)
 	void Clear()
 	{
-		const unsigned long count = static_cast<unsigned long>(InterlockedExchangeAdd(&m_count, 0));
+		const unsigned int count = static_cast<unsigned int>(InterlockedExchangeAdd(&m_count, 0));
 		InterlockedExchange(&m_count, 0);
-		for (unsigned long i = 0; i < count; ++i)
+		for (unsigned int i = 0; i < count; ++i)
 		{
 			if (m_ppItems[i] != 0)
 			{
@@ -72,20 +72,20 @@ public:
 			g_pGlobalAllocator->Free(m_ppItems, 1);
 		}
 		m_ppItems = bigger;
-		InterlockedExchange(&m_capacity, static_cast<long>(capacity));
+		InterlockedExchange(&m_capacity, static_cast<int>(capacity));
 	}
 
 	// the node appended, holding a reference; the storage grows by half (4 at first). Its index.
 	int PushBack(SeNodeBase* node)
 	{
-		const long count = InterlockedExchangeAdd(&m_count, 0);
+		const int count = InterlockedExchangeAdd(&m_count, 0);
 		if (count == InterlockedExchangeAdd(&m_capacity, 0))
 		{
-			const long size = InterlockedExchangeAdd(&m_capacity, 0);
+			const int size = InterlockedExchangeAdd(&m_capacity, 0);
 			unsigned int grown = 4;
 			if (size != 0)
 			{
-				const long capacity = InterlockedExchangeAdd(&m_capacity, 0);
+				const int capacity = InterlockedExchangeAdd(&m_capacity, 0);
 				grown = static_cast<unsigned int>(capacity + InterlockedExchangeAdd(&m_capacity, 0) / 2);
 			}
 			SeNodeBase** const bigger = new (16) SeNodeBase*[grown];
@@ -95,9 +95,9 @@ public:
 				delete[] m_ppItems;
 			}
 			m_ppItems = bigger;
-			InterlockedExchange(&m_capacity, static_cast<long>(grown));
+			InterlockedExchange(&m_capacity, static_cast<int>(grown));
 		}
-		const long at = InterlockedIncrement(&m_count);
+		const int at = InterlockedIncrement(&m_count);
 		m_ppItems[at - 1] = node;
 		if (node != 0)
 		{
@@ -106,8 +106,8 @@ public:
 		return InterlockedExchangeAdd(&m_count, 0) - 1;
 	}
 
-	long volatile m_count; // +0x00
-	long volatile m_capacity; // +0x04
+	int volatile m_count; // +0x00
+	int volatile m_capacity; // +0x04
 	SeNodeBase** m_ppItems; // +0x08
 	unsigned int m_unknownC; // +0x0C
 };

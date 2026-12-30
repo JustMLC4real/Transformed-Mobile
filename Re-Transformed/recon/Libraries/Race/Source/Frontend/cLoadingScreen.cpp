@@ -274,7 +274,7 @@ void cLoadingScreen::OverrideTAInfoOffline()
 	unsigned int character = 0;
 	g_ASNProfile->GetGhostCharacter(track->m_nameHash, character, mirrored);
 	unsigned int picture = 0;
-	if (character != 0)
+	if (GameDatabase::GetRacer(character) != 0)  // (character != 0 in the original)
 	{
 		picture = GameDatabase::GetRacer(character)->m_charSelectIconHash;
 	}
@@ -344,24 +344,20 @@ void cLoadingScreen::OverrideTAInfoOffline()
 			ToolSceneManager()->ChangeTextObjectString(Hash(object), cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pTargetTexts[(offset + 1)]);
 			offset += 2;
 			sprintf_s(object, sizeof(object), "%sGAMERTAG_ON_%d", "WORLD_TOUR_LOADING\\", row + 1);
-			const char* level;
+			unsigned int title = Hash("STAFF_GHOST_EXPERT");
 			switch (ghost)
 			{
 			case 1:
-				level = "STAFF_GHOST_HARD";
+				title = Hash("STAFF_GHOST_HARD");
 				break;
 			case 2:
-				level = "STAFF_GHOST_MEDIUM";
+				title = Hash("STAFF_GHOST_MEDIUM");
 				break;
 			case 3:
-				level = "STAFF_GHOST_EASY";
-				break;
-			default:
-				level = "STAFF_GHOST_EXPERT";
+				title = Hash("STAFF_GHOST_EASY");
 				break;
 			}
-			const unsigned int name = Hash(level);
-			ToolSceneManager()->ChangeTextObjectString(Hash(object), name, Hash("BUTTON_BAR"));
+			ToolSceneManager()->ChangeTextObjectString(Hash(object), title, Hash("BUTTON_BAR"));
 			sprintf_s(object, sizeof(object), "%sARROW_ON_%d_STATE", "WORLD_TOUR_LOADING\\", row + 1);
 			ToolSceneManager()->PlayObjectAnimByHash(Hash(object), Hash("ERMOTE"), Hash("ERMOTE"), PLAYBACK_LINEAR, true);
 			++ghost;
@@ -407,7 +403,7 @@ void cLoadingScreen::OverrideTAInfoMixed()
 	unsigned int character = 0;
 	g_ASNProfile->GetGhostCharacter(track->m_nameHash, character, mirrored);
 	unsigned int picture = 0;
-	if (character != 0)
+	if (GameDatabase::GetRacer(character) != 0)  // (character != 0 in the original)
 	{
 		picture = GameDatabase::GetRacer(character)->m_charSelectIconHash;
 	}
@@ -470,13 +466,14 @@ void cLoadingScreen::OverrideTAInfoMixed()
 		sprintf_s(object, sizeof(object), "WORLD_TOUR_LOADING\\CHAR_PIC_ON_%d", row);
 		SceneManager* const scenes = ToolSceneManager();
 		unsigned int texture;
-		if (racer == 0)
+		const RacerInfo* const info = racer != 0 ? GameDatabase::GetRacerFromNetworkID(static_cast<int>(racer) - 1) : 0;
+		if (info == 0)  // (the original only tests the number: a record can hold one no racer has)
 		{
 			texture = Hash("HalfUnlocked_Normal.tga");
 		}
 		else
 		{
-			texture = GameDatabase::GetRacerFromNetworkID(static_cast<int>(racer) - 1)->m_charSelectIconHash;
+			texture = info->m_charSelectIconHash;
 		}
 		scenes->SetNewTexture(Hash(object), texture);
 		sprintf_s(object, 50, "WORLD_TOUR_LOADING\\ARROW_ON_%d_STATE", row);

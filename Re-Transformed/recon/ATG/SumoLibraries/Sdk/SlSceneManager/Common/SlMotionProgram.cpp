@@ -17,25 +17,25 @@ namespace
 	enum { kReg_Temp = 0, kReg_Input = 1, kReg_Const = 2, kReg_Output = 6 };
 	enum { kUsage_Position = 0, kUsage_TexCoord = 5 };
 
-	unsigned int RegisterType(unsigned long token)
+	unsigned int RegisterType(unsigned int token)
 	{
 		return (token >> 28 & 7) | (token >> 8 & 0x18);
 	}
 
-	unsigned int RegisterNumber(unsigned long token)
+	unsigned int RegisterNumber(unsigned int token)
 	{
 		return token & 0x7FF;
 	}
 
 	struct Instruction
 	{
-		const unsigned long* m_pTokens;
+		const unsigned int* m_pTokens;
 		unsigned int m_length;
 		unsigned int m_op;
 	};
 
 	// the components of a source read for the components written
-	unsigned int SourceMask(unsigned int op, unsigned int written, unsigned long source)
+	unsigned int SourceMask(unsigned int op, unsigned int written, unsigned int source)
 	{
 		unsigned int read = 0xF;
 		switch (op)
@@ -60,7 +60,7 @@ namespace
 	}
 
 	// the program's constant table: whether a constant holds a matrix the game has multiplied out for one object
-	bool HasObjectMatrix(const unsigned long* comment, unsigned int length, unsigned int constant)
+	bool HasObjectMatrix(const unsigned int* comment, unsigned int length, unsigned int constant)
 	{
 		if (length < 8 || comment[0] != 0x42415443)  // "CTAB"
 		{
@@ -68,11 +68,11 @@ namespace
 		}
 		const char* const base = reinterpret_cast<const char*>(comment + 1);
 		const unsigned int size = (length - 1) * 4;
-		const unsigned long count = comment[4];
-		const unsigned long offset = comment[5];
-		for (unsigned long i = 0; i < count && offset + (i + 1) * 20 <= size; ++i)
+		const unsigned int count = comment[4];
+		const unsigned int offset = comment[5];
+		for (unsigned int i = 0; i < count && offset + (i + 1) * 20 <= size; ++i)
 		{
-			unsigned long name;
+			unsigned int name;
 			unsigned short set;
 			unsigned short first;
 			unsigned short registers;
@@ -90,7 +90,7 @@ namespace
 	}
 }
 
-bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
+bool SlMotionProgram::Build(const unsigned int* code, bool previousPosition)
 {
 	m_code.clear();
 	m_animated = false;
@@ -101,15 +101,15 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 		return false;
 	}
 	std::vector<Instruction> body;
-	std::vector<unsigned long> declarations;
-	const unsigned long* table = 0;
+	std::vector<unsigned int> declarations;
+	const unsigned int* table = 0;
 	unsigned int tableLength = 0;
 	unsigned int position = ~0u;
 	unsigned int positionInput = ~0u;
 	unsigned int inputs = 0;
 	unsigned int temps = 0;
 	bool defined[256] = {};
-	for (const unsigned long* at = code + 1; (*at & 0xFFFF) != kOp_End;)
+	for (const unsigned int* at = code + 1; (*at & 0xFFFF) != kOp_End;)
 	{
 		const unsigned int op = *at & 0xFFFF;
 		if (op == kOp_Comment)
@@ -202,7 +202,7 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 	for (size_t i = body.size(); i-- != 0;)
 	{
 		const Instruction& instruction = body[i];
-		const unsigned long target = instruction.m_pTokens[1];
+		const unsigned int target = instruction.m_pTokens[1];
 		const unsigned int type = RegisterType(target);
 		const unsigned int number = RegisterNumber(target);
 		unsigned int written = target >> 16 & 0xF;
@@ -233,7 +233,7 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 		}
 		for (unsigned int s = 2; s < instruction.m_length; ++s)
 		{
-			const unsigned long source = instruction.m_pTokens[s];
+			const unsigned int source = instruction.m_pTokens[s];
 			const unsigned int from = RegisterNumber(source);
 			switch (RegisterType(source))
 			{
@@ -268,9 +268,9 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 
 	m_code.push_back(0xFFFE0300);
 	m_code.insert(m_code.end(), declarations.begin(), declarations.end());
-	const unsigned long kDeclare = 0x02000000 | kOp_Dcl;
-	const unsigned long kOutput = 0x80000000 | static_cast<unsigned long>(kReg_Output) << 28 | 0xF0000;
-	const unsigned long outputs[] = {
+	const unsigned int kDeclare = 0x02000000 | kOp_Dcl;
+	const unsigned int kOutput = 0x80000000 | static_cast<unsigned int>(kReg_Output) << 28 | 0xF0000;
+	const unsigned int outputs[] = {
 		kDeclare, 0x80000000 | kUsage_Position, kOutput,
 		kDeclare, 0x80000000 | kUsage_TexCoord, kOutput | 1,
 		kDeclare, 0x80010000 | kUsage_TexCoord, kOutput | 2 };
@@ -279,22 +279,22 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 	{
 		m_code.push_back(kDeclare);
 		m_code.push_back(0x80010000 | kUsage_Position);
-		m_code.push_back(0x80000000 | static_cast<unsigned long>(kReg_Input) << 28 | 0xF0000 | previousInput);
+		m_code.push_back(0x80000000 | static_cast<unsigned int>(kReg_Input) << 28 | 0xF0000 | previousInput);
 	}
-	const unsigned long kMove = 0x02000000 | kOp_Mov;
-	const unsigned long from = 0x80E40000 | result;
+	const unsigned int kMove = 0x02000000 | kOp_Mov;
+	const unsigned int from = 0x80E40000 | result;
 	for (unsigned int copy = 0; copy < 2; ++copy)
 	{
 		for (size_t i = kept.size(); i-- != 0;)
 		{
 			const Instruction& instruction = kept[i];
 			m_code.push_back(instruction.m_pTokens[0]);
-			const unsigned long target = instruction.m_pTokens[1];
+			const unsigned int target = instruction.m_pTokens[1];
 			// (an output can't be read, so the position is made in a temporary)
 			m_code.push_back(RegisterType(target) == kReg_Output ? (target & 0x8FFFE000) | result : target);
 			for (unsigned int s = 2; s < instruction.m_length; ++s)
 			{
-				unsigned long source = instruction.m_pTokens[s];
+				unsigned int source = instruction.m_pTokens[s];
 				const unsigned int number = RegisterNumber(source);
 				if (copy == 1 && RegisterType(source) == kReg_Const && number >= kFirstMoved && number <= kLastMoved && !defined[number])
 				{
@@ -302,7 +302,7 @@ bool SlMotionProgram::Build(const unsigned long* code, bool previousPosition)
 				}
 				else if (copy == 1 && previousPosition && RegisterType(source) == kReg_Input && number == positionInput)
 				{
-					source = (source & ~0x7FFul) | previousInput;
+					source = (source & ~0x7FFu) | previousInput;
 				}
 				m_code.push_back(source);
 			}

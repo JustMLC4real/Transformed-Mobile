@@ -54,7 +54,7 @@ private:
 	{
 		if (m_pNode != 0)
 		{
-			InterlockedIncrement(reinterpret_cast<long volatile*>(reinterpret_cast<char*>(m_pNode) + kSeNodeRefCountOffset));
+			InterlockedIncrement(reinterpret_cast<int volatile*>(reinterpret_cast<char*>(m_pNode) + kSeNodeRefCountOffset));
 		}
 	}
 

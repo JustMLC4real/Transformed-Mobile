@@ -2,9 +2,9 @@
 #include "SlThBlockingBitDoler.h"
 #include "SlCore.h"
 
-extern "C" long __cdecl _InterlockedOr(long volatile* destination, long value);
+extern "C" int __cdecl _InterlockedOr(int volatile* destination, int value);
 #pragma intrinsic(_InterlockedOr)
-extern "C" long __cdecl _InterlockedAnd(long volatile* destination, long value);
+extern "C" int __cdecl _InterlockedAnd(int volatile* destination, int value);
 #pragma intrinsic(_InterlockedAnd)
 
 // Claiming a slot. In the default mode a free bit's number is one more than its slot, and bit 0 tells a
@@ -13,8 +13,8 @@ extern "C" long __cdecl _InterlockedAnd(long volatile* destination, long value);
 
 namespace
 {
-	const unsigned long kWaitForever = 0xFFFFFFFF;
-	const unsigned long kWaitSignalled = 0;
+	const unsigned int kWaitForever = 0xFFFFFFFF;
+	const unsigned int kWaitSignalled = 0;
 }
 
 // Giving a slot back. The default mode frees the bit (one more than the slot; the cursor forgets
@@ -59,7 +59,7 @@ int SlThBlockingBitDoler::ClaimBit()
 	case kMode_RingTry:
 		for (;;)
 		{
-			const long count = InterlockedExchangeAdd(&m_count, 0);
+			const int count = InterlockedExchangeAdd(&m_count, 0);
 			if (count == 0)
 			{
 				return -1;
@@ -107,8 +107,8 @@ void SlThBlockingBitDoler::ReleaseBit(int bit)
 		_InterlockedAnd(&m_freeMask, ~(1 << bit));
 		for (;;)
 		{
-			const long slot = InterlockedExchangeAdd(&m_releaseCursor, 0);
-			const long slotBit = 1 << slot;
+			const int slot = InterlockedExchangeAdd(&m_releaseCursor, 0);
+			const int slotBit = 1 << slot;
 			if ((_InterlockedOr(&m_freeMask, slotBit) & slotBit) != 0)
 			{
 				break;
@@ -258,7 +258,7 @@ int SlThBlockingBitDoler::ClaimHighestFreeBit()
 {
 	for (;;)
 	{
-		const long mask = InterlockedExchangeAdd(&m_freeMask, 0);
+		const int mask = InterlockedExchangeAdd(&m_freeMask, 0);
 		const int bit = SlHighestBit_Slow(mask);
 		if (bit < 0)
 		{
@@ -276,8 +276,8 @@ int SlThBlockingBitDoler::AdvanceCursor()
 	const int size = static_cast<int>(m_size);
 	for (;;)
 	{
-		const long slot = InterlockedExchangeAdd(&m_cursor, 0);
-		long next = slot + 1;
+		const int slot = InterlockedExchangeAdd(&m_cursor, 0);
+		int next = slot + 1;
 		if (size <= next)
 		{
 			next -= size;
@@ -294,8 +294,8 @@ int SlThBlockingBitDoler::AdvanceReleaseCursor()
 	const int size = static_cast<int>(m_size);
 	for (;;)
 	{
-		const long slot = InterlockedExchangeAdd(&m_releaseCursor, 0);
-		long next = slot + 1;
+		const int slot = InterlockedExchangeAdd(&m_releaseCursor, 0);
+		int next = slot + 1;
 		if (size <= next)
 		{
 			next -= size;
@@ -309,8 +309,8 @@ int SlThBlockingBitDoler::AdvanceReleaseCursor()
 
 void SlThBlockingBitDoler::ReturnCount()
 {
-	const long limit = static_cast<long>(m_countLimit);
-	long count;
+	const int limit = static_cast<int>(m_countLimit);
+	int count;
 	do
 	{
 		count = InterlockedExchangeAdd(&m_count, 0);

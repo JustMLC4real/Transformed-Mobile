@@ -1330,7 +1330,7 @@ namespace
 		unsigned char head[8];
 		PutBig32(head, size);
 		memcpy(head + 4, type, 4);
-		unsigned long crc = crc32(0, head + 4, 4);
+		unsigned int crc = crc32(0, head + 4, 4);
 		if (size != 0)
 		{
 			crc = crc32(crc, data, size);

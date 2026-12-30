@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 // The game's data files hold the classes of the 32-bit game as they are: 32-bit pointers, and the offsets that go with them.
 // This library turns a loaded block into the same data in this build's layouts, in the same file format, so the code that
 // uses it stays the same. It knows the engine's classes from their headers only.
@@ -43,6 +44,11 @@ namespace DataConvert
 	void* OpenResources(void* data, unsigned int& size, Failure* failure);   // to register: 0 when it could not be converted
 	void* FindResources(void* data, unsigned int& size);                     // to unregister: 0 when it is not open
 	void ReleaseResources(void* data);
+#ifdef __ANDROID__
+	// For who read the block from a file, once it is registered: from then on only its address is used, so the memory of its
+	// whole pages goes back to the system.
+	void EmptyFile(void* data, unsigned int size);
+#endif
 
 	// A SumoTool file (menus, HUD, texts, fonts) and its relocations, converted: both made with new[]. A chunk that cannot be
 	// converted is left out and told in failure (kError_None without one); false when the file itself is damaged.
@@ -55,6 +61,11 @@ namespace DataConvert
 	};
 	bool ConvertSumoTool(const char* data, unsigned int size, const char* relocs, unsigned int relocsSize, SumoToolFile& converted,
 		Failure* failure);
+
+	// A file with screens that the app made (ScreenFile.h) converted, with the places of its pointers, which are still offsets
+	// into it. False, with the reason in failure, when it could not be.
+	bool ConvertScreenFile(const char* data, unsigned int size, std::vector<char>& converted, std::vector<unsigned int>& pointers,
+		Failure& failure);
 
 	// The navigation data converted: a new block (FreeBlock), 0 when it could not be (version 9 only). Its pointers are still
 	// offsets from its chunk's data.

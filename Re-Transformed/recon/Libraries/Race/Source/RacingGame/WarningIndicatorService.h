@@ -33,7 +33,7 @@ public:
 	unsigned int m_numIncoming; // +0x320
 	WeaponObject* m_soundWeapon; // +0x324
 	WeaponObject* m_blockWeapon; // +0x328
-	unsigned long m_incomingSound; // +0x32C
+	unsigned int m_incomingSound; // +0x32C
 	unsigned int m_incomingLockOn; // +0x330
 	unsigned int m_shinobiModes[10]; // +0x334
 	SlSimdMath::SlVector4 m_shinobiPositions[10]; // +0x360

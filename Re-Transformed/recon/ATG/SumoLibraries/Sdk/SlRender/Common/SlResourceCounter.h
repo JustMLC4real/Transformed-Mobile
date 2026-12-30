@@ -10,7 +10,7 @@ extern SlResourceCounter* g_SlResourceCounterList;  // 0x00BC6914
 struct SlResourceCounter
 {
 	SlResourceCounter* m_next;
-	long volatile m_count;
+	int volatile m_count;
 	const char* m_name;
 
 	explicit SlResourceCounter(const char* name)

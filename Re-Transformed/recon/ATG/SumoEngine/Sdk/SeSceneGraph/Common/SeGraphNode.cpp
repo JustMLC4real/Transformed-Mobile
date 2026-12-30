@@ -88,7 +88,7 @@ void SeGraphNode::OnMessage(SeMessageBase* message)
 			SeNodeBase::OnMessage(message);
 			return;
 		case SeMessageId_Connect:
-			if ((SeApp::ms_pSingleton->m_appFlags & 4) != 0)
+			if ((SeApp::ms_pSingleton->m_appFlags & SeApp::kAppFlag_EditMode) != 0)
 			{
 				SlDebugPrintfNoLevel("%s(%d)\n", "..\\..\\Common\\SeGraphNode.cpp", 422);
 				SlDebugPrintf(SlDebugLevel_Error, "Attempt to reset an Sg Node while in Edit mode Ignored!!");
@@ -494,7 +494,7 @@ void SeGraphNode::AddChildTail(const SePtr<SeGraphNode>& child)
 // siblings. Its subtree is signalled dirty and removed, or with `recursive` set each child is
 // removed in turn. Then the in-graph flag goes and OnRemovedFromGraph runs. The node keeps a
 // reference to itself while it does this.
-long SeGraphNode::RemoveFromGraph(unsigned int recursive)
+int SeGraphNode::RemoveFromGraph(unsigned int recursive)
 {
 	SlMutexLock lock(m_ClassMutex);  // (the original took it after the test)
 	if ((m_nodeFlags & SeNodeBaseFlag_InGraph) != 0)

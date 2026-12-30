@@ -62,7 +62,7 @@ public:
 	SlDecompressStream* m_pNewer; // +0x4
 	SlDecompressStream* m_pOlder; // +0x8
 	SlFileHandle* m_pFile; // +0xC
-	volatile long m_refCount; // +0x10
+	volatile int m_refCount; // +0x10
 	int m_blocksOut; // +0x14
 	int m_maxBlocks; // +0x18
 	SlDecompressStreamState m_state; // +0x1C

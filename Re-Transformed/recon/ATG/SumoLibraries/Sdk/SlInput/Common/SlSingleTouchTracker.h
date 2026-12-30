@@ -52,7 +52,7 @@ public:
 	unsigned char m_enabled; // +0x9
 	unsigned char m_tapCount; // +0xA
 	unsigned char m_suppress; // +0xB
-	unsigned long m_tapTicks; // +0xC
+	unsigned int m_tapTicks; // +0xC
 	float m_startX; // +0x10
 	float m_startY; // +0x14
 	float m_x; // +0x18

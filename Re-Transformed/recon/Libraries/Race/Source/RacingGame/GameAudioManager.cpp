@@ -88,7 +88,7 @@ template class WeaponFixedPool<AudioFixedPoolItem>;
 template WeaponObject* WeaponFixedPool<WeaponObject>::UseType(int);
 template WeaponLauncherBase* WeaponFixedPool<WeaponLauncherBase>::UseType(int);
 
-// The race's audio front: music state and its timer, the four ambience loops, the distance mixer, the all star music,
+// The race's audio front: music state and its timer, the five ambience loops, the distance mixer, the all star music,
 // twelve priority queues of crowd / announcer events (0x18 bytes each) and the restart state. The g_* names of the
 // two tuning values are descriptive. The liquid kinds in GetLiquidSwitch are hashes of the track's liquid name.
 
@@ -106,8 +106,7 @@ namespace
 	const unsigned int kEventSize = 20;
 	const unsigned int kAllStarEventsBase = 235;
 
-	const unsigned int kSurfaceCount = 22;
-	const unsigned int kLastSurface = kSurfaceCount - 1; // guessed name
+	const unsigned int kSurfaceCount = 21;
 
 	const unsigned int kAudioOptionsObject = 0xBABB1E;
 
@@ -158,7 +157,7 @@ unsigned int g_AvatarHash = Hash("avatar");  // 0x00BD0A40
 unsigned int g_GameAudioManager_AudioFolderName = FnvHashString("Asteroids");  // 0x00BD0A44
 unsigned int g_DopplerHash = FnvHashString("Doppler");  // 0x00BD0A48
 
-unsigned int g_GameAudioManager_VolumeTestIds[3];  // 0x00BD09E0
+unsigned int g_GameAudioManager_VolumeTestIds[4];  // 0x00BD09E0
 
 extern const char* g_GameAudioManager_AudienceEventNames[31] = {
 	"Play_Aud_PlNewLapLast", "Play_Aud_PlNewLapLead", "Play_Aud_PlNewLapOther", "Play_Aud_PlPosOvertake",
@@ -237,7 +236,7 @@ void GameAudioManager::RequestAllStarMusicStop(Racer* racer)
 void GameAudioManager::FadeAllAmbience()
 {
 	unsigned int* id = m_ambienceIds;
-	for (int i = 0; i < 4; ++i, ++id)
+	for (int i = 0; i < kNumAmbiences; ++i, ++id)
 	{
 		if (*id != 0)
 		{
@@ -832,7 +831,7 @@ void GameAudioManager::ChangeLevelAmbience(AudioStates state)
 	m_ambienceState = static_cast<unsigned int>(state);
 	const unsigned int value = AudioGameSyncs::GetGameState(static_cast<int>(state));
 	SlAudio_Wwise::SetState(AudioGameSyncs::GetGameState(AudioState_Ambience2D), value);
-	unsigned long event;
+	unsigned int event;
 	{
 		const SlStringT<char> name(track->m_pAmbienceEvent);
 		event = SlAudio_Wwise::GetIDFromString(name.AsChar());
@@ -1627,7 +1626,7 @@ GameAudioManager::GameAudioManager()
 	SlAudio_Wwise::RegisterGameObj(m_audienceGameObject, name.AsChar());
 	CreateRumbleDef();
 	CreateAudioDef();
-	for (int i = 0; i < 4; ++i)
+	for (int i = 0; i < kNumAmbiences; ++i)
 	{
 		m_ambienceIds[i] = 0;
 	}
@@ -2070,7 +2069,7 @@ void GameAudioManager::UpdatePlayStartLineBlips(float)
 void GameAudioManager::GatherResources()
 {
 	SePhysicsManager* const physics = SePhysicsManager::ms_pSE_RTTI_SINGLETON;
-	bool used[kSurfaceCount + 12] = {};
+	bool used[kSurfaceCount] = {};
 	physics->m_definitionLock.Lock();
 	++physics->m_definitionWalks;
 	for (SeManagedNodeMap::const_iterator node = physics->m_pDefinitions->begin(); node != physics->m_pDefinitions->end(); ++node)
@@ -2087,7 +2086,7 @@ void GameAudioManager::GatherResources()
 				for (; count != 0; --count, ++material)
 				{
 					const unsigned int type = (*material)->m_surfaceType;
-					if (type <= kLastSurface)
+					if (type < kSurfaceCount)  // (<= in the original: one past the end)
 					{
 						used[type] = true;
 					}
@@ -2097,7 +2096,7 @@ void GameAudioManager::GatherResources()
 	}
 	--physics->m_definitionWalks;
 	physics->m_definitionLock.Unlock();
-	const char* const banks[21] = { 0,
+	const char* const banks[kSurfaceCount] = { 0,
 								   "ASN_Surface_Grass.bnk",
 								   "ASN_Surface_DeepGrass.bnk",
 								   "ASN_Surface_Mud.bnk",
@@ -2119,7 +2118,7 @@ void GameAudioManager::GatherResources()
 								   "ASN_Surface_Stairs.bnk",
 								   "ASN_Surface_Glass.bnk" };
 	GameDataLoader::AddDynamicResource("ASN_Surface_Tarmac.bnk", ::eResourceType_SoundBank);
-	for (int i = 0; i < 21; ++i)
+	for (int i = 0; i < static_cast<int>(kSurfaceCount); ++i)
 	{
 		if (used[i] && banks[i] != 0)
 		{

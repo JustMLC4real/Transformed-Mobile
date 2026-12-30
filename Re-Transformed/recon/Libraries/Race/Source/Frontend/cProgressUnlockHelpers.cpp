@@ -620,7 +620,7 @@ void cProgressUnlockHelpers::UpdatePartyPlayStats()
 				const int position = RaceHandler::GetFinalPositionForRacer(static_cast<int>(racer));
 				const int pad = Network_GetLocalPadIndex(racer);
 				const unsigned int points[12] = { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0 };
-				Network_IncrementLocalScore(static_cast<unsigned int>(pad), points[position]);
+				Network_IncrementLocalScore(static_cast<unsigned int>(pad), position >= 0 ? points[position] : 0);  // not in the original: the test (-1: not among the finishers)
 			}
 		}
 		return;
@@ -635,7 +635,7 @@ void cProgressUnlockHelpers::UpdatePartyPlayStats()
 		const int position = RaceHandler::GetFinalPositionForRacer(static_cast<int>(racer));
 		const unsigned int points[12] = { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0 };
 		Racer* const car = RaceHandler::GetCar(static_cast<int>(racer));
-		PartyManager::IncrementMemberPartyPlayOfflineScore(car->m_pUser->m_device, points[position]);
+		PartyManager::IncrementMemberPartyPlayOfflineScore(car->m_pUser->m_device, position >= 0 ? points[position] : 0);  // not in the original: the test
 	}
 }
 
@@ -1144,12 +1144,12 @@ bool cProgressUnlockHelpers::CheckWTUnlock(unsigned int link, unsigned int index
 	{
 		if (tracks[i]->m_nameHash == link)
 		{
-			return UnlockTrack(link, static_cast<unsigned int>(node.m_unlockExtra[index]) == Hash("MIRRORED"), queuePopup, testOnly);
+			return UnlockTrack(link, node.m_unlockExtra[index] == Hash("MIRRORED"), queuePopup, testOnly);
 		}
 	}
 	if (link == Hash("MOD_SPECIAL"))
 	{
-		return UnlockSpecialMod(static_cast<unsigned int>(node.m_unlockExtra[index]), queuePopup, testOnly);
+		return UnlockSpecialMod(node.m_unlockExtra[index], queuePopup, testOnly);
 	}
 	if (link == Hash("ALL_STAR_DIFFICULTY"))
 	{

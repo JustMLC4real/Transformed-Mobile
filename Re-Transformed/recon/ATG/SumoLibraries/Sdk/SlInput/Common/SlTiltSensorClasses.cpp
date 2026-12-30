@@ -56,7 +56,7 @@ SlSensorDataReader::~SlSensorDataReader()
 }
 
 // the data fields a usable sensor must have
-long SlTiltSensor_SupportsOrientation(ISensor* sensor)
+int SlTiltSensor_SupportsOrientation(ISensor* sensor)
 {
 	VARIANT_BOOL supported = VARIANT_FALSE;
 	HRESULT hr = sensor->SupportsDataField(SENSOR_DATA_TYPE_ROTATION_MATRIX, &supported);
@@ -118,7 +118,7 @@ HRESULT __stdcall SlOrientationSensorReader::Read(ISensor* sensor, ISensorDataRe
 	return hr;
 }
 
-long SlTiltSensor_SupportsAccelerometer(ISensor* sensor)
+int SlTiltSensor_SupportsAccelerometer(ISensor* sensor)
 {
 	VARIANT_BOOL supported = VARIANT_FALSE;
 	sensor->SupportsDataField(SENSOR_DATA_TYPE_ACCELERATION_X_G, &supported);

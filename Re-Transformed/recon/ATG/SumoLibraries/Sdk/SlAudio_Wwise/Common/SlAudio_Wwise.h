@@ -27,8 +27,8 @@ public:
 	static bool RegisterGameObj(unsigned int, const char*);  // 0x0057E440
 	static bool UnRegisterGameObj(unsigned int);  // 0x0057E470
 	static bool SetGameObjAttenuationScale(unsigned int, float);  // 0x0057E490
-	static unsigned long PostEvent(const char*, unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E4C0
-	static unsigned long PostEvent(unsigned int, unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E500
+	static unsigned int PostEvent(const char*, unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E4C0
+	static unsigned int PostEvent(unsigned int, unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E500
 	static bool PrepareEvents(unsigned int*, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E540
 	static bool UnPrepareEvents(unsigned int*, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E580
 	static void CancelEventCallBack(SlAudio_WwiseCallBackObject*);  // 0x0057E5C0
@@ -48,14 +48,14 @@ public:
 	static bool ResetRTPCValue(unsigned int, unsigned int);  // 0x0057E870
 	static bool SetEnvironmentsValues(unsigned int, EnvironmentVal*, unsigned int);  // 0x0057E8A0
 	static bool SetObjectObstructionAndOcclusion(unsigned int, unsigned int, float, float);  // 0x0057E950
-	static unsigned long ResolveDialogueEvent(unsigned int, unsigned int*, unsigned int, unsigned int);  // 0x0057E990
-	static unsigned long OpenDynamicSequence(unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E9B0
-	static unsigned long OpenDynamicSequence(unsigned int);  // 0x0057E9E0
+	static unsigned int ResolveDialogueEvent(unsigned int, unsigned int*, unsigned int, unsigned int);  // 0x0057E990
+	static unsigned int OpenDynamicSequence(unsigned int, unsigned int, SlAudio_WwiseCallBackObject*);  // 0x0057E9B0
+	static unsigned int OpenDynamicSequence(unsigned int);  // 0x0057E9E0
 	static bool CloseDynamicSequence(unsigned int);  // 0x0057EA10
 	static bool PlayDynamicSequence(unsigned int);  // 0x0057EA30
 	static void SetStreamManagerLanguageDirectory(const char*);  // 0x0057EB20
-	static unsigned long GetIDFromString(const char*);  // 0x0057EB90
-	static unsigned long GetEventIDFromPlayingID(unsigned int);  // 0x0057EBB0
+	static unsigned int GetIDFromString(const char*);  // 0x0057EB90
+	static unsigned int GetEventIDFromPlayingID(unsigned int);  // 0x0057EBB0
 	static bool GetPlayingIDsFromGameObject(unsigned int, unsigned int&, unsigned int*);  // 0x0057EBD0
 	static void Update();  // 0x0057EC20
 	static void FlushSystem();  // 0x0057EE00
@@ -74,7 +74,7 @@ public:
 };
 
 void SlAudio_Wwise_RegisterPlugins();  // 0x0057E010
-bool SlAudio_Wwise_SetAuxBusVolumes(unsigned long auxBus, const SpeakerVolumes* volumesIn);  // 0x0057E8D0
+bool SlAudio_Wwise_SetAuxBusVolumes(unsigned int auxBus, const SpeakerVolumes* volumesIn);  // 0x0057E8D0
 bool SlAudio_Wwise_AddPlayerMotionDevice(int controller);  // 0x0057EA60
 bool SlAudio_Wwise_RemovePlayerMotionDevice(int controller);  // 0x0057EA90
 bool SlAudio_Wwise_SetMotionPlayerListener(int controller, int listener);  // 0x0057EAC0

@@ -1,4 +1,5 @@
 #include "SeCore/Common/SePtrBase.h"
+#include "SlSceneManager/Common/SlSceneEntity.h"
 #include "SeWindow.h"
 #include "SeCore/Common/SeRTTI.h"
 #include "SeSceneGraph/Common/SeInstanceNode.h"
@@ -95,6 +96,7 @@ namespace
 }
 
 unsigned int* SeWindowManager::ms_pCombinedItemVisData;  // 0x00BC40E0
+unsigned int SeWindowManager::ms_combinedItemVisWords;
 unsigned int g_RemoveSceneFromWindowsHash;  // 0x00BC4120
 unsigned int g_RemoveSceneFromWindowsHashGuard;  // 0x00BC4124
 
@@ -225,7 +227,7 @@ SeWindowNodeCreationParams::SeWindowNodeCreationParams()
 	m_backgroundColour[3] = SlColourStatic<SlColourfRGBA>::LIMEGREEN.m_v[3];
 	m_pName = 0;
 	m_pCamera = 0;
-	m_renderMask = 1;
+	m_renderMask = SlSceneLayer_View0;
 	m_extraRenderMask = 0x1000;
 	m_platform0C = 0;
 	m_rect.m_left = 0.0f;
@@ -533,8 +535,16 @@ void SeWindowManager::UpdateCombinedItemVisData()
 		return;
 	}
 	const unsigned int words = vis->m_wordsPerVolume;
+	// (the size check is not in the original: the buffer was kept when one track's data replaced another's without an
+	// update between them, and written past its end if the new track has more items)
+	if (ms_pCombinedItemVisData != 0 && ms_combinedItemVisWords != words)
+	{
+		SlGlobalFree(ms_pCombinedItemVisData, 0);
+		ms_pCombinedItemVisData = 0;
+	}
 	if (ms_pCombinedItemVisData == 0)
 	{
+		ms_combinedItemVisWords = words;
 		ms_pCombinedItemVisData = static_cast<unsigned int*>(SlGlobalMalloc(words * sizeof(unsigned int), 32, 0, 1));
 	}
 	unsigned int* const combinedEnd = ms_pCombinedItemVisData + words;
@@ -552,7 +562,8 @@ void SeWindowManager::UpdateCombinedItemVisData()
 		}
 		const int slot = window->m_pvsVolume;
 		const unsigned int* source = 0;
-		if (slot != -1 && vis->m_visibilityOff == 0)
+		// (the upper limit is not in the original: the volume may still be the last track's, SeWindowNode::UpdatePvsVolume)
+		if (slot != -1 && slot < static_cast<int>(vis->m_volumeCount) && vis->m_visibilityOff == 0)
 		{
 			source = vis->m_pVisibilityBits + words * slot;
 		}
@@ -1392,8 +1403,19 @@ SeWindowNode::SeWindowNode()
 	SlSimdMath::SlVec(SlSimdMath::cYAxis).Store(m_viewMatrix.row[1]);
 	SlSimdMath::SlVec(SlSimdMath::cZAxis).Store(m_viewMatrix.row[2]);
 	SlSimdMath::SlVec(SlSimdMath::cWAxis).Store(m_viewMatrix.row[3]);
-	m_renderMask = 0x1001;
-	m_flags = (m_flags & 0xFEDBFFFF) | 0xBD007;
+	m_renderMask = SlSceneLayer_View0 | SlSceneLayer_Light0;
+	m_bClearColourRGBA = 1;
+	m_bClearDepth = 1;
+	m_bClearStencil = 1;
+	m_bAutoAspectCamera = 1;
+	m_bRenderTaskDeferred = 1;
+	m_bRenderTaskForward = 1;
+	m_bRenderTaskShadowMaps = 1;
+	m_bRenderTaskPostProcessing = 1;
+	m_bForceRenderWireFrame = 0;
+	m_bUseSceneManagerTasks = 1;
+	m_bNoPresent = 0;
+	m_bHidden = 0;
 	for (int i = 0; i < 10; ++i)
 	{
 		m_renderTargetFaces[i] = 0;
@@ -1436,6 +1458,22 @@ SeWindowNode::~SeWindowNode()
 {
 	delete m_pLetterbox;
 	m_pLetterbox = 0;
+}
+
+// Not in the original (SeWindow.h).
+void SeWindowNode::ModifyWindowFlags(unsigned int set, unsigned int clear)
+{
+	volatile LONG* const word = reinterpret_cast<volatile LONG*>(&m_flags);
+	LONG old = *word;
+	for (;;)
+	{
+		const LONG seen = InterlockedCompareExchange(word, static_cast<LONG>((static_cast<unsigned int>(old) & ~clear) | set), old);
+		if (seen == old)
+		{
+			return;
+		}
+		old = seen;
+	}
 }
 
 // a window node from its creation parameters (named, its camera or the
@@ -1487,7 +1525,7 @@ SeWindowNode* SeWindowNode::Create(const SeWindowNodeCreationParams& params)
 		const float offset = (1000.0f - scaled) * 0.5f;
 		const float height = params.m_rect.m_height * scale;
 		const float top = scale * params.m_rect.m_top + offset;
-		if ((params.m_renderMask & 1) != 0 && (params.m_rect.m_top != top || params.m_rect.m_height != height))
+		if ((params.m_renderMask & SlSceneLayer_View0) != 0 && (params.m_rect.m_top != top || params.m_rect.m_height != height))
 		{
 			node->m_pLetterbox = new SeWindowLetterboxWindowTask(params.m_rect.m_top, top, params.m_rect.m_height, height);
 			if (node->m_pLetterbox != 0)

@@ -56,12 +56,12 @@ public:
 	}
 
 private:
-	long volatile m_count; // +0x00
+	int volatile m_count; // +0x00
 	unsigned int m_countLimit; // +0x04 the count never rises past it
 	void* m_hSemaphore; // +0x08
 	unsigned int m_size; // +0x0C
 	int m_mode; // +0x10
-	long volatile m_freeMask; // +0x14
-	long volatile m_cursor; // +0x18
-	long volatile m_releaseCursor; // +0x1C the ring's next slot to release, in order
+	int volatile m_freeMask; // +0x14
+	int volatile m_cursor; // +0x18
+	int volatile m_releaseCursor; // +0x1C the ring's next slot to release, in order
 };

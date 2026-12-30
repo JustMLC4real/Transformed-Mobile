@@ -23,13 +23,13 @@ class SlSkeletonPose;
 namespace
 {
 	// a ring slot's state: free, being retired, claimed by a waiter, or holding a tagged job (4 << n)
-	const long kSlot_Free = 0;
-	const long kSlot_Taken = 1;
-	const long kSlot_Claimed = 2;
-	const long kSlot_Queued = 3;
+	const int kSlot_Free = 0;
+	const int kSlot_Taken = 1;
+	const int kSlot_Claimed = 2;
+	const int kSlot_Queued = 3;
 	// the sync state: inside a frame's sync, open for jobs, or closing
-	const long kSync_Open = 1;
-	const long kSync_Closing = 2;
+	const int kSync_Open = 1;
+	const int kSync_Closing = 2;
 	const unsigned int kCompletion_Done = 7;
 
 	// the evaluation a job carries (the order the queue stores it in)
@@ -119,8 +119,8 @@ void* SlAnimManager::ExtractJob()
 {
 	for (;;)
 	{
-		long queued;
-		long lower;
+		int queued;
+		int lower;
 		do
 		{
 			queued = ms_State.m_jobsQueued.Get();
@@ -130,9 +130,9 @@ void* SlAnimManager::ExtractJob()
 		{
 			return 0;
 		}
-		const long ringSize = ms_State.m_ringSize;
-		long index;
-		long step;
+		const int ringSize = ms_State.m_ringSize;
+		int index;
+		int step;
 		do
 		{
 			index = ms_State.m_jobRead.Get();
@@ -143,21 +143,21 @@ void* SlAnimManager::ExtractJob()
 			}
 		} while (ms_State.m_jobRead.CompareExchange(step, index) != index);
 		Job* job = ms_State.m_pRing[index].m_pJob;
-		if (static_cast<unsigned long>(ms_State.m_pRing[index].m_state.Set(kSlot_Taken)) < kSlot_Queued)
+		if (static_cast<unsigned int>(ms_State.m_pRing[index].m_state.Set(kSlot_Taken)) < kSlot_Queued)
 		{
 			job = 0;
 		}
 		// the taken slots behind the retire index freed
 		for (;;)
 		{
-			const long retire = ms_State.m_jobRetire.Get();
+			const int retire = ms_State.m_jobRetire.Get();
 			SlInterlockedS32& state = ms_State.m_pRing[retire].m_state;
 			if (state.CompareExchange(kSlot_Free, kSlot_Taken) != kSlot_Taken)
 			{
 				break;
 			}
-			unsigned long next = retire + 1;
-			if (next >= static_cast<unsigned long>(ms_State.m_ringSize))
+			unsigned int next = retire + 1;
+			if (next >= static_cast<unsigned int>(ms_State.m_ringSize))
 			{
 				next = 0;
 			}
@@ -182,7 +182,7 @@ void* SlAnimManager::ExtractJob()
 // caller runs other queued jobs (or yields) until it is.
 void SlAnimManager::InternalWaitForComplete(SlAnimCompletion* completion)
 {
-	volatile long* const word = &completion->m_state;
+	volatile int* const word = &completion->m_state;
 	if (!ms_State.m_threaded)
 	{
 		if ((InterlockedExchangeAdd(word, 0) & kCompletion_Done) == 0)
@@ -203,7 +203,7 @@ void SlAnimManager::InternalWaitForComplete(SlAnimCompletion* completion)
 		ms_State.m_semaphore.Signal();
 		return;
 	}
-	const long tagged = static_cast<long>((value >> shift) * 4);
+	const int tagged = static_cast<int>((value >> shift) * 4);
 	SlAnimManager::State::Slot& slot = ms_State.m_pRing[index];
 	Job* const job = slot.m_pJob;
 	if (slot.m_state.CompareExchange(kSlot_Claimed, tagged) == tagged)
@@ -307,8 +307,8 @@ unsigned int SlAnimManager::AnimThread(void* thread)
 		// queue down again before it touches the ring).
 		for (;;)
 		{
-			long queued;
-			long lower;
+			int queued;
+			int lower;
 			do
 			{
 				queued = ms_State.m_jobsQueued.Get();
@@ -319,9 +319,9 @@ unsigned int SlAnimManager::AnimThread(void* thread)
 				ms_State.m_gates.Wait(gate);
 				break;
 			}
-			const long ringSize = ms_State.m_ringSize;
-			long index;
-			long step;
+			const int ringSize = ms_State.m_ringSize;
+			int index;
+			int step;
 			do
 			{
 				index = ms_State.m_jobRead.Get();
@@ -332,21 +332,21 @@ unsigned int SlAnimManager::AnimThread(void* thread)
 				}
 			} while (ms_State.m_jobRead.CompareExchange(step, index) != index);
 			Job* job = ms_State.m_pRing[index].m_pJob;
-			if (static_cast<unsigned long>(ms_State.m_pRing[index].m_state.Set(kSlot_Taken)) < kSlot_Queued)
+			if (static_cast<unsigned int>(ms_State.m_pRing[index].m_state.Set(kSlot_Taken)) < kSlot_Queued)
 			{
 				job = 0;
 			}
 			// the taken slots behind the retire index freed
 			for (;;)
 			{
-				const long retire = ms_State.m_jobRetire.Get();
+				const int retire = ms_State.m_jobRetire.Get();
 				SlInterlockedS32& state = ms_State.m_pRing[retire].m_state;
 				if (state.CompareExchange(kSlot_Free, kSlot_Taken) != kSlot_Taken)
 				{
 					break;
 				}
-				unsigned long next = retire + 1;
-				if (next >= static_cast<unsigned long>(ms_State.m_ringSize))
+				unsigned int next = retire + 1;
+				if (next >= static_cast<unsigned int>(ms_State.m_ringSize))
 				{
 					next = 0;
 				}
@@ -377,7 +377,7 @@ unsigned int SlAnimManager::AnimThread(void* thread)
 // room for `count` jobs in the temporary heap (once any frame sync in progress is done)
 void* SlAnimManager::AllocJobs(unsigned int count, unsigned int alignment)
 {
-	long state = ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open);
+	int state = ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open);
 	if (state == kSync_Open)
 	{
 		Sync();
@@ -399,7 +399,7 @@ void* SlAnimManager::AllocJobs(unsigned int count, unsigned int alignment)
 void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBlendLeaf* leaf, unsigned int count2,
 	SlAnimBlendBranch* branch, SlAnimCompletion* completion)
 {
-	volatile long* const word = &completion->m_state;
+	volatile int* const word = &completion->m_state;
 	if (ms_nMaxThreads == 0 || completion == 0 || ms_State.m_exiting != 0)
 	{
 		EvaluateImmediate(pose, count, leaf, count2, branch, completion);
@@ -411,8 +411,8 @@ void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBl
 		Sync();
 	}
 	ms_State.m_semaphore.Wait();
-	long queued;
-	long lower;
+	int queued;
+	int lower;
 	do
 	{
 		queued = ms_State.m_slotsFree.Get();
@@ -439,9 +439,9 @@ void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBl
 	job->branch = branch;
 	job->count = count;
 	job->leaf = leaf;
-	const long ringSize = ms_State.m_ringSize;
-	long index;
-	long step;
+	const int ringSize = ms_State.m_ringSize;
+	int index;
+	int step;
 	do
 	{
 		index = ms_State.m_jobWrite.Get();
@@ -458,7 +458,7 @@ void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBl
 	InterlockedExchange(word, index * 8 | ms_State.m_tag);
 	SlAnimManager::State::Slot& slot = ms_State.m_pRing[index];
 	slot.m_pJob = job;
-	slot.m_state.Set(static_cast<long>((ms_State.m_tag >> ms_State.m_tagShift) * 4));
+	slot.m_state.Set(static_cast<int>((ms_State.m_tag >> ms_State.m_tagShift) * 4));
 	ms_State.m_jobsQueued.Increment();
 	ms_State.m_semaphore.Signal();
 	ms_State.m_gates.SignalMask((1u << ms_nMaxThreads) - 1);
@@ -495,7 +495,7 @@ void SlAnimManager::Init(SlAnimManagerInitParams* params)
 			++bits;
 		}
 	}
-	const unsigned long size = 1u << bits;
+	const unsigned int size = 1u << bits;
 	ms_State.m_jobWrite.Set(0);
 	ms_State.m_jobRead.Set(0);
 	ms_State.m_jobRetire.Set(0);
@@ -528,7 +528,7 @@ void SlAnimManager::Init(SlAnimManagerInitParams* params)
 		sizeof(SlAnimManager::State::Slot), 16));
 	if (ring != 0)
 	{
-		for (unsigned long i = 0; i < size; ++i)
+		for (unsigned int i = 0; i < size; ++i)
 		{
 			new (&ring[i]) SlAnimManager::State::Slot;
 		}

@@ -5,6 +5,10 @@
 #include <mutex>
 #include <string.h>
 #include <vector>
+#ifdef __ANDROID__
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -185,6 +189,24 @@ void* DataConvert::FindResources(void* data, unsigned int& size)
 	size = it->second.m_size;
 	return it->second.m_pBlock;
 }
+
+#ifdef __ANDROID__
+void DataConvert::EmptyFile(void* data, unsigned int size)
+{
+	unsigned int convertedSize;
+	if (FindResources(data, convertedSize) == 0)
+	{
+		return;
+	}
+	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+	const size_t start = AlignUp(reinterpret_cast<size_t>(data), page);
+	const size_t end = (reinterpret_cast<size_t>(data) + size) / page * page;
+	if (start < end)
+	{
+		madvise(reinterpret_cast<void*>(start), end - start, MADV_DONTNEED);
+	}
+}
+#endif
 
 void DataConvert::ReleaseResources(void* data)
 {

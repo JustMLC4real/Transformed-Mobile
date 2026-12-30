@@ -43,6 +43,6 @@ public:
 		}
 	}
 
-	volatile long m_lock; // +0x0 set while locked
+	volatile int m_lock; // +0x0 set while locked
 	SlCoreLockableListener* m_pListener; // +0x4
 };

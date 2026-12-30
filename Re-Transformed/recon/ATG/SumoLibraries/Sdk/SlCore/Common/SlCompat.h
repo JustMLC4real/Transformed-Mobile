@@ -19,9 +19,9 @@
 
 // C99 rounding helpers that VC++ 2010's CRT lacks: round to nearest in the current FPU mode.
 #if !SL_MODERN_MSVC
-inline long lrintf(float value)
+inline int lrintf(float value)
 {
-	long result;
+	int result;
 	__asm fld value
 	__asm fistp result
 	return result;

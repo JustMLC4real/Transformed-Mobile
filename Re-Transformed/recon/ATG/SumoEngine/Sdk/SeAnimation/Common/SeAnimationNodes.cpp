@@ -113,7 +113,7 @@ void SeInstanceAnimatorNode::CreateAnimator()
 // once the animation system is running
 void* SeAnimation_TempAlloc(unsigned int size, unsigned int alignment)
 {
-	const long state = SlAnimManager::ms_State.m_syncState.CompareExchange(2, 1);
+	const int state = SlAnimManager::ms_State.m_syncState.CompareExchange(2, 1);
 	if (state == 1)
 	{
 		SlAnimManager::Sync();
@@ -278,7 +278,7 @@ int SeInstanceAnimatorNode::OnScheduledForDeletion()
 }
 
 // a stream with an animation joins the streams updated this frame (the list grows by half again
-// up to 0xFFFF a step), with its time and weight; one that has just stopped sets update flag 2
+// up to 0xFFFF a step), with its time and weight; one that has just stopped sets kUpdate_StreamStopped
 void SeInstanceAnimatorNode::AddNodeToUpdate(const SePtr<SeInstanceNode>& stream, float time, float weight, bool blend)
 {
 	SeInstanceNode* const node = stream.Get();
@@ -297,14 +297,14 @@ void SeInstanceAnimatorNode::AddNodeToUpdate(const SePtr<SeInstanceNode>& stream
 	}
 	const SeAnimatorStream added = { stream.Get(), time, weight };
 	m_pStreams->Add(added);
-	m_updateFlags |= blend ? 2 : 0;
+	m_updateFlags |= blend ? kUpdate_StreamStopped : 0;
 }
 
 void SeInstanceAnimatorNode::OnUpdate()
 {
 	static int s_skeletonMismatchReported = 0;
 	bool hidden = false;
-	if (m_updateFlags == 1)
+	if (m_updateFlags == kUpdate_SkipHidden)
 	{
 		const unsigned short cell = m_cell;
 		hidden = SeWindowManager::ms_pCombinedItemVisData != 0 && cell != 0
@@ -315,7 +315,7 @@ void SeInstanceAnimatorNode::OnUpdate()
 	}
 	if (!hidden)
 	{
-		m_updateFlags &= 1;
+		m_updateFlags &= kUpdate_SkipHidden;
 		const SeDefinitionAnimatorNode* const definition =
 			GetDefinitionPtr<const SeDefinitionAnimatorNode*>();
 		InterlockedExchange(&m_animCompletion.m_state, 1);

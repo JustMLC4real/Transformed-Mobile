@@ -22,10 +22,10 @@ struct SeManagerCallbackList
 	~SeManagerCallbackList();  // 0x00506610 (releases the managers)
 	void ReleaseAll();  // releases every manager; the destructor and SeApp::CloseManagers both do this
 
-	long m_count; // +0x00
-	long m_capacity; // +0x04
+	int m_count; // +0x00
+	int m_capacity; // +0x04
 	SeManagerBase** m_ppManagers; // +0x08
-	long m_unknownC; // +0x0C
+	int m_unknownC; // +0x0C
 };
 
 // the managers' node maps (std::map<unsigned int, SeManagedNode*>, 0x10 bytes: head, size)

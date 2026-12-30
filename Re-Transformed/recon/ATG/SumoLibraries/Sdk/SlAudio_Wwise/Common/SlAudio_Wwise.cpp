@@ -284,7 +284,7 @@ namespace
 		}
 		return &s_lock;
 	}
-	void SlAudio_Wwise_LogPost(const char* name, unsigned int id, unsigned int gameObject, unsigned long playing)
+	void SlAudio_Wwise_LogPost(const char* name, unsigned int id, unsigned int gameObject, unsigned int playing)
 	{
 		if (s_SlAudio_Wwise_logState == 1)
 		{
@@ -309,24 +309,24 @@ namespace
 	}
 }
 
-unsigned long SlAudio_Wwise::PostEvent(const char* eventName, unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
+unsigned int SlAudio_Wwise::PostEvent(const char* eventName, unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
 		return 0;
 	}
-	const unsigned long playing = AK::SoundEngine::PostEvent(eventName, SlAudio_Wwise_GameObject(gameObject), flags, SlAkCallBackFn, callBack);
+	const unsigned int playing = AK::SoundEngine::PostEvent(eventName, SlAudio_Wwise_GameObject(gameObject), flags, SlAkCallBackFn, callBack);
 	SlAudio_Wwise_LogPost(eventName, 0, gameObject, playing);
 	return playing;
 }
 
-unsigned long SlAudio_Wwise::PostEvent(unsigned int eventID, unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
+unsigned int SlAudio_Wwise::PostEvent(unsigned int eventID, unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
 		return 0;
 	}
-	const unsigned long playing = AK::SoundEngine::PostEvent(static_cast<AkUniqueID>(eventID), SlAudio_Wwise_GameObject(gameObject), flags, SlAkCallBackFn, callBack);
+	const unsigned int playing = AK::SoundEngine::PostEvent(static_cast<AkUniqueID>(eventID), SlAudio_Wwise_GameObject(gameObject), flags, SlAkCallBackFn, callBack);
 	SlAudio_Wwise_LogPost(0, eventID, gameObject, playing);
 	return playing;
 }
@@ -508,7 +508,7 @@ bool SlAudio_Wwise::SetEnvironmentsValues(unsigned int gameObject, EnvironmentVa
 }
 
 // an aux bus's speaker volumes from the game's 7.1 set (as SetListenerSpatialization)
-bool SlAudio_Wwise_SetAuxBusVolumes(unsigned long auxBus, const SpeakerVolumes* volumesIn)
+bool SlAudio_Wwise_SetAuxBusVolumes(unsigned int auxBus, const SpeakerVolumes* volumesIn)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
@@ -533,7 +533,7 @@ bool SlAudio_Wwise::SetObjectObstructionAndOcclusion(unsigned int gameObject, un
 	return AK::SoundEngine::SetObjectObstructionAndOcclusion(SlAudio_Wwise_GameObject(gameObject), listener, obstruction, occlusion) == AK_Success;
 }
 
-unsigned long SlAudio_Wwise::ResolveDialogueEvent(unsigned int eventID, unsigned int* arguments, unsigned int count, unsigned int playingID)
+unsigned int SlAudio_Wwise::ResolveDialogueEvent(unsigned int eventID, unsigned int* arguments, unsigned int count, unsigned int playingID)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
@@ -542,7 +542,7 @@ unsigned long SlAudio_Wwise::ResolveDialogueEvent(unsigned int eventID, unsigned
 	return AK::SoundEngine::DynamicDialogue::ResolveDialogueEvent(eventID, reinterpret_cast<AkArgumentValueID*>(arguments), count, playingID);
 }
 
-unsigned long SlAudio_Wwise::OpenDynamicSequence(unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
+unsigned int SlAudio_Wwise::OpenDynamicSequence(unsigned int gameObject, unsigned int flags, SlAudio_WwiseCallBackObject* callBack)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
@@ -551,7 +551,7 @@ unsigned long SlAudio_Wwise::OpenDynamicSequence(unsigned int gameObject, unsign
 	return AK::SoundEngine::DynamicSequence::Open(SlAudio_Wwise_GameObject(gameObject), flags, SlAkCallBackFn, callBack);
 }
 
-unsigned long SlAudio_Wwise::OpenDynamicSequence(unsigned int gameObject)
+unsigned int SlAudio_Wwise::OpenDynamicSequence(unsigned int gameObject)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
@@ -627,7 +627,7 @@ void SlAudio_Wwise::SetStreamManagerLanguageDirectory(const char* language)
 	AK::StreamMgr::SetCurrentLanguage(wide);
 }
 
-unsigned long SlAudio_Wwise::GetIDFromString(const char* name)
+unsigned int SlAudio_Wwise::GetIDFromString(const char* name)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{
@@ -636,7 +636,7 @@ unsigned long SlAudio_Wwise::GetIDFromString(const char* name)
 	return AK::SoundEngine::GetIDFromString(name);
 }
 
-unsigned long SlAudio_Wwise::GetEventIDFromPlayingID(unsigned int playingID)
+unsigned int SlAudio_Wwise::GetEventIDFromPlayingID(unsigned int playingID)
 {
 	if (SlAudio_Wwise::ms_DisableAudio == 1)
 	{

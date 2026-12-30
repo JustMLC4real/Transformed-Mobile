@@ -31,7 +31,7 @@ void criSmpMvSoundPc_Finalize();
 
 // an XAudio2 object. The original made XAudio2 2.7 (the DirectX runtime's) with CoCreateInstance and Initialize;
 // this makes XAudio2 2.9, part of Windows 10, and the processor is XAudio2's default for the hardware.
-long criSmpMvSoundPc_CreateXAudio2(IXAudio2** xaudio2)
+int criSmpMvSoundPc_CreateXAudio2(IXAudio2** xaudio2)
 {
 	return XAudio2Create(xaudio2, 0, XAUDIO2_USE_DEFAULT_PROCESSOR);
 }

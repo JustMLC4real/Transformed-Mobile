@@ -249,7 +249,7 @@ int NavRacingLineLocation::DoesRacingLineHaveRefToTargetRacingLine(const Siff::N
 	{
 		return 1;
 	}
-	return m_pLink->FindRacingLineRef(line) != 0;
+	return FindRacingLineRef(line) != 0;  // (m_pLink's in the original, without a test for no link)
 }
 
 // The distance along another racing line. On the location's own line it is the distance in
@@ -672,7 +672,8 @@ void NavRacingLineLocation::GetForwardRespotPosition(NavRacingLineLocation* resp
 		respot->m_along = 0.0f;
 		int index = NextSegment(line, m_segment);
 		respot->m_segment = index;
-		while ((line->m_pSegments[index].m_pLink->m_pFrom->m_flags & kWaypointFlag_NoRespot) != 0)
+		// (steps: not in the original, which went round for ever when no waypoint this way allows a respot)
+		for (int steps = static_cast<int>(line->m_count); steps > 0 && (line->m_pSegments[index].m_pLink->m_pFrom->m_flags & kWaypointFlag_NoRespot) != 0; --steps)
 		{
 			index = NextSegment(line, index);
 			respot->m_segment = index;
@@ -695,7 +696,7 @@ void NavRacingLineLocation::GetBackwardRespotPosition(NavRacingLineLocation* res
 		respot->m_along = 0.99f;
 		int index = PreviousSegment(line, m_segment);
 		respot->m_segment = index;
-		while ((line->m_pSegments[index].m_pLink->m_pFrom->m_flags & kWaypointFlag_NoRespot) != 0)
+		for (int steps = static_cast<int>(line->m_count); steps > 0 && (line->m_pSegments[index].m_pLink->m_pFrom->m_flags & kWaypointFlag_NoRespot) != 0; --steps)  // (as above)
 		{
 			index = PreviousSegment(line, index);
 			respot->m_segment = index;
@@ -778,11 +779,11 @@ void NavRacingLineLocation::AddInstancesToCluster(NavObjectCluster* cluster, flo
 		for (NavRacingLineTracker* instance = group->m_pFirstTracker; instance != 0; instance = instance->m_pNextInGroup)
 		{
 			bool excluded = false;
-			if ((flags & NavObjectCluster::kSearch_SkipLevel4) != 0 && (static_cast<unsigned char>(instance->m_navObjectInfo.m_flags) & 4) != 0)
+			if ((flags & NavObjectCluster::kSearch_SkipLevel4) != 0 && (static_cast<unsigned char>(instance->m_navObjectInfo.m_flags) & NavObjectInfo::kFlag_Level4) != 0)
 			{
 				excluded = true;
 			}
-			if ((flags & NavObjectCluster::kSearch_SkipLevel1) != 0 && (static_cast<unsigned char>(instance->m_navObjectInfo.m_flags) & 1) != 0)
+			if ((flags & NavObjectCluster::kSearch_SkipLevel1) != 0 && (static_cast<unsigned char>(instance->m_navObjectInfo.m_flags) & NavObjectInfo::kFlag_Level1) != 0)
 			{
 				excluded = true;
 			}
@@ -1126,11 +1127,11 @@ void NavRacingLineLocation::CalculateSides(NavObjectInstance* instance) const
 	const SlVec across = SlVec(SimdFloat(m_across));
 	if (0.0f > (across - reach).X())
 	{
-		instance->m_edgeFlags |= 1;
+		instance->m_edgeFlags |= NavObjectInstance::kEdge_Left;
 	}
 	if (1.0f < (across + reach).X())
 	{
-		instance->m_edgeFlags |= 2;
+		instance->m_edgeFlags |= NavObjectInstance::kEdge_Right;
 	}
 }
 
@@ -1164,7 +1165,7 @@ float NavRacingLineLocation::EstimateTimeToLanding(const SlSimdMath::SlVector4& 
 			offset[1] = 0.0f;
 			const float time = Sqrt(LengthSq3(SlVec(offset))).X() / speed;
 			const float height = static_cast<float>(time * riseSpeed + startHeight + halfFallRate * time * time);
-			if ((waypoint->m_flags & 8) == 0 && waypoint->m_position.Y() + clearance > height)
+			if ((waypoint->m_flags & Siff::NavData::NavWaypoint::kWaypointFlag_NoLanding) == 0 && waypoint->m_position.Y() + clearance > height)
 			{
 				const float below = waypoint->m_position.Y() - height;
 				if (below > 0.001f)

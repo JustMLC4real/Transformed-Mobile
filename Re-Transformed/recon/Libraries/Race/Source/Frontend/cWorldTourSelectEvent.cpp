@@ -348,6 +348,13 @@ void cWorldTourSelectEvent::PlayCameraZoom(bool zoomIn)
 	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->PlayNavigationZoomAnimation(zoomIn);
 }
 
+// not in the original: the front end's package is about to go, and the padlock's animation with it (the World Tour
+// screen after the next race stopped the last session's, writing into freed memory)
+void cWorldTourSelectEvent_ForgetAnimations()
+{
+	g_cWorldTourSelectEvent_PadlockAnimation.m_pStream = 0;
+}
+
 void cWorldTourSelectEvent::PlayUnlockAnimations(unsigned int node)
 {
 	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->PlayObjectAnimationOnNode(g_cWorldTourSelectEvent_PadlockAnimation, "se_animator_unlocklarge", "idle02", true, true);
@@ -1307,7 +1314,7 @@ void cWorldTourSelectEvent::BuildUpGrid()
 					++texts;
 				}
 				ToolSceneManager()->HideObject(Hash(modeName), true);
-				const unsigned int pack = static_cast<unsigned int>(node->m_unlockExtra[0]);
+				const unsigned int pack = node->m_unlockExtra[0];
 				if (pack == Hash("GenesisPackMod"))
 				{
 					{
@@ -1875,7 +1882,7 @@ void cWorldTourSelectEvent::CheckAndMoveCam(unsigned int direction, bool silent)
 		char name[50];
 		sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d", number);
 		ToolSceneManager()->PlayObjectAnimByHash(Hash(name), Hash("HILITE_ON_END"), Hash("HILITE_ON_START"),
-			PLAYBACK_LINEAR, false);
+			PLAYBACK_LINEAR, true);
 		if (GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_islandType == Hash("Event"))
 		{
 			sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\STARS_NUMBER_%d", number);
@@ -2391,7 +2398,7 @@ void cWorldTourSelectEvent::MoveDirectlyToNode(unsigned int target)
 		char name[50];
 		sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d", number);
 		ToolSceneManager()->PlayObjectAnimByHash(Hash(name), Hash("HILITE_ON_END"), Hash("HILITE_ON_START"),
-			PLAYBACK_LINEAR, false);
+			PLAYBACK_LINEAR, true);
 		if (GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_islandType == Hash("Event"))
 		{
 			sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\STARS_NUMBER_%d", number);

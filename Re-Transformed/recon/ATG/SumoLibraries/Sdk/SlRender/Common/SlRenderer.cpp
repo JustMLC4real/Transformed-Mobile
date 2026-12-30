@@ -42,7 +42,7 @@ void* (*g_SlRenderer_gpuAllocLow)(unsigned int size, unsigned int alignment);  /
 void* (*g_SlRenderer_gpuAllocHigh)(unsigned int size, unsigned int alignment);  // 0x00EBEF1C
 void (*g_SlRenderer_gpuFree)(void* memory);  // 0x00EBEF20
 
-long g_SlRenderer_mainThreadSyncCount;  // 0x00E9A8D8
+int g_SlRenderer_mainThreadSyncCount;  // 0x00E9A8D8
 int g_SlRenderer_displayReady;  // 0x00E9A8C8
 int g_SlRenderer_Initialised;  // 0x00E9A8CC (set by SlRenderer::Init)
 int g_SlRenderer_closing;  // 0x00E9A8D0

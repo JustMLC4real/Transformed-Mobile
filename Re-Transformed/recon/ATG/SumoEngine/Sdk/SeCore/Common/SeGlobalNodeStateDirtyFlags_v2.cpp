@@ -9,7 +9,7 @@
 #include "SeSceneGraph/Common/SeGraphNode.h"
 #include <vector>
 
-extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+extern "C" __declspec(dllimport) unsigned int __stdcall GetCurrentThreadId();
 
 // the cache lines (initialised before the dirty flags)
 SlTPodArray<SeSceneGraphCache_v2::CacheLine> SeSceneGraphCache_v2::ms_tCacheLines(&SeSceneGraphCache_v2::AllocHigh, &SeSceneGraphCache_v2::AllocLow, &SeSceneGraphCache_v2::Free, 32);  // 0x00AF0068
@@ -28,7 +28,7 @@ namespace
 	{
 		kTransform = 0x100
 	};
-	unsigned long g_passThread;  // the thread of the pass that runs (0: none)
+	unsigned int g_passThread;  // the thread of the pass that runs (0: none)
 	unsigned int g_passMoves;
 	std::vector<LateChange> g_lateChanges;
 

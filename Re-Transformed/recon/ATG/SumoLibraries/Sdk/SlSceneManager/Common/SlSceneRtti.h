@@ -14,5 +14,5 @@ public:
 	static int CreateId() { static int id; return id++; }  // the counter (zero-initialised, no guard)
 	static int ClassId() { static int s_id = CreateId(); return s_id; }
 
-	long volatile m_refCount; // +0x4
+	int volatile m_refCount; // +0x4
 };

@@ -348,6 +348,10 @@ float NormRot(float angle)
 unsigned int PursuitVehicle::CalcBadnikHealthLevel()
 {
 	const unsigned int health = m_health;
+	if (health == 0)  // not in the original: the test (a reset before the round's health is known gives 0 / 0, which has no level)
+	{
+		return 0;
+	}
 	float fraction = static_cast<float>(health - m_damage) / static_cast<float>(health);
 	if (!(fraction < 0.0f))
 	{
@@ -935,7 +939,7 @@ void PursuitVehicle::Reset()
 {
 	m_lookAhead = 20;
 	m_targetWaypoint = static_cast<unsigned int>(-10);
-	m_navObjectInfo.Setup(eNavObjectType_Racer, 1.5f, -5.0f, 300.0f, 0x441, 0.0f);
+	m_navObjectInfo.Setup(eNavObjectType_Racer, 1.5f, -5.0f, 300.0f, NavObjectInfo::kKind_SameLine | NavObjectInfo::kClass_High | NavObjectInfo::kFlag_Level1, 0.0f);
 	m_exposedTime = 0.0f;
 	m_fade = 0.0f;
 	m_deathTime = 0.0f;
@@ -1282,6 +1286,9 @@ PursuitVehicle::PursuitVehicle()
 	m_position = g_SlVector4_Zero;
 	m_dRCMode = 0;
 	m_pUI = 0;
+	// not in the original: the mode resets the vehicle, which works out its level from these, before the tuning sets them
+	m_health = 0;
+	m_numLevels = 0;
 	m_sound = static_cast<SeAudio_Wwise_Event_InstanceNode*>(0);
 }
 
@@ -1291,11 +1298,11 @@ PursuitVehicle::~PursuitVehicle()
 	{
 		unsigned int state = m_pPhantom->m_stateFlags;
 		int visible = 0;
-		if ((state & 1) != 0)
+		if ((state & SlCollisionObjectBase::kState_Active) != 0)
 		{
 			state &= ~1u;
 			m_pPhantom->m_stateFlags = state;
-			if ((state & 0x10) != 0)
+			if ((state & SlCollisionObjectBase::kState_KeepInBroadphase) != 0)
 			{
 				visible = 1;
 			}

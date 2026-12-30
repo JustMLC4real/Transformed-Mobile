@@ -66,14 +66,14 @@ int SeWorkspace::Register(SeNodeBase* node, unsigned int)
 		Se_TRefCountPtrArray<SeNodeBase>& nodes = m_nodes;
 		if (InterlockedExchangeAdd(&nodes.m_count, 0) == InterlockedExchangeAdd(&nodes.m_capacity, 0))
 		{
-			long capacity;
+			int capacity;
 			if (InterlockedExchangeAdd(&nodes.m_capacity, 0) == 0)
 			{
 				capacity = 4;
 			}
 			else
 			{
-				const long current = InterlockedExchangeAdd(&nodes.m_capacity, 0);
+				const int current = InterlockedExchangeAdd(&nodes.m_capacity, 0);
 				capacity = InterlockedExchangeAdd(&nodes.m_capacity, 0) / 2 + current;
 			}
 			SeNodeBase** const items = new (16u) SeNodeBase * [capacity];
@@ -89,7 +89,7 @@ int SeWorkspace::Register(SeNodeBase* node, unsigned int)
 			nodes.m_items = items;
 			InterlockedExchange(&nodes.m_capacity, capacity);
 		}
-		const long count = InterlockedIncrement(&nodes.m_count);
+		const int count = InterlockedIncrement(&nodes.m_count);
 		nodes.m_items[count - 1] = node;
 		node->m_refCount.Increment();
 		InterlockedExchangeAdd(&nodes.m_count, 0);
@@ -102,9 +102,9 @@ int SeWorkspace::Register(SeNodeBase* node, unsigned int)
 // held elsewhere the array goes entirely; otherwise the workspace cannot go yet (false).
 int SeWorkspace::OnScheduledForDeletion()
 {
-	long outstanding = 0;
+	int outstanding = 0;
 	const int result = SeDefinitionNode::OnScheduledForDeletion();
-	for (long i = InterlockedExchangeAdd(&m_nodes.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_nodes.m_count, 0) - 1; i >= 0; --i)
 	{
 		SeNodeBase* const node = m_nodes.m_items[i];
 		if (node != 0)
@@ -113,7 +113,7 @@ int SeWorkspace::OnScheduledForDeletion()
 			node->OnScheduledForDeletion();
 		}
 	}
-	for (long i = InterlockedExchangeAdd(&m_nodes.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_nodes.m_count, 0) - 1; i >= 0; --i)
 	{
 		if (m_nodes.m_items[i] == 0)
 		{

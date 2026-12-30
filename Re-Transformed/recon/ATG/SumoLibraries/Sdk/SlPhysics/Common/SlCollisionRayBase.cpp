@@ -50,7 +50,7 @@ void SlCollisionRayBase::RayTestAllPairs(unsigned int collisionType)
 	SlCollisionPair* const pairs = static_cast<SlCollisionPair*>(_alloca(count * sizeof(SlCollisionPair)));
 	if (count)
 	{
-		__movsd(reinterpret_cast<unsigned long*>(pairs), reinterpret_cast<const unsigned long*>(m_pairs.m_pPairs), count * sizeof(SlCollisionPair) / 4);
+		__movsd(reinterpret_cast<unsigned int*>(pairs), reinterpret_cast<const unsigned int*>(m_pairs.m_pPairs), count * sizeof(SlCollisionPair) / 4);
 	}
 	m_pWorld->m_pSAP->Unlock();
 

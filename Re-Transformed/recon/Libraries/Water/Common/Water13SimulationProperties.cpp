@@ -49,9 +49,7 @@ namespace
 		}
 
 		Callback m_callback;
-#ifndef __ANDROID__  // (a pointer to a member is 8 bytes there: the callback fills its 16)
 		unsigned int m_reserved;
-#endif
 		Water13FillParams m_fill;
 	};
 }

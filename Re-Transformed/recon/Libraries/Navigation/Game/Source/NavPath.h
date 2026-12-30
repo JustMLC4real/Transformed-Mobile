@@ -108,7 +108,7 @@ public:
 	virtual int GetManagerListVisible() override; // 0x0044AC70
 	virtual unsigned int GetMetaFileSerialise() const override; // 0x0044AC80
 	virtual void SetMetaFileSerialise(unsigned int) override; // 0x0044AC90
-	virtual long RemoveFromGraph(unsigned int) override; // 0x0044C040
+	virtual int RemoveFromGraph(unsigned int) override; // 0x0044C040
 
 	static SE_RTTI m_SE_RTTI;  // 0x00EBCE08
 

@@ -30,11 +30,11 @@ public:
 	SlThreadGateSlow();  // 0x00418000
 	~SlThreadGateSlow();  // 0x00418060
 
-	volatile long m_state; // +0x0
+	volatile int m_state; // +0x0
 	void* m_event; // +0x4
 };
 
 // SlThreadGateSlow's m_state values
-const long kGate_Shut = 0;
-const long kGate_Signalled = 1;
-const long kGate_Waiting = 2;
+const int kGate_Shut = 0;
+const int kGate_Signalled = 1;
+const int kGate_Waiting = 2;

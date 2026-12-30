@@ -53,7 +53,7 @@ struct SlAtomicLong
 {
 	SlAtomicLong() { InterlockedExchange(&m_value, 0); }
 
-	long volatile m_value;
+	int volatile m_value;
 };
 
 class SlJobProgress
@@ -112,10 +112,10 @@ public:
 		}
 	}
 
-	long volatile m_refCount; // +0x04
-	long volatile m_workers; // +0x08 the threads working on it
-	long volatile m_wakeMask; // +0x0C the threads waiting for it
-	long volatile m_unknown10; // +0x10
+	int volatile m_refCount; // +0x04
+	int volatile m_workers; // +0x08 the threads working on it
+	int volatile m_wakeMask; // +0x0C the threads waiting for it
+	int volatile m_unknown10; // +0x10
 	int m_queued; // +0x14
 	SlDecompBatch_Base* m_pPrevious; // +0x18
 	SlDecompBatch_Base* m_pNext; // +0x1C
@@ -157,18 +157,18 @@ public:
 	unsigned int m_priority; // +0x58
 	int m_ringSize; // +0x5C
 	int m_ringWrite; // +0x60
-	long volatile m_result; // +0x64 the batch's (the first error wins)
-	long volatile m_decompError; // +0x68 the decompression's
-	long volatile m_streamError; // +0x6C the stream's
+	int volatile m_result; // +0x64 the batch's (the first error wins)
+	int volatile m_decompError; // +0x68 the decompression's
+	int volatile m_streamError; // +0x6C the stream's
 	SlDemux* m_pDemux; // +0x70
 	SlDecompressStream* m_pStream; // +0x74
 	SlDecompBufferSet* m_pBufferSet; // +0x78
 	int m_unknown7C; // +0x7C
 	int m_nextBlock; // +0x80
-	long volatile m_blocksWaiting; // +0x84
+	int volatile m_blocksWaiting; // +0x84
 	unsigned int m_busyDecompressors; // +0x88
 	int m_reading; // +0x8C the read side is done
-	long volatile m_flags; // +0x90
+	int volatile m_flags; // +0x90
 	SlThreadGateSlow* m_pWaitGate; // +0x94
 	CompletionFn m_pCompletion; // +0x98
 };

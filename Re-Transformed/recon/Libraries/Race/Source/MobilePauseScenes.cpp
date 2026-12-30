@@ -13,6 +13,7 @@
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffScreenFit.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/TextObject.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffFont.h"
+#include "Libraries/DataConvert/Common/DataConvert.h"
 #include "Libraries/Race/Source/SiffLoaderClass.h"
 #include "Libraries/SumoPlatform/Common/SumoPlatform.h"
 #include "Libraries/SumoPlatform/Common/SumoPlatform.inl"
@@ -109,9 +110,23 @@ namespace
 		}
 	}
 
-	void Link(char* data, const Part& part, SiffLoadSet* loadSet)
+	void Link(const char* data, const Part& part, SiffLoadSet* loadSet)
 	{
-		g_SiffLoader_ChunkHandlers.LinkFile(data + part.m_data, part.m_dataSize, data + part.m_relocations, part.m_relocationsSize, false, loadSet, SiffScreenFit::kMobileFile);
+		DataConvert::SumoToolFile file = {};
+		DataConvert::Failure failure;
+		DataConvert::ConvertSumoTool(data + part.m_data, part.m_dataSize, data + part.m_relocations, part.m_relocationsSize, file, &failure);
+		if (failure.m_error != DataConvert::kError_None)
+		{
+			char text[160];
+			sprintf_s(text, "pause_ios.bin: %s in chunk %x at %x\n", DataConvert::GetErrorText(failure.m_error), failure.m_chunk, failure.m_offset);
+			OutputDebugStringA(text);
+		}
+		if (file.m_pData != 0)
+		{
+			// (its data stays for as long as the game runs; the list of addresses is done with)
+			g_SiffLoader_ChunkHandlers.LinkFile(file.m_pData, file.m_size, file.m_pRelocs, file.m_relocsSize, false, loadSet, SiffScreenFit::kMobileFile);
+			delete[] file.m_pRelocs;
+		}
 	}
 }
 
@@ -142,6 +157,7 @@ namespace MobilePauseScenes
 			Link(data, header->m_parts[i], loadSet);
 			Link(data, header->m_parts[texts + i], loadSet);
 		}
+		delete[] data;
 		s_loaded = true;
 		return true;
 	}

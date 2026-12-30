@@ -20,7 +20,7 @@
 struct _RTL_SRWLOCK;
 extern "C" __declspec(dllimport) void __stdcall AcquireSRWLockExclusive(_RTL_SRWLOCK* lock);
 extern "C" __declspec(dllimport) void __stdcall ReleaseSRWLockExclusive(_RTL_SRWLOCK* lock);
-extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+extern "C" __declspec(dllimport) unsigned int __stdcall GetCurrentThreadId();
 
 namespace SeInterpolation
 {
@@ -37,7 +37,7 @@ namespace SeInterpolation
 		TableGuard()
 		{
 			State& state = Shared();
-			const unsigned long thread = GetCurrentThreadId();
+			const unsigned int thread = GetCurrentThreadId();
 			if (state.m_owner != thread)
 			{
 				AcquireSRWLockExclusive(reinterpret_cast<_RTL_SRWLOCK*>(&state.m_pLock));
@@ -60,7 +60,7 @@ namespace SeInterpolation
 		struct State
 		{
 			void* m_pLock;
-			volatile unsigned long m_owner;
+			volatile unsigned int m_owner;
 			unsigned int m_depth;
 		};
 		static State& Shared()

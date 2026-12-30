@@ -66,12 +66,12 @@ void SeProject::RegisterNodeWithProject(SeNodeBase* node)
 {
 	if (node->DerivesFrom(SeFile::m_SE_RTTI))
 	{
-		unsigned long i = 0;
-		while (i < static_cast<unsigned long>(InterlockedExchangeAdd(&m_files.m_count, 0)) && m_files.m_items[i] != node)
+		unsigned int i = 0;
+		while (i < static_cast<unsigned int>(InterlockedExchangeAdd(&m_files.m_count, 0)) && m_files.m_items[i] != node)
 		{
 			++i;
 		}
-		if (i == static_cast<unsigned long>(InterlockedExchangeAdd(&m_files.m_count, 0)) || m_files.m_items[i] == 0)
+		if (i == static_cast<unsigned int>(InterlockedExchangeAdd(&m_files.m_count, 0)) || m_files.m_items[i] == 0)
 		{
 			m_files.Add(node);
 		}
@@ -138,7 +138,7 @@ int SeProject::Register(SeNodeBase* node, unsigned int recursive)
 int SeProject::OnScheduledForDeletion()
 {
 	const int result = SeDefinitionNode::OnScheduledForDeletion();
-	for (long i = InterlockedExchangeAdd(&m_instances.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_instances.m_count, 0) - 1; i >= 0; --i)
 	{
 		SeNodeBase* const node = m_instances.m_items[i];
 		if (node != 0)
@@ -152,7 +152,7 @@ int SeProject::OnScheduledForDeletion()
 			node->OnScheduledForDeletion();
 		}
 	}
-	for (long i = InterlockedExchangeAdd(&m_definitions.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_definitions.m_count, 0) - 1; i >= 0; --i)
 	{
 		SeNodeBase* const node = m_definitions.m_items[i];
 		if (node != 0)
@@ -174,7 +174,7 @@ int SeProject::OnScheduledForDeletion()
 			}
 		}
 	}
-	for (long i = InterlockedExchangeAdd(&m_files.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_files.m_count, 0) - 1; i >= 0; --i)
 	{
 		SeNodeBase* const node = m_files.m_items[i];
 		if (node != 0)
@@ -184,8 +184,8 @@ int SeProject::OnScheduledForDeletion()
 			node->OnScheduledForDeletion();
 		}
 	}
-	long outstanding = 0;
-	for (long i = InterlockedExchangeAdd(&m_instances.m_count, 0) - 1; i >= 0; --i)
+	int outstanding = 0;
+	for (int i = InterlockedExchangeAdd(&m_instances.m_count, 0) - 1; i >= 0; --i)
 	{
 		if (m_instances.m_items[i] == 0)
 		{
@@ -208,7 +208,7 @@ int SeProject::OnScheduledForDeletion()
 	{
 		m_instances.Destroy();
 	}
-	for (long i = InterlockedExchangeAdd(&m_definitions.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_definitions.m_count, 0) - 1; i >= 0; --i)
 	{
 		if (m_definitions.m_items[i] == 0)
 		{
@@ -231,7 +231,7 @@ int SeProject::OnScheduledForDeletion()
 	{
 		m_definitions.Destroy();
 	}
-	for (long i = InterlockedExchangeAdd(&m_files.m_count, 0) - 1; i >= 0; --i)
+	for (int i = InterlockedExchangeAdd(&m_files.m_count, 0) - 1; i >= 0; --i)
 	{
 		if (m_files.m_items[i] == 0)
 		{
@@ -257,11 +257,12 @@ int SeProject::OnScheduledForDeletion()
 	return result & (outstanding == 0);
 }
 
-// a project with no files, definitions or instances; m_projectFlags gets bits 1 and 3 set (bits 0, 2, 4
-// and 5 cleared) and m_masterProject is cleared
+// a project with no files, definitions or instances; not dirty, saveable, in edit state 2, not a master project
 SeProject::SeProject()
 {
-	m_projectFlags = (m_projectFlags & 0xFFFFFFCA) | 10;
+	m_dirty = 0;
+	m_saveable = 1;
+	m_editState = 2;
 	m_masterProject = 0;
 }
 

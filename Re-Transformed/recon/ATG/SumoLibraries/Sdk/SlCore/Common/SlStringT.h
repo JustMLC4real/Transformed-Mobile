@@ -225,7 +225,7 @@ public:
 	}
 	// the formatter behind Sprintf: walks the format, handing each conversion to sprintf_s, and
 	// returns the length it produces; it only writes (after emptying the string) when asked to
-	static int IntSprintf(SlStringT& string, const T* format, char* args, bool write);  // 0x00604050 (char), 0x00604780 (wchar_t)
+	static int IntSprintf(SlStringT& string, const T* format, va_list args, bool write);  // 0x00604050 (char), 0x00604780 (wchar_t)
 
 	// an empty string (defined in SlString.cpp)
 	static SlStringT m_NullString;

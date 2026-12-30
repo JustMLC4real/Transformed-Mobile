@@ -11,7 +11,7 @@
 #include <new>
 #include <windows.h>
 
-extern "C" long __cdecl _InterlockedOr(long volatile* destination, long value);
+extern "C" int __cdecl _InterlockedOr(int volatile* destination, int value);
 #pragma intrinsic(_InterlockedOr)
 
 namespace
@@ -109,7 +109,7 @@ void SlDecompBatch_MuxFile::Wait()
 	m_pWaitGate = gate;
 	while ((InterlockedExchangeAdd(&m_flags, 0) & 0x3F) != 0x3F)
 	{
-		long expected;
+		int expected;
 		if (InterlockedExchange(&gate->m_state, kGate_Waiting) == kGate_Shut)
 		{
 			if (WaitForSingleObject(gate->m_event, INFINITE) != WAIT_OBJECT_0
@@ -215,7 +215,7 @@ int SlDecompBatch_MuxFile::InternalStart(int bits)
 // End (0xF) is in, End runs once (0x10). Cleanup (8) drops the extra reference it took.
 void SlDecompBatch_MuxFile::Event(unsigned int bit)
 {
-	const unsigned int old = static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<long>(bit)));
+	const unsigned int old = static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<int>(bit)));
 	if ((bit & old) != 0)
 	{
 		return;
@@ -241,13 +241,13 @@ void SlDecompBatch_MuxFile::Event(unsigned int bit)
 	}
 	else if (combined == (kFlag_ReadDone | kFlag_Dequeued))
 	{
-		if ((static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<long>(kFlag_DemuxDone))) & kFlag_DemuxDone) == 0)
+		if ((static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<int>(kFlag_DemuxDone))) & kFlag_DemuxDone) == 0)
 		{
 			InstallProcessCompleted(this);
 		}
 		else if (InterlockedExchangeAdd(&m_flags, 0) == (kFlag_ReadDone | kFlag_Dequeued | kFlag_DemuxDone | kFlag_Cleanup))
 		{
-			if ((static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<long>(kFlag_Ended))) & kFlag_Ended) == 0)
+			if ((static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<int>(kFlag_Ended))) & kFlag_Ended) == 0)
 			{
 				End();
 			}
@@ -258,7 +258,7 @@ void SlDecompBatch_MuxFile::Event(unsigned int bit)
 
 void __stdcall SlDecompBatch_MuxFile::InstallProcessCompleted(SlDecompBatch_MuxFile* batch)
 {
-	for (long waiting = InterlockedExchange(&batch->m_blocksWaiting, 0); waiting > 0; --waiting)
+	for (int waiting = InterlockedExchange(&batch->m_blocksWaiting, 0); waiting > 0; --waiting)
 	{
 		batch->m_pStream->Dispose(batch->m_pDemux->m_pRecords[batch->m_nextBlock].m_pBlock);
 		if (++batch->m_nextBlock >= batch->m_ringSize)
@@ -325,7 +325,7 @@ void SlDecompBatch_MuxFile::End()
 	{
 		m_pCompletion(this, InterlockedExchangeAdd(&m_result, 0));
 	}
-	static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<long>(kFlag_Finished)));
+	static_cast<unsigned int>(_InterlockedOr(&m_flags, static_cast<int>(kFlag_Finished)));
 	SlThreadGateSlow* const gate = m_pWaitGate;
 	if (gate != 0)
 	{
@@ -342,7 +342,7 @@ int __stdcall SlDecompBatch_MuxFile::Pick_FastThread(SlDecompBatch_MuxFile* batc
 {
 	int index = batch->m_nextBlock;
 	unsigned int idle = ~batch->m_busyDecompressors;
-	for (long waiting = InterlockedExchangeAdd(&batch->m_blocksWaiting, 0); waiting > 0; --waiting)
+	for (int waiting = InterlockedExchangeAdd(&batch->m_blocksWaiting, 0); waiting > 0; --waiting)
 	{
 		const SlDemuxBuffer& entry = batch->m_pDemux->m_pRecords[index];
 		const unsigned int working = entry.m_working;
@@ -562,19 +562,19 @@ void SlDecompBatch_MuxFile::SetInstallCallback(bool run)
 bool SlDecompBatch_MuxFile::IsDone(bool dequeued) const
 {
 	const unsigned int mask = (dequeued ? 0x20u : 0u) + 0x1F;
-	return (static_cast<unsigned int>(InterlockedExchangeAdd(const_cast<long volatile*>(&m_flags), 0)) & mask) == mask;
+	return (static_cast<unsigned int>(InterlockedExchangeAdd(const_cast<int volatile*>(&m_flags), 0)) & mask) == mask;
 }
 
 unsigned __int64 SlJobProgress::GetCompleted() const
 {
-	const long upper = InterlockedExchangeAdd(&m_completed[1].m_value, 0);
-	const long lower = InterlockedExchangeAdd(&m_completed[0].m_value, 0);
+	const int upper = InterlockedExchangeAdd(&m_completed[1].m_value, 0);
+	const int lower = InterlockedExchangeAdd(&m_completed[0].m_value, 0);
 	return static_cast<unsigned __int64>(static_cast<__int64>(upper) * 0x400 + (lower & 0x3FF));
 }
 
 unsigned __int64 SlJobProgress::GetQueued() const
 {
-	const long upper = InterlockedExchangeAdd(&m_queued[1].m_value, 0);
-	const long lower = InterlockedExchangeAdd(&m_queued[0].m_value, 0);
+	const int upper = InterlockedExchangeAdd(&m_queued[1].m_value, 0);
+	const int lower = InterlockedExchangeAdd(&m_queued[0].m_value, 0);
 	return static_cast<unsigned __int64>(static_cast<__int64>(upper) * 0x400 + (lower & 0x3FF));
 }

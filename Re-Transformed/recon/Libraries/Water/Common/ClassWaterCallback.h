@@ -26,12 +26,6 @@ public:
 	Method m_method;
 };
 
-#ifdef __ANDROID__
-// (the data of a task starts 16 bytes after its callback does)
-class ClassWaterCallbackSize { };
-static_assert(sizeof(ClassWaterCallback<ClassWaterCallbackSize>) == 16, "a water callback fills its slot");
-#endif
-
 // a task's header (16 bytes): its data follows the callback
 struct ClassWaterTaskHeader
 {
@@ -50,6 +44,8 @@ struct ClassWaterCallbackSlot
 {
 	void* m_words[4];
 };
+class ClassWaterCallbackSize { };
+static_assert(sizeof(ClassWaterCallback<ClassWaterCallbackSize>) <= sizeof(ClassWaterCallbackSlot), "a water callback fits its slot");
 
 const unsigned int kClassWaterTask_External = 0x80000000;
 

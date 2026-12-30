@@ -490,15 +490,15 @@ void Track::InitStartLines(unsigned int)
 		marker = navigation->FindNextTrackMarker(marker, 0))
 	{
 		Siff::NavData::NavTrackMarker* const trackMarker = marker;
-		if ((marker->m_flags & 0x10) != 0)
+		if ((marker->m_flags & Siff::NavData::NavTrackMarker::kStart_Car) != 0)
 		{
 			AddVehicleStartLine(eVehicleType_Car, trackMarker);
 		}
-		if ((marker->m_flags & 0x8) != 0)
+		if ((marker->m_flags & Siff::NavData::NavTrackMarker::kStart_Plane) != 0)
 		{
 			AddVehicleStartLine(eVehicleType_Plane, trackMarker);
 		}
-		if ((marker->m_flags & 0x20) != 0)
+		if ((marker->m_flags & Siff::NavData::NavTrackMarker::kStart_Boat) != 0)
 		{
 			AddVehicleStartLine(eVehicleType_Boat, trackMarker);
 		}
@@ -1500,6 +1500,9 @@ Track::~Track()
 	{
 		g_Track_FrameTrack = 0;
 	}
+	// not in the original: the render tasks queued with this track (FramePositions, up to the last frame) finish before
+	// it goes
+	SlRenderer::FlushQueue(0);
 	RemoveFromWorld();
 	if (EntityVisibilityManager::ms_Singleton.m_attached != 0)
 	{

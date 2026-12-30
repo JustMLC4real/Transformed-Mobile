@@ -159,7 +159,7 @@ SE_RTTI* SeDefinitionParticleEmitterNode::GetSE_RTTIPtr() const
 }
 
 // 0x0051F460 folded into SeInstanceParticleAffectorNode::RemoveFromGraph on PC (identical code)
-long SeInstanceParticleEmitterNode::RemoveFromGraph(unsigned int deleting)
+int SeInstanceParticleEmitterNode::RemoveFromGraph(unsigned int deleting)
 {
 	if (deleting != 0 && InterlockedExchangeAdd(&SlParticle::ms_ParticleThreadsActive.m_value, 0) != 0)
 	{
@@ -424,7 +424,7 @@ void SeInstanceParticleEmitterNode::OnUpdatedWorldMatrix()
 		const SeDefinitionParticleSystemNode* const systemDefinition =
 			static_cast<const SeDefinitionParticleSystemNode*>(static_cast<const SeInstanceNode*>(system)->m_pDefinition.Get());
 		if ((system->m_nodeFlags & SeNodeBaseFlag_DefinitionUnresolved) == 0 && systemDefinition != 0 &&
-			(systemDefinition->m_flags & 1) != 0)
+			(systemDefinition->m_flags & SeDefinitionParticleSystemNode::kSystemFlag_WorldSpace) != 0)
 		{
 			CopyMatrix(out, m_world);
 			CopyMatrix(m_pEmitter->m_previousWorld, m_previousWorld);
@@ -563,6 +563,11 @@ void SeDefinitionParticleEmitterNode::OnRemovedFromGraph()
 void SeDefinitionParticleEmitterNode::OnDelete()
 {
 	m_style = 0;
+	// not in the original: out of the manager's queue first
+	if (SeParticleManager::ms_pSE_RTTI_SINGLETON != 0)
+	{
+		SeParticleManager::ms_pSE_RTTI_SINGLETON->ForgetStyleChanges(this);
+	}
 	if (m_pEmitter != 0)
 	{
 		m_pEmitter->~SlDefinitionParticleEmitter();

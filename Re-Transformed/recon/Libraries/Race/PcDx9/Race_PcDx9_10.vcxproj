@@ -666,6 +666,7 @@
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIPlaneArena.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIPlaneBase.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIPlaneTrackLowLod.h" />
+    <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAITrackZone.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIVersusBoat.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIVersusCar.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\BehaviourAIVersusPlane.h" />
@@ -1088,6 +1089,7 @@
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\CarSkidMarksTypes.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\cCharacterLoader.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\cFrontEndManager.h" />
+    <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\CollisionMaterial.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\CollisionSeverity.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\CollisionThresholds.h" />
     <ClInclude Include="$(SartRecon)Libraries\Race\Source\RacingGame\CollisionTypes.h" />

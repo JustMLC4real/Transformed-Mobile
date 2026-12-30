@@ -65,7 +65,7 @@ public:
 	}
 
 	int Wait(int);  // 0x00605CD0
-	static unsigned long __stdcall ThreadMain(void*);  // 0x00605D20
+	static unsigned int __stdcall ThreadMain(void*);  // 0x00605D20
 	void Run(SlThreadCreationParams&);  // 0x00605D40
 
 	// the entry and its data kept, then the thread made
@@ -78,7 +78,7 @@ public:
 
 	SlThread_Platform* m_pSelf; // +0x00
 	void* m_hThread; // +0x04 -1 once closed
-	unsigned long m_threadId; // +0x08
+	unsigned int m_threadId; // +0x08
 	int m_exitCode; // +0x0C -1 while running
 	SlThreadEntryFn m_pEntry; // +0x10
 	void* m_pData; // +0x14

@@ -40,7 +40,7 @@ public:
 	void CreatePrimData(SeDecalPrimData& data, const SeInstanceDecalNode* node, SlRenderContext& context);  // 0x0053A610
 
 	SlSimdMath::SlVector4 m_boundingSphere; // +0x10
-	volatile long m_refCount; // +0x20
+	volatile int m_refCount; // +0x20
 	SlSimdMath::SlVector4* m_pPositions; // +0x24
 	SlSimdMath::SlVector4* m_pNormals; // +0x28
 	SeDecalUv* m_pUvs; // +0x2C
@@ -63,6 +63,12 @@ inline void SlResPtr<SeDecalGeometry>::Release(SeDecalGeometry* resource)
 class SeDecalWordArray
 {
 public:
+	// m_flags. Guessed: the name.
+	enum
+	{
+		kFlag_Borrowed = 0x4000  // the data is not freed
+	};
+
 	SeDecalWordArray()
 	{
 		m_count = 0;
@@ -75,7 +81,7 @@ public:
 
 	~SeDecalWordArray()
 	{
-		if (m_pData != 0 && (m_flags & 0x4000) == 0)
+		if (m_pData != 0 && (m_flags & kFlag_Borrowed) == 0)
 		{
 			delete[] m_pData;
 		}

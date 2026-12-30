@@ -10,7 +10,7 @@
 
 __declspec(thread) SlThreadLocalStorage g_tlsThreadLocalStorage;
 
-static void SetThreadName(unsigned long threadID, const char* name)
+static void SetThreadName(unsigned int threadID, const char* name)
 {
 	struct
 	{
@@ -42,7 +42,7 @@ int SlThread_Platform::Wait(int timeout)
 	return m_exitCode;
 }
 
-unsigned long __stdcall SlThread_Platform::ThreadMain(void* data)
+unsigned int __stdcall SlThread_Platform::ThreadMain(void* data)
 {
 	SlThread_Platform* const thread = static_cast<SlThread_Platform*>(data);
 	const SlThread_Platform* const entry = thread->m_pSelf;

@@ -165,10 +165,10 @@ void SeAudio_Wwise_Event_InstanceNode::SetMetaFileSerialise(unsigned int seriali
 
 void SeAudio_Wwise_Event_InstanceNode::OnDelete()
 {
-	unsigned long hash = kFnvOffsetBasis;
+	unsigned int hash = kFnvOffsetBasis;
 	for (const char* c = GetName(); *c != '\0'; ++c)
 	{
-		hash = hash * kFnvPrime ^ static_cast<long>(*c);
+		hash = hash * kFnvPrime ^ static_cast<int>(*c);
 	}
 	m_gameObject = hash;
 	SeInstanceNode::OnDelete();
@@ -459,10 +459,10 @@ void SeAudio_Wwise_Event_InstanceNode::OnTrigger()
 int SeAudio_Wwise_Event_InstanceNode::OnCreate()
 {
 	ModifyNodeBaseFlags(0, SeNodeBaseFlag_NoUpdateCallback);
-	unsigned long hash = kFnvOffsetBasis;
+	unsigned int hash = kFnvOffsetBasis;
 	for (const char* c = GetName(); *c != '\0'; ++c)
 	{
-		hash = hash * kFnvPrime ^ static_cast<long>(*c);
+		hash = hash * kFnvPrime ^ static_cast<int>(*c);
 	}
 	m_gameObject = hash;
 	return 1;

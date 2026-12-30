@@ -5,16 +5,19 @@
 // The table: word 0 the bucket count, word 1 the seed, then {key, value} pairs.
 #include "ObjectEntry.h"
 #include "QuickLookupManager.h"
+#include "SceneManager.h"
 
 QuickLookupManager g_quicklook_manager;  // 0x00EC1F4C
 
 void QuickLookupManager::RegisterQuickLookupLibrary(Siff::QuickLookup::Header* header)
 {
+	SlMutexLock lock(g_SiffRegistryLock);
 	m_libraries.InsertStart(header);
 }
 
 void QuickLookupManager::UnregisterQuickLookupLibrary(Siff::QuickLookup::Header* header)
 {
+	SlMutexLock lock(g_SiffRegistryLock);
 	m_libraries.Remove(header);
 }
 
@@ -25,6 +28,7 @@ void QuickLookupManager::LinkObjectToQuickList(CObjectEntry* object)
 		return;
 	}
 
+	SlMutexLock lock(g_SiffRegistryLock);
 	for (const Siff::QuickLookup::Header* node = m_libraries.m_pHead; node != 0; node = node->m_pNext)
 	{
 		unsigned int* const table = node->m_pTable;
@@ -38,7 +42,8 @@ void QuickLookupManager::LinkObjectToQuickList(CObjectEntry* object)
 		const unsigned int bucket = (table[((table[1] ^ hash) % buckets) * 2 + 2] ^ hash) % buckets;
 		if (table[bucket * 2 + 3] == hash)
 		{
-			table[bucket * 2 + 3] = reinterpret_cast<unsigned int>(object);
+			// (the table has 32 bits for it, too few in a 64-bit build; no file of the game has such a library)
+			table[bucket * 2 + 3] = static_cast<unsigned int>(reinterpret_cast<size_t>(object));
 			return;
 		}
 	}

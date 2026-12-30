@@ -28,7 +28,7 @@ public:
 	}
 
 	// ready for use: the maximum (capped) and the free units; the kernel semaphore made once
-	void Create(long max, long initial)
+	void Create(int max, int initial)
 	{
 		m_max = max < 0x7FFFFFFF ? max : 0x7FFFFFFF;
 		InterlockedExchange(&m_count, initial);
@@ -51,12 +51,12 @@ public:
 	// a unit given back (none past the maximum); a waiter blocked on the kernel semaphore is woken
 	void Signal()
 	{
-		const long max = m_max;
-		long count;
+		const int max = m_max;
+		int count;
 		do
 		{
 			count = InterlockedExchangeAdd(&m_count, 0);
-			if (static_cast<unsigned long>(max - count) < 1)
+			if (static_cast<unsigned int>(max - count) < 1)
 			{
 				return;
 			}
@@ -67,7 +67,7 @@ public:
 		}
 	}
 
-	long volatile m_count; // +0x00 free units (negative: that many waiters)
-	long m_max; // +0x04 the units when all are free
+	int volatile m_count; // +0x00 free units (negative: that many waiters)
+	int m_max; // +0x04 the units when all are free
 	void* m_hSemaphore; // +0x08 the kernel semaphore (-1 none yet)
 };

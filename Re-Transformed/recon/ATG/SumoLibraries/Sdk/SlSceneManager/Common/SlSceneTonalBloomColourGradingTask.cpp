@@ -518,7 +518,7 @@ void SlSceneTonalBloomColourGradingTask::SetInverseToneMappingValue(SlRenderCont
 	if (surface != 0)
 	{
 		IDirect3DDevice9* const device = context.m_pDevice;
-		const long result = device->StretchRect(surface, 0, m_surfaces[m_204], 0, D3DTEXF_NONE);
+		const int result = device->StretchRect(surface, 0, m_surfaces[m_204], 0, D3DTEXF_NONE);
 		m_204 = (m_204 + 1) & 3;
 		surface->Release();
 		if (result != 0)
@@ -945,16 +945,16 @@ void SlSceneTonalBloomColourGradingTask::FinalComposite(SlRenderContext& context
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, m_renderTarget.m_colour[0].m_texture, coords);
@@ -1009,16 +1009,16 @@ void SlSceneTonalBloomColourGradingTask::Downsample4x4TextureFilter(SlRenderCont
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, rectangle);
@@ -1066,16 +1066,16 @@ void SlSceneTonalBloomColourGradingTask::Downsample4x4Texture(SlRenderContext& c
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, rectangle);
@@ -1111,16 +1111,16 @@ void SlSceneTonalBloomColourGradingTask::SampleLuminanceInitial(SlRenderContext&
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1162,16 +1162,16 @@ void SlSceneTonalBloomColourGradingTask::SampleLuminanceFinal(SlRenderContext& c
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1224,19 +1224,19 @@ void SlSceneTonalBloomColourGradingTask::AdaptLuminance(SlRenderContext& context
 	SlRenderState state;
 	state.m_bits.m_depthEnable = 0;
 	state.m_bits2.m_depthEnable = 0;
-	state.m_masks[0] |= 0x04000000;
+	state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 	state.m_bits.m_depthWriteEnable = 0;
 	state.m_bits2.m_depthWriteEnable = 0;
-	state.m_masks[0] |= 0x08000000;
+	state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 	state.m_bits.m_cullEnable = 1;
 	state.m_bits2.m_cullEnable = 0;
-	state.m_masks[0] |= 0x20000000;
+	state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 	state.m_bits.m_cullCounterClockwise = 1;
 	state.m_bits2.m_cullCounterClockwise = 0;
-	state.m_masks[0] |= 0x10000000;
+	state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 	state.m_bits.m_colourWriteMask1 = 0xF;
 	state.m_bits2.m_colourWriteMask1 = 0;
-	state.m_masks[1] |= 0x3C0000;
+	state.m_masks[1] |= SlRenderStateMask1_ColourWriteMask1;
 	SlRenderStateManager::PushState(context, state, 1);
 	DrawFullScreenQuad(context, adapted, 0);
 	SlRenderStateManager::PopState(context, 1);
@@ -1281,16 +1281,16 @@ void SlSceneTonalBloomColourGradingTask::BrightPassFilter(SlRenderContext& conte
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1327,16 +1327,16 @@ void SlSceneTonalBloomColourGradingTask::GaussBlur5x5Texture(SlRenderContext& co
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1369,16 +1369,16 @@ void SlSceneTonalBloomColourGradingTask::Downsample2x2Texture(SlRenderContext& c
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1418,16 +1418,16 @@ void SlSceneTonalBloomColourGradingTask::BloomTexture(SlRenderContext& context, 
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1477,16 +1477,16 @@ void SlSceneTonalBloomColourGradingTask::BloomTextureWithLuminance(SlRenderConte
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, destination, 0);
@@ -1503,7 +1503,7 @@ void SlSceneTonalBloomColourGradingTask::FinalCompositeWithMotionBlur(SlRenderCo
 	SlRenderState state;
 	state.m_bits.m_colourWriteMask1 = 0xF;
 	state.m_bits2.m_colourWriteMask1 = 0;
-	state.m_masks[1] |= 0x3C0000;
+	state.m_masks[1] |= SlRenderStateMask1_ColourWriteMask1;
 	SlRenderStateManager::PushState(context, state, 1);
 	float* constants = m_post.Get()->LockConstants(context, 0);
 	constants[196] = m_motionBlurParams[0];
@@ -1606,19 +1606,19 @@ void SlSceneTonalBloomColourGradingTask::ApplyFXAA(SlRenderContext& context, con
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		state.m_bits.m_stencilEnable = 0;
 		state.m_bits2.m_stencilEnable = 0;
-		state.m_masks[2] |= 1;
+		state.m_masks[2] |= SlRenderStateMask2_StencilEnable;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, target, 0);
@@ -1663,19 +1663,19 @@ void SlSceneTonalBloomColourGradingTask::ResolveToTarget(SlRenderContext& contex
 		SlRenderState state;
 		state.m_bits.m_depthEnable = 0;
 		state.m_bits2.m_depthEnable = 0;
-		state.m_masks[0] |= 0x04000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthEnable;
 		state.m_bits.m_depthWriteEnable = 0;
 		state.m_bits2.m_depthWriteEnable = 0;
-		state.m_masks[0] |= 0x08000000;
+		state.m_masks[0] |= SlRenderStateMask0_DepthWriteEnable;
 		state.m_bits.m_cullEnable = 1;
 		state.m_bits2.m_cullEnable = 0;
-		state.m_masks[0] |= 0x20000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullEnable;
 		state.m_bits.m_cullCounterClockwise = 1;
 		state.m_bits2.m_cullCounterClockwise = 0;
-		state.m_masks[0] |= 0x10000000;
+		state.m_masks[0] |= SlRenderStateMask0_CullCounterClockwise;
 		state.m_bits.m_stencilEnable = 0;
 		state.m_bits2.m_stencilEnable = 0;
-		state.m_masks[2] |= 1;
+		state.m_masks[2] |= SlRenderStateMask2_StencilEnable;
 		SlRenderStateManager::PushState(context, state, 1);
 	}
 	DrawFullScreenQuad(context, target, 0);

@@ -978,7 +978,7 @@ void SlRenderProbe_FrameStart(unsigned int inWindow)
 	g_frameStartCycles = __rdtsc();
 }
 
-void SlRenderProbe_Lock(IDirect3DResource9* buffer, unsigned long flags, unsigned int bytes)
+void SlRenderProbe_Lock(IDirect3DResource9* buffer, unsigned int flags, unsigned int bytes)
 {
 	if (g_enabled <= 0 || g_inWindow == 0 || buffer == 0)
 	{

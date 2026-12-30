@@ -72,9 +72,7 @@ namespace
 		}
 
 		Callback m_callback;
-#ifndef __ANDROID__  // (a pointer to a member is 8 bytes there: the callback fills its 16)
 		unsigned int m_reserved;
-#endif
 		SlSimdMath::SlVector4 m_state;
 		SlSimdMath::SlVector4 m_decay;  // not in the original
 	};

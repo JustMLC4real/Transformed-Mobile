@@ -8,7 +8,7 @@ class SlAudio_WwiseSoundFrameLists;
 struct SlAudio_WwiseSoundFrameItem
 {
 	const wchar_t* m_pName; // +0x00
-	unsigned long m_id; // +0x04
+	unsigned int m_id; // +0x04
 };
 // Wwise's SoundFrame connection (the editor's view of the project): the object lists, read one item
 // at a time by type

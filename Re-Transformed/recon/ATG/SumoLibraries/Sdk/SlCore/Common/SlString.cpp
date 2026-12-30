@@ -646,7 +646,7 @@ void SlStringtoSlString16(const SlStringT<char>& text, SlStringT<wchar_t>& out)
 // counts as at least two characters and a wide character as two. Sprintf measures with a dry
 // run, reserves, then writes.
 template <typename T>
-int SlStringT<T>::IntSprintf(SlStringT& string, const T* format, char* args, bool write)
+int SlStringT<T>::IntSprintf(SlStringT& string, const T* format, va_list args, bool write)
 {
 	if (write && string.m_uLength != 0)
 	{
@@ -843,6 +843,8 @@ void SlStringT<T>::Sprintf(const T* format, ...)
 	va_list args;
 	va_start(args, format);
 	const int length = IntSprintf(*this, format, args, false);
+	va_end(args);
+	va_start(args, format);  // (the first run used them up)
 	IntReserve(*this, static_cast<unsigned int>(length) + 1);
 	IntSprintf(*this, format, args, true);
 	va_end(args);
@@ -890,10 +892,10 @@ template SlStringT<wchar_t>::SlStringT(const wchar_t*);
 template SlStringT<char>::SlStringT(const SlStringT<char>&);
 template SlStringT<char>::SlStringT(const char*);
 template SlStringT<char>::~SlStringT();
-template int SlStringT<char>::IntSprintf(SlStringT<char>&, const char*, char*, bool);
+template int SlStringT<char>::IntSprintf(SlStringT<char>&, const char*, va_list, bool);
 template void SlStringT<char>::Sprintf(const char*, ...);
 template void SlStringT<wchar_t>::Sprintf(const wchar_t*, ...);
-template int SlStringT<wchar_t>::IntSprintf(SlStringT<wchar_t>&, const wchar_t*, char*, bool);
+template int SlStringT<wchar_t>::IntSprintf(SlStringT<wchar_t>&, const wchar_t*, va_list, bool);
 
 // The std::vector<SlStringT<char> > helpers Tokenize uses (the MSVC 2010 library's, instantiated
 // here): the copy of a range of strings onto another (assigned one by one; the end of the copy

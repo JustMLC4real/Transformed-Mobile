@@ -271,7 +271,7 @@ bool cButtonBar::HasFinished()
 
 void cButtonBar::Kill()
 {
-	if ((m_barMask & 1) != 0)
+	if ((m_barMask & kBarMask_Main) != 0)
 	{
 		ToolSceneManager()->KillScene(g_ButtonBarObjects[kBar_Scene]);
 	}
@@ -668,7 +668,7 @@ void cButtonBar::RefreshButtonPrompts(unsigned int, unsigned int buttonSet)
 	ReplaceText(reinterpret_cast<unsigned char*>(m_pGen1->m_pBuffer), reinterpret_cast<const unsigned char*>(m_text1), 0xFF, m_pGamepad, set, false);
 	ReplaceText(reinterpret_cast<unsigned char*>(m_pGen2->m_pBuffer), reinterpret_cast<const unsigned char*>(m_text2), 0, m_pGamepad, set, false);
 	ReplaceText(reinterpret_cast<unsigned char*>(m_pGen3->m_pBuffer), reinterpret_cast<const unsigned char*>(m_text3), 1, m_pGamepad, set, false);
-	if ((m_barMask & 1) != 0)
+	if ((m_barMask & kBarMask_Main) != 0)
 	{
 		EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->ChangeTextObjectString(g_ButtonBarObjects[kBar_LeftText], m_pGen1);
 		EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->ChangeTextObjectString(g_ButtonBarObjects[kBar_RightText], m_pGen3);
@@ -713,7 +713,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 			m_memberIconOff[3] = 0;
 			m_memberIconOff[4] = 0;
 		}
-		if ((m_barMask & 1) != 0)
+		if ((m_barMask & kBarMask_Main) != 0)
 		{
 			bool loops[5] = {};
 			unsigned int pads = 0;
@@ -838,7 +838,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 			}
 		}
 	}
-	if ((m_barMask & 1) != 0)
+	if ((m_barMask & kBarMask_Main) != 0)
 	{
 		const int master = PartyManager::IsInitialised() ? PartyManager::GetMasterMember() : 0;
 		ToolSceneManager()->PlayObjectAnimByHash(g_ButtonBarObjects[kBar_IconsLocked + master], Hash("ON"), Hash("ON"), PLAYBACK_LINEAR, true);
@@ -847,7 +847,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 	const int mode = cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode;
 	if (mode == eFrontEndMode_TimeAttack)
 	{
-		if ((m_barMask & 1) != 0)
+		if ((m_barMask & kBarMask_Main) != 0)
 		{
 			for (unsigned int i = 0; i < 4; ++i)
 			{
@@ -862,7 +862,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 	}
 	if (mode == eFrontEndMode_Online || (mode == eFrontEndMode_PartyPlay && !cPartyPlayChooseNetType::m_bIsLocal))
 	{
-		if ((m_barMask & 1) != 0)
+		if ((m_barMask & kBarMask_Main) != 0)
 		{
 			const unsigned int master = PartyManager::IsInitialised() ? PartyManager::GetMasterMember() : 0;
 			for (unsigned int i = 0; i < 4; ++i)
@@ -885,7 +885,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 	}
 	if (mode == eFrontEndMode_PartyPlay && cPartyPlayChooseNetType::m_bIsLocal)
 	{
-		if ((m_barMask & 1) != 0 && PartyManager::IsInitialised() && PartyManager::CountMemberNum() == 2)
+		if ((m_barMask & kBarMask_Main) != 0 && PartyManager::IsInitialised() && PartyManager::CountMemberNum() == 2)
 		{
 			for (unsigned int i = 0; i < 4; ++i)
 			{
@@ -897,7 +897,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 		}
 	}
 
-	if (PartyManager::IsInitialised() && PartyManager::CountMemberNum() == 4 && (m_barMask & 1) != 0)
+	if (PartyManager::IsInitialised() && PartyManager::CountMemberNum() == 4 && (m_barMask & kBarMask_Main) != 0)
 	{
 		ToolSceneManager()->HideObject(g_ButtonBarObjects[kBar_JoinText], true);
 		m_partyPromptLoop = 0;
@@ -912,7 +912,7 @@ void cButtonBar::TriggerOnOld()
 	}
 	m_party = m_savedParty;
 	m_partyPromptLoop = 0;
-	if ((m_barMask & 1) != 0)
+	if ((m_barMask & kBarMask_Main) != 0)
 	{
 		if (!ToolSceneManager()->IsSceneCreated(g_ButtonBarObjects[kBar_Scene]))
 		{
@@ -985,7 +985,7 @@ void cButtonBar::TriggerOnOld()
 
 void cButtonBar::TriggerOff()
 {
-	if ((m_barMask & 1) != 0)
+	if ((m_barMask & kBarMask_Main) != 0)
 	{
 		SceneManager* scenes = ToolSceneManager();
 		unsigned int end = Hash("OFF");

@@ -43,6 +43,9 @@
 
 namespace
 {
+	// a packed mode change: the drive mode in the low 3 bits, the compressed time above
+	const unsigned int kEventModeMask = 7;
+
 	const unsigned int kHeaderSize = sizeof(ZeitgeistFileHeader);
 }
 
@@ -243,7 +246,7 @@ bool Zeitgeist::Decompress(void* data, unsigned int size)
 		}
 		for (int i = 0; i < numEvents; ++i)
 		{
-			unsigned int kind = events[i] & 7;
+			unsigned int kind = events[i] & kEventModeMask;
 			unsigned int packed = events[i] >> 3;
 			if (bigEndian)
 			{
@@ -252,7 +255,8 @@ bool Zeitgeist::Decompress(void* data, unsigned int size)
 				kind = events[i] >> 29;
 			}
 			m_modeChanges[i].m_time = SumoNet::NetFloatDecompress(29, packed, 0.0f, 600.0f);
-			m_modeChanges[i].m_driveMode = static_cast<int>(kind);
+			// not in the original: the test (three bits in a file from another player, three models)
+			m_modeChanges[i].m_driveMode = kind <= eDriveMode_Boat ? static_cast<int>(kind) : eDriveMode_Car;
 		}
 		loaded = true;
 		m_lastFrame = static_cast<int>(numSamples - 2);
@@ -523,7 +527,7 @@ bool Zeitgeist::Compress(void* out, unsigned int outSize, unsigned int* written)
 	{
 		return false;
 	}
-	const int numSamples = m_lastFrame + 2;
+	const int numSamples = m_lastFrame + 2 < 600 ? m_lastFrame + 2 : 600;  // the limit is not in the original (a lap longer than the table)
 	const unsigned int rawSize = (numEvents + numSamples * 3) * 4 + kHeaderSize;
 	if (g_pGlobalAllocator == 0)
 	{
@@ -556,9 +560,9 @@ bool Zeitgeist::Compress(void* out, unsigned int outSize, unsigned int* written)
 			for (int i = 0; i < numEvents; ++i)
 			{
 				const ZeitgeistModeChange& event = m_modeChanges[i];
-				events[i] = events[i] ^ ((static_cast<unsigned int>(event.m_driveMode) ^ events[i]) & 7);
+				events[i] = events[i] ^ ((static_cast<unsigned int>(event.m_driveMode) ^ events[i]) & kEventModeMask);
 				const unsigned int time = SumoNet::NetFloatCompress(29, event.m_time, 0.0f, 600.0f);
-				events[i] = (events[i] & 7) | (time * 8);
+				events[i] = (events[i] & kEventModeMask) | (time * 8);
 			}
 			unsigned int zippedSize = rawSize;
 			if (ZipBuffer(zipped, &zippedSize, raw, rawSize) == 0 && zippedSize < outSize)

@@ -106,7 +106,7 @@ struct RaceAppPlaytestEvent
 
 extern RaceAppMenuItem g_RaceApp_Events[29];
 
-extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
+extern "C" __declspec(dllimport) unsigned int __stdcall GetTickCount();
 
 unsigned int AnyPadPressed(unsigned int channel, unsigned int buttons);  // 0x0065D950
 

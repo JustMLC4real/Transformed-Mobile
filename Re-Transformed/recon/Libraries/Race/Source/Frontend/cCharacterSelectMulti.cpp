@@ -91,16 +91,16 @@ namespace
 	const unsigned int kRandomCells = 14;
 }
 
-unsigned char g_cCharacterSelectMulti_selectionChanged[4];  // 0x00C51BB8
+unsigned char g_cCharacterSelectMulti_selectionChanged[5];  // 0x00C51BB8
 unsigned int g_cCharacterSelectMulti_numCharacterCells;  // 0x00C51BC4
 std::vector<RacerInfo*> cCharacterSelectMulti::m_unlockedchars;  // 0x00C51C08  the unlocked RacerInfos
 
-unsigned int cCharacterSelectMulti::m_uiSelectedMod[4];  // 0x00C51B90
+unsigned int cCharacterSelectMulti::m_uiSelectedMod[5];  // 0x00C51B90
 
 // The grid
 std::vector<RacerInfo*> g_cCharacterSelectMulti_gridCells;  // 0x00C51C18  the cells of the grid
 
-unsigned int cCharacterSelectMulti::m_uiSelectedChar[4];  // 0x00C51BA4
+unsigned int cCharacterSelectMulti::m_uiSelectedChar[5];  // 0x00C51BA4
 
 bool g_s_bNeverInitialised = true;  // 0x00BA21A0  s_bNeverInitialised
 char g_cCharacterSelectMulti_secondaryScene[] = "CHARACTER_SELECT";  // 0x00BA21A4  the second screen's scene name
@@ -971,7 +971,7 @@ void cCharacterSelectMulti::TriggerFlash(unsigned int pad)
 	}
 	// the mods per selection index: the default, the challenge mod, the four level-up mods and the super mod last
 	RacerModsInfo* mods[7];
-	mods[0] = GameDatabase::GetRacerModsInfo(static_cast<unsigned int>(racer->m_defaultMod));
+	mods[0] = GameDatabase::GetRacerModsInfo(racer->m_defaultMod);
 	mods[1] = GameDatabase::GetRacerModsInfo(racer->m_challengeMod);
 	mods[2] = GameDatabase::GetRacerModsInfo(racer->m_levelUpMods[0]);
 	mods[3] = GameDatabase::GetRacerModsInfo(racer->m_levelUpMods[1]);
@@ -1323,7 +1323,7 @@ void cCharacterSelectMulti::UpdateStats(unsigned int pad, bool fromCurrent, bool
 		sprintf_s(name, sizeof(name), "%s\\P%d_UNLOCK_TEXT", scene, player);
 		RacerInfo* const racer = locked[selected - unlocked.size()];
 		SceneManager* const sceneManager = ToolSceneManager();
-		sceneManager->ChangeTextObjectString(Hash(name), static_cast<unsigned int>(racer->m_unlockText));
+		sceneManager->ChangeTextObjectString(Hash(name), racer->m_unlockText);
 		ToolSceneManager()->ShowObject(Hash(name), true);
 		return;
 	}
@@ -3488,6 +3488,7 @@ void cCharacterSelectMulti::Update()
 		return;
 	}
 	unsigned int previous[kSlots];
+	char name[100];
 	for (unsigned int member = 0; member <PartyManager::CountMemberNum(); ++member)
 	{
 		const unsigned int pad = PartyManager::GetPadIndexByCount(member);
@@ -3723,7 +3724,6 @@ void cCharacterSelectMulti::Update()
 			bool secondary;
 			unsigned int loaderSlot;
 			GetPlayerScreenInfo(pad, &scene, screen, secondary, loaderSlot);
-			char name[100];
 			const bool miniGameSecondary = pad == ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad);
 			if (!miniGameSecondary && m_modConfirmed[pad] != 0)
@@ -3753,7 +3753,7 @@ void cCharacterSelectMulti::Update()
 			}
 
 			const unsigned int buttons = cFrontEndManager::ms_pSE_RTTI_SINGLETON->GetControllerState(static_cast<unsigned int>(FrontEnd_PassThrough(static_cast<int>(pad))));
-			if ((buttons & 0x20) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
+			if ((buttons & cFrontEndManager::Button_Accept) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad))
 			{
 				// confirm
@@ -3770,7 +3770,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 0x40) != 0)
+			if ((buttons & cFrontEndManager::Button_Cancel) != 0)
 			{
 				// back: out of the mod choice, out of the ready state, or out of the scene
 				if (m_choosingMod[pad] != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
@@ -3854,7 +3854,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 0x10) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
+			if ((buttons & cFrontEndManager::Button_Right) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad))
 			{
 				if (m_choosingMod[pad] == 0)
@@ -3868,7 +3868,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 8) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
+			if ((buttons & cFrontEndManager::Button_Left) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad))
 			{
 				if (m_choosingMod[pad] == 0)
@@ -3882,7 +3882,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 2) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
+			if ((buttons & cFrontEndManager::Button_Up) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad))
 			{
 				if (m_choosingMod[pad] == 0)
@@ -3892,7 +3892,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 4) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
+			if ((buttons & cFrontEndManager::Button_Down) != 0 && pad != ((cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay &&
 				cPartyPlayGameModeSelect::m_bModeIsMinigame) ? SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->m_pad : kNoPad))
 			{
 				if (m_choosingMod[pad] == 0)
@@ -3902,7 +3902,7 @@ void cCharacterSelectMulti::Update()
 				}
 				continue;
 			}
-			if ((buttons & 0x100) != 0 && GetNumScreens() == 1 && pad == cFrontEndManager::m_MasterPlayerDevice)
+			if ((buttons & cFrontEndManager::Button_Y) != 0 && GetNumScreens() == 1 && pad == cFrontEndManager::m_MasterPlayerDevice)
 			{
 				// the licence screen
 				cFrontEndScene::PlaySound(cFrontEndScene::kSound_Select, OutputRouting_Main);
