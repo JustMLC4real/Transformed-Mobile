@@ -5,17 +5,19 @@
 //   ios_device push <app's identifier> <file or folder> <name there>     (a file that is there in that size is skipped)
 //   ios_device pull <app's identifier> <name there> <file>
 //   ios_device list <app's identifier> <folder there>
+//   ios_device mount <DeveloperDiskImage.dmg>       (the next two need it: see ios_device.h)
+//   ios_device shot <file.png>
+//   ios_device start <app's identifier> [NAME=value ...]
 //
-// Built with: clang dev/ios_device.c -o build_ios/ios_device -F /Library/Apple/System/Library/PrivateFrameworks -framework
+// Built with: clang dev/ios_device*.c -o build_ios/ios_device -F /Library/Apple/System/Library/PrivateFrameworks -framework
 // MobileDevice -framework CoreFoundation
-#include <CoreFoundation/CoreFoundation.h>
+#include "ios_device.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
-typedef struct AMDevice* Device;
 typedef struct AfcConnection* Afc;
 typedef struct { Device device; unsigned message; } Notice;
 typedef int Progress(CFDictionaryRef state, void* data);
@@ -45,10 +47,11 @@ extern int AFCFileRefClose(Afc, unsigned long long);
 
 enum { kByCable = 1, kConnected = 1, kRead = 1, kWrite = 3, kBlock = 1 << 20, kLongestPath = 2048 };
 
+static int g_count;
 static char** g_words;
 static long long g_sent;
 
-static void Check(int error, const char* what)
+void Check(int error, const char* what)
 {
 	if (!error)
 	{
@@ -64,7 +67,7 @@ static void Check(int error, const char* what)
 	exit(1);
 }
 
-static CFStringRef Text(const char* text)
+CFStringRef Text(const char* text)
 {
 	return CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
 }
@@ -264,6 +267,18 @@ static void Found(Notice* notice, void* data)
 	{
 		Install(device, g_words[2]);
 	}
+	else if (!strcmp(g_words[1], "mount"))
+	{
+		Mount(device, g_words[2]);
+	}
+	else if (!strcmp(g_words[1], "shot"))
+	{
+		SaveScreen(device, g_words[2]);
+	}
+	else if (!strcmp(g_words[1], "start"))
+	{
+		StartApp(device, g_words[2], g_count - 3, g_words + 3);
+	}
 	else
 	{
 		Files(device);
@@ -275,18 +290,19 @@ static void Found(Notice* notice, void* data)
 
 int main(int count, char** words)
 {
-	const char* const kinds[] = {"install", "push", "pull", "list"};
-	const int needs[] = {3, 5, 5, 4};
+	const char* const kinds[] = {"install", "push", "pull", "list", "mount", "shot", "start"};
+	const int least[] = {3, 5, 5, 4, 3, 3, 3};
 	int isKnown = 0;
-	for (int i = 0; count > 1 && i < 4; ++i)
+	for (size_t i = 0; count > 1 && i < sizeof kinds / sizeof kinds[0]; ++i)
 	{
-		isKnown |= !strcmp(words[1], kinds[i]) && count == needs[i];
+		isKnown |= !strcmp(words[1], kinds[i]) && count >= least[i];
 	}
 	if (!isKnown)
 	{
-		fputs("ios_device install|push|pull|list ... (see the head of its source)\n", stderr);
+		fputs("ios_device install|push|pull|list|mount|shot|start ... (see the head of its source)\n", stderr);
 		return 2;
 	}
+	g_count = count;
 	g_words = words;
 	void* subscription;
 	Check(AMDeviceNotificationSubscribe(Found, 0, 0, NULL, &subscription), "looking for devices");
