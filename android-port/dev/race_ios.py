@@ -1,7 +1,7 @@
 """Runs the same race of computer drivers on the iPhone or iPad on the cable, and tells how fast it goes: for comparing.
 
 usage: python3 dev/race_ios.py [--track 0,0] [--seconds 60] [--from 40] [--shot <file.png>] [words for options.txt ...]
-Such words are SASRT_RENDERER=justmtl. The options of the app are emptied again at the end.
+Such words are SASRT_RENDERER=justvk (JustMTL draws by itself). The options of the app are emptied again at the end.
 Needs dev/ios_device.c built, and Apple's image for developers mounted with it.
 """
 import argparse
