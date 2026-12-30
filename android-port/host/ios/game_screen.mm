@@ -1,5 +1,7 @@
 #include "game_screen.h"
+#include "chip/chip_test.h"
 #include "run.h"
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <mach/mach.h>
@@ -7,6 +9,8 @@
 #include <os/proc.h>
 #include <pthread.h>
 #include <sstream>
+#include <sys/stat.h>
+#include <thread>
 #include <unistd.h>
 
 namespace
@@ -158,6 +162,13 @@ void StartGameScreen(const GameFolders& folders, const std::string& options)
 	setenv("SASRT_LIBRARIES", folders.parts.c_str(), 1);
 	Log("options: %s", options.c_str());
 	std::vector<std::string> arguments = ReadOptions(options);
+	if (std::find(arguments.begin(), arguments.end(), "-chiptest") != arguments.end())
+	{
+		g_saveFolder = folders.files + "/save"; // (the renderer keeps its files beside it)
+		mkdir(g_saveFolder.c_str(), 0770);
+		std::thread(TestChip, folders.documents + "/chip_test.txt").detach();
+		return;
+	}
 	arguments.insert(arguments.begin(), "-touch");
 	pthread_t thread;
 	pthread_create(&thread, nullptr, ReportFrames, nullptr);

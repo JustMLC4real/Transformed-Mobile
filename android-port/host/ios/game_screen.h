@@ -4,11 +4,14 @@
 #include <string>
 
 // game: the PC version's folder. files: where the app keeps the saved game and its own files. parts: the folder of the app
-// with the game's library and the renderer. options: words such as SART_LANGUAGE=en, as the Android app has them.
+// with the game's library and the renderer. documents: what the player sees of the app in Finder.
 struct GameFolders
 {
-	std::string game, files, parts;
+	std::string game, files, parts, documents;
 };
+
+// options: words such as SART_LANGUAGE=en, as the Android app has them. With -chiptest the game doesn't start: the graphics
+// chip is tested (chip/chip_test.h), and chip_test.txt in the documents tells how that went.
 
 void StartGameScreen(const GameFolders& folders, const std::string& options);
 

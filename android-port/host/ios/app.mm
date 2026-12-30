@@ -86,7 +86,8 @@ namespace
 														   error:nil];
 		NSString* const options = own ? [NSString stringWithFormat:@"%@ %@", kUsualOptions, own] : kUsualOptions;
 		StartGameScreen({game.fileSystemRepresentation, files.fileSystemRepresentation,
-							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation},
+							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation,
+							documents.fileSystemRepresentation},
 			options.UTF8String);
 	}
 } // namespace
