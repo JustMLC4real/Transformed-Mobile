@@ -8,7 +8,7 @@ Wat gemeten is, waarom dingen zijn zoals ze zijn, en wat al geprobeerd is. Hoe d
 - Spelbestanden, en wat de app er op het apparaat van maakt, komen nooit in git, in de app of in het bronpakket. `check_apk.py` en `make_source.py` bewaken dat.
 - Zo dicht mogelijk bij het origineel: meten in het spel of het iOS-programma en dat overnemen, niets zelf erbij verzinnen.
 - Beeldkwaliteit gaat nooit stilletjes omlaag. High is altijd volledige resolutie.
-- Elke afgeronde wijziging apart vastleggen, in elke map waar iets veranderd is. Lokaal zijn dat drie geschiedenissen: `android-port` (`main`), `Re-Transformed` (`android`, bovenop `enhanced`) en `third_party/dxvk` (`main`).
+- Elke afgeronde wijziging apart vastleggen, in elke map waar iets veranderd is. Lokaal zijn dat drie geschiedenissen: `android-port` (`main`), `Re-Transformed` (`android`, bovenop `enhanced`) en `third_party/dxvk` (`main`). Een tak gaat er met `git merge --no-ff` in: `dev/publish.py` volgt de eerste ouder, en zonder die samenvoeging sluit de volgende push niet aan op GitHub.
 
 ## Aanpak
 - De spelcode wordt gebouwd als gewone 64-bits Android-bibliotheek, `build/game.so`, die Android zelf laadt. Zie "64 bits" hieronder.
@@ -62,7 +62,7 @@ De upscaler- en vertragingsbibliotheken zijn eruit. Wat het spel daarvan aanroep
 - Wat hij brengt: reparaties van fouten uit het origineel die geheugen beschadigen of laten vastlopen, deeltjes die bij elk beeldtempo even vaak ontstaan, schaduwen zonder ronde naad tussen de delen van de schaduwkaart en zonder verre schaduwen die ingroeien, een vastloper tijdens het laden van een baan, en de licentie (GPL 3, de onderdelen van derden uitgezonderd). `LICENSE.txt` is nu die van Tyaap.
 - De schaduwmaskering laat een deel nu rond zijn eigen midden overlopen in het volgende. De lichtstap doet dat overlopen zelf en vraagt de straal daarvoor aan de maskering (`SlSceneOnePass_UnblendedRadius` in `SlScenePSSMMaskTask.cpp`), zodat de twee niet uit elkaar kunnen lopen.
 
-## 64 bits (28 december 2026, tak `64-bit`)
+## 64 bits (28 december 2026, sinds 30 december in `main`)
 Tot en met 1.15 had het spel ARM64-code met pointers van 32 bits (`arm64_32`, een doel van Apple): alle structuren klopten met de spelbestanden, maar het moest in een eigen formaat onder de 4 GB geladen worden. Nu is het gewone 64-bits code.
 - **Spelbestanden** houden hun 32-bits indeling. Tyaaps `DataConvert` zet elk bestand bij het laden om. Zijn controles (`recon/DataLayouts`) worden meegebouwd: save, spelbestanden, menu's, navigatie en films. De save is hetzelfde bestand als voorheen.
 - **Onze eigen bestanden** (`hud_ios.bin`, `intro_ios.bin`, `pause_ios.bin`, `touch_ios.tex`) hebben spelers al op hun toestel, met 32-bits adressen. Ze zijn niet veranderd; ze gaan bij het laden door `DataConvert::ConvertScreenFile` en `ConvertSumoTool`.
@@ -83,7 +83,7 @@ Tot en met 1.15 had het spel ARM64-code met pointers van 32 bits (`arm64_32`, ee
 Samengevoegd in `6d8b3d3`. Een botsing, in `SlRenderer.cpp`: Tyaap laat tekenopdrachten die niet meer passen weg of zet ze in extra blokken, en de port laat dat geheugen groeien; beide zijn er nu, en de teller `g_SlRenderer_allocated` telt bij het groeien mee.
 
 ### De update van 29 december (tot en met 841d376)
-Bijna alleen reparaties van geheugen- en threadfouten uit het origineel, en namen voor getallen. Samengevoegd op tak `android-tyaap` (`f6eb3f1a`), daarna in `android-64-bit` en `android-vulkan` (`dcfec172`). Botsingen in het licht, de G-buffer, het water en de onderdelen van het racescherm: Tyaaps namen staan nu in onze versie van die stukken. Nieuwe `long`s zijn weer `int`. De geluidslaag kent `AK_INVALID_PLAYING_ID` (0): een geluid dat niet start, houdt de rij niet meer op.
+Bijna alleen reparaties van geheugen- en threadfouten uit het origineel, en namen voor getallen. Samengevoegd in `f6eb3f1a` en, met 64 bits, `dcfec172`. Botsingen in het licht, de G-buffer, het water en de onderdelen van het racescherm: Tyaaps namen staan nu in onze versie van die stukken. Nieuwe `long`s zijn weer `int`. De geluidslaag kent `AK_INVALID_PLAYING_ID` (0): een geluid dat niet start, houdt de rij niet meer op.
 
 ## Valkuilen
 - **Oude processors** (Cortex-A53 en A73: Snapdragon 680 en 685, melding #38) kennen de opdrachten voor threads van ARMv8.1 niet (`ldadd`, `swp`, `cas`). De compiler van Android vraagt zulke bewerkingen aan een functie die tijdens het draaien kiest (`__aarch64_ldadd4_acq_rel` en dergelijke), dus daar is niets voor nodig. Geef daarom nooit `-mcpu` of `+lse` mee. Zo'n toestel heeft wel een eigen driver nodig, want Vulkan 1.3 ontbreekt er.
@@ -299,7 +299,7 @@ Waarom deze vier: Redmi 12 (Mali-G52, 2460x1080, High) doet 417 ms over een beel
 Videogeheugen in dezelfde race (emulator, `DXVK_HUD=memory`): High 1372 MB gepakt en 971 gebruikt, Very low 866 en 586. Sinds 1.13 pakt DXVK het op Android in brokken van hoogstens 64 MB in plaats van 256 (`LargestChunkSize` in `dxvk_memory.cpp`); in een andere meting ging Very low daarmee van 1186 naar 916 MB en High van 1368 naar 1194, bij evenveel gebruik en dezelfde snelheid. Texturen op half of kwart maakt daarna 29 MB uit.
 Moto G05 (Mali-G52, 3,7 GB): Android stopt de apparaattest door geheugentekort, ook op een scherm van 642x288 en dus niet door de resolutie. Op het laagste daar 2,3 tot 2,5 GB voor het hele spel; races 45 tot 58 beelden per seconde, het drukst bezette deel van de processor 19,6 ms en de videochip 21,0.
 
-## JustVK, het eigen Vulkan-tekendeel (29 december 2026, tak `vulkan`)
+## JustVK, het eigen Vulkan-tekendeel (29 december 2026, sinds 30 december in `main`)
 
 De naam is van de gebruiker; versie 1 heet "Oliebol". Waarom: DXVK is gemaakt voor elk spel op elke pc, eist Vulkan 1.3 met een reeks extra's, en brengt een vertaler mee voor alles wat Direct3D 9 kan. Dit spel gebruikt daar een klein deel van. `host/justvk` doet precies dat deel, met Vulkan 1.1. DXVK zit er nog in en is te kiezen (General, "Renderer", of `SASRT_RENDERER=dxvk`), maar alleen waar Vulkan 1.3 is (`Renderer.java`).
 
@@ -405,7 +405,7 @@ Wat dit niet kan: een fout vinden die alleen op een andere baan voorkomt, of all
 - **512.530** (`motorola_sm7325-common`), van 167 modellen, met JustVK: chiptest goed op een 642L, 650 en 660, en een hele race op de 660.
 - **Adreno 8xx** (met DXVK): 800.77 op een 830 (`oneplus_sm8750-common`) en 842.56 op een 840 (`oneplus_sm8850-common`), chiptest en een hele race, geen programma geweigerd. De 840 heeft de eenvoudigere vertaler van de emulator nodig.
 - **Adreno 5xx** (met JustVK, Vulkan 1.1): 502 op een 505 en 512, 415 op een 506, 530 en 540, chiptest en een hele race, geen fout in het log. Uit `xiaomi_mithorium-common`, `xiaomi_sdm660-common`, `xiaomi_msm8953-common`, `xiaomi_msm8996-common` en `oneplus_msm8998-common`. `build/oldadreno.py <map> <seconden> <chip>`, drivers in `testen/drivers/old_drivers`.
-- **Lukt nog niet**: 667 op een 650 en 660 (met `FAKE_MICROCODE=0x016ee1ff` maakt hij wel een apparaat, zie tak `vulkan`), en 849 (die wil delen van Android 15 die de emulator niet geeft).
+- **Lukt nog niet**: 667 op een 650 en 660 (met `FAKE_MICROCODE=0x016ee1ff` maakt hij wel een apparaat), en 849 (die wil delen van Android 15 die de emulator niet geeft).
 
 **Samsungs Xclipse zonder Samsung** (`dev/fake_xclipse.py <map> [--race <seconden>] [chips]`, `dev/fake_xclipse.cpp`): net zo, met de kernelkant van een AMD-chip (`/dev/dri/renderD128`). Wat de chip over zichzelf zegt komt uit Mesa's lijst, die een echte Xclipse 920 heeft; voor de andere is alleen `chip_rev` anders. Het werk wordt niet uitgevoerd, op de opdrachten na die opschrijven hoe ver het is. Uitslag op 29 december 2026, alles in de emulator, niets geweigerd:
 
@@ -572,7 +572,7 @@ De commentator is in het Spaans, Frans, Duits en Italiaans soms stil: van de 236
 Hersteld: startte een geluid dat niets te spelen had, en werd datzelfde object binnen dezelfde 10 ms gestopt, dan werd opgeruimd geheugen gelezen. `test/sound_test.py` speelt dat na met de geheugencontrole aan: 5133 keer starten en meteen stoppen.
 
 ## Getest, en niet
-- **Na Tyaaps update van 29 december** (30 december 2026, tak `vulkan`): `test_all.py --vol` goed. AMD's vertaler weigert soms een programma als de pc vol zit, alleen gedraaid niet. Op de Motorola: 31 speltypes, de menu's, World Tour, een race opnieuw beginnen en stoppen, weg en terug, zeven minuten High op 60 beelden (30 graden), PanVK en malisx2 als 23 oudere Mali's, en de knoppen van iOS 1.1, 1.7 en 2.0 (`dev/ios_versions.py`). Android 10 in de emulator drie keer.
+- **Na Tyaaps update van 29 december** (30 december 2026): `test_all.py --vol` goed. AMD's vertaler weigert soms een programma als de pc vol zit, alleen gedraaid niet. Op de Motorola: 31 speltypes, de menu's, World Tour, een race opnieuw beginnen en stoppen, weg en terug, zeven minuten High op 60 beelden (30 graden), PanVK en malisx2 als 23 oudere Mali's, en de knoppen van iOS 1.1, 1.7 en 2.0 (`dev/ios_versions.py`). Android 10 in de emulator drie keer.
 - `SART_PAUSETEST` pauzeert op Android niet, want er is geen toetsenbord. Pauzeren kan met `SASRT_TOUCH`, zoals `dev/ios_versions.py` doet. Terwijl een auto op de baan wordt teruggezet, neemt het spel geen pauze aan.
 **In de emulator** (Android 16, x86_64 met ARM64-vertaling, RTX 4060): eerste start met zip + .ipa, map + .ipa en .7z + .ipa in een map, bestanden daarna gelijk aan de pc-versie; verkeerd bestand, .ipa in het pc-vak, archief met verkeerd .exe; update met goed en fout controlegetal en met een verkeerde sleutel; zonder internet; alle filmpjes; menu's, World Tour, Grand Prix, losse race, gedeeld scherm met twee en vier spelers; touch, kantelen en pauzemenu; save inladen, terugzetten en exporteren.
 Na het opruimen van de code (24 december 2026) opnieuw, zelfde emulator: van gedeelde naar eigen app met zip + .ipa, daarna de map erbij; apparaattest; bijwerken van 1.0 naar 1.1; race op 20:9, 16:9 en 4:3; Time Attack; pauzemenu met alle pagina's; kantelen; Windows-stand; intro. Alle tests in `test` slagen.
