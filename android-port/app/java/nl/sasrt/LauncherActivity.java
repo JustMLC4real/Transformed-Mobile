@@ -391,7 +391,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     }
     options.setTestOffered();
     menu.ask(say("WHICH LEVEL FITS?"),
-        say("Let your device drive a race for about a minute. After that you see which level fits it. You can also do this later, at Settings."),
+        say("Let your device drive a race for about two minutes. After that you see which level fits it. You can also do this later, at Settings."),
         new String[] {say("START TEST"), say("LATER")}, this::checkBeforeTest);
   }
 
@@ -402,7 +402,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
       return;
     }
     menu.ask(say("DEVICE TEST"),
-        say("The device now drives by itself for about a minute. Leave it alone for a moment. You can stop it with the button at the top right, or with Back."),
+        say("The device now drives by itself for about two minutes. Leave it alone for a moment. You can stop it with the button at the top right, or with Back."),
         new String[] {say("START"), say("BACK")}, this::checkBeforeTest);
   }
 
@@ -489,6 +489,10 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     String advice = rate < SMOOTH
         ? say("%s fits this device best, but expect only about %s frames a second when it is hot.", name, rate)
         : say("%s fits this device best. You can still change every level afterwards.", name);
+    int steadyRate = test.steadyRate(best);
+    if (steadyRate > 60) {
+      advice += "\n\n" + say("It also keeps to %s frames a second there. You choose that at Settings.", steadyRate);
+    }
     menu.ask(title, hasCrashed ? crash + "\n\n" + advice : advice,
         new String[] {say("CHOOSE %s", name), say("SEE RESULT")}, () -> {
           options.choose(best);

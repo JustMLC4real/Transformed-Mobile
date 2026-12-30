@@ -3,13 +3,17 @@
 // Every level draws the very same frames. The race drives by itself at the lowest level, which needs the least memory;
 // at some heavy places the world is held still (guest/src/test/DeviceTest.cpp) and is drawn at each level in turn, from
 // the lowest up, until one is too slow. The places are the same on every device, and so is most of the race. What the
-// game's own work costs, which stands still then, is measured while driving. Then the race goes on for a trial at the
-// highest level that should keep to 60 frames a second, each of them on the screen now; if it doesn't, at the one below
-// it, and so on.
+// game's own work costs, which stands still then, is measured while driving. Then the race goes on at the highest level
+// that should keep to 60 frames a second, first without a limit: a race takes longer than a world that stands still,
+// and what it leaves over tells how it will be on a hot device. A trial follows with that limit, each frame on the
+// screen; if it doesn't keep to it, one level lower, and so on. On a screen that can do more, such a trial follows for
+// each faster rate that a level may keep to.
 //
 //   SASRT_TEST=<file>        where the result goes: a line for each level, <name>=<video chip>,<processor>, both in
 //                            milliseconds a frame. trying=<name>: the game ended while that level was drawn.
 //                            wrong=<name>: the picture of that level isn't right. right=1, when only looking: all were.
+//                            steady=<rate>,<name>: the highest level that kept to so many frames a second.
+//   SASRT_TESTRATES=<n>,...  the rates above 60 to try, the lowest first
 //   SASRT_TESTLEVELS=<name>:<VAR>=<value>,<VAR>=<value>;<name>:...    the levels, the lowest first
 //   SASRT_TESTSTOP=<ms>      no level is tried above one that takes the video chip longer
 //   SASRT_TESTSPOTS=<n>,...  other places: updates (60 a second) since the race began
@@ -67,10 +71,11 @@ namespace
 
 	// The trial: what holds a device back when each frame goes to its screen can't be seen while the picture stands
 	// still.
-	const double kSettleTrial = 2, kTrial = 6;
-	const double kTrialFrame = 1000 / 60.0;                // the limit during it, in ms
-	const double kMissed = 1.1;                            // so much longer than that, a level doesn't keep to it
-	const double kHotVideoChip = 1.4, kHotProcessor = 1.2; // as FrameRates.java
+	const double kSettleTrial = 2, kTrial = 6, kFreely = 4;
+	const int kUsualRate = 60;  // the limit during the first one
+	const double kMissed = 1.1; // so much longer than the limit in its slowest second, a level doesn't keep to it
+	const double kHotVideoChip = 1.4, kHotProcessor = 1.2; // as FrameRates.java, and the next one
+	const double kHeaviestPart = 1.6;                      // of all tracks, against what is driven here
 	const double kLastPicture = .6;                        // with the bar full
 
 	// The parts of the test's bar.
@@ -140,6 +145,16 @@ namespace
 			levels.push_back(level);
 		}
 		return levels;
+	}
+
+	std::vector<int> ReadRates()
+	{
+		std::vector<int> rates;
+		for (const std::string& text : Split(Given("SASRT_TESTRATES"), ','))
+		{
+			rates.push_back(atoi(text.c_str()));
+		}
+		return rates;
 	}
 
 	std::vector<Spot> ReadSpots()
@@ -238,7 +253,7 @@ namespace
 		bool IsHeld()
 		{
 			std::lock_guard<std::mutex> hold(m_lock);
-			return m_step != Step::Driving && m_step != Step::Trial;
+			return m_step != Step::Driving && m_step != Step::Freely && m_step != Step::Trial;
 		}
 
 		// True, once: the environment has the settings of another level.
@@ -258,7 +273,8 @@ namespace
 					SetSceneScale(atoi(value.c_str()));
 				}
 			}
-			setenv("SART_FRAMECAP", m_step == Step::Held ? "0" : "60", 1);
+			setenv("SART_FRAMECAP",
+				m_step == Step::Trial || m_step == Step::Driving ? std::to_string(m_rate).c_str() : "0", 1);
 			return true;
 		}
 
@@ -288,6 +304,9 @@ namespace
 					Log("the test: no pictures came");
 					GoOn();
 				}
+				break;
+			case Step::Freely:
+				MeasureFreely(now);
 				break;
 			case Step::Trial:
 				MeasureTrial(now);
@@ -354,6 +373,7 @@ namespace
 			}
 			case Step::Looking:
 				return AtSpot(kDrivingPart + (1 - kDrivingPart) * (m_level + 1) / double(m_levels.size()));
+			case Step::Freely:
 			case Step::Trial:
 			{
 				const double sinceFirst = (m_isPaused ? m_pausedAt : ::Seconds()) - m_firstTrial;
@@ -391,6 +411,7 @@ namespace
 			Driving,
 			Held,
 			Looking, // still held
+			Freely,
 			Trial,
 			Passes,
 			Done
@@ -402,7 +423,7 @@ namespace
 			m_level = int(level);
 			m_isNew = true;
 			m_first.reset();
-			ShowEvery(step == Step::Held ? kShowEvery : 0);
+			ShowEvery(step == Step::Held || step == Step::Freely ? kShowEvery : 0);
 			Restart();
 		}
 
@@ -428,6 +449,7 @@ namespace
 			{
 			case Step::Driving:
 				return kSettleDriving;
+			case Step::Freely:
 			case Step::Trial:
 				return kSettleTrial;
 			default:
@@ -599,11 +621,13 @@ namespace
 			else
 			{
 				m_firstTrial = ::Seconds();
-				Try(HighestThatKeepsUp());
+				DriveFreely(HighestThatKeepsUp());
 			}
 		}
 
-		// The highest level that by what was measured keeps to 60 frames a second on a hot device, too; -1: none.
+		double FrameLimit() const { return 1000.0 / m_rate; }
+
+		// The highest level that by what was measured keeps to the rate that is tried, on a hot device, too; -1: none.
 		int HighestThatKeepsUp() const
 		{
 			int highest = int(m_levels.size()) - 1;
@@ -611,16 +635,18 @@ namespace
 			{
 				return highest;
 			}
+			// Who asks for more than the usual rate, does so for an even one: there the heaviest part counts, too.
+			const double most = m_rate > kUsualRate ? FrameLimit() / kHeaviestPart : FrameLimit() * kMissed;
 			while (highest >= 0 && std::max(m_levels[highest].VideoChip() * kHotVideoChip,
-									   Processor(m_levels[highest]) * kHotProcessor) > kTrialFrame * kMissed)
+									   Processor(m_levels[highest]) * kHotProcessor) > most)
 			{
 				--highest;
 			}
 			return highest;
 		}
 
-		// Drives on at a level with each frame on the screen, as in the game.
-		void Try(int level)
+		// Drives on at a level without a limit.
+		void DriveFreely(int level)
 		{
 			if (level < 0)
 			{
@@ -629,28 +655,115 @@ namespace
 			}
 			m_trying = m_levels[level].name;
 			WriteResult();
-			Begin(Step::Trial, level);
+			Begin(Step::Freely, level);
 		}
 
-		// When it is slower than the parts that were measured, the time that it really took counts, for the levels
-		// above it in the same measure, and the one below it is tried.
-		void MeasureTrial(double now)
+		// The slowest second counts, for all levels in the same measure. By that a lower one may be the highest that
+		// keeps up: then the same with that one.
+		void MeasureFreely(double now)
 		{
-			if (!IsMeasuring(now) || m_meter.Seconds(now) < kTrial)
+			if (!HasSlowestSecond(now, kFreely))
 			{
 				return;
 			}
-			const double frame = m_meter.Seconds(now) * 1000 / m_meter.Frames();
-			Log("the test: driving at %s: a frame %.2f ms", m_levels[m_level].name.c_str(), frame);
+			Log("the test: driving at %s without a limit: a frame %.2f ms in the slowest second",
+				m_levels[m_level].name.c_str(), m_slowestSecond);
+			CountAs(m_slowestSecond, 0);
 			m_trying.clear();
-			const bool hasMissed = frame > kTrialFrame * kMissed;
-			if (hasMissed)
+			WriteResult();
+			const int highest = HighestThatKeepsUp();
+			if (highest >= 0 && highest < m_level)
 			{
-				const double longer = std::max(1.0, frame / m_levels[m_level].VideoChip());
-				for (size_t i = m_level; i < m_levels.size(); ++i)
+				DriveFreely(highest);
+			}
+			else
+			{
+				Try(std::min(highest, m_level));
+			}
+		}
+
+		// Of this level and the others from the given one on: a frame of this one took so long.
+		void CountAs(double frame, size_t from)
+		{
+			const double longer = std::max(1.0, frame / m_levels[m_level].VideoChip());
+			for (size_t i = from; i < m_levels.size(); ++i)
+			{
+				m_levels[i].sum.videoChip *= longer;
+			}
+		}
+
+		// Whether it drove for so many seconds: then m_slowestSecond has the time of a frame in the slowest of them.
+		bool HasSlowestSecond(double now, double seconds)
+		{
+			if (!IsMeasuring(now))
+			{
+				m_slowestSecond = 0;
+				return false;
+			}
+			if (m_meter.Seconds(now) < 1)
+			{
+				return false;
+			}
+			m_slowestSecond = std::max(m_slowestSecond, m_meter.Seconds(now) * 1000 / m_meter.Frames());
+			if (now - m_stepStart >= kSettleTrial + seconds)
+			{
+				return true;
+			}
+			m_meter.Start(now);
+			return false;
+		}
+
+		// Drives on at a level with each frame on the screen, as in the game.
+		void Try(int level)
+		{
+			if (level < 0)
+			{
+				TryFaster();
+				return;
+			}
+			m_trying = m_levels[level].name;
+			WriteResult();
+			Begin(Step::Trial, level);
+		}
+
+		// The same at the next rate that the screen can do, when there is a level for it.
+		void TryFaster()
+		{
+			for (; m_nextRate < m_rates.size(); ++m_nextRate)
+			{
+				m_rate = m_rates[m_nextRate];
+				const int level = HighestThatKeepsUp();
+				if (level >= 0)
 				{
-					m_levels[i].sum.videoChip *= longer;
+					++m_nextRate;
+					Try(level);
+					return;
 				}
+			}
+			MeasurePasses();
+		}
+
+		// When the slowest second is slower than the parts that were measured, the time that it really took counts, for
+		// the levels above it in the same measure, and the one below it is tried. At a faster rate only whether it
+		// keeps to that is of interest: what it takes without one is known.
+		void MeasureTrial(double now)
+		{
+			if (!HasSlowestSecond(now, kTrial))
+			{
+				return;
+			}
+			const std::string& name = m_levels[m_level].name;
+			Log("the test: driving at %s, %d a second: a frame %.2f ms in the slowest second", name.c_str(), m_rate,
+				m_slowestSecond);
+			m_trying.clear();
+			const bool hasMissed = m_slowestSecond > FrameLimit() * kMissed;
+			if (hasMissed && m_rate == kUsualRate)
+			{
+				CountAs(m_slowestSecond, m_level);
+			}
+			if (!hasMissed)
+			{
+				m_steady += "steady=" + std::to_string(m_rate) + "," + name + "\n";
 			}
 			WriteResult();
 			if (hasMissed && m_level > 0)
@@ -659,7 +772,7 @@ namespace
 			}
 			else
 			{
-				MeasurePasses();
+				TryFaster();
 			}
 		}
 
@@ -701,6 +814,7 @@ namespace
 					fprintf(file, "%s=%.2f,%.2f\n", level.name.c_str(), level.VideoChip(), Processor(level));
 				}
 			}
+			fputs(m_steady.c_str(), file);
 			if (!m_trying.empty())
 			{
 				fprintf(file, "trying=%s\n", m_trying.c_str());
@@ -760,6 +874,11 @@ namespace
 		std::optional<Cost> m_first;      // of a level that is measured twice
 		double m_heldFrame = 0;           // seconds, of the last level that was measured while the world was held
 		double m_firstTrial = 0;
+		const std::vector<int> m_rates = ReadRates(); // faster than the usual one
+		size_t m_nextRate = 0;
+		int m_rate = kUsualRate;    // the limit while it drives
+		double m_slowestSecond = 0; // of a trial: milliseconds for a frame of it
+		std::string m_steady;       // for the result
 
 		Meter m_meter;
 		int m_settledFrames = 0;

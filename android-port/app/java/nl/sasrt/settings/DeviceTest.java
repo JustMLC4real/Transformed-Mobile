@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * What the device's test measured (host/app/device_test.cpp): how long a frame takes at each level that it came to, in
@@ -21,6 +23,8 @@ public final class DeviceTest {
   private final double[] cpu = new double[Options.LEVELS.length];
   /** The game ended while this level was drawn, so it is too much for the device. */
   private int failed = Options.LEVELS.length;
+  /** For each number of frames a second the highest level that kept to it while driving. */
+  private final TreeMap<Integer, Integer> steady = new TreeMap<>();
   /** Of an app up to version 1.12, whose test knew only the High level, with all that belongs to it. */
   private boolean isOld;
 
@@ -71,6 +75,9 @@ public final class DeviceTest {
       String[] times = line[1].split(",");
       gpu[level] = Double.parseDouble(times[0]);
       cpu[level] = Double.parseDouble(times[1]);
+    } else if (line[0].equals("steady")) {
+      String[] found = line[1].split(",");
+      steady.put(Integer.parseInt(found[0]), levelOf(found[1]));
     } else if (line[0].equals("trying")) {
       failed = levelOf(line[1]);
     } else if (line[0].equals("gpu")) {
@@ -106,6 +113,16 @@ public final class DeviceTest {
 
   double cpu(int level) {
     return cpu[level];
+  }
+
+  /** The most frames a second that this level or a higher one kept to while driving; 0: none, or that was not tried. */
+  public int steadyRate(int level) {
+    return steady.entrySet()
+        .stream()
+        .filter(found -> found.getValue() >= level)
+        .mapToInt(Map.Entry::getKey)
+        .max()
+        .orElse(0);
   }
 
   /** The level at which the game ended, or -1. */

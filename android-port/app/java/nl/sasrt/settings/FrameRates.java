@@ -6,6 +6,13 @@ public final class FrameRates {
   private static final double HOT_GPU = 1.4;
   private static final double HOT_CPU = 1.2;
   /**
+   * How much longer a frame takes in the heaviest part of a track than in what the test drives: measured on a
+   * Mali-G720, where at Medium the frames in Samba Studios went from 93 to 156 a second. At 60 a second that is a short
+   * dip; faster than that it is what one sees all the time, so there it counts.
+   */
+  private static final double HEAVIEST_PART = 1.6;
+  private static final int USUAL_RATE = 60;
+  /**
    * What the busiest thread needs with each value of the cars' setting, against None: measured with this test on a
    * MediaTek MT6899.
    */
@@ -54,7 +61,11 @@ public final class FrameRates {
   private int rate(DeviceTest test, int level, boolean isHot, int resolution, int[] values) {
     double gpu = videoChip(test, level, resolution, values) * (isHot ? HOT_GPU : 1);
     double cpu = processor(test, level, values) * (isHot ? HOT_CPU : 1);
-    return (int) Math.round(Math.min(values[SettingList.FRAME_RATE], 1000 / Math.max(gpu, cpu)));
+    double rate = 1000 / Math.max(gpu, cpu);
+    if (rate > USUAL_RATE) {
+      rate = Math.max(USUAL_RATE, rate / HEAVIEST_PART);
+    }
+    return (int) Math.round(Math.min(values[SettingList.FRAME_RATE], rate));
   }
 
   /**

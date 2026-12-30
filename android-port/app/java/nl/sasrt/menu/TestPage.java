@@ -43,7 +43,7 @@ final class TestPage extends MenuPage {
     painter.drawPanel(canvas, left, TOP, right, BOTTOM, say("HOW IT WORKS"));
     painter.setTextColour(Color.WHITE);
     painter.wrap(canvas,
-        say("The device drives part of a race by itself on one of the heaviest tracks. Now and then the picture stands still: it then tries every level.\n\nTakes about a minute. Your progress in the game stays as it is.\n\nLet it cool down first when it is hot."),
+        say("The device drives part of a race by itself on one of the heaviest tracks. Now and then the picture stands still: it then tries every level.\n\nTakes about two minutes. Your progress in the game stays as it is.\n\nLet it cool down first when it is hot."),
         left + 28, 208, 390, 17, 28, Letters.FROM_X);
     button(canvas, left + 24, 548, right - 24, 606, isFirstTime ? say("START TEST") : say("TEST AGAIN"), isFirstTime,
         say("Start the test"), menu.host::offerTest);
@@ -58,7 +58,7 @@ final class TestPage extends MenuPage {
     int best = options.frameRates.bestLevel(test);
     for (int level = 0; level < Options.LEVELS.length; level++) {
       float top = FIRST_ROW + level * ROW_STEP;
-      drawLevel(canvas, level, left, top, right, coolX, level == best);
+      drawLevel(canvas, level, left, top, right, coolX, level == best, test.steadyRate(level));
       if (test.canHave(level)) {
         drawRate(canvas, options.frameRates.at(test, level, false), coolX, top);
         drawRate(canvas, options.frameRates.at(test, level, true), hotX, top);
@@ -80,18 +80,24 @@ final class TestPage extends MenuPage {
     painter.drawBold(canvas, String.valueOf(rate), x, top + 51, 24, Letters.ROUND_X);
   }
 
-  private void drawLevel(Canvas canvas, int level, float left, float top, float right, float numbersX, boolean isBest) {
+  /** steadyRate: the most frames a second that it kept to; only told when it is more than the usual 60. */
+  private void drawLevel(
+      Canvas canvas, int level, float left, float top, float right, float numbersX, boolean isBest, int steadyRate) {
+    String more = steadyRate > 60 ? say("STEADY UP TO %s", steadyRate) : "";
     if (isBest) {
       bestArea.set(left + 18, top + 2, right - 18, top + ROW_HEIGHT - 2);
       painter.parts.thinEdge(canvas, bestArea, MenuPainter.GREEN);
     }
     painter.drawPicture(canvas, painter.pictures.medals[level], left + 58, top + 40, 66, 255);
-    painter.drawFitted(canvas, painter.bold, Options.levelName(level), left + 104, top + (isBest ? 37 : 49), 19,
-        numbersX - left - 160, Letters.FROM_X, Color.WHITE);
+    painter.drawFitted(canvas, painter.bold, Options.levelName(level), left + 104,
+        top + (isBest || !more.isEmpty() ? 37 : 49), 19, numbersX - left - 160, Letters.FROM_X, Color.WHITE);
     if (isBest) {
       painter.drawPicture(canvas, painter.pictures.ribbon, left + 115, top + 57, 24, 255);
-      painter.drawFitted(canvas, painter.bold, say("BEST FIT"), left + 130, top + 62.5f, 11.5f, numbersX - left - 176,
-          Letters.FROM_X, Color.WHITE);
+    }
+    String below = isBest ? say("BEST FIT") + (more.isEmpty() ? "" : " · " + more) : more;
+    if (!below.isEmpty()) {
+      painter.drawFitted(canvas, painter.bold, below, left + (isBest ? 130 : 104), top + 62.5f, 11.5f,
+          numbersX - left - 176, Letters.FROM_X, Color.WHITE);
     }
   }
 

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.Art;
 import nl.sasrt.files.PlayerDriver;
@@ -450,6 +451,11 @@ public final class Options {
     StringBuilder text = new StringBuilder(environmentAsItComes(VERY_LOW));
     text.append(" SART_HIDEHUD=1"); // (the app has a bar and a button of its own)
     text.append(" SART_WATERLEVEL=3"); // (room for the finest waves, which is made once)
+    text.append(" SASRT_TESTRATES=")
+        .append(Arrays.stream(settings[SettingList.FRAME_RATE].values)
+                .filter(rate -> rate > 60)
+                .mapToObj(String::valueOf)
+                .collect(Collectors.joining(",")));
     text.append(" SASRT_TESTSTOP=").append(frameRates.slowestInTest()).append(" SASRT_TESTLEVELS=");
     for (int level = first; level <= last; level++) {
       text.append(level == first ? "" : ";").append(LEVELS[level]).append(':');
