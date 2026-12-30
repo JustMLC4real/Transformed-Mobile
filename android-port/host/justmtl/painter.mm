@@ -1,6 +1,7 @@
 #include "painter.h"
 #include "burst.h"
 #include "device9.h"
+#include "holes.h"
 #include "measure.h"
 #include "own_pixel.h"
 #include "pass_times.h"
@@ -462,7 +463,7 @@ namespace justmtl
 	void Painter::CountDraw()
 	{
 		m_seeThrough.blended += m_pipelineState.isBlended;
-		m_seeThrough.withHoles += m_pipelineState.variant.alphaTest || m_pixel->ChangesShape();
+		m_seeThrough.withHoles += m_pipelineState.variant.alphaTest || (m_pixel->ChangesShape() && !m_isWhole);
 		for (u32 i = 0; i < kColours; ++i)
 		{
 			if (m_targets.colours[i].picture && m_pipelineState.writes[i] != 15)
@@ -858,6 +859,7 @@ namespace justmtl
 			}
 		}
 		state.variant.absent = pixel.Places() & ~vertex.Places();
+		state.variant.isWhole = m_isWhole && pixel.ChangesShape();
 		if (render[D3DRS_ALPHATESTENABLE] && render[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS)
 		{
 			const Picture* const target = m_targets.colours[0].picture;
@@ -1155,7 +1157,7 @@ namespace justmtl
 
 	bool Painter::ShowsPixels(const Program& pixel) const
 	{
-		if (pixel.ChangesShape() || m_state.render[D3DRS_ALPHATESTENABLE])
+		if ((pixel.ChangesShape() && !m_isWhole) || m_state.render[D3DRS_ALPHATESTENABLE])
 		{
 			return true;
 		}
@@ -1193,6 +1195,15 @@ namespace justmtl
 			return false; // there is nothing to draw to
 		}
 		const Program& vertex = *vertexShader->program;
+		const VertexChoice choice = {drawing.firstVertex, drawing.firstIndex, VerticesOf(drawing.kind, drawing.count),
+			drawing.isIndexed};
+		const bool isWhole = pixelShader->program->ChangesShape() && !g_ways.keepsHoles &&
+							 IsWhole(m_state, vertex, *pixelShader->program, drawing.vertices ? nullptr : &choice);
+		if (isWhole != m_isWhole)
+		{
+			m_isWhole = isWhole;
+			m_state.changes |= kPipelineChanged;
+		}
 		const Program& pixel = ShowsPixels(*pixelShader->program) ? *pixelShader->program : NoPixels();
 		const bool isNewPixel = m_pixel != &pixel;
 		if (m_commands && m_state.changes & kPipelineChanged && LacksDepth())

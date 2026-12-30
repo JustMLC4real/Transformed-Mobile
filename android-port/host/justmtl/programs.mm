@@ -141,7 +141,7 @@ namespace justmtl
 		// nil: it can't be made. For any thread.
 		id<MTLFunction> FindFunction(const Program& program, const justmtl::Variant& variant)
 		{
-			static_assert(sizeof(justmtl::Variant) == 12, "there is a gap in it");
+			static_assert(sizeof(justmtl::Variant) == 14, "there is a gap in it");
 			static auto& s_functions = *new std::unordered_map<u64, id<MTLFunction>>;
 			const u64 key = SumOf(&variant, sizeof(variant), program.Sum());
 			{
@@ -275,14 +275,15 @@ namespace justmtl
 
 	namespace
 	{
-		static_assert(sizeof(PipelineState) == 38 && alignof(PipelineState) == 2, "there is a gap in it");
+		static_assert(sizeof(PipelineState) == 40 && alignof(PipelineState) == 2, "there is a gap in it");
 
 		struct PipelineKey
 		{
 			u32 vertex, pixel; // Program::number
 			PipelineState state;
-			u16 rest;
 		};
+
+		static_assert(sizeof(PipelineKey) == 48, "there is a gap in it");
 
 		struct KeyHash
 		{

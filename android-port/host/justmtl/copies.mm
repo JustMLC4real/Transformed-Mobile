@@ -1,5 +1,6 @@
 #include "copies.h"
 #include "device9.h"
+#include "least_alpha.h"
 #include "quads.h"
 #include "work.h"
 
@@ -26,6 +27,7 @@ namespace justmtl
 	void FillPart(Picture& picture, const PixelBox& part, const Room& from)
 	{
 		const Format& format = picture.GetFormat();
+		picture.leastAlpha = std::min(picture.leastAlpha, LeastAlphaOf(format, part, from.data));
 		[g_device9->GetPainter().CopiesToFill(picture) copyFromBuffer:from.buffer
 														 sourceOffset:from.at
 													sourceBytesPerRow:part.pitch
@@ -60,6 +62,7 @@ namespace justmtl
 		painter.CopiesOf(from);
 		id<MTLBlitCommandEncoder> const copies = painter.CopiesOf(to);
 		to.hasContent = true;
+		to.leastAlpha = 0;
 		if (!isSameSize || from.GetFormat().plain != to.GetFormat().plain)
 		{
 			DrawCopy(from, source, to, target, isSmooth);

@@ -2,6 +2,7 @@
 #pragma once
 #include "counted.h"
 #include "picture.h"
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -62,7 +63,12 @@ namespace justvk
 
 		u64 lastBatch = 0; // that draws from it
 
+		// Another number each time that the game wrote something, and never one that another buffer had.
+		u32 Writing() const { return m_writing.load(std::memory_order_acquire); }
+
 	protected:
+		void NoteWriting();
+
 		const u32 m_size;
 		const DWORD m_usage;
 
@@ -78,6 +84,7 @@ namespace justvk
 
 		Room m_room = {};
 		std::vector<Old> m_old;
+		std::atomic<u32> m_writing{0};
 	};
 
 	class VertexBuffer9 final : public NamedResource9<IDirect3DVertexBuffer9>, public BufferStore
@@ -90,7 +97,11 @@ namespace justvk
 
 		HRESULT Lock(UINT at, UINT, void** out, DWORD flags) override { return BufferStore::Lock(at, out, flags); }
 
-		HRESULT Unlock() override { return D3D_OK; }
+		HRESULT Unlock() override
+		{
+			NoteWriting();
+			return D3D_OK;
+		}
 
 		HRESULT GetDesc(D3DVERTEXBUFFER_DESC* out) override
 		{
@@ -113,7 +124,11 @@ namespace justvk
 
 		HRESULT Lock(UINT at, UINT, void** out, DWORD flags) override { return BufferStore::Lock(at, out, flags); }
 
-		HRESULT Unlock() override { return D3D_OK; }
+		HRESULT Unlock() override
+		{
+			NoteWriting();
+			return D3D_OK;
+		}
 
 		HRESULT GetDesc(D3DINDEXBUFFER_DESC* out) override
 		{

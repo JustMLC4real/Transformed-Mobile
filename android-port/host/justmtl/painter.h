@@ -121,7 +121,7 @@ namespace justmtl
 		u16 ReadersOf(const Program& pixel, const Picture* depth) const;
 
 		bool Prepare(const Drawing& drawing);
-		bool ShowsPixels(const Program& pixel) const;
+		bool ShowsPixels(const Program& pixel) const; // or only changes the depth
 		void CopySceneWhenRead(const Program& pixel);
 		bool WritesDepth() const; // what is drawn now
 		void MakeReadable(const Program& pixel);
@@ -178,6 +178,7 @@ namespace justmtl
 		DepthState m_depthState;
 		std::array<const void*, 2> m_constants{};
 		std::array<const void*, shader::kSamplers> m_textures{}, m_samplers{};
+		bool m_isWhole = false;     // the pixel shader may leave pixels out, but surely doesn't (holes.h)
 		bool m_isAreaEmpty = false; // nothing of what is drawn would be seen
 
 		std::vector<Query9*> m_queries;

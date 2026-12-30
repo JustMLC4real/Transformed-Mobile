@@ -668,6 +668,10 @@ namespace justmtl
 			// A pixel is left out when any part is below 0. (The neighbours that still need its values keep them.)
 			bool Kill(const Instruction& instruction)
 			{
+				if (m_variant.isWhole)
+				{
+					return true;
+				}
 				const Target& target = instruction.target;
 				const Source source = {target.file, target.index, Modifier::kNone, 0xE4};
 				const std::string value = Load(source, target.mask) + " < 0";

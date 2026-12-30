@@ -18,6 +18,7 @@ namespace
 		kAlphaTest,
 		kCompared, // with depths to compare with or to read, textures that give four texels, and a place that isn't filled
 		kBlendsTwo,
+		kWhole, // it is sure that it leaves out no pixel
 		kWays
 	};
 
@@ -48,6 +49,7 @@ namespace
 		variant.roundsAlpha = way == kAlphaTest;
 		variant.blendsTwo = way == kBlendsTwo;
 		variant.absent = way == kCompared ? 2 : 0;
+		variant.isWhole = way == kWhole;
 		for (int i = 0; way == kCompared && i < shader::kSamplers; ++i)
 		{
 			const bool isFlat = program.samplers[i] == shader::TextureKind::k2D;

@@ -11,6 +11,7 @@ namespace justmtl
 		bool fastMath;     // off with SASRT_FASTMATH=0: numbers may be rounded in another way than the text says, and are never infinite
 		bool usesHalves;   // SASRT_HALVES=1: half precision where the game's shaders ask for it
 		bool keepsDepth;   // SASRT_KEEPDEPTH=1: the depth that the game set is in each step, also in one that doesn't use it
+		bool keepsHoles;   // SASRT_WHOLE=0: a shader that may leave pixels out is taken to do so always
 		bool cutsAtDepth;  // SASRT_LONGSTEPS=0: another step whenever reading the depth and drawing with it take turns
 		bool stencilMarks; // SASRT_NOMARKS=1: the game leaves out steps that write only stencil or depth
 	};

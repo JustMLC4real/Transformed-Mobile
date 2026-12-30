@@ -68,6 +68,12 @@ namespace justvk
 		m_room = next;
 	}
 
+	void BufferStore::NoteWriting()
+	{
+		static std::atomic<u32> s_writings;
+		m_writing.store(++s_writings, std::memory_order_release);
+	}
+
 	HRESULT BufferStore::Lock(u32 at, void** out, DWORD flags)
 	{
 		Guard guard(g_deviceLock);
@@ -88,6 +94,7 @@ namespace justvk
 			return D3DERR_OUTOFVIDEOMEMORY;
 		}
 		*out = m_room.data + at;
+		NoteWriting();
 		return isEmpty ? S_FALSE : D3D_OK;
 	}
 

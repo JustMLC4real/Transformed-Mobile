@@ -19,6 +19,8 @@ namespace justmtl
 	struct Variant : shader::Variant
 	{
 		uint16_t depths = 0; // samplers whose texture is a depth that is read as a number: Metal has a type of its own for it
+		bool isWhole = false; // it is sure that the shader itself leaves no pixel out
+		uint8_t rest = 0;     // (so that it can be compared as bytes)
 	};
 
 	struct Settings

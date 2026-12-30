@@ -28,7 +28,8 @@ FRAMEWORKS = [part for name in ('Foundation', 'Metal', 'QuartzCore') for part in
 
 def sources():
     direct3d = [*(HOST / 'justvk').glob('*.cpp'), *(HOST / 'justvk/shader').glob('*.cpp')]
-    return sorted([*direct3d, *(HOST / 'justmtl').glob('*.cpp'), *(HOST / 'justmtl').glob('*.mm')])
+    blocks = [HOST / 'd3d9/astc.cpp', HOST / 'd3d9/dxt.cpp']
+    return sorted([*direct3d, *blocks, *(HOST / 'justmtl').glob('*.cpp'), *(HOST / 'justmtl').glob('*.mm')])
 
 
 def compile_source(source):

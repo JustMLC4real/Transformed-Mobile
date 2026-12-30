@@ -17,6 +17,7 @@ namespace justmtl
 		g_ways.fastMath = !IsSet("SASRT_FASTMATH", '0');
 		g_ways.usesHalves = IsSet("SASRT_HALVES", '1');
 		g_ways.keepsDepth = IsSet("SASRT_KEEPDEPTH", '1');
+		g_ways.keepsHoles = IsSet("SASRT_WHOLE", '0');
 		g_ways.cutsAtDepth = IsSet("SASRT_LONGSTEPS", '0');
 		g_ways.stencilMarks = IsSet("SASRT_NOMARKS", '1');
 	}

@@ -55,6 +55,7 @@ namespace justmtl
 		u64 lastBatch = 0;       // that used it, other than to fill it before all else
 		bool hasContent = false; // something was put in it
 		bool hasStencilContent = false;
+		int leastAlpha = 255; // that the game put in it, of 255 (least_alpha.h); 0 when it isn't known
 
 	private:
 		const Format& m_format;

@@ -38,10 +38,11 @@ namespace justmtl
 		  m_texture(Make(format.plain, kind, extent, levels,
 			  MTLTextureUsageShaderRead | (isTarget ? MTLTextureUsageRenderTarget : 0)))
 	{
+		leastAlpha = isTarget ? 0 : leastAlpha;
 	}
 
 	Picture::Picture(const Format& format, id<MTLTexture> texture, Extent extent)
-		: hasContent(true), m_format(format), m_kind(Kind::k2D), m_extent(extent), m_levels(1), m_isOwn(false),
+		: hasContent(true), leastAlpha(0), m_format(format), m_kind(Kind::k2D), m_extent(extent), m_levels(1), m_isOwn(false),
 		  m_texture(texture)
 	{
 	}
