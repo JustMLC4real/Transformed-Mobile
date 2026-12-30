@@ -99,6 +99,18 @@ namespace justmtl
 				(colour >> 24) / 255.0);
 		}
 
+		// Whether it is another value than Metal knows; it is taken to be told then.
+		template <class Value>
+		bool IsNews(std::optional<Value>& told, const Value& value)
+		{
+			if (told == value)
+			{
+				return false;
+			}
+			told = value;
+			return true;
+		}
+
 		void TellOnce(bool& isTold, const char* what)
 		{
 			if (!isTold)
@@ -424,6 +436,7 @@ namespace justmtl
 		m_passDraws = 0;
 		m_seeThrough = {};
 		// Nothing is set in a new step.
+		m_told = {};
 		m_pipeline = nil;
 		m_constants = {};
 		m_textures = {};
@@ -696,6 +709,7 @@ namespace justmtl
 		ClearParts(m_commands, FormatsOf(m_formats), values, parts, m_targets.width, m_targets.height);
 		m_hasDepthChanged |= values.clearsDepth;
 		++m_passDraws;
+		m_told = {};
 		m_pipeline = nil;
 		m_constants = {};
 		memset(&m_depthState, 0xFF, sizeof(m_depthState));
@@ -984,12 +998,19 @@ namespace justmtl
 	{
 		const DWORD* const render = m_state.render;
 		const bool hasBias = m_targets.depth.picture && render[D3DRS_ZENABLE];
-		[m_commands setDepthBias:0 slopeScale:hasBias ? FloatOf(render[D3DRS_SLOPESCALEDEPTHBIAS]) : 0 clamp:0];
+		const float slope = hasBias ? FloatOf(render[D3DRS_SLOPESCALEDEPTHBIAS]) : 0;
+		if (IsNews(m_told.slopeBias, slope))
+		{
+			[m_commands setDepthBias:0 slopeScale:slope clamp:0];
+		}
 		// The vertex shader adds the rest (GiveVertex in metal_shader.cpp), before the viewport makes the depths smaller.
 		const auto [nearest, farthest] = DepthsOf(m_state.viewport);
 		const float bias =
 			hasBias && farthest > nearest ? float(FloatOf(render[D3DRS_DEPTHBIAS]) / (farthest - nearest)) : 0;
-		[m_commands setVertexBytes:&bias length:sizeof(bias) atIndex:1];
+		if (IsNews(m_told.depthBias, bias))
+		{
+			[m_commands setVertexBytes:&bias length:sizeof(bias) atIndex:1];
+		}
 	}
 
 	void Painter::SetViewport()
@@ -1018,11 +1039,18 @@ namespace justmtl
 	{
 		const DWORD* const render = m_state.render;
 		const D3DCOLOR factor = render[D3DRS_BLENDFACTOR];
-		[m_commands setBlendColorRed:float(factor >> 16 & 0xFF) / 255
-							   green:float(factor >> 8 & 0xFF) / 255
-								blue:float(factor & 0xFF) / 255
-							   alpha:float(factor >> 24) / 255];
-		[m_commands setStencilReferenceValue:render[D3DRS_STENCILREF] & 0xFF];
+		if (IsNews(m_told.blendFactor, factor))
+		{
+			[m_commands setBlendColorRed:float(factor >> 16 & 0xFF) / 255
+								   green:float(factor >> 8 & 0xFF) / 255
+									blue:float(factor & 0xFF) / 255
+								   alpha:float(factor >> 24) / 255];
+		}
+		const DWORD stencil = render[D3DRS_STENCILREF] & 0xFF;
+		if (IsNews(m_told.stencil, stencil))
+		{
+			[m_commands setStencilReferenceValue:stencil];
+		}
 
 		// The alpha test counts in the steps that the picture has.
 		const Picture* const target = m_targets.colours[0].picture;
@@ -1037,7 +1065,10 @@ namespace justmtl
 		{
 			numbers = {1023, float(reference << 2 | reference >> 6)};
 		}
-		[m_commands setFragmentBytes:&numbers length:sizeof(numbers) atIndex:1];
+		if (IsNews(m_told.alphaTest, {numbers.alphaScale, numbers.alphaReference}))
+		{
+			[m_commands setFragmentBytes:&numbers length:sizeof(numbers) atIndex:1];
+		}
 	}
 
 	void Painter::SetConstants(const Program& vertex, const Program& pixel)
@@ -1149,7 +1180,14 @@ namespace justmtl
 					stream.buffer->lastBatch = g_work.Now();
 				}
 			}
-			[m_commands setVertexBuffer:buffer offset:at atIndex:kFirstStream + i];
+			std::optional<std::pair<const void*, u64>>& told = m_told.streams[i];
+			const bool isSameBuffer = told && told->first == (__bridge const void*)buffer;
+			if (!IsNews(told, {(__bridge const void*)buffer, at}))
+			{
+				continue;
+			}
+			isSameBuffer ? [m_commands setVertexBufferOffset:at atIndex:kFirstStream + i]
+						 : [m_commands setVertexBuffer:buffer offset:at atIndex:kFirstStream + i];
 		}
 	}
 
@@ -1230,12 +1268,18 @@ namespace justmtl
 			ChoosePipeline(drawing, vertex, pixel);
 			SetDepthState();
 			const DWORD cull = m_state.render[D3DRS_CULLMODE];
-			[m_commands setCullMode:cull == D3DCULL_CW    ? MTLCullModeFront
-									: cull == D3DCULL_CCW ? MTLCullModeBack
-														  : MTLCullModeNone];
-			[m_commands setTriangleFillMode:m_state.render[D3DRS_FILLMODE] == D3DFILL_WIREFRAME
-												? MTLTriangleFillModeLines
-												: MTLTriangleFillModeFill];
+			if (IsNews(m_told.cullMode, cull))
+			{
+				[m_commands setCullMode:cull == D3DCULL_CW    ? MTLCullModeFront
+										: cull == D3DCULL_CCW ? MTLCullModeBack
+															  : MTLCullModeNone];
+			}
+			const DWORD fill = m_state.render[D3DRS_FILLMODE];
+			if (IsNews(m_told.fillMode, fill))
+			{
+				[m_commands setTriangleFillMode:fill == D3DFILL_WIREFRAME ? MTLTriangleFillModeLines
+																		  : MTLTriangleFillModeFill];
+			}
 		}
 		if (!m_pipeline)
 		{

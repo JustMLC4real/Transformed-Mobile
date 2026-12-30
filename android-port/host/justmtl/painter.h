@@ -4,7 +4,9 @@
 #pragma once
 #include "state9.h"
 #include "work.h"
+#include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace justmtl
@@ -176,6 +178,17 @@ namespace justmtl
 		const Program *m_vertex = nullptr, *m_pixel = nullptr;
 		PipelineState m_pipelineState;
 		DepthState m_depthState;
+		// What Metal was told, so that it isn't told again: that takes time with each of a thousand draws.
+		struct Told
+		{
+			std::array<std::optional<std::pair<const void*, u64>>, kStreams + 1> streams; // which buffer, and where in it
+			std::optional<D3DCOLOR> blendFactor;
+			std::optional<DWORD> stencil, cullMode, fillMode;
+			std::optional<std::pair<float, float>> alphaTest; // PixelNumbers
+			std::optional<float> slopeBias, depthBias;
+		};
+
+		Told m_told;
 		std::array<const void*, 2> m_constants{};
 		std::array<const void*, shader::kSamplers> m_textures{}, m_samplers{};
 		bool m_isWhole = false;     // the pixel shader may leave pixels out, but surely doesn't (holes.h)
