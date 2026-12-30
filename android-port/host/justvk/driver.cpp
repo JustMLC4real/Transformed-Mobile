@@ -1,8 +1,11 @@
 #include "driver.h"
 #include "driver/faults.h"
-#include "driver/own_window.h"
 #include "phone.h"
 #include "ways.h"
+#include "window.h"
+#ifdef __ANDROID__
+#include "driver/own_window.h"
+#endif
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -35,7 +38,7 @@ namespace justvk
 			Load(create, vk.GetInstanceProcAddr(nullptr, "vkCreateInstance"));
 			// (Its version isn't asked for: Qualcomm's 615 to 819 open and close themselves for that, and then free
 			// something twice. One with less than 1.1 refuses this, and ChooseChip looks at what the chip has.)
-			const char* const extensions[] = {"VK_KHR_surface", "VK_KHR_android_surface"};
+			const char* const extensions[] = {"VK_KHR_surface", kSurfaceExtension};
 			VkApplicationInfo application = {VK_STRUCTURE_TYPE_APPLICATION_INFO};
 			application.pApplicationName = "Transformed Mobile";
 			application.apiVersion = VK_API_VERSION_1_1;
@@ -169,6 +172,7 @@ namespace justvk
 			}
 			const PFN_vkVoidFunction function =
 				driver::FaultyProc(s_driver, name, vk.GetDeviceProcAddr(g_chip.device, name), true);
+#ifdef __ANDROID__
 			if (!g_ways.ownWindow)
 			{
 				return function;
@@ -181,6 +185,9 @@ namespace justvk
 				needs.cachedTypes |= u32((has & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0) << i;
 			}
 			return driver::OwnWindowProc(s_driver, needs, name, function);
+#else
+			return function;
+#endif
 		}
 
 		// Of what the chip can do, that which is used here.
@@ -238,7 +245,7 @@ namespace justvk
 		vk.GetInstanceProcAddr = getProc;
 		if (!getProc)
 		{
-			void* const library = dlopen("libvulkan.so", RTLD_NOW);
+			void* const library = dlopen(kVulkanLibrary, RTLD_NOW);
 			vk.GetInstanceProcAddr =
 				library ? (PFN_vkGetInstanceProcAddr)dlsym(library, "vkGetInstanceProcAddr") : nullptr;
 		}
@@ -271,9 +278,18 @@ namespace justvk
 		{
 			return true;
 		}
-		std::set<std::string> has = HasOnlyTheLeast() ? std::set<std::string>{} : ExtensionsOfChip();
-		KeepPhones(has);
+		std::set<std::string> has = ExtensionsOfChip();
 		std::vector<const char*> extensions = {"VK_KHR_swapchain"};
+		// (who doesn't do all of Vulkan says so with this one, and wants it to be asked for: MoltenVK)
+		if (has.count("VK_KHR_portability_subset"))
+		{
+			extensions.push_back("VK_KHR_portability_subset");
+		}
+		if (HasOnlyTheLeast())
+		{
+			has.clear();
+		}
+		KeepPhones(has);
 		VkPhysicalDeviceFeatures2 features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 
 		// (each of these is asked for what it has, and given back like that)

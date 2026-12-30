@@ -1,6 +1,7 @@
 // The log, and starting the game.
 #include "run.h"
 #include "image/loader.h"
+#include "threads.h"
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -18,7 +19,7 @@ namespace
 	// The game's main thread.
 	void* RunGame(void*)
 	{
-		g_gameThread = gettid();
+		g_gameThread = ThreadNumber();
 		UseOwnStackForCrashes();
 		RunGameConstructors();
 		Log("constructors done");
@@ -57,7 +58,7 @@ void Log(const char* format, ...)
 	vsnprintf(text, sizeof text, format, arguments);
 	va_end(arguments);
 	char line[4200];
-	const int length = snprintf(line, sizeof line, "%8.3f %5d  %s\n", Seconds(), gettid(), text);
+	const int length = snprintf(line, sizeof line, "%8.3f %5d  %s\n", Seconds(), ThreadNumber(), text);
 	write(g_logFile, line, size_t(length));
 }
 

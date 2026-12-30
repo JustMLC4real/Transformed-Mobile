@@ -1,0 +1,49 @@
+"""Puts the iOS app together, for an iPhone or iPad: build_ios/TransformedMobile.ipa. It isn't signed: SideStore, AltStore
+and the like do that with the player's own Apple account.
+
+THIS ONE IS NOT FOR SHARING YET: game.dylib still has the stretches in it that are also in the PC version's program
+(scripts/take_out.py takes them out of Android's).
+
+usage: python3 scripts/build_app_ios.py
+Made first, with SASRT_PLATFORM=ios: build_guest.py, link_guest_ios.py, build_justvk_ios.py and build_host_ios.py. MoltenVK is in
+third_party/moltenvk (MoltenVK-ios.tar of https://github.com/KhronosGroup/MoltenVK/releases, unpacked).
+"""
+import os
+import shutil
+import sys
+
+os.environ['SASRT_PLATFORM'] = 'ios'
+
+from build_host_ios import APP_PROGRAM  # noqa: E402
+from common import BUILD, PORT, run  # noqa: E402
+
+MOLTENVK = PORT / 'third_party/moltenvk/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
+SHADERS = PORT / 'build/shaders'
+PAYLOAD = BUILD / 'app/Payload'
+APP = PAYLOAD / 'TransformedMobile.app'
+PACKAGE = BUILD.parent / 'TransformedMobile.ipa'
+
+
+def gather():
+    shutil.rmtree(PAYLOAD.parent, ignore_errors=True)
+    frameworks = APP / 'Frameworks'
+    frameworks.mkdir(parents=True)
+    shutil.copy2(APP_PROGRAM, APP)
+    shutil.copy2(PORT / 'app_ios/Info.plist', APP)
+    for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib'):
+        shutil.copy2(library, frameworks)
+    shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
+    shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
+
+
+def main():
+    gather()
+    PACKAGE.unlink(missing_ok=True)
+    result = run('ditto', '-c', '-k', '--norsrc', '--keepParent', PAYLOAD, PACKAGE)
+    if result.returncode:
+        sys.exit(result.stderr)
+    print(f'{PACKAGE}, {PACKAGE.stat().st_size / 1e6:.1f} MB')
+
+
+if __name__ == '__main__':
+    main()

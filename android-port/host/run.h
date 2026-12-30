@@ -7,7 +7,7 @@
 // ---- run.cpp
 
 extern int g_logFile;    // where the log goes: 1, or the app's file
-extern int g_gameThread; // the game's main thread, by Android's number
+extern int g_gameThread; // the game's main thread, by the system's number
 
 double Seconds(); // since the start
 

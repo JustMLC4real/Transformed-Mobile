@@ -66,6 +66,14 @@ namespace d3d9
 		return handle ? reinterpret_cast<HWND>(&g_window) : nullptr;
 	}
 
+	// For what the game writes to: at the start of a line of the processor's cache. free() gives it back.
+	inline u8* AlignedMemory(size_t size)
+	{
+		const size_t kAlignment = 64;
+		void* memory;
+		return posix_memalign(&memory, kAlignment, size) ? nullptr : static_cast<u8*>(memory);
+	}
+
 	// The game's tables of functions, by InterfaceKind (d3d9.cpp).
 	extern void* const* const g_functionTables[kKinds];
 } // namespace d3d9

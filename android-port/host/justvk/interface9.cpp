@@ -9,8 +9,8 @@
 #include "pass_times.h"
 #include "screen.h"
 #include "ways.h"
+#include "window.h"
 #include "work.h"
-#include <android/native_window.h>
 #include <cstring>
 
 namespace justvk
@@ -213,8 +213,9 @@ namespace justvk
 				if (!parameters->BackBufferWidth || !parameters->BackBufferHeight)
 				{
 					const Size screen = kModes[std::size(kModes) - 1];
-					parameters->BackBufferWidth = own ? UINT(ANativeWindow_getWidth(own)) : screen.width;
-					parameters->BackBufferHeight = own ? UINT(ANativeWindow_getHeight(own)) : screen.height;
+					const VkExtent2D size = own ? SizeOf(own) : VkExtent2D{screen.width, screen.height};
+					parameters->BackBufferWidth = size.width;
+					parameters->BackBufferHeight = size.height;
 				}
 				parameters->BackBufferCount = std::max(parameters->BackBufferCount, 1u);
 				return Give(new Device9(this, window, *parameters), out);

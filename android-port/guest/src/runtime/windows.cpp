@@ -16,36 +16,41 @@ extern "C"
 	// ---- numbers that several threads change, for the files of the game that have them from its own SlInterlocked.h.
 	// (In windows.h they are inline functions. This file includes that, so here they need another name, and theirs only
 	// for the linker.)
+#ifdef __APPLE__ // (its linker puts a _ before each name of C)
+#define LINKER_NAME(name) __asm("_" name)
+#else
+#define LINKER_NAME(name) __asm(name)
+#endif
 
-	LONG rt_Increment(volatile LONG* at) __asm("InterlockedIncrement");
+	LONG rt_Increment(volatile LONG* at) LINKER_NAME("InterlockedIncrement");
 
 	LONG rt_Increment(volatile LONG* at)
 	{
 		return __atomic_add_fetch(at, 1, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_Decrement(volatile LONG* at) __asm("InterlockedDecrement");
+	LONG rt_Decrement(volatile LONG* at) LINKER_NAME("InterlockedDecrement");
 
 	LONG rt_Decrement(volatile LONG* at)
 	{
 		return __atomic_sub_fetch(at, 1, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_Exchange(volatile LONG* at, LONG value) __asm("InterlockedExchange");
+	LONG rt_Exchange(volatile LONG* at, LONG value) LINKER_NAME("InterlockedExchange");
 
 	LONG rt_Exchange(volatile LONG* at, LONG value)
 	{
 		return __atomic_exchange_n(at, value, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_ExchangeAdd(volatile LONG* at, LONG value) __asm("InterlockedExchangeAdd");
+	LONG rt_ExchangeAdd(volatile LONG* at, LONG value) LINKER_NAME("InterlockedExchangeAdd");
 
 	LONG rt_ExchangeAdd(volatile LONG* at, LONG value)
 	{
 		return __atomic_fetch_add(at, value, __ATOMIC_SEQ_CST);
 	}
 
-	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected) __asm("InterlockedCompareExchange");
+	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected) LINKER_NAME("InterlockedCompareExchange");
 
 	LONG rt_CompareExchange(volatile LONG* at, LONG value, LONG expected)
 	{

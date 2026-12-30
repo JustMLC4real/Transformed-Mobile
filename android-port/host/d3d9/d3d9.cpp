@@ -160,6 +160,9 @@ namespace d3d9
 	IDirect3D9* OpenDirect3D()
 	{
 		Configure();
+#ifdef __APPLE__
+		return OpenRenderer("libjustvk.dylib");
+#endif
 		const char *first = "libjustvk.so", *second = "libdxvk_d3d9.so";
 		const char* const asked = getenv("SASRT_RENDERER");
 		if (asked && !strcmp(asked, "dxvk"))

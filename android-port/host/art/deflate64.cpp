@@ -157,7 +157,7 @@ namespace art
 				if (m_position == m_filled)
 				{
 					const size_t wanted = size_t(std::min<int64_t>(m_buffer.size(), m_left));
-					m_filled = size_t(std::max<ssize_t>(0, pread64(m_file, m_buffer.data(), wanted, m_offset)));
+					m_filled = size_t(std::max<ssize_t>(0, pread(m_file, m_buffer.data(), wanted, m_offset)));
 					m_offset += m_filled;
 					m_left -= m_filled;
 					m_position = 0;

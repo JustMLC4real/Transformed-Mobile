@@ -1,12 +1,9 @@
 #include "screen.h"
 #include "measure.h"
 #include "ways.h"
-#include "driver/own_window.h"
+#include "window.h"
 #include <algorithm>
-#include <android/native_window.h>
 #include <cstdlib>
-#define VK_USE_PLATFORM_ANDROID_KHR
-#include <vulkan/vulkan_android.h>
 
 namespace justvk
 {
@@ -96,11 +93,7 @@ namespace justvk
 		}
 		if (!m_surface)
 		{
-			PFN_vkCreateAndroidSurfaceKHR create = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
-				vk.GetInstanceProcAddr(g_chip.instance, "vkCreateAndroidSurfaceKHR"));
-			VkAndroidSurfaceCreateInfoKHR info = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-			info.window = g_ways.ownWindow ? driver::UnseenWindow(window) : window;
-			if (!create || !Check(create(g_chip.instance, &info, nullptr, &m_surface), "vkCreateAndroidSurfaceKHR"))
+			if (!MakeSurface(window, m_surface))
 			{
 				return false;
 			}

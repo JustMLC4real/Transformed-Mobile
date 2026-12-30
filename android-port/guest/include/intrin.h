@@ -4,11 +4,17 @@
 #include "xmmintrin.h"
 #include "emmintrin.h"
 
-// the time: not the processor's own cycles but Android's counter, which runs at one speed
+// the time: not the processor's own cycles but a counter that runs at one speed
 static inline unsigned long long __rdtsc()
 {
 	unsigned long long time;
+#ifdef __x86_64__ // (a simulator)
+	unsigned low, high;
+	__asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
+	time = (unsigned long long)high << 32 | low;
+#else
 	__asm__ volatile("mrs %0, cntvct_el0" : "=r"(time));
+#endif
 	return time;
 }
 

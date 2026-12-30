@@ -4,18 +4,13 @@
 // itself in the list of every object it waits for; whoever changes an object wakes those in its list, and each looks
 // for itself whether its wait is over.
 #include "kernel.h"
+#include "threads.h"
 #include <algorithm>
 #include <unistd.h>
 
 struct Waiter
 {
-	Waiter()
-	{
-		pthread_condattr_t attributes;
-		pthread_condattr_init(&attributes);
-		pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC); // the clock of NanosecondsNow
-		pthread_cond_init(&condition, &attributes);
-	}
+	Waiter() { MakeCondition(condition); }
 
 	~Waiter() { pthread_cond_destroy(&condition); }
 
@@ -31,7 +26,7 @@ namespace
 	const u32 kForever = 0xFFFFFFFF;
 	const i64 kNever = INT64_MAX;
 	const u32 kMostWaitedFor = 64;
-	const i64 kNanosecondsPerSecond = 1000000000, kNanosecondsPerMillisecond = 1000000;
+	const i64 kNanosecondsPerMillisecond = 1000000;
 
 	pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 	std::vector<ObjectRef> g_handles;
@@ -136,8 +131,7 @@ namespace
 			pthread_cond_wait(&waiter.condition, &g_lock);
 			return;
 		}
-		const timespec until = {time_t(time / kNanosecondsPerSecond), long(time % kNanosecondsPerSecond)};
-		pthread_cond_timedwait(&waiter.condition, &g_lock, &until);
+		WaitForCondition(waiter.condition, g_lock, time);
 	}
 
 	void RemoveWaiter(KernelObject& object, const Waiter* waiter)

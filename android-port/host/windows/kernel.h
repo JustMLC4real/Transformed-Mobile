@@ -72,7 +72,7 @@ struct KernelObject
 	// A thread
 	u32 (*entry)(void*) = nullptr; // the function in the game
 	void* data = nullptr;          // and its argument
-	int threadId = 0;              // Android's; 0 until it has started
+	int threadId = 0;              // the system's; 0 until it has started
 	int priority = 0;              // as Windows counts them
 	int nice = 0;                  // and as Android does
 	u32 exitCode = 259;            // (it still runs)

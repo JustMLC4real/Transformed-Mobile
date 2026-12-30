@@ -1,0 +1,16 @@
+// The iOS app's game screen: what the app (app.mm) tells the game, and what the graphics and the sound ask
+// (game_screen.mm). host/app/game_screen.cpp is the one of Android.
+#pragma once
+#include <string>
+
+// game: the PC version's folder. files: where the app keeps the saved game and its own files. parts: the folder of the app
+// with the game's library and the renderer. options: words such as SART_LANGUAGE=en, as the Android app has them.
+struct GameFolders
+{
+	std::string game, files, parts;
+};
+
+void StartGameScreen(const GameFolders& folders, const std::string& options);
+
+void SetGameWindow(void* metalLayer, int width, int height); // in pixels, before the game starts
+void SetGameInFront(bool isInFront);

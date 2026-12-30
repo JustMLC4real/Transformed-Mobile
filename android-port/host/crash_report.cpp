@@ -2,15 +2,42 @@
 // there, with the names of the game's functions, and ends it.
 #include "image/loader.h"
 #include "run.h"
+#include <algorithm>
 #include <atomic>
 #include <signal.h>
 #include <stdlib.h>
-#include <ucontext.h>
+#include <sys/ucontext.h>
 #include <unistd.h>
 
 namespace
 {
-	const int kFrameRegister = 29, kReturnRegister = 30;
+	// Where the code was, and what it was doing, as each system and processor tells it.
+	struct State
+	{
+		u64 code, frame, returnsTo;
+		unsigned long long registers[28];
+	};
+
+	State StateIn(void* context)
+	{
+		const auto& state = static_cast<ucontext_t*>(context)->uc_mcontext;
+#if defined(__APPLE__) && defined(__x86_64__) // (a simulator)
+		const auto& r = state->__ss;
+		return {r.__rip, r.__rbp, 0,
+			{r.__rax, r.__rbx, r.__rcx, r.__rdx, r.__rdi, r.__rsi, r.__rsp, r.__r8, r.__r9, r.__r10, r.__r11, r.__r12,
+				r.__r13, r.__r14}};
+#elif defined(__APPLE__)
+		const auto& r = state->__ss;
+		State result = {r.__pc, r.__fp, r.__lr, {}};
+		std::copy_n(r.__x, 28, result.registers);
+		return result;
+#else
+		const int kFrameRegister = 29, kReturnRegister = 30;
+		State result = {state.pc, state.regs[kFrameRegister], state.regs[kReturnRegister], {}};
+		std::copy_n(state.regs, 28, result.registers);
+		return result;
+#endif
+	}
 
 	// Whether there is memory with a frame there: the system itself looks, and gives an error instead of a second
 	// crash.
@@ -67,15 +94,15 @@ namespace
 			sleep(2);
 			_exit(4);
 		}
-		const mcontext_t& state = static_cast<ucontext_t*>(context)->uc_mcontext;
-		Log("CRASH: signal %d at address %p, code at %s", signal, info->si_addr, Name(state.pc).text);
-		Log("  called from %s", Name(state.regs[kReturnRegister]).text);
+		const State state = StateIn(context);
+		Log("CRASH: signal %d at address %p, code at %s", signal, info->si_addr, Name(state.code).text);
+		Log("  called from %s", Name(state.returnsTo).text);
 		for (int i = 0; i < 28; i += 7)
 		{
-			const auto* const x = &state.regs[i];
+			const unsigned long long* const x = &state.registers[i];
 			Log("  x%-2d %llx %llx %llx %llx %llx %llx %llx", i, x[0], x[1], x[2], x[3], x[4], x[5], x[6]);
 		}
-		LogCalls(state.regs[kFrameRegister]);
+		LogCalls(state.frame);
 		if (g_constructor)
 		{
 			Log("  last constructor: %s", Name(u64(g_constructor)).text);

@@ -66,7 +66,7 @@ std::string HostPath(const char* windowsPath, bool create);
 
 // ---- windows/user.cpp: the window
 
-struct ANativeWindow;
+struct ANativeWindow; // (on iOS what is behind the pointer is a CAMetalLayer)
 extern ANativeWindow* g_window;
 extern int g_windowWidth, g_windowHeight;
 const Handle kWindowHandle = 0x10010; // the one window, as the game knows it

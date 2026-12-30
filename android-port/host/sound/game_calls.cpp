@@ -9,6 +9,7 @@
 // event and value that the game gives, by their numbers (h_SndHash of the name), and what plays twice a second.
 #include "guest.h"
 #include "run.h"
+#include "threads.h"
 #include "codebooks_file.h"
 #include "engine.h"
 #include "game_sound.h"
@@ -17,7 +18,6 @@
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
-#include <sys/resource.h>
 #include <unistd.h>
 
 namespace
@@ -91,8 +91,8 @@ namespace
 
 	void* PlaySound(void*)
 	{
-		pthread_setname_np(pthread_self(), "sound");
-		setpriority(PRIO_PROCESS, 0, -16);
+		NameThread("sound");
+		SetThreadNice(ThreadNumber(), -16);
 		const char* const setting = getenv("SASRT_SOUND");
 		const std::string to = setting ? setting : "";
 		FILE* const file = to == "file" ? fopen((g_gameFolder + "/sound.raw").c_str(), "wb") : nullptr;

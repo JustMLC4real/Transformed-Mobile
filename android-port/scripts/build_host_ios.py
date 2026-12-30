@@ -1,0 +1,98 @@
+"""Builds the host (host/) for iOS: the app's program (scripts/build_app_ios.py makes the app of it), and the one that runs the
+game without the app (dev/run_simulator.py).
+
+usage: SASRT_PLATFORM=ios python3 scripts/build_host_ios.py     (or ios-simulator)
+"""
+import concurrent.futures
+import re
+import sys
+
+import art_names
+import gen_d3d9
+from build_dxvk import is_up_to_date
+from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run
+
+HOST = PORT / 'host'
+OUT = BUILD / 'host'
+DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
+
+SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/
+ONLY_IN_THE_APP = ('ios',)
+ONLY_IN_THE_PROGRAM = ('shell',)
+APP_PROGRAM = OUT / 'TransformedMobile'
+# Of these the app has its own on iOS, or it needs none.
+NOT_FOR_IOS = re.compile(r'_android$|^bare_driver$|^menu_sound$')
+# What the image asks for and nothing may give: the insides of the game's own movie player, which never runs (host/movie).
+NOT_MADE = re.compile(r'(DCT_|mpvcdec_|mpvidct_|mpvlib_|mpvmc_|mpvsl_)\w+')
+
+FLAGS = [TARGET, '-std=c++17', '-O2', '-g1', f'-ffile-prefix-map={PORT}=.', '-fno-strict-aliasing', '-Wall',
+         '-Wno-return-type-c-linkage', '-Wno-unused-function', '-Wno-unknown-pragmas', '-Wno-switch', '-Wno-deprecated-declarations',
+         *include(HOST, BUILD / 'gen'), *include(DXVK_HEADERS / 'directx', DXVK_HEADERS / 'windows', option='-isystem')]
+if IS_SIMULATOR:
+    FLAGS += ['-msse4.2']
+FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreMotion', 'Foundation', 'QuartzCore', 'UIKit')
+              for part in ('-framework', name)]
+
+
+def object_file(source):
+    """All in one folder, so the name begins with the source's own folder: sound/objects.cpp gives sound_objects.o."""
+    return OUT / f'{source.parent.name}_{source.stem}.o'
+
+
+def sources_in(folders):
+    found = [source for folder in folders for source in sorted((HOST / folder).iterdir()) if source.suffix in ('.cpp', '.mm')]
+    return [source for source in found if not NOT_FOR_IOS.search(source.stem)]
+
+
+def compile_source(source):
+    target = object_file(source)
+    if is_up_to_date(target):
+        return source, 0, ''
+    objective_c = ['-fobjc-arc'] if source.suffix == '.mm' else []
+    result = run(CLANGXX, *FLAGS, *objective_c, '-MD', '-c', source, '-o', target)
+    if result.returncode:
+        target.unlink(missing_ok=True)
+    return source, result.returncode, result.stderr
+
+
+def link(program, sources):
+    result = run(CLANGXX, TARGET, *map(object_file, sources), *FRAMEWORKS, '-lz', '-Wl,-dead_strip',
+                 '-Wl,-rpath,@executable_path/Frameworks', '-o', program)
+    print(result.stderr or f'{program.name} linked, {len(sources)} files')
+    return result.returncode == 0
+
+
+def missing_functions(program):
+    """What the game asks for (link_guest_ios.py lists it) and the host doesn't have; in the game such a call gives 0."""
+    wanted = BUILD / 'undefined.txt'
+    if not wanted.exists():
+        return []
+    names = set(re.findall(rb'(?<=\0)\w+(?=\0)', program.read_bytes()))
+    return [name for name in wanted.read_text().split() if name.encode() not in names and not NOT_MADE.fullmatch(name)]
+
+
+def main():
+    if not IS_IOS:
+        sys.exit(__doc__)
+    art_names.main()
+    gen_d3d9.main()
+    OUT.mkdir(parents=True, exist_ok=True)
+    shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
+    sources = [*shared, *only_app, *only_program]
+    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+        results = list(pool.map(compile_source, sources))
+    for source, _, messages in results:
+        if messages:
+            print(f'--- {source.name}\n{messages[:6000]}')
+    if any(code for _, code, _ in results):
+        sys.exit(1)
+    app_linked = link(APP_PROGRAM, [*shared, *only_app])
+    program_linked = link(OUT / 'sasrt', [*shared, *only_program])
+    if not (app_linked and program_linked):
+        sys.exit(1)
+    if missing := missing_functions(APP_PROGRAM):
+        sys.exit('THE GAME ASKS FOR FUNCTIONS THAT THE HOST DOES NOT HAVE: ' + ' '.join(missing))
+
+
+if __name__ == '__main__':
+    main()
