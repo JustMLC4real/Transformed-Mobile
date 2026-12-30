@@ -1,6 +1,7 @@
 #include "work.h"
 #include "measure.h"
 #include "pass_times.h"
+#include "show_times.h"
 #include <algorithm>
 
 namespace justmtl
@@ -126,14 +127,23 @@ namespace justmtl
 			batch.commands = batch.commands ?: [g_chip.queue commandBuffer];
 			if (shown)
 			{
+				if (show_times::IsWanted())
+				{
+					show_times::Follow(shown);
+				}
 				[batch.commands presentDrawable:shown];
 				++m_framesShown;
 			}
 			const u64 number = batch.number;
+			const bool isLast = shown != nil;
 			[batch.commands addCompletedHandler:^(id<MTLCommandBuffer> done) {
 				if (done.error)
 				{
 					Log("the chip did not do a batch: %s", done.error.localizedDescription.UTF8String);
+				}
+				if (show_times::IsWanted())
+				{
+					show_times::AddWork(done.GPUStartTime, done.GPUEndTime, isLast);
 				}
 				Done(number, done.GPUStartTime, done.GPUEndTime);
 			}];

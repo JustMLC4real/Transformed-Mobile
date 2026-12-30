@@ -2,6 +2,7 @@
 #include "burst.h"
 #include "copies.h"
 #include "measure.h"
+#include "show_times.h"
 #include "ways.h"
 #include <algorithm>
 
@@ -84,9 +85,14 @@ namespace justmtl
 		{
 			return true;
 		}
+		const u64 start = Nanoseconds();
 		@autoreleasepool
 		{
 			m_drawable = [Layer() nextDrawable];
+		}
+		if (show_times::IsWanted())
+		{
+			show_times::Add(show_times::Wait::kPicture, Nanoseconds() - start);
 		}
 		if (!m_drawable) // (none came for a second)
 		{
@@ -180,7 +186,12 @@ namespace justmtl
 		m_frames.push_back(g_work.Now() - 1);
 		if (m_frames.size() > framesAhead)
 		{
+			const u64 start = Nanoseconds();
 			g_work.Wait(m_frames.front());
+			if (show_times::IsWanted())
+			{
+				show_times::Add(show_times::Wait::kChip, Nanoseconds() - start);
+			}
 			m_frames.pop_front();
 		}
 		const u64 kMillisecond = 1000000;

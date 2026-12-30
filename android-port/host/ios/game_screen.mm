@@ -1,6 +1,8 @@
 #include "game_screen.h"
 #include "chip/chip_test.h"
+#include "processor_speed.h"
 #include "run.h"
+#include "thread_times.h"
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -77,6 +79,8 @@ namespace
 				"addresses taken", frames, (frames - before) / double(kSeconds), busy / std::max(frames - before, 1),
 				os_proc_available_memory() >> 20, AddressesTaken() >> 20);
 			HostD3DReport(frames - before);
+			ReportThreadTimes(kSeconds);
+			ReportProcessorSpeed();
 			before = frames;
 		}
 	}
@@ -177,5 +181,6 @@ void StartGameScreen(const GameFolders& folders, const std::string& options)
 	arguments.insert(arguments.begin(), "-touch");
 	pthread_t thread;
 	pthread_create(&thread, nullptr, ReportFrames, nullptr);
+	StartProcessorSpeed();
 	StartGame((folders.parts + "/game.dylib").c_str(), arguments);
 }
