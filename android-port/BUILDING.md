@@ -71,6 +71,7 @@ Keep a copy of that folder in a second place, and never share it: with it anyone
 | `python dev\check_android_versions.py` | Lists what the app calls that the oldest Android it runs on doesn't have |
 | `python test\art_test.py` | What the app makes out of the game's files: the same as it should be, bit for bit |
 | `python test\sound_test.py`, `movie_test.py`, `swipe_test.py` | The sound engine, the movies and the swipes on the touch buttons |
+| `python test\old_processor_test.py` | A race as on a processor without the newer instructions for threads |
 | `python test\sort_test.py` | The game's `qsort` against Windows' own: the same order for items that compare equal |
 
 They all use the emulator, unless `ANDROID_SERIAL` names another device. How each part works is in the `README.md` of `host`, `guest` and `app`; what was measured and why things are as they are is in `NOTES.md` (in Dutch).
