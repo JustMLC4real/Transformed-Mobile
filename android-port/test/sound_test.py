@@ -50,6 +50,9 @@ ENGINE_RUNS = {
     'effects': 'load all post Play_GenericExplode at 10 2 5 wait 400 post Play_wRocket_Active wait 400 at -30 0 40 '
                'wait 500 object 2 at 60 0 -9 post Play_TankEngine wait 1000 post Play_Tank_Hit_Damage wait 600 '
                'post Play_WaterSurfaces wait 700 stop wait 800 object 1 post Play_AS_Reload wait 1000',
+    # the countdown: the engine's layers can't be heard, and must leave room for the revs
+    'start': f'load all {SLIDERS} post Play_Viper wait 500 state MixStates PreRace_Intro wait 500 post Play_StartlineBlips '
+             'wait 1000 post Play_StartlineBlips wait 1000 state MixStates Normal_DEFAULT wait 1000',
     'every': 'load all every',
     'shake': 'load all shaker post Play_Rumble_Level_2 wait 600 post Play_Rumble_Level_3_FallOff wait 1000 '
              'post Stop_Rumble_Level_3_FallOff wait 300 post Play_Pulse_Heavy_Loop wait 1500 '

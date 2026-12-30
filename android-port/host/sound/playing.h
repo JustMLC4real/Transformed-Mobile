@@ -132,6 +132,7 @@ namespace sound
 		bool isStopping = false;
 		bool isOver = false;
 		bool isHeard = false;      // loud enough
+		bool isWaiting = false;    // until it can be heard again: a "virtual voice"
 		double samplesUnheard = 0; // of the wave, that went by while it wasn't
 
 		LowPass filter;

@@ -5,7 +5,8 @@
 //   null   everything runs, but nothing is played
 //   mute   the same, with the device's output open and given silence
 //   file   as null, and written to sound.raw next to the log (48000 Hz, stereo, 16 bits)
-// SASRT_SOUNDLIST: the log tells every ten seconds what plays, and which banks come and go.
+// SASRT_SOUNDLIST: the log tells every ten seconds what plays, and which banks come and go; when it is "all", also each
+// event and value that the game gives, by their numbers (h_SndHash of the name), and what plays twice a second.
 #include "guest.h"
 #include "run.h"
 #include "codebooks_file.h"
@@ -24,6 +25,13 @@ namespace
 	sound::Engine* g_engine; // null: the game hasn't started it
 	std::vector<u8> g_codebooks;
 	std::mutex g_packagesLock; // none is added while a buffer is being made
+
+	// (SASRT_SOUNDLIST)
+	bool TellsAll()
+	{
+		static const bool s_tellsAll = !strcmp(getenv("SASRT_SOUNDLIST") ? getenv("SASRT_SOUNDLIST") : "", "all");
+		return s_tellsAll;
+	}
 
 	// ---- the thread
 
@@ -56,13 +64,13 @@ namespace
 			statistics.peak = 0;
 			m_seconds = 0;
 			m_buffers = 0;
-			m_due = Seconds() + kEvery;
+			m_due = Seconds() + (TellsAll() ? kOftener : kEvery);
 		}
 
 	private:
-		static constexpr double kEvery = 10;
+		static constexpr double kEvery = 10, kOftener = .5;
 
-		double m_due = Seconds() + kEvery;
+		double m_due = Seconds() + (TellsAll() ? kOftener : kEvery);
 		double m_seconds = 0; // spent on the buffers since the last time
 		int m_buffers = 0;
 	};
@@ -258,6 +266,10 @@ namespace
 			return 0;
 		}
 		const u32 playing = g_engine->Post(event, object, callbacks, cookie);
+		if (TellsAll())
+		{
+			Log("sound: event %u on %u: %u", event, object, playing);
+		}
 		if (!playing)
 		{
 			LogRefused(event, object);
@@ -351,6 +363,10 @@ namespace
 		{
 			return;
 		}
+		if (TellsAll())
+		{
+			Log("sound: value %u on %u: %.3f", rtpc, object, value);
+		}
 		if (isReset)
 		{
 			g_engine->ResetRtpc(rtpc, object);
@@ -371,6 +387,10 @@ namespace
 
 	void h_SndState(u32 group, u32 state)
 	{
+		if (TellsAll())
+		{
+			Log("sound: state %u is %u", group, state);
+		}
 		if (g_engine)
 		{
 			g_engine->SetState(group, state);

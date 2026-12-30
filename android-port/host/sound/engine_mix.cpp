@@ -304,12 +304,14 @@ namespace sound
 			Finish(voice, m_now);
 			return false;
 		}
+		voice.isWaiting = false;
 		if (rules.belowThreshold != BelowThreshold::kPlayUnheard || voice.isHeard)
 		{
 			return true;
 		}
 		if (!isHeard && !voice.isStopping)
 		{
+			voice.isWaiting = true;
 			voice.isNew = false;
 			if (rules.comeBack == ComeBack::kWhereItWouldBe)
 			{

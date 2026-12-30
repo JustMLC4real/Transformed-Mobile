@@ -111,7 +111,8 @@ namespace sound
 	}
 
 	// When there are as many as the limit allows, the one with the lowest priority stops. false: that would be the new
-	// one.
+	// one. What waits until it can be heard doesn't count: during the countdown that are all layers of the engine, and
+	// the revs come instead of them.
 	bool Engine::MakeRoom(const VoiceLimit& limit, float priority, const std::function<bool(const Voice&)>& counts)
 	{
 		unsigned count = 0;
@@ -119,7 +120,7 @@ namespace sound
 		float lowest = 0;
 		for (const std::unique_ptr<Voice>& voice : m_voices)
 		{
-			if (voice->isOver || voice->isStopping || !counts(*voice))
+			if (voice->isOver || voice->isStopping || voice->isWaiting || !counts(*voice))
 			{
 				continue;
 			}

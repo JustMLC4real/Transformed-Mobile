@@ -4,6 +4,7 @@ StreamsMulti.pck: 15f6a9b6fddba2e8
 menu: 4ecc45ed0ca8d1bd8abfddb782293ccdf09f1d5bf307359d3574dd8c8b71249d
 loading: d6394f4dc1121b076e427ac2d54df37ee8e474d8294ccc8308233f4b3e999b1c
 effects: bbacac772861ab3843915d6c98051a36bdbb26c3e14b8942da7e77a583ba8d80
+start: d4ee144c4e04bdc937e9b17711405d77b3c677e1452a77d471b9af5d9ae5fe71
 every: 822 heard, 68 silent, 0 refused; 0 voices left, 0 missing
 shake: 0.01 s 70 70, 0.33 s 0 0, 0.94 s 80 100, 1.05 s 70 92, 1.15 s 61 83, 1.26 s 52 75, 1.37 s 43 67, 1.47 s 34 59, 1.58 s 27 52, 1.69 s 0 0, 1.93 s 90 100, 2.19 s 0 0, 2.63 s 90 100, 2.89 s 0 0, 3.34 s 90 100, 3.45 s 0 0, 3.75 s 9 8, 3.86 s 22 21, 3.97 s 23 22, 4.07 s 24 23, 4.18 s 3 3, 4.29 s 0 0
 cut: 5133 posts, 0 voices left
