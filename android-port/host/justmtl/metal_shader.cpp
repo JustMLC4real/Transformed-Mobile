@@ -126,7 +126,8 @@ namespace justmtl
 				}
 				if (!m_constants.empty())
 				{
-					AddParameter("constant float4* c [[buffer(0)]]");
+					// (with how many there are: only then can the chip have them ready before it starts on a pixel)
+					AddParameter("constant float4 (&c [[buffer(0)]])[" + std::to_string(m_constants.size()) + "]");
 				}
 			}
 
@@ -257,6 +258,11 @@ namespace justmtl
 																	  : "texture3d";
 				AddParameter(std::string(type) + "<float> t" + number + " [[texture(" + number + ")]]");
 				AddParameter("sampler s" + number + " [[sampler(" + number + ")]]");
+				if (kind == TextureKind::k2D && m_variant.fours >> sampler & 1)
+				{
+					Line("const float2 h" + number + " = 0.5f / float2(t" + number + ".get_width(), t" + number +
+						 ".get_height()); // half a texel");
+				}
 			}
 
 			// ---- reading and writing registers
@@ -655,9 +661,8 @@ namespace justmtl
 				{
 					Fail("four texels of what isn't flat");
 				}
-				const std::string texture = "t" + Number(index);
-				return texture + ".gather(s" + Number(index) + ", " + Load(instruction.sources[0], 3) + " + 0.5f / float2(" +
-					   texture + ".get_width(), " + texture + ".get_height())).zxyw";
+				const std::string number = Number(index);
+				return "t" + number + ".gather(s" + number + ", " + Load(instruction.sources[0], 3) + " + h" + number + ").zxyw";
 			}
 
 			// A pixel is left out when any part is below 0. (The neighbours that still need its values keep them.)
