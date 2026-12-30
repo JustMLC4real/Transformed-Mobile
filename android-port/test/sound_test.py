@@ -23,7 +23,7 @@ PORT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(PORT / 'scripts'), str(PORT / 'dev')]
 from common import ADB, BUILD, CLANGXX, TOOLCHAIN, WORKERS, run  # noqa: E402  (in scripts/)
 from device import GAME_FOLDER, SERIAL, adb, shell  # noqa: E402  (in dev/)
-from paths import PC_PROGRAM  # noqa: E402
+from paths import PC_PROGRAM, pc  # noqa: E402
 
 SOURCES = PORT / 'host/sound'
 WITH_THE_GAME = {'game_calls.cpp', 'menu_sound.cpp', 'movie_calls.cpp', 'output.cpp'}  # they need the rest of host/
@@ -32,6 +32,7 @@ SUMS = PORT / 'test/sound_sums.txt'
 ON_DEVICE = '/data/local/tmp/sound_test'
 PROGRAM = f'{GAME_FOLDER}/{PC_PROGRAM}'  # has the code books of Vorbis
 FOLDER = f'{GAME_FOLDER}/Data/sound'
+SPANISH = f'{ON_DEVICE}/spanish'  # the same, with the commentator in Spanish
 PACKAGES = ('SoundBanks.pck', 'StreamsEng.pck', 'StreamsMulti.pck')
 
 FLAGS = ['--target=x86_64-linux-android30', '-std=c++17', '-g1', '-Wall', '-fno-strict-aliasing']
@@ -53,13 +54,16 @@ ENGINE_RUNS = {
     # the countdown: the engine's layers can't be heard, and must leave room for the revs
     'start': f'load all {SLIDERS} post Play_Viper wait 500 state MixStates PreRace_Intro wait 500 post Play_StartlineBlips '
              'wait 1000 post Play_StartlineBlips wait 1000 state MixStates Normal_DEFAULT wait 1000',
+    # "get ready" in Spanish: two of the three recordings that the game picks from are missing
+    'spanish': 'load all say AN_FE_Main Lets_Race 30',
     'every': 'load all every',
     'shake': 'load all shaker post Play_Rumble_Level_2 wait 600 post Play_Rumble_Level_3_FallOff wait 1000 '
              'post Stop_Rumble_Level_3_FallOff wait 300 post Play_Pulse_Heavy_Loop wait 1500 '
              'post Stop_Pulse_Heavy_Loop wait 300 post Play_Short_Lrg wait 700',
 }
 
-SAID = {'every': 'every event', 'shake': 'shaking'}  # what these runs are held against; of the others it is the sound
+# What these runs are held against; of the others it is the sound.
+SAID = {'spanish': 'said', 'every': 'every event', 'shake': 'shaking'}
 
 
 def must(result):
@@ -103,7 +107,8 @@ def decode(package):
 
 
 def play(name):
-    is_right, said = start(f'./engine_test {PROGRAM} {FOLDER} {name}.wav {ENGINE_RUNS[name]}')
+    language, folder = ('SPOKEN=Spa', SPANISH) if name == 'spanish' else ('', FOLDER)
+    is_right, said = start(f'{language} ./engine_test {PROGRAM} {folder} {name}.wav {ENGINE_RUNS[name]}')
     if name in SAID or not is_right:
         return is_right, said, told(said, SAID.get(name, 'every event'))
     adb('pull', f'{ON_DEVICE}/{name}.wav', WORK)
@@ -130,6 +135,8 @@ def test_everything(write_new):
     build('engine', 'engine_test.cpp', FAST)
     build('checked', 'engine_test.cpp', CHECKED)
     adb('push', next(TOOLCHAIN.glob(f'lib/clang/*/lib/linux/{SANITIZER}')), f'{ON_DEVICE}/')
+    shell(f'mkdir -p {SPANISH}; ln -sf {FOLDER}/*.pck {SPANISH}/')
+    adb('push', pc() / 'sound/StreamsSpa.pck', f'{SPANISH}/')
     runs = {**dict.fromkeys(PACKAGES, decode), **dict.fromkeys(ENGINE_RUNS, play), 'cut': cut}
     values, all_right = {}, True
     with concurrent.futures.ThreadPoolExecutor(4) as pool:

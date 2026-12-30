@@ -1,6 +1,7 @@
 // Runs the sound engine by a list of orders and writes what it would play; for sound_test.py. Nothing is heard.
 //
 // usage: engine_test <the game's program> <folder of the packages> <out.wav> <orders...>
+// SPOKEN=Spa: with the commentator in Spanish
 //
 // The orders, with names as the game has them, or #number:
 //   load <bank>|all          rtpc <name> <value>        state <group> <state>     switch <group> <value>
@@ -10,6 +11,7 @@
 //   send <bus> <level>       how much of the object goes to an auxiliary bus
 //   shaker                   a controller that shakes; at the end is told how strong its motors went, when that changed
 //   wait <milliseconds>      plays so long
+//   say <dialogue> <argument> <times>    a line of the commentator, and tells how often it was heard
 //   every                    plays each event for a moment, and tells of which nothing is heard
 //   cut                      stops each event before it could be heard, in each of the ways that the game can
 #include "../host/sound/engine.h"
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 
@@ -35,12 +38,14 @@ namespace
 			sound::Library& library = m_engine.GetLibrary();
 			UseCodebooksOf(program, library);
 			const auto begin = Clock::now();
-			for (const char* package : {"StreamsEng.pck", "StreamsMulti.pck", "SoundBanks.pck"})
+			const bool isSpanish = getenv("SPOKEN") && !strcmp(getenv("SPOKEN"), "Spa");
+			const char* const spoken = isSpanish ? "StreamsSpa.pck" : "StreamsEng.pck";
+			for (const char* package : {spoken, "StreamsMulti.pck", "SoundBanks.pck"})
 			{
 				printf("%s %d\n", package, library.AddPackage(folder + "/" + package));
 			}
 			library.Link();
-			m_engine.SetLanguage("English(US)");
+			m_engine.SetLanguage(isSpanish ? "Spanish(Spain)" : "English(US)");
 			printf("%zu nodes %zu events %zu buses %zu banks %zu media %zu streams %zu dialogues, %d not understood, "
 				   "language %u, threshold %g, %.0f ms\n",
 				library.nodes.size(), library.events.size(), library.buses.size(), library.banks.size(),
@@ -68,6 +73,7 @@ namespace
 				{"send", &EngineTest::Send},
 				{"shaker", &EngineTest::UseShaker},
 				{"wait", &EngineTest::Wait},
+				{"say", &EngineTest::Say},
 				{"every", &EngineTest::PlayEveryEvent},
 				{"cut", &EngineTest::CutEveryEvent},
 			};
@@ -244,6 +250,32 @@ namespace
 		{
 			m_engine.Commit();
 			m_engine.Render(m_buffer);
+		}
+
+		void Say()
+		{
+			const int kBuffersEach = 200; // 2.1 seconds
+			const Id event = Named(), argument = Named();
+			const int times = atoi(Word());
+			int heard = 0;
+			for (int i = 0; i < times; ++i)
+			{
+				const Id sequence = m_engine.OpenSequence(m_object, 0, 0);
+				m_engine.AddToSequence(sequence, m_engine.ChooseDialogue(event, &argument, 1));
+				m_engine.PlaySequence(sequence);
+				m_engine.CloseSequence(sequence);
+				float peak = 0;
+				for (int buffer = 0; buffer < kBuffersEach; ++buffer)
+				{
+					MakeBuffer();
+					for (float sample : m_buffer)
+					{
+						peak = std::max(peak, fabsf(sample));
+					}
+				}
+				heard += peak > 0;
+			}
+			printf("said: %d of %d times\n", heard, times);
 		}
 
 		// ---- all events
