@@ -161,11 +161,14 @@ namespace d3d9
 	{
 		Configure();
 #ifdef __APPLE__
-		return OpenRenderer("libjustvk.dylib");
-#endif
+		const char *first = "libjustvk.dylib", *second = "libjustmtl.dylib"; // (Metal's own part: host/justmtl)
+		const char* const kOther = "justmtl";
+#else
 		const char *first = "libjustvk.so", *second = "libdxvk_d3d9.so";
+		const char* const kOther = "dxvk";
+#endif
 		const char* const asked = getenv("SASRT_RENDERER");
-		if (asked && !strcmp(asked, "dxvk"))
+		if (asked && !strcmp(asked, kOther))
 		{
 			std::swap(first, second);
 		}

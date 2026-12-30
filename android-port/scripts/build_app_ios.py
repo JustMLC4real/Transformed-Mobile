@@ -5,7 +5,8 @@ THIS ONE IS NOT FOR SHARING YET: game.dylib still has the stretches in it that a
 (scripts/take_out.py takes them out of Android's).
 
 usage: python3 scripts/build_app_ios.py
-Made first, with SASRT_PLATFORM=ios: build_guest.py, link_guest_ios.py, build_justvk_ios.py and build_host_ios.py. MoltenVK is in
+Made first, with SASRT_PLATFORM=ios: build_guest.py, link_guest_ios.py, build_justvk_ios.py, build_justmtl.py and
+build_host_ios.py. MoltenVK is in
 third_party/moltenvk (MoltenVK-ios.tar of https://github.com/KhronosGroup/MoltenVK/releases, unpacked).
 """
 import os
@@ -32,7 +33,7 @@ def gather():
     shutil.copy2(APP_PROGRAM, APP)
     properties = (PORT / 'app_ios/Info.plist').read_text(encoding='utf-8')
     write_text(APP / 'Info.plist', properties.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', IDENTIFIER))
-    for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib'):
+    for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib', BUILD / 'justmtl/libjustmtl.dylib'):
         shutil.copy2(library, frameworks)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
     shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
