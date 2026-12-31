@@ -2,6 +2,7 @@ package nl.sasrt.files;
 
 import android.content.Context;
 import android.net.Uri;
+import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -30,6 +31,9 @@ public final class GameFiles {
     void hasSound();
   }
 
+  /** Marks an .ipa in the game's folder that needs no other look; its size comes after it. */
+  private static final String IPA_SEEN = "ipa_seen.";
+
   /** The end of the names of the files with speech, by the game's number of the language. */
   private static final String[] SPEECH = {"Eng", "Fra", "Ger", "Ita", "Spa"};
 
@@ -46,6 +50,8 @@ public final class GameFiles {
   Map<String, SuppliedFile> pc;
   Map<String, SuppliedFile> ios;
   private boolean isIconKnown;
+  /** The one in the game's folder that was taken for the iOS version, or null. */
+  private File foundIpa;
 
   public GameFiles(Context context) {
     this.context = context;
@@ -53,6 +59,10 @@ public final class GameFiles {
     folder = place.folder();
     art = new Art(context);
     try {
+      File program = new File(folder, PcVersion.PROGRAM);
+      if (program.isFile()) {
+        Packs.takeKey(program);
+      }
       for (String pack : PcVersion.PACKS) {
         dropWrongList(pack); // (up to 1.14 they were copied without a look at this)
       }
@@ -76,7 +86,7 @@ public final class GameFiles {
   /** Deletes the list of a pack when it is of another version, so that it counts as missing; whether it was. */
   boolean dropWrongList(String pack) throws IOException {
     File list = new File(folder, pack + Packs.LIST);
-    return list.isFile() && !PcVersion.isRightList(pack, Files.readAllBytes(list.toPath())) && list.delete();
+    return Packs.canReadLists() && list.isFile() && !PcVersion.isRightList(pack, Files.readAllBytes(list.toPath())) && list.delete();
   }
 
   /** Where the pictures of the touch buttons are, of one of the two layouts: made the first time. Null: it can't be done. */
@@ -148,6 +158,39 @@ public final class GameFiles {
       return choose(pcFound, iosFound);
     } catch (IOException | RuntimeException e) {
       return Words.say("That did not work: %s", e.getMessage());
+    }
+  }
+
+  /**
+   * Takes an .ipa that the player has put in the game's folder as if it was chosen, when there are no touch buttons yet;
+   * whether there was one. One that is no good, or that was used before, is left alone.
+   */
+  public boolean findIos() {
+    File[] files = art.hasTouch() ? null : folder.listFiles(file -> file.getName().matches("(?i).*\\.ipa"));
+    for (File file : files == null ? new File[0] : files) {
+      if (seenMark(file).exists()) {
+        continue;
+      }
+      look(Uri.fromFile(file), false);
+      if (ios != null) {
+        foundIpa = file;
+        return true;
+      }
+      markSeen(file);
+    }
+    return false;
+  }
+
+  /** By its size: a file that was still being copied, or another one, is looked at again. */
+  private File seenMark(File ipa) {
+    return new File(context.getFilesDir(), IPA_SEEN + ipa.length());
+  }
+
+  private void markSeen(File ipa) {
+    try {
+      seenMark(ipa).createNewFile();
+    } catch (IOException e) {
+      Log.w("sasrt", "can't mark an .ipa", e); // (then it is looked at again at the next start)
     }
   }
 
@@ -236,6 +279,10 @@ public final class GameFiles {
       drop();
       if (problem != null) {
         return problem;
+      }
+      if (foundIpa != null) {
+        markSeen(foundIpa);
+        foundIpa = null;
       }
       String missing = missing();
       return missing == null ? null : PcVersion.isCutOff(missing);

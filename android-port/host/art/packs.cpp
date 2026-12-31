@@ -1,7 +1,8 @@
 #include "packs.h"
-#include "art_names.h" // kPackKey
+#include "art_names.h" // where the key is
 #include <algorithm>
 #include <cstdio>
+#include <zlib.h>
 
 namespace art
 {
@@ -105,14 +106,29 @@ namespace art
 		}
 	} // namespace
 
-	Bytes ReadableList(Bytes toc)
+	KeyPlace PlaceOfKey()
 	{
+		return {kKeyPlace, kKeySize, kKeySum};
+	}
+
+	Bytes ReadableList(Bytes toc, const Bytes& key)
+	{
+		if (key.size() != kKeySize || crc32(0, key.data(), kKeySize) != kKeySum)
+		{
+			Fail("not the key of the packs");
+		}
 		for (size_t i = 0; i < toc.size(); ++i)
 		{
-			const uint8_t key = kPackKey[i % sizeof(kPackKey)];
-			toc[i] ^= uint8_t(key << 4 | key >> 4);
+			const uint8_t mask = key[i % kKeySize];
+			toc[i] ^= uint8_t(mask << 4 | mask >> 4);
 		}
 		return toc;
+	}
+
+	Bytes ReadFrontendList(const std::string& data)
+	{
+		const Bytes key = ReadFile(data + "/../ASN_App_PcDx9_Final.exe", kKeyPlace, kKeySize);
+		return ReadableList(ReadFile(data + "/Frontend.toc"), key);
 	}
 
 	bool FindInPack(const Bytes& list, const std::string& path, PackedFile& found)

@@ -65,8 +65,14 @@ final class IosVersion {
     return "ui/felores/" + name + ".sta.sip";
   }
 
-  /** What is wrong with the files that were found, for the player to read; or null. */
+  /**
+   * What is wrong with the files that were found, for the player to read; or null. Without the PC version it can't be told
+   * yet: then keep looks again.
+   */
   static String problem(Map<String, SuppliedFile> files) throws IOException {
+    if (!Packs.canReadLists()) {
+      return null;
+    }
     String lacking = Packs.lacking(files, PACK, null);
     return lacking == null ? null : Words.say("This iOS version is not complete: %s is missing or cut off.", lacking);
   }
@@ -89,7 +95,7 @@ final class IosVersion {
     final long start;
     final long size;
 
-    /** Found is what Art.find gives. */
+    /** Found is what Packs.find gives. */
     Place(String name, long[] found) {
       this.name = name;
       part = (int) found[0];
@@ -148,9 +154,12 @@ final class IosVersion {
   /** In the order in which they lie: a packed file can only be read from front to back. */
   private static List<Place> placesInOrder(Map<String, SuppliedFile> files) throws IOException {
     byte[] list = Packs.readList(files, PACK);
+    if (Packs.sizes(list) == null) {
+      throw damaged();
+    }
     List<Place> places = new ArrayList<>();
     for (String name : Art.IOS) {
-      long[] found = Art.find(list, nameInPack(name));
+      long[] found = Packs.find(list, nameInPack(name));
       if (found != null && found[2] <= LARGEST_FILE) {
         places.add(new Place(name, found));
       }

@@ -161,7 +161,7 @@ namespace art
 	class PcScene : public Scene
 	{
 	public:
-		// data: the PC version's Data folder; list: that of its Frontend pack (ReadableList); name: such as
+		// data: the PC version's Data folder; list: that of its Frontend pack (ReadFrontendList); name: such as
 		// "newfe/mainfe_en"
 		PcScene(const std::string& data, const Bytes& list, const std::string& name);
 

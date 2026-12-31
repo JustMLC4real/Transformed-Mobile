@@ -20,9 +20,9 @@ import nl.sasrt.sound.Sounds;
  * screen's look and its sound, which come together, and then the look of the race screen.
  */
 final class FileCopier {
-  /** What the start screen itself needs comes first: for its pictures and for its sound. */
+  /** What the start screen itself needs comes first: for its pictures, with the key to them, and for its sound. */
   private static final List<String> FIRST =
-      Arrays.asList(PcVersion.FRONTEND_LIST, PcVersion.FRONTEND_PART, PcVersion.PROGRAM, Sounds.BANKS, Sounds.STREAMS);
+      Arrays.asList(PcVersion.PROGRAM, PcVersion.FRONTEND_LIST, PcVersion.FRONTEND_PART, Sounds.BANKS, Sounds.STREAMS);
   private static final long SPACE_TO_LEAVE = 200L << 20;
   /**
    * Originals this large go as soon as each is copied, to make room for the next. The others go at the end: the player
@@ -189,14 +189,18 @@ final class FileCopier {
   private String problemOfCopied(String name) throws IOException {
     if (name.equals(PcVersion.PROGRAM)) {
       File program = new File(files.folder, name);
-      if (files.isRightProgram(program)) {
-        return null;
+      if (!files.isRightProgram(program)) {
+        program.delete();
+        return PcVersion.isOther(name);
       }
-      program.delete();
-      return PcVersion.isOther(name);
+      Packs.takeKey(program);
+    }
+    if (!Packs.canReadLists()) {
+      return null; // (the key to them is in the program, which can come after them in an archive)
     }
     for (String pack : PcVersion.PACKS) {
-      if (name.startsWith(pack + ".") && isHere(pack + Packs.LIST)) {
+      boolean isNew = name.equals(PcVersion.PROGRAM) || name.startsWith(pack + ".");
+      if (isNew && isHere(pack + Packs.LIST)) {
         String wrong = deleteWrongPart(pack);
         if (wrong != null) {
           return PcVersion.isCutOff(wrong);
@@ -212,7 +216,7 @@ final class FileCopier {
   /** Looks whether the parts of a pack that are here are as long as its list says. */
   private String deleteWrongPart(String pack) throws IOException {
     File list = new File(files.folder, pack + Packs.LIST);
-    long[] sizes = Art.sizes(Files.readAllBytes(list.toPath()));
+    long[] sizes = Packs.sizes(Files.readAllBytes(list.toPath()));
     if (sizes == null) {
       list.delete();
       return pack + Packs.LIST;
@@ -239,7 +243,7 @@ final class FileCopier {
     if (!hasSound && canMakeSound) {
       makeSound();
     }
-    if (!isHere(PcVersion.FRONTEND_LIST) || !isHere(PcVersion.FRONTEND_PART)) {
+    if (!isHere(PcVersion.PROGRAM) || !isHere(PcVersion.FRONTEND_LIST) || !isHere(PcVersion.FRONTEND_PART)) {
       return;
     }
     if (!hasLook && (hasSound || !isSoundNear())) {

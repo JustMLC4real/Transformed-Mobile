@@ -166,12 +166,13 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     }
     hasBegun = true;
     chipTest.prepare(() -> driverChoice.tellFailure());
-    if (files.isReady()) {
+    boolean hasFoundIos = files.findIos();
+    if (files.isReady() && !hasFoundIos) {
       takeIconOr(this::offerFirstTest);
     } else {
       menu.show(MenuView.Page.FILES);
       if (files.isComplete()) {
-        copyFiles(); // (an update makes some of it anew, out of what is here)
+        copyFiles(); // (also after an update that makes some of it anew, out of what is here)
       }
     }
     lookQuietlyForUpdate();

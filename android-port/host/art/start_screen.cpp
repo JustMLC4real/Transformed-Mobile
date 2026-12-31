@@ -262,7 +262,7 @@ namespace art
 
 	void MakeStartScreen(const std::string& data, const std::string& out)
 	{
-		const Bytes list = ReadableList(ReadFile(data + "/Frontend.toc"));
+		const Bytes list = ReadFrontendList(data);
 		{
 			PcScene mainMenu(data, list, "newfe/mainfe_en");
 			SavePictures(mainMenu, kMainMenu, out);

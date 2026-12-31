@@ -1,6 +1,7 @@
 """Takes out of build/game.so every stretch that is, byte for byte, also in the PC version's program (its ready-made
 shaders, tables and texts, which Re-Transformed's source repeats). The app puts them back out of the player's own program
-(app/java/nl/sasrt/game/Image.java).
+(app/java/nl/sasrt/game/Image.java). The keys for the PlayStation's network go for good: they aren't in that program, and
+nothing here uses them.
 
 Made: build/share_image/game.so, the image with those stretches empty, and holes.bin:
   how many there are (int32)
@@ -10,15 +11,17 @@ Made: build/share_image/game.so, the image with those stretches empty, and holes
 usage: python scripts/take_out.py
 """
 import hashlib
+import re
 import struct
 import typing
 
 import numpy as np
 
 import paths
-from common import BUILD
+from common import BUILD, RE_TRANSFORMED
 
 OUT = BUILD / 'share_image'
+PLAYSTATION_KEYS = RE_TRANSFORMED / 'recon/Libraries/Race/Source/GameManager.cpp'
 WINDOW = 32  # the least that is looked for
 LEAST = 40  # shorter ones stay: those are chance
 LEAST_CHANGES = 8  # a window with fewer changes from byte to byte (such as all zeroes) says nothing
@@ -82,8 +85,28 @@ def find_holes(image, program):
     return holes
 
 
+def playstation_keys():
+    """For each of the two editions its name on the network, the signature and the passphrase, as they lie in the image."""
+    source = PLAYSTATION_KEYS.read_text(encoding='utf-8')
+    source = source[source.index('SumoPlatformInitData init = {'):]
+    names = [''.join(re.findall(r"'(\w)'", letters)) for letters in re.findall(r"\{ ('N', 'P', [^}]*), 0 \}", source)]
+    numbers = [bytes(int(value, 16) for value in re.findall(r'0x(\w\w)\b', block)) for block in re.findall(r'\{([^{}]*)\}', source)]
+    signatures, passphrases = ([block for block in numbers if len(block) == size] for size in (160, 128))
+    keys = [name.encode().ljust(12, b'\0') + signature + passphrase
+            for name, signature, passphrase in zip(names, signatures, passphrases)]
+    assert len(keys) == 2
+    return keys
+
+
+def without_playstation_keys(image):
+    for key in playstation_keys():
+        assert image.count(key) == 1
+        image = image.replace(key, bytes(len(key)))
+    return image
+
+
 def main():
-    image = (BUILD / 'game.so').read_bytes()
+    image = without_playstation_keys((BUILD / 'game.so').read_bytes())
     program = paths.pc_program().read_bytes()
     holes = find_holes(np.frombuffer(image, np.uint8), np.frombuffer(program, np.uint8))
 

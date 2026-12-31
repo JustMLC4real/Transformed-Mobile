@@ -158,6 +158,7 @@ def licenses():
             'The source comes with every release.')
     parts = {
         game: RE_TRANSFORMED / 'LICENSE.txt',
+        'SMAA': RE_TRANSFORMED / 'recon/ExternalLibraries/smaa/LICENSE.txt',
         'DXVK': PORT / 'third_party/dxvk/LICENSE',
         'jxrlib': PORT / 'host/libraries/jxr/LICENSE',
         'libarchive': PORT / 'host/libraries/libarchive/COPYING',

@@ -1,6 +1,7 @@
 package nl.sasrt.files;
 
 import android.content.Context;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -83,10 +84,6 @@ public final class PcVersion {
     return usual.replaceFirst("(?i)^Data/sound/", "Data/sound/").replaceFirst("(?i)^Data/movies/", "Data/movies/");
   }
 
-  static byte[] readProgram(Map<String, SuppliedFile> files) throws IOException {
-    return files.get(PROGRAM).readAll(LARGEST_PROGRAM);
-  }
-
   /**
    * What is wrong with the files that were found, for the player to read; or null. What is in the folder already may be
    * missing (Packs.lacking).
@@ -98,8 +95,19 @@ public final class PcVersion {
         return isCutOff(name);
       }
     }
-    if (files.get(PROGRAM).isInOrder()) {
+    SuppliedFile program = files.get(PROGRAM);
+    if (program != null && program.isInOrder()) {
       return null; // (to look into an archive's files all of it has to be unpacked: FileCopier sees to that)
+    }
+    if (program != null) {
+      byte[] data = program.readAll(LARGEST_PROGRAM);
+      if (!Image.fits(context, data)) {
+        return isOther(PROGRAM);
+      }
+      Packs.takeKey(new ByteArrayInputStream(data));
+    }
+    if (!Packs.canReadLists()) {
+      return isOther(PROGRAM);
     }
     for (String pack : PACKS) {
       String lacking = Packs.lacking(files, pack, folder);
@@ -112,16 +120,16 @@ public final class PcVersion {
         return isOther(pack + Packs.LIST);
       }
     }
-    return Image.fits(context, readProgram(files)) ? null : isOther(PROGRAM);
+    return null;
   }
 
   /** Whether the list of a pack is of the version that the app needs, and not of an older or changed one. */
   static boolean isRightList(String pack, byte[] list) {
     if (pack.equals(DATA)) {
-      return Art.find(list, RACERS) != null;
+      return Packs.find(list, RACERS) != null;
     }
     for (String character : pack.equals(ASSETS) ? CHARACTERS : new String[0]) {
-      if (Art.find(list, "characters/" + character + "/" + character + ".cpu.spc") == null) {
+      if (Packs.find(list, "characters/" + character + "/" + character + ".cpu.spc") == null) {
         return false;
       }
     }

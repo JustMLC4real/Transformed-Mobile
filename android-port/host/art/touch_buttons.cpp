@@ -705,7 +705,7 @@ namespace art
 
 	void MakeWindowsButtonPictures(const std::string& data, const std::string& out)
 	{
-		PcScene scene(data, ReadableList(ReadFile(data + "/Frontend.toc")), "hud_elements/hud_elements_en");
+		PcScene scene(data, ReadFrontendList(data), "hud_elements/hud_elements_en");
 		Buttons buttons(scene);
 		const std::pair<const char*, const char*> kGroups[] = {{"wheel", "TABLET_STEERING"}, {"drift", "TABLET_ACCELERATION"},
 			{"item", "TABLET_WEAPON"}, {"pause", "TABLET_PAUSE"}, {"stunt", "TABLET_STUNT"},
@@ -769,7 +769,7 @@ namespace art
 
 	void MakeTouchScreens(const std::string& data, const std::string& ios, const std::string& out)
 	{
-		const Bytes list = ReadableList(ReadFile(data + "/Frontend.toc"));
+		const Bytes list = ReadFrontendList(data);
 		IosScene iosRaceScreen(ios, "ioshud_elements/ioshud_elements_en");
 		PcScene pcRaceScreen(data, list, "hud_elements/hud_elements_en");
 		const Letters letters(pcRaceScreen);

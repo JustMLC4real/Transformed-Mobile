@@ -56,11 +56,16 @@ public final class Art {
 
   private static native String windowsButtons(String data, String out);
 
+  // These are for Packs, which has the key.
+
   /** Where a file is in a pack: the pack's number, the place in it and the size; null when it is not there. */
-  static native long[] find(byte[] toc, String name);
+  static native long[] find(byte[] toc, byte[] key, String name);
 
   /** How large each part of a pack has to be, by its list; null when that is not one. */
-  static native long[] sizes(byte[] toc);
+  static native long[] sizes(byte[] toc, byte[] key);
+
+  /** Of the key in the PC version's program: its place, its size and its CRC-32. */
+  static native long[] keyPlace();
 
   /** Unpacks Deflate64 from one open file to another, and closes both. */
   static native void unpack64(int from, long place, long size, int to);
@@ -118,7 +123,7 @@ public final class Art {
     return new File(folder, "ios/taken");
   }
 
-  /** Makes the start screen's pictures and letters; needs only the PC version's Frontend pack. */
+  /** Makes the start screen's pictures and letters; needs only the PC version's Frontend pack and its program. */
   void makeMenu(File data) throws IOException {
     menu().mkdirs();
     failIf(menu(data.getPath(), menu().getPath()));

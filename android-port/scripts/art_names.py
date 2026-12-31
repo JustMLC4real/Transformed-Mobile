@@ -1,10 +1,12 @@
-"""Makes build/gen/art_names.h for host/art, out of Re-Transformed's source: the key of the game's packs, and the names
-of the race screen's parts.
+"""Makes build/gen/art_names.h for host/art: where the key of the game's packs is in the player's own PC program (the app
+comes without the key itself), and out of Re-Transformed's source the names of the race screen's parts.
 
 usage: python scripts/art_names.py
 """
 import re
+import zlib
 
+import paths
 from common import BUILD, RE_TRANSFORMED, write_if_changed
 
 PACK_READER = RE_TRANSFORMED / 'recon/ATG/SumoLibraries/Sdk/SlFile/Common/SlFileSystemPackFile.cpp'
@@ -16,7 +18,7 @@ def pack_key():
     """The 1024 bytes the lists of the game's packs are scrambled with."""
     source = PACK_READER.read_text(encoding='latin1')
     table = source[source.index('g_random[1024] ='):].split('{', 1)[1].split('}', 1)[0]
-    key = re.findall(r'\d+', table)
+    key = bytes(int(value) for value in re.findall(r'\d+', table))
     assert len(key) == 1024
     return key
 
@@ -29,10 +31,13 @@ def hud_names():
 
 
 def main():
-    key = ', '.join(pack_key())
+    key = pack_key()
+    program = paths.pc_program().read_bytes()
+    assert program.count(key) == 1
     names = ', '.join(f'"{name}"' for name in hud_names())
     write_if_changed(OUT, '// made by art_names.py\n'
-                          f'const unsigned char kPackKey[1024] = {{ {key} }};\n'
+                          f'const int64_t kKeyPlace = {program.index(key)};\n'
+                          f'const uint32_t kKeySize = {len(key)}, kKeySum = {zlib.crc32(key)}u; // (CRC-32)\n'
                           f'const char* const kHudNames[] = {{ {names} }};\n')
 
 

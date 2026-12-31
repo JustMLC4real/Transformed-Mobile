@@ -72,11 +72,17 @@ extern "C"
 		return Try(env, [&] { art::MakeWindowsButtonPictures(TextOf(env, data), TextOf(env, out)); });
 	}
 
-	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_sizes(JNIEnv* env, jclass, jbyteArray toc)
+	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_keyPlace(JNIEnv* env, jclass)
+	{
+		const art::KeyPlace key = art::PlaceOfKey();
+		return ArrayOf(env, {key.offset, key.size, key.sum});
+	}
+
+	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_sizes(JNIEnv* env, jclass, jbyteArray toc, jbyteArray key)
 	{
 		try
 		{
-			return ArrayOf(env, art::PartSizes(art::ReadableList(BytesOf(env, toc))));
+			return ArrayOf(env, art::PartSizes(art::ReadableList(BytesOf(env, toc), BytesOf(env, key))));
 		}
 		catch (const std::exception&)
 		{
@@ -84,12 +90,14 @@ extern "C"
 		}
 	}
 
-	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_find(JNIEnv* env, jclass, jbyteArray toc, jstring name)
+	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_find(
+		JNIEnv* env, jclass, jbyteArray toc, jbyteArray key, jstring name)
 	{
 		try
 		{
 			art::PackedFile file;
-			const bool isThere = art::FindInPack(art::ReadableList(BytesOf(env, toc)), TextOf(env, name), file);
+			const art::Bytes list = art::ReadableList(BytesOf(env, toc), BytesOf(env, key));
+			const bool isThere = art::FindInPack(list, TextOf(env, name), file);
 			return isThere ? ArrayOf(env, {file.part, file.offset, file.size}) : nullptr;
 		}
 		catch (const std::exception&)
