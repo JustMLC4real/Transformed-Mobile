@@ -18,9 +18,10 @@ import typing
 import zipfile
 import zlib
 
+import licenses
 import own_package
 import take_out
-from common import ADB, BUILD, PORT, RE_TRANSFORMED, SDK, TOOLCHAIN, run
+from common import ADB, BUILD, PORT, SDK, TOOLCHAIN, run
 
 APP = PORT / 'app'
 OUT = BUILD / 'apk'
@@ -152,21 +153,14 @@ def compile_java():
     return WORK / 'classes.dex'
 
 
-def licenses():
-    """What is in the app, and by whose leave."""
-    game = ('The game: Re-Transformed (https://github.com/Tyaap/Re-Transformed), changed for Android; and the rest of this app. '
-            'The source comes with every release.')
-    parts = {
-        game: RE_TRANSFORMED / 'LICENSE.txt',
+def license_texts():
+    return licenses.text('Android', {
         'DXVK': PORT / 'third_party/dxvk/LICENSE',
-        'jxrlib': PORT / 'host/libraries/jxr/LICENSE',
         'libarchive': PORT / 'host/libraries/libarchive/COPYING',
         'liblzma': PORT / 'host/libraries/liblzma/COPYING.0BSD',
         'libadrenotools': PORT / 'host/libraries/adrenotools/LICENSE',
         'linkernsbypass': PORT / 'host/libraries/adrenotools/linkernsbypass/LICENSE',
-    }
-    texts = [f'{"=" * 20} {name}\n\n{path.read_text(encoding="utf-8", errors="replace").strip()}' for name, path in parts.items()]
-    return '\n\n'.join(texts) + '\n'
+    })
 
 
 def add_contents(apk, own_manifest_data):
@@ -183,7 +177,7 @@ def add_contents(apk, own_manifest_data):
             archive.write(stripped, f'lib/arm64-v8a/{library.name}', zipfile.ZIP_STORED)
         archive.writestr('assets/own_manifest.bin', own_manifest_data, zipfile.ZIP_DEFLATED)
         packed(APP / 'assets/credits.txt', 'assets/credits.txt')
-        archive.writestr('assets/licenses.txt', licenses(), zipfile.ZIP_DEFLATED)
+        archive.writestr('assets/licenses.txt', license_texts(), zipfile.ZIP_DEFLATED)
         for shader in sorted((BUILD / 'shaders').glob('*.cso')):  # (make_shaders.py)
             packed(shader, f'assets/own/shaders/{shader.name}')
         for path in (take_out.OUT / 'game.so', take_out.OUT / 'holes.bin', BUILD / 'game.so.map'):

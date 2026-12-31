@@ -16,11 +16,13 @@ import sys
 os.environ['SASRT_PLATFORM'] = 'ios'
 
 import app_icon  # noqa: E402
+import licenses  # noqa: E402
 import take_out_ios  # noqa: E402
 from build_host_ios import APP_PROGRAM  # noqa: E402
-from common import BUILD, PORT, run, write_text, xcode  # noqa: E402
+from common import BUILD, PORT, RE_TRANSFORMED, run, write_text, xcode  # noqa: E402
 
-MOLTENVK = PORT / 'third_party/moltenvk/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
+MOLTENVK_FOLDER = PORT / 'third_party/moltenvk/MoltenVK'
+MOLTENVK = MOLTENVK_FOLDER / 'MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
 SHADERS = PORT / 'build/shaders'
 PAYLOAD = BUILD / 'app/Payload'
 APP = PAYLOAD / 'TransformedMobile.app'
@@ -40,6 +42,11 @@ def gather():
     shutil.copy2(take_out_ios.OUT / 'holes.bin', APP)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
     shutil.copy2(PORT / 'app/assets/credits.txt', APP)
+    write_text(APP / 'licenses.txt', licenses.text('iOS', {
+        'SMAA': RE_TRANSFORMED / 'recon/ExternalLibraries/smaa/LICENSE.txt',
+        'MoltenVK, and SPIRV-Cross and SPIRV-Tools in it': MOLTENVK_FOLDER / 'LICENSE',
+        'cereal, in MoltenVK': PORT / 'app_ios/cereal_license.txt',
+    }))
     app_icon.draw(APP)
     shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
 

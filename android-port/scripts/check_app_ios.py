@@ -17,7 +17,7 @@ from common import BUILD, run, write_text  # noqa: E402
 from take_out_ios import finder  # noqa: E402
 
 BELONGS = re.compile(
-    r'TransformedMobile|Info\.plist|holes\.bin|credits\.txt|AppIcon[\w@~.]+\.png|shaders/[0-9a-f]{16}\.cso'
+    r'TransformedMobile|Info\.plist|holes\.bin|(credits|licenses)\.txt|AppIcon[\w@~.]+\.png|shaders/[0-9a-f]{16}\.cso'
     r'|Frameworks/(game|libjustvk|libjustmtl)\.dylib|Frameworks/MoltenVK\.framework/(MoltenVK|Info\.plist)')
 IOS_PROGRAM = 'SegaSonicTransformed'
 
