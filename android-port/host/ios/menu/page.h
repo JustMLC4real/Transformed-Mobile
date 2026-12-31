@@ -92,7 +92,8 @@ namespace menu
 		std::string version;
 		std::string credits; // the text of app/assets/credits.txt
 
-		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder;
+		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder,
+			makeShortcut;
 		std::function<void(const Question&)> ask;
 		std::function<void(Page)> show;
 

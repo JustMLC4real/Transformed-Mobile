@@ -22,6 +22,11 @@ namespace menu
 					"version 2.0."),
 				Say("CHOOSE FILE"), Say("Choose a file on the device"), host.files.hasIos, false, host.chooseFile});
 		m_parts.din.DrawWrapped(canvas, Message(), middle, 540, half * 2 - 20, 17, 26, Align::kRound, kWhite);
+		if (!host.files.game.empty() && host.files.busy.empty())
+		{
+			AddButton(canvas, items, {middle - 230, 578, middle + 230, 628}, Say("HOME SCREEN ICON"),
+				Say("Puts a shortcut on your home screen, with the icon of your own version of the game"), host.makeShortcut);
+		}
 		const float right = m_layout.right;
 		AddButton(canvas, items, {right - 532, 46, right - 272, 98}, Say("EXPORT SAVE"),
 			Say("Puts your progress in a file, for another device or the PC version"), host.exportSave);

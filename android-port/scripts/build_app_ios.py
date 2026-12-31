@@ -15,6 +15,7 @@ import sys
 
 os.environ['SASRT_PLATFORM'] = 'ios'
 
+import app_icon  # noqa: E402
 from build_host_ios import APP_PROGRAM  # noqa: E402
 from common import BUILD, PORT, run, write_text  # noqa: E402
 
@@ -37,6 +38,7 @@ def gather():
         shutil.copy2(library, frameworks)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
     shutil.copy2(PORT / 'app/assets/credits.txt', APP)
+    app_icon.draw(APP)
     shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
 
 

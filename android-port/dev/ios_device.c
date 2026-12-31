@@ -8,6 +8,7 @@
 //   ios_device mount <DeveloperDiskImage.dmg>       (the next two need it: see ios_device.h)
 //   ios_device shot <file.png>
 //   ios_device start <app's identifier> [NAME=value ...]
+//   ios_device log <seconds>                        (what iOS and its apps write down meanwhile)
 //
 // Built with: clang dev/ios_device*.c -o build_ios/ios_device -F /Library/Apple/System/Library/PrivateFrameworks -framework
 // MobileDevice -framework CoreFoundation
@@ -279,6 +280,10 @@ static void Found(Notice* notice, void* data)
 	{
 		StartApp(device, g_words[2], g_count - 3, g_words + 3);
 	}
+	else if (!strcmp(g_words[1], "log"))
+	{
+		ShowLog(device, atoi(g_words[2]));
+	}
 	else
 	{
 		Files(device);
@@ -290,8 +295,8 @@ static void Found(Notice* notice, void* data)
 
 int main(int count, char** words)
 {
-	const char* const kinds[] = {"install", "push", "pull", "list", "mount", "shot", "start"};
-	const int least[] = {3, 5, 5, 4, 3, 3, 3};
+	const char* const kinds[] = {"install", "push", "pull", "list", "mount", "shot", "start", "log"};
+	const int least[] = {3, 5, 5, 4, 3, 3, 3, 3};
 	int isKnown = 0;
 	for (size_t i = 0; count > 1 && i < sizeof kinds / sizeof kinds[0]; ++i)
 	{
@@ -299,7 +304,7 @@ int main(int count, char** words)
 	}
 	if (!isKnown)
 	{
-		fputs("ios_device install|push|pull|list|mount|shot|start ... (see the head of its source)\n", stderr);
+		fputs("ios_device install|push|pull|list|mount|shot|start|log ... (see the head of its source)\n", stderr);
 		return 2;
 	}
 	g_count = count;

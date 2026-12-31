@@ -23,6 +23,10 @@ bool HasTouchScreens(const std::string& files);
 // The .ipa that they can still be made of, or nothing: there is none, or it didn't work with that one.
 std::string FindIosVersion(const std::string& documents, const std::string& files);
 
+std::string IosIcon(const std::string& files); // the file with the icon of the iOS version, when there is one
+// For one that was taken before the app kept its icon: out of the .ipa, when that is still in the documents.
+void KeepIosIcon(const std::string& documents, const std::string& files);
+
 // What became of an .ipa.
 enum class Taken
 {

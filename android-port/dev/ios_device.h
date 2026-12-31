@@ -26,5 +26,8 @@ void Mount(Device device, const char* image);
 
 void SaveScreen(Device device, const char* path); // as a .png or .tiff, whichever the device gives
 
+// The device's own log, for so many seconds. It needs no image.
+void ShowLog(Device device, int seconds);
+
 // Starts the app, or starts it again; it goes on by itself. variables: NAME=value for its environment.
 void StartApp(Device device, const char* identifier, int count, char** variables);

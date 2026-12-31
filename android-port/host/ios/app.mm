@@ -460,6 +460,13 @@ namespace
 	return YES;
 }
 
+// By the shortcut on the home screen (launcher/home_shortcut.h): to be opened is all that it asks. (iOS ends an app that has no
+// answer to this.)
+- (BOOL)application:(UIApplication*)application openURL:(NSURL*)url options:(NSDictionary*)options
+{
+	return YES;
+}
+
 - (void)applicationWillResignActive:(UIApplication*)application
 {
 	[static_cast<GameController*>(self.window.rootViewController) setInFront:false];

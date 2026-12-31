@@ -3,6 +3,8 @@
 #include "ios_version.h"
 #include "launcher/file_picker.h"
 #include "launcher/game_files.h"
+#include "launcher/home_shortcut.h"
+#include "launcher/player_icon.h"
 #include "launcher/run_logs.h"
 #include "launcher/save_file.h"
 #include "launcher/trouble.h"
@@ -143,6 +145,7 @@ namespace
 	host.importSave = [me] { [me importSave]; };
 	host.chooseFile = [me] { [me chooseIosVersion]; };
 	host.chooseFolder = [me] { [me choosePcVersion]; };
+	host.makeShortcut = [me] { [me offerShortcut]; };
 	host.pad = [] { return PadNow(); };
 	host.tryPadShake = TryPadShake;
 	host.tryDeviceShake = TryDeviceShake;
@@ -601,6 +604,53 @@ namespace
 	files.busy.clear();
 	files.problem = problem;
 	[self lookAtFiles];
+	if (problem.empty())
+	{
+		[self offerNewShortcut];
+	}
+}
+
+// ---- the game's icon, on a shortcut
+
+- (PlayerIcon)icon
+{
+	KeepIosIcon(_setup.documents, _setup.files);
+	return FindPlayerIcon(_setup.files, TextOf(FindGame()));
+}
+
+- (void)offerShortcut
+{
+	const PlayerIcon icon = [self icon];
+	if (!icon.image)
+	{
+		[self tell:Say("HOME SCREEN ICON") text:Say("There is no icon in your version of the game.")];
+		return;
+	}
+	const std::string about = Say("Puts a shortcut on your home screen, with the icon of your own version of the game");
+	__weak Launcher* const me = self;
+	[_menu ask:{Say("HOME SCREEN ICON"),
+				   Say("A shortcut with the game's own icon comes on your home screen. Allow the download in Safari. Then open "
+					   "Settings, tap Profile Downloaded, and Install."),
+				   {Say("MAKE SHORTCUT"), Say("LATER")},
+				   {[me, icon, about]
+					   {
+						   if (!OfferShortcut(icon.image, about))
+						   {
+							   [me tell:Say("HOME SCREEN ICON") text:Say("That did not work: %s", {""})];
+						   }
+					   }}}];
+}
+
+// Once for each of the two that the player's copies can have: when an iOS version comes later, its icon is another one.
+- (void)offerNewShortcut
+{
+	const PlayerIcon icon = [self icon];
+	const std::string offered = _setup.files + (icon.isOfIos ? "/shortcut_ios" : "/shortcut_pc");
+	if (icon.image && access(offered.c_str(), F_OK))
+	{
+		WriteFile(offered, "yes");
+		[self offerShortcut];
+	}
 }
 
 - (void)choosePcVersion

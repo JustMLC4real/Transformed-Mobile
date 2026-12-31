@@ -267,6 +267,23 @@ namespace
 			art::SaveFile(file.to, pack.Read(file.place.offset, file.place.size));
 		}
 	}
+
+	// The best one that it has: the player's shortcut on the home screen gets it. None is no matter.
+	void TakeIcon(const Archive& ipa, const std::string& to)
+	{
+		for (const char* const name : {"iTunesArtwork", "/AppIcon76x76@2x.png", "/AppIcon60x60@2x.png"})
+		{
+			try
+			{
+				const Archive::Entry& entry = ipa.Find(name);
+				art::SaveFile(to, EntryReader(ipa, entry).Read(0, entry.size));
+				return;
+			}
+			catch (const std::exception&)
+			{
+			}
+		}
+	}
 } // namespace
 
 std::string MenuPictures(const std::string& files)
@@ -336,6 +353,11 @@ std::string TestButtonPictures(const std::string& files)
 			   : "";
 }
 
+std::string IosIcon(const std::string& files)
+{
+	return files + "/ios/icon";
+}
+
 bool HasTouchScreens(const std::string& files)
 {
 	return IsThere(MarkOfMade(files)) && std::all_of(std::begin(kMade), std::end(kMade),
@@ -361,6 +383,26 @@ std::string FindIosVersion(const std::string& documents, const std::string& file
 	return found;
 }
 
+void KeepIosIcon(const std::string& documents, const std::string& files)
+{
+	if (!HasTouchScreens(files) || IsThere(IosIcon(files)))
+	{
+		return;
+	}
+	const std::string ipa = FindIosVersion(documents, files);
+	try
+	{
+		if (!ipa.empty())
+		{
+			TakeIcon(Archive(ipa), IosIcon(files));
+		}
+	}
+	catch (const std::exception& error)
+	{
+		Log("no icon of the iOS version: %s", error.what());
+	}
+}
+
 // In a folder beside them first, so that what was there stays when this .ipa can't be used.
 Taken MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files)
 {
@@ -377,6 +419,7 @@ Taken MakeTouchScreens(const std::string& ipa, const std::string& data, const st
 		archive.Find(kPackList);
 		outcome = Taken::kNoButtons;
 		TakeFiles(archive, fresh / "ios");
+		TakeIcon(archive, fresh / "ios/icon");
 		const double taken = Seconds();
 		art::MakeTouchScreens(data, fresh / "ios", fresh);
 		unlink(MarkOfMade(files).c_str());

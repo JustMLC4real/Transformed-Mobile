@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 enum { kAlreadyMounted = (int)0xe8000076, kLongestPacket = 4096 };
 
@@ -164,4 +165,22 @@ void StartApp(Device device, const char* identifier, int count, char** variables
 	AskSurely(service, "qLaunchSuccess", "starting (is the device unlocked?)");
 	AskSurely(service, "D", "letting it go on");
 	puts("started");
+}
+
+void ShowLog(Device device, int seconds)
+{
+	Service service;
+	Check(AMDeviceSecureStartService(device, CFSTR("com.apple.syslog_relay"), NULL, &service), "the device's log");
+	const time_t end = time(NULL) + seconds;
+	char text[1 << 14];
+	while (time(NULL) < end)
+	{
+		const int count = AMDServiceConnectionReceive(service, text, sizeof text);
+		if (count <= 0)
+		{
+			break;
+		}
+		fwrite(text, 1, (size_t)count, stdout);
+	}
+	fflush(stdout);
 }

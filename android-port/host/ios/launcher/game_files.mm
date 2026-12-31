@@ -60,6 +60,14 @@ namespace
 				missing.push_back({source, target, SizeOf(source)});
 			}
 		}
+		// (its program has the code books of the music in it, and the game's icon)
+		NSString* const program = @"ASN_App_PcDx9_Final.exe";
+		NSString* const source = [from stringByAppendingPathComponent:program];
+		NSString* const target = [to stringByAppendingPathComponent:program];
+		if (SizeOf(source) != SizeOf(target) && SizeOf(source))
+		{
+			missing.push_back({source, target, SizeOf(source)});
+		}
 		std::stable_partition(missing.begin(), missing.end(),
 			[](const Wanted& file) { return ![file.to.lastPathComponent isEqualToString:@"GameAssets.toc"]; });
 		return missing;
