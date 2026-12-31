@@ -25,6 +25,9 @@ final class MenuPainter {
   static final int GOLD = 0xffffc42e;
   static final int GREEN = 0xff8dffb0;
 
+  /** From this height on what is chosen gets a line round it: the edge of the game's buttons is as wide as they are high. */
+  private static final float NO_BUTTON = 100;
+
   private final MenuLayout layout;
   /** Without the game's own pictures and letters, as these are not there yet: the next two are null then. */
   final boolean isPlain;
@@ -138,6 +141,45 @@ final class MenuPainter {
     fill.setAlpha(255);
   }
 
+  /** A picture that fills a place, with what does not fit left off; null: it is not here yet. */
+  void drawFilling(Canvas canvas, Bitmap picture, RectF place) {
+    fill.setShader(null);
+    fill.setColor(0xff0a1c52);
+    canvas.drawRect(place, fill);
+    fill.setColor(Color.BLACK);
+    if (picture == null) {
+      return;
+    }
+    place(picture, place, Math.max(place.width() / picture.getWidth(), place.height() / picture.getHeight()));
+    canvas.save();
+    canvas.clipRect(place);
+    canvas.drawBitmap(picture, null, box, fill);
+    canvas.restore();
+  }
+
+  /** A small dark plate for a text over a picture. */
+  void drawPlate(Canvas canvas, String what, float x, float y, float high, int colour) {
+    float half = din.width(what, high) / 2 + 12;
+    fill.setColor(0xc8061238);
+    canvas.drawRoundRect(x - half, y - high - 7, x + half, y + 8, 9, 9, fill);
+    fill.setColor(Color.BLACK);
+    drawText(canvas, what, x, y, high, Letters.ROUND_X, colour);
+  }
+
+  /** All of a picture, as large as fits in a place. */
+  void drawWhole(Canvas canvas, Bitmap picture, RectF place) {
+    place(picture, place, Math.min(place.width() / picture.getWidth(), place.height() / picture.getHeight()));
+    canvas.drawBitmap(picture, null, box, fill);
+  }
+
+  /** Where a picture of that scale is when it is in the middle of a place: in box. */
+  private void place(Bitmap picture, RectF place, float scale) {
+    float halfWidth = picture.getWidth() * scale / 2;
+    float halfHeight = picture.getHeight() * scale / 2;
+    box.set(place.centerX() - halfWidth, place.centerY() - halfHeight, place.centerX() + halfWidth,
+        place.centerY() + halfHeight);
+  }
+
   void drawLine(Canvas canvas, float left, float right, float y, int colour) {
     line.setColor(colour);
     line.setStrokeWidth(1.4f);
@@ -165,7 +207,7 @@ final class MenuPainter {
 
   /** The glowing edge of what is chosen. */
   void drawEdge(Canvas canvas, RectF area) {
-    if (parts != null) {
+    if (parts != null && area.height() < NO_BUTTON) {
       parts.buttonEdge(canvas, area);
       return;
     }
@@ -222,6 +264,11 @@ final class MenuPainter {
   }
 
   // ---- panels
+
+  /** The same without a title; only when the game's pictures are there. */
+  void drawWindow(Canvas canvas, RectF area) {
+    parts.window(canvas, area.left, area.top, area.right, area.bottom, false);
+  }
 
   /** The menus' see-through blue panel with its fine stripes and its title bar. */
   void drawPanel(Canvas canvas, float left, float top, float right, float bottom, String title) {

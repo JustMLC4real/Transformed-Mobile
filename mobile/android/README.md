@@ -52,13 +52,15 @@ After an update of the app, step 3 makes anew what the new version makes in anot
 | Package | Classes | Subject |
 |---|---|---|
 | `nl.sasrt` | `LauncherActivity` | the start screen's activity. Its work is divided over `FileIntake`, `IconTaker`, `GameStarter`, `SaveTransfer`, `UpdateOffer`, `InstallPermission` and `MenuMusic` |
-| `menu` | `MenuView`, `MenuPage` | the start screen; its pages are `HomePage`, `SettingsPage`, `TestPage`, `FilesPage`, `CopyingPage`, `CreditsPage` and `QuestionPage` |
+| `menu` | `MenuView`, `MenuPage` | the start screen; its pages are `HomePage`, `SettingsPage`, `TestPage`, `ModsPage`, `ModPage`, `FilesPage`, `CopyingPage`, `CreditsPage` and `QuestionPage` |
 | | `MenuTouch`, `MenuKeys`, `MenuItems`, `MenuScroll` | what fingers, keys and pads do there |
 | | `MenuPainter`, `Parts`, `Pictures`, `Letters`, `MenuLayout` | how it is drawn, and where; `SlotMachine` is the game's own, to pass the time |
 | `settings` | `Options`, `SettingList`, `LanguageChoice`, `DeviceTest`, `FrameRates` | the settings, and what the test says of them |
 | `files` | `GameFiles`, `FileCopier`, `Supply`, `ZipReader`, `Archive`, `Packs` | the player's files: finding, checking and copying them |
 | | `Art` | the look out of those files |
 | | `SaveFile` | the player's progress, as a file that the PC version knows too |
+| | `ModFiles` | which files of a mod the game can use, and where they go |
+| `mods` | `Mods`, `Mod`, `ModShop`, `ModLibrary` | what GameBanana has for this game, getting a mod, and which are on |
 | `sound` | `Sound`, `Sounds`, `SoundPackage`, `CodeBooks` | the start screen's sound, out of the same files |
 | `install` | `Own`, `OwnPackage`, `ApkMaker`, `IconFile` | the app with the icon of the player's iOS version |
 | | `Updater`, `Release`, `AppInstaller` | new versions of the app |
@@ -85,6 +87,7 @@ What of the native code is only for Android; the rest is in `../host`.
 | Where | What |
 |---|---|
 | the app's folder on the shared storage (`Android/data/<app>/files`) | the PC version's files, in `Data/` and the program beside it |
+| the same | `mods/`: a folder for each mod, with what it changes in `Data/`, and `mods.json`, which says which are on |
 | the app's private folder (`getFilesDir`) | `menu/` and `sound/` for the start screen; `ios/` (with the icons), `touch_ios.tex` and `*_ios.bin` for the touch buttons and the race screen; `menu_made.N` and `touch_made.N`, which say that those are whole, and of which version |
 | the same | `save/ast_save.bin`, the progress, and `save_before.bin`, the one before the last that was loaded; `test.txt`, what the test found |
 | the same | `game.so`, `game.so.map` and `shaders/`, unpacked out of the app once for each version (`unpacked`) |

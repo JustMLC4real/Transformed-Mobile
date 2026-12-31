@@ -29,6 +29,7 @@ final class MenuMusic {
     }
     MenuView.Page page = launcher.menu().page();
     boolean isOptions = page == MenuView.Page.SETTINGS || page == MenuView.Page.TEST || page == MenuView.Page.FILES
+        || page == MenuView.Page.MODS || page == MenuView.Page.MOD
         || !launcher.files().isReady();
     return isOptions ? Sound.MUSIC_OPTIONS : Sound.MUSIC_MENU;
   }

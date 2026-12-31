@@ -97,7 +97,9 @@ final class MenuTouch {
     if (menu.page() == MenuView.Page.CREDITS) {
       return true;
     }
-    boolean hasList = menu.page() == MenuView.Page.SETTINGS || menu.page() == MenuView.Page.PADS;
+    MenuView.Page page = menu.page();
+    boolean hasList = page == MenuView.Page.SETTINGS || page == MenuView.Page.PADS || page == MenuView.Page.MODS
+        || page == MenuView.Page.MOD;
     return hasList && scroll.end > 0 && scroll.list.contains(startX, startY);
   }
 

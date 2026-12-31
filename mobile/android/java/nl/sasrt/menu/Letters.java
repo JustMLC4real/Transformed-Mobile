@@ -12,7 +12,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * The game's own letters (Art): a picture with all of them, and a text that says where each is. Until the player's
@@ -95,6 +98,30 @@ public final class Letters {
     return second << 16 | first;
   }
 
+  /** A text of somebody else with only letters that are there: others as the nearest one, or left out. */
+  String known(String text) {
+    if (phoneLetters != null) {
+      return text;
+    }
+    StringBuilder known = new StringBuilder();
+    for (char letter : text.replace("\u2026", "...").replace("\r", "").toCharArray()) {
+      if (letter == '\u2018' || letter == '\u2019') {
+        letter = '\'';
+      } else if (letter == '\u201c' || letter == '\u201d') {
+        letter = '"';
+      } else if (letter == '\u2013' || letter == '\u2014' || letter == '\u2022') {
+        letter = '-';
+      }
+      if (letter == '\n' || glyphs.get(letter) != null) {
+        known.append(letter);
+      } else {
+        char plain = Normalizer.normalize(String.valueOf(letter), Normalizer.Form.NFKD).charAt(0);
+        known.append(glyphs.get(plain) != null ? String.valueOf(plain) : "");
+      }
+    }
+    return known.toString().trim();
+  }
+
   private Glyph glyphOf(char letter) {
     Glyph glyph = glyphs.get(letter);
     return glyph != null ? glyph : glyphs.get('?');
@@ -154,6 +181,30 @@ public final class Letters {
     canvas.scale(scale, scale);
     canvas.drawText(text, 0, 0, phoneLetters);
     canvas.restore();
+  }
+
+  /** The first lines of a text that is so wide; when there is more, the last one ends in dots. */
+  List<String> firstLines(String text, float high, float width, int most) {
+    List<String> lines = new ArrayList<>();
+    String line = "";
+    for (String word : text.split(" ")) {
+      String longer = line.isEmpty() ? word : line + " " + word;
+      if (line.isEmpty() || width(longer, high) <= width) {
+        line = longer;
+        continue;
+      }
+      if (lines.size() == most - 1) {
+        while (width(line + "...", high) > width && line.contains(" ")) {
+          line = line.substring(0, line.lastIndexOf(' '));
+        }
+        line += "...";
+        break;
+      }
+      lines.add(line);
+      line = word;
+    }
+    lines.add(line);
+    return lines;
   }
 
   /**

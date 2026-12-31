@@ -15,8 +15,8 @@ import nl.sasrt.common.Words;
 
 /** Brings the game's files from the device to an SD card, or back (GamePlace). */
 final class GameMover {
-  /** All of the game that the app copied: its folder with the data, and its program. */
-  private static final String[] PARTS = {"Data", PcVersion.PROGRAM};
+  /** All of the game that the app copied: its folder with the data, its program, and the player's mods. */
+  private static final String[] PARTS = {"Data", PcVersion.PROGRAM, "mods"};
   private static final long SPACE_TO_LEAVE = 200L << 20;
   private static final long STEP_SHOWN = 8 << 20;
 

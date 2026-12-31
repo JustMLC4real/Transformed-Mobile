@@ -1,6 +1,8 @@
 package nl.sasrt;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
@@ -12,7 +14,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.DocumentsContract;
+import android.text.InputType;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -29,6 +34,8 @@ import nl.sasrt.install.Updater;
 import nl.sasrt.menu.HomePage;
 import nl.sasrt.menu.MenuView;
 import nl.sasrt.menu.Question;
+import nl.sasrt.mods.Mod;
+import nl.sasrt.mods.Mods;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.Options;
 
@@ -83,6 +90,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   private GameFiles files;
   private MenuView menu;
   private String menuMadeFor; // its language and screen
+  private Mods mods;
   private Release update; // a newer version of the app, or null
   private boolean isInFront;
   private boolean isGameGone; // with its SD card
@@ -363,7 +371,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     }
     if (files.isReady()) {
       isTesting = false;
-      startOnceChipIsKnown(options.environment(options.chosenLevel()));
+      startOnceChipIsKnown(options.environment(options.chosenLevel()) + mods().library.environment());
     } else {
       menu.show(MenuView.Page.FILES);
     }
@@ -499,6 +507,64 @@ public class LauncherActivity extends Activity implements MenuView.Host {
           options.choose(best);
           menu.invalidate();
         });
+  }
+
+  // ---- the mods
+
+  @Override
+  public Mods mods() {
+    if (mods == null || !mods.isFor(files.folder)) { // (the game may have gone to a card)
+      mods = new Mods(getApplicationContext(), files.folder, () -> menu.invalidate(), this::tellRival);
+    }
+    return mods;
+  }
+
+  @Override
+  public void searchMods() {
+    EditText text = new EditText(this);
+    text.setSingleLine();
+    text.setInputType(InputType.TYPE_CLASS_TEXT);
+    text.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+    text.setText(mods().search());
+    text.selectAll();
+    AlertDialog dialog = new AlertDialog.Builder(this)
+                             .setTitle(say("SEARCH"))
+                             .setView(text)
+                             .setPositiveButton(say("SEARCH"), (shown, button) -> search(text.getText().toString()))
+                             .setNegativeButton(say("ALL MODS"), (shown, button) -> search(""))
+                             .create();
+    text.setOnEditorActionListener((view, action, event) -> {
+      search(text.getText().toString());
+      dialog.dismiss();
+      return true;
+    });
+    dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+    dialog.setOnDismissListener(gone -> SystemBars.hide(getWindow()));
+    dialog.show();
+    text.requestFocus();
+  }
+
+  private void search(String text) {
+    menu.show(MenuView.Page.MODS);
+    mods().setSearch(text);
+  }
+
+  @Override
+  public void tellRival(Mod mod) {
+    Mod rival = mods().library.isOn(mod) ? mods().library.rivalOf(mod) : null;
+    if (rival != null) {
+      tell(say("THE SAME FILES"), say("%s changes some of the same files as %s. The one that you turned on last counts.",
+          menu.known(mod.name), menu.known(rival.name)));
+    }
+  }
+
+  @Override
+  public void openPage(String url) {
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+    } catch (ActivityNotFoundException e) {
+      showOverAll(url);
+    }
   }
 
   // ---- the files, the progress and new versions

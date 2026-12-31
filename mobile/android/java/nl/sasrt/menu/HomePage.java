@@ -7,7 +7,7 @@ import nl.sasrt.install.Updater;
 import nl.sasrt.settings.Options;
 import nl.sasrt.settings.SettingList;
 
-/** The main menu: the logo, and the four tabs. */
+/** The main menu: the logo, and the tabs. */
 public final class HomePage extends MenuPage {
   /**
    * The logo's entrance as the game's title screen has it, taken from there picture by picture: second, turned by
@@ -20,7 +20,7 @@ public final class HomePage extends MenuPage {
   /** Android is still opening the app at first. */
   private static final float WAIT = .35f;
 
-  private static final int TAB_COUNT = 4;
+  private static final int TAB_COUNT = 5;
   private static final float TAB_TOP = 520;
   private static final float TAB_HEIGHT = 66;
 
@@ -48,9 +48,11 @@ public final class HomePage extends MenuPage {
     drawTab(canvas, 0, say("PLAY"), painter.pictures.flag, playHelp, menu.host::play);
     drawTab(canvas, 1, say("SETTINGS"), painter.pictures.gear, say("Picture quality, language and device test"),
         () -> menu.show(MenuView.Page.SETTINGS));
-    drawTab(canvas, 2, say("FILES"), painter.pictures.card, say("Your own copies of the game"),
+    drawTab(canvas, 2, say("MODS"), painter.pictures.ribbon, say("Other characters and tracks, made by players"),
+        () -> menu.show(MenuView.Page.MODS));
+    drawTab(canvas, 3, say("FILES"), painter.pictures.card, say("Your own copies of the game"),
         () -> menu.show(MenuView.Page.FILES));
-    drawTab(canvas, 3, say("UPDATES"), painter.pictures.globe, say("Looks whether there is a new version of this app"),
+    drawTab(canvas, 4, say("UPDATES"), painter.pictures.globe, say("Looks whether there is a new version of this app"),
         menu.host::lookForUpdate);
     if (status.update != null) { // there is a new one: a star by the last tab
       painter.drawPicture(canvas, painter.pictures.star, ball.x + 26, ball.y - 26, 34, 255);

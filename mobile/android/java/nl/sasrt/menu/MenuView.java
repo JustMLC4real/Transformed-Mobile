@@ -12,6 +12,8 @@ import java.io.IOException;
 import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.GameFiles;
+import nl.sasrt.mods.Mod;
+import nl.sasrt.mods.Mods;
 import nl.sasrt.settings.Options;
 import nl.sasrt.sound.Sound;
 
@@ -54,9 +56,20 @@ public final class MenuView extends View {
     void importSave();
 
     void saveLog();
+
+    Mods mods();
+
+    /** Asks what to look for among the mods. */
+    void searchMods();
+
+    /** Tells it when another mod that is on has the same files as this one. */
+    void tellRival(Mod mod);
+
+    /** Opens a page in the player's browser. */
+    void openPage(String url);
   }
 
-  public enum Page { HOME, SETTINGS, BUTTONS, PADS, TEST, FILES, CREDITS }
+  public enum Page { HOME, SETTINGS, BUTTONS, PADS, TEST, MODS, MOD, FILES, CREDITS }
 
   /** How long a page or a question takes to come in, in nanoseconds. */
   private static final float ENTRANCE_TIME = 2.2e8f;
@@ -82,6 +95,8 @@ public final class MenuView extends View {
   private final PadPage padPage;
   private final MenuPage testPage;
   private final MenuPage filesPage;
+  private final ModsPage modsPage;
+  private final ModPage modPage;
   private final MenuPage copyingPage;
   private final CreditsPage creditsPage;
   private final MenuPage questionPage;
@@ -94,6 +109,7 @@ public final class MenuView extends View {
   private float entrance;
   private long restsUntil;
   private boolean isKeptAwake;
+  private float modsPlace; // how far the list of mods was scrolled when one of them was opened
 
   public MenuView(Context context, Host host, Options options, GameFiles files) throws IOException {
     super(context);
@@ -109,6 +125,8 @@ public final class MenuView extends View {
     buttonPage = new ButtonPage(this);
     padPage = new PadPage(this);
     testPage = new TestPage(this);
+    modsPage = new ModsPage(this);
+    modPage = new ModPage(this);
     filesPage = new FilesPage(this);
     copyingPage = new CopyingPage(this);
     creditsPage = new CreditsPage(this);
@@ -135,7 +153,7 @@ public final class MenuView extends View {
   }
 
   public void show(Page wanted) {
-    Page next = isPlain() ? Page.FILES : wanted;
+    Page next = isPlain() ? Page.FILES : wanted == Page.MOD && !modPage.isOpen() ? Page.MODS : wanted;
     if (next != page) {
       Sound.make(next == Page.HOME ? Sound.PAGE_OFF : Sound.PAGE);
     }
@@ -159,6 +177,13 @@ public final class MenuView extends View {
   private void setPage(Page next) {
     page = next;
     scroll.start = next == Page.CREDITS ? CreditsPage.START : 0;
+  }
+
+  void openMod(Mod mod) {
+    float place = scroll.position;
+    modPage.open(mod);
+    show(Page.MOD);
+    modsPlace = place;
   }
 
   /** Back where the language was changed, now in the new one: a menu in another language is another MenuView. */
@@ -210,6 +235,15 @@ public final class MenuView extends View {
       items.focus = settingsPage.itemOf(from);
       return true;
     }
+    if (from == Page.MOD) {
+      if (modPage.closePicture()) {
+        return true;
+      }
+      show(Page.MODS);
+      scroll.position = modsPlace;
+      items.focus = modsPage.openedItem();
+      return true;
+    }
     show(from == Page.TEST ? Page.SETTINGS : Page.HOME);
     if (page == Page.HOME) {
       items.focus = homeItemOf(from);
@@ -221,8 +255,10 @@ public final class MenuView extends View {
   private static int homeItemOf(Page page) {
     switch (page) {
       case CREDITS:
-        return 4;
+        return 5;
       case FILES:
+        return 3;
+      case MODS:
         return 2;
       default:
         return 1;
@@ -239,6 +275,11 @@ public final class MenuView extends View {
     shownSince = System.nanoTime();
     invalidate();
     return question;
+  }
+
+  /** A text of somebody else, for in a question. */
+  public String known(String text) {
+    return painter.din.known(text);
   }
 
   /** The question that is there, or null. */
@@ -366,7 +407,7 @@ public final class MenuView extends View {
     if (question != null) {
       items.coverAll();
       questionPage.draw(canvas);
-    } else if (page != Page.BUTTONS) { // (it has the whole screen)
+    } else if (page != Page.BUTTONS && !(page == Page.MOD && modPage.isLarge())) { // (they have the whole screen)
       drawBottom(canvas);
     }
     items.keepFocusOnAnItem();
@@ -394,6 +435,10 @@ public final class MenuView extends View {
         return padPage;
       case TEST:
         return testPage;
+      case MODS:
+        return modsPage;
+      case MOD:
+        return modPage;
       case CREDITS:
         return creditsPage;
       default:

@@ -31,7 +31,7 @@ final class Parts {
   /** The size of the pictures of its corners and edges, and how large they are drawn. */
   private static final int CORNER = 36;
   /** How wide the dark band along the edge is, and how far down the place for the title goes. */
-  private static final float BAND = 8;
+  static final float BAND = 8;
   private static final float TITLE_BOTTOM = 46;
 
   /** From this height on a button is made of the higher kind of picture. */
