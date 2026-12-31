@@ -1,6 +1,7 @@
 // Which sounds a node comes down to, and the containers that go on: playlists, switches that are followed, sequences.
 #include "engine.h"
 #include <algorithm>
+#include <iterator>
 
 namespace sound
 {
@@ -202,7 +203,18 @@ namespace sound
 	// is taken out of it.
 	std::vector<RandomChoice::Child> Engine::Candidates(const RandomChoice& random, std::deque<Id>& recent) const
 	{
-		const std::vector<RandomChoice::Child>& all = random.children;
+		// Many lines of the commentator are only there in English; the original never picks one that isn't there.
+		std::vector<RandomChoice::Child> all;
+		std::copy_if(random.children.begin(), random.children.end(), std::back_inserter(all),
+			[&](const RandomChoice::Child& child)
+			{
+				const Node* const node = m_library.FindNode(child.node);
+				return !node || node->type != ObjectType::kSound || node->source.plugin;
+			});
+		if (all.empty())
+		{
+			return random.children;
+		}
 		std::vector<RandomChoice::Child> candidates;
 		const auto addThoseNotRecent = [&]
 		{
