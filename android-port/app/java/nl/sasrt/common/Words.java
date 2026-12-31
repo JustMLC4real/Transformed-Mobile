@@ -218,7 +218,7 @@ public final class Words {
     {"Found", "Gevonden", "Trouvé", "Gefunden", "Trovata", "Encontrada"},
     {"On the device", "Staat op het apparaat", "Sur l'appareil", "Auf dem Gerät", "Sul dispositivo", "En el dispositivo"},
     {"Gives you the iOS touch buttons and pause menu, but the game works without. The .ipa, or a .zip, .7z or .rar with it.", "Geeft je de touchknoppen en het pauzemenu van iOS, maar het spel werkt ook zonder. De .ipa, of een .zip, .7z of .rar ermee.", "Te donne les boutons tactiles et le menu pause d'iOS, mais le jeu marche aussi sans. Le .ipa, ou un .zip, .7z ou .rar qui le contient.", "Gibt dir die Touch-Knöpfe und das Pausenmenü von iOS, aber das Spiel läuft auch ohne. Die .ipa oder eine .zip, .7z oder .rar damit.", "Ti dà i pulsanti touch e il menu di pausa di iOS, ma il gioco funziona anche senza. Il .ipa, o un .zip, .7z o .rar che lo contiene.", "Te da los botones táctiles y el menú de pausa de iOS, pero el juego también funciona sin ella. El .ipa, o un .zip, .7z o .rar que lo tenga."},
-    {"Not needed", "Niet nodig", "Facultative", "Nicht nötig", "Facoltativa", "Opcional"},
+    {"Optional", "Optioneel", "Facultative", "Optional", "Facoltativa", "Opcional"},
     {"GAME IS KEPT ON", "SPEL STAAT OP", "JEU PLACÉ SUR", "SPIEL LIEGT AUF", "IL GIOCO È SU", "EL JUEGO ESTÁ EN"},
     {"SD card", "SD-kaart", "Carte SD", "SD-Karte", "Scheda SD", "Tarjeta SD"},
     {"This device", "Dit toestel", "Cet appareil", "Dieses Gerät", "Questo dispositivo", "Este dispositivo"},
