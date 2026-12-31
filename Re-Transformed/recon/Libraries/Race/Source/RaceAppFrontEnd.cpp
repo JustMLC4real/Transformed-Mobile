@@ -363,9 +363,8 @@ RaceAppGameType g_RaceApp_GameTypes[kNumGameTypes] = {
 int g_RaceApp_SavedNumRacers = -1;  // 0x00B61FA0  -1 = nothing saved
 int g_RaceApp_SavedPrivateView = -1;  // 0x00B61FA4
 unsigned int g_RaceApp_TestSaveLoadStep = 0xFFFFFFFFu;  // 0x00B61FA8
-// 0x00B61FB0: the attachment the test writes (a dictionary entry)
-char g_RaceApp_TestAttachment[380] =
-"attachment noun 1 a an act or means of fastening; b the state of being fastened.2 liking or affection \225 His attachment for the car was obsessive. 3 an extra partthat can be fitted to a machine, often used for changing its function slightly\225 a diffuser attachment for the hairdryer. 4 a legal seizure of a person or property.5 a temporary period of working with a different group.";
+// 0x00B61FB0: the attachment the test writes (the original has an entry out of a dictionary here)
+char g_RaceApp_TestAttachment[380] = "A text to try an attachment with.";
 SlQuickRand32 g_RaceApp_TestRandom;  // 0x00B62148  the leaderboard test's random scores
 unsigned char g_RaceApp_GameTypeFlag;  // 0x00BC6CD4
 int g_RaceApp_GameType;  // 0x00BC6CCC
