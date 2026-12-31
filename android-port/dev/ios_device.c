@@ -2,6 +2,7 @@
 // from iOS 17 on. It uses Apple's MobileDevice, the library that Finder and Xcode use for it.
 //
 //   ios_device install <TransformedMobile.app>
+//   ios_device uninstall <app's identifier>         (with everything in it: the game's files, the progress and the settings)
 //   ios_device push <app's identifier> <file or folder> <name there>     (a file that is there in that size is skipped)
 //   ios_device pull <app's identifier> <name there> <file>
 //   ios_device list <app's identifier> <folder there>
@@ -32,6 +33,7 @@ extern int AMDeviceDisconnect(Device);
 extern int AMDeviceGetInterfaceType(Device);
 extern int AMDeviceSecureTransferPath(int, Device, CFURLRef, CFDictionaryRef, Progress*, void*);
 extern int AMDeviceSecureInstallApplication(int, Device, CFURLRef, CFDictionaryRef, Progress*, void*);
+extern int AMDeviceSecureUninstallApplication(int, Device, CFStringRef, CFDictionaryRef, Progress*, void*);
 extern int AMDeviceCreateHouseArrestService(Device, CFStringRef, CFDictionaryRef, Afc*);
 extern CFStringRef AMDCopyErrorText(int);
 extern int AFCDirectoryCreate(Afc, const char*);
@@ -103,6 +105,12 @@ static void Install(Device device, const char* app)
 	Check(AMDeviceSecureTransferPath(0, device, url, options, TellProgress, NULL), "sending the app");
 	Check(AMDeviceSecureInstallApplication(0, device, url, options, TellProgress, NULL), "installing the app");
 	puts("installed");
+}
+
+static void Uninstall(Device device, const char* identifier)
+{
+	Check(AMDeviceSecureUninstallApplication(0, device, Text(identifier), NULL, TellProgress, NULL), "removing the app");
+	puts("removed");
 }
 
 // ---- files
@@ -268,6 +276,10 @@ static void Found(Notice* notice, void* data)
 	{
 		Install(device, g_words[2]);
 	}
+	else if (!strcmp(g_words[1], "uninstall"))
+	{
+		Uninstall(device, g_words[2]);
+	}
 	else if (!strcmp(g_words[1], "mount"))
 	{
 		Mount(device, g_words[2]);
@@ -295,8 +307,8 @@ static void Found(Notice* notice, void* data)
 
 int main(int count, char** words)
 {
-	const char* const kinds[] = {"install", "push", "pull", "list", "mount", "shot", "start", "log"};
-	const int least[] = {3, 5, 5, 4, 3, 3, 3, 3};
+	const char* const kinds[] = {"install", "uninstall", "push", "pull", "list", "mount", "shot", "start", "log"};
+	const int least[] = {3, 3, 5, 5, 4, 3, 3, 3, 3};
 	int isKnown = 0;
 	for (size_t i = 0; count > 1 && i < sizeof kinds / sizeof kinds[0]; ++i)
 	{
@@ -304,7 +316,7 @@ int main(int count, char** words)
 	}
 	if (!isKnown)
 	{
-		fputs("ios_device install|push|pull|list|mount|shot|start|log ... (see the head of its source)\n", stderr);
+		fputs("ios_device install|uninstall|push|pull|list|mount|shot|start|log ... (see the head of its source)\n", stderr);
 		return 2;
 	}
 	g_count = count;
