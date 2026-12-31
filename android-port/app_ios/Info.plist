@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleDisplayName</key><string>Sonic Transformed</string>
+	<key>CFBundleDisplayName</key><string>Transformed</string>
 	<key>CFBundleName</key><string>Transformed Mobile</string>
 	<key>CFBundleExecutable</key><string>TransformedMobile</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
