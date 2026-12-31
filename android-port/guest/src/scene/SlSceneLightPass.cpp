@@ -693,11 +693,23 @@ namespace
 				m_constants[kBias][1] = SlScenePSSMTask::kWorldBias / (2.0f * m_shadows->m_worldSphere.m_sphere.W());
 			}
 
+			// (as steep as in SlScenePSSMMaskTask's program)
+			for (unsigned int i = 0; i < 2; ++i)
+			{
+				m_constants[kSteepest][i] = 6.0f * RowLength(2) / RowLength(i);
+			}
+
 			float* const size = m_constants[kShadowSize];
 			size[0] = static_cast<float>(m_shadowMap->m_width);
 			size[1] = static_cast<float>(m_shadowMap->m_height);
 			size[2] = 1.0f / size[0];
 			size[3] = 1.0f / size[1];
+		}
+
+		float RowLength(unsigned int row) const
+		{
+			const float* const m = m_toShade[row];
+			return sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
 		}
 
 		void SetHalfShadow()

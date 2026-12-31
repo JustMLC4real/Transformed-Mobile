@@ -62,6 +62,7 @@ Vertex main(Vertex i) { return i; }
 	//   c31  fogHeight     the ground fog's: bottom, 1 / height, most
 	//   c32  pitches       for a wide filter, how far their groups of four are apart
 	//   c33  halfMove      half a pixel, how far off the depth at half size may be, how far apart the half size ones may lie
+	//   c34  steepest      the steepest a surface counts to the sun, in the first split's shadow texture
 	const char kPixel[] = R"hlsl(#ifndef TEST
 #define TEST 0
 #endif
@@ -102,6 +103,35 @@ float4 fogHeight : register(c31);
 sampler2D halfMap : register(s6);
 float4 halfMove : register(c33);
 float4 pitches : register(c32);
+float4 steepest : register(c34);
+)hlsl"
+	// ---- What a lit surface has on the shadow map beside a point: its own depth there, or it would shade itself where it
+	// lies at a slant to the sun, more by a split with larger texels, and the splits' edges would show. rise: how much the
+	// surface's depth changes from texel to texel. A read (Lit) gives four texels: with place the left one above, that on the
+	// right of it, the one below, the one below on the right, and itself.
+	R"hlsl(float4 Level(float z, float2 where, float2 rise)
+{
+	return z - dot(where, rise) + rise.x * float4(1, 0, 1, 0) + rise.y * float4(0, 1, 1, 0);
+}
+half4 Lit(float2 place, float4 level, float2 rise)
+{
+	return (half4)(tex2Dlod(shadowMap, float4(place * shadowSize.zw, 0, 0)) >= level + dot(place, rise));
+}
+)hlsl"
+	// How the depth goes on over the first split's shadow texture, out of what the pixels beside it have. Nothing at the
+	// edge of a thing, where those are of something else.
+	R"hlsl(float2 Slope(float3 shadeAt, float away)
+{
+	float3 x = ddx(shadeAt);
+	float3 y = ddy(shadeAt);
+	float area = x.x * y.y - x.y * y.x;
+	float2 slope = float2(x.z * y.y - y.z * x.y, y.z * x.x - x.z * y.x) / (abs(area) < 1e-20 ? 1e-20 : area);
+	return abs(ddx(away)) + abs(ddy(away)) < 0.1 * away ? clamp(slope, -steepest.xy, steepest.xy) : 0;
+}
+float2 Rise(float2 slope, float3 scale)
+{
+	return slope * scale.z / scale.xy * shadowSize.zw;
+}
 )hlsl"
 	// ---- How much sun a point gets, by one of the splits: the share of the texels within reach that are farther from the
 	// sun than the point, nearer ones counting for more. uvz: the place on the shadow map and the depth there; weight:
@@ -109,9 +139,10 @@ float4 pitches : register(c32);
 	//
 	// The middle and the corners are read first: all lit or all dark, and the four between them are not looked at. The part
 	// after the else is for a reach under two texels: the four nearest each way are all that count.
-	R"hlsl(half Shadow(float3 uvz, half weight, bool wide)
+	R"hlsl(half Shadow(float3 uvz, float2 rise, half weight, bool wide)
 {
 	float2 where = uvz.xy * shadowSize.xy;
+	float4 level = Level(uvz.z, where, rise);
 	half lit = 0;
 	[branch] if (wide)
 	{
@@ -124,13 +155,13 @@ float4 pitches : register(c32);
 		down += 1;
 		half3 right = saturate(1 - across * across * weight);
 		half3 bottom = saturate(1 - down * down * weight);
-		half4 now = (half4)(tex2Dlod(shadowMap, float4((corner + 2) * shadowSize.zw, 0, 0)) >= uvz.z);
+		half4 now = Lit(corner + 2, level, rise);
 		half seen = dot(now, 1);
 		lit = dot(now, half4(right.y * top.y, left.y * bottom.y, right.y * bottom.y, left.y * top.y));
 		[unroll] for (int row = 0; row < 3; row += 2)
 			[unroll] for (int column = 0; column < 3; column += 2)
 			{
-				now = (half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * 2) * shadowSize.zw, 0, 0)) >= uvz.z);
+				now = Lit(corner + float2(column, row) * 2, level, rise);
 				seen += dot(now, 1);
 				lit += dot(now, half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 			}
@@ -140,7 +171,7 @@ float4 pitches : register(c32);
 			{
 				int column = i == 0 ? 0 : i == 1 ? 2 : 1;
 				int row = i == 2 ? 0 : i == 3 ? 2 : 1;
-				now = (half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * 2) * shadowSize.zw, 0, 0)) >= uvz.z);
+				now = Lit(corner + float2(column, row) * 2, level, rise);
 				lit += dot(now, half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 			}
 			lit /= (dot(left, 1) + dot(right, 1)) * (dot(top, 1) + dot(bottom, 1));
@@ -161,7 +192,7 @@ float4 pitches : register(c32);
 		half2 bottom = saturate(1 - down * down * weight);
 		[unroll] for (int row = 0; row < 2; ++row)
 			[unroll] for (int column = 0; column < 2; ++column)
-				lit += dot((half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * 2) * shadowSize.zw, 0, 0)) >= uvz.z),
+				lit += dot(Lit(corner + float2(column, row) * 2, level, rise),
 					half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 		lit /= (left.x + left.y + right.x + right.y) * (top.x + top.y + bottom.x + bottom.y);
 	}
@@ -171,20 +202,21 @@ float4 pitches : register(c32);
 	// ---- A wider filter: groups of four texels, whole texels (pitch) apart. Wide has sixteen of them: the corners and the
 	// middle are looked at first, and may do. Broad has nine, the middle one the nearest.
 	R"hlsl(#if BROAD
-half Wide(float3 uvz, half weight, float pitch)
+half Wide(float3 uvz, float2 rise, half weight, float pitch)
 {
 #if BROAD != 3 && (TEST == 8 || TEST == 9)
 	return saturate(uvz.z + weight + pitch);
 #endif
 	float2 where = uvz.xy * shadowSize.xy;
+	float4 level = Level(uvz.z, where, rise);
 	float2 corner = (floor(where / pitch) - 1) * pitch - 0.5;
 	// (the corners and the middle first: all lit or all dark, and there is nothing to weigh)
-	float4 ends = float4(corner, corner + 3 * pitch) * shadowSize.zwzw;
-	half4 now0 = (half4)(tex2Dlod(shadowMap, float4(ends.xy, 0, 0)) >= uvz.z);
-	half4 now1 = (half4)(tex2Dlod(shadowMap, float4(ends.zy, 0, 0)) >= uvz.z);
-	half4 now2 = (half4)(tex2Dlod(shadowMap, float4(ends.xw, 0, 0)) >= uvz.z);
-	half4 now3 = (half4)(tex2Dlod(shadowMap, float4(ends.zw, 0, 0)) >= uvz.z);
-	half4 now = (half4)(tex2Dlod(shadowMap, float4((floor(where) - 0.5) * shadowSize.zw, 0, 0)) >= uvz.z);
+	float4 ends = float4(corner, corner + 3 * pitch);
+	half4 now0 = Lit(ends.xy, level, rise);
+	half4 now1 = Lit(ends.zy, level, rise);
+	half4 now2 = Lit(ends.xw, level, rise);
+	half4 now3 = Lit(ends.zw, level, rise);
+	half4 now = Lit(floor(where) - 0.5, level, rise);
 	half seen = dot(now0 + now1 + now2 + now3 + now, 0.05);
 #if BROAD != 3 && TEST == 8
 	return seen;
@@ -207,19 +239,20 @@ half Wide(float3 uvz, half weight, float pitch)
 		{
 			int row = i < 2 ? 0 : i < 6 ? 1 : i < 10 ? 2 : 3;
 			int column = i < 2 ? i + 1 : i < 10 ? (i + 2) % 4 : i - 9;
-			now = (half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * pitch) * shadowSize.zw, 0, 0)) >= uvz.z);
+			now = Lit(corner + float2(column, row) * pitch, level, rise);
 			lit += dot(now, half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 		}
 		seen = lit / ((dot(left, 1) + dot(right, 1)) * (dot(top, 1) + dot(bottom, 1)));
 	}
 	return seen;
 }
-half Broad(float3 uvz, half weight, float pitch)
+half Broad(float3 uvz, float2 rise, half weight, float pitch)
 {
 #if BROAD != 3 && (TEST == 8 || TEST == 9)
 	return saturate(uvz.z + weight + pitch);
 #endif
 	float2 where = uvz.xy * shadowSize.xy;
+	float4 level = Level(uvz.z, where, rise);
 	float2 corner = (floor(where / pitch + 0.5) - 1) * pitch - 0.5;
 	half3 across = (half3)(corner.x - where.x + float3(0, 1, 2) * pitch);
 	half3 down = (half3)(corner.y - where.y + float3(0, 1, 2) * pitch);
@@ -229,13 +262,13 @@ half Broad(float3 uvz, half weight, float pitch)
 	down += 1;
 	half3 right = saturate(1 - across * across * weight);
 	half3 bottom = saturate(1 - down * down * weight);
-	half4 now = (half4)(tex2Dlod(shadowMap, float4((corner + pitch) * shadowSize.zw, 0, 0)) >= uvz.z);
+	half4 now = Lit(corner + pitch, level, rise);
 	half seen = dot(now, 1);
 	half lit = dot(now, half4(right.y * top.y, left.y * bottom.y, right.y * bottom.y, left.y * top.y));
 	[unroll] for (int row = 0; row < 3; row += 2)
 		[unroll] for (int column = 0; column < 3; column += 2)
 		{
-			now = (half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * pitch) * shadowSize.zw, 0, 0)) >= uvz.z);
+			now = Lit(corner + float2(column, row) * pitch, level, rise);
 			seen += dot(now, 1);
 			lit += dot(now, half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 		}
@@ -248,7 +281,7 @@ half Broad(float3 uvz, half weight, float pitch)
 		{
 			int column = i == 0 ? 0 : i == 1 ? 2 : 1;
 			int row = i == 2 ? 0 : i == 3 ? 2 : 1;
-			now = (half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * pitch) * shadowSize.zw, 0, 0)) >= uvz.z);
+			now = Lit(corner + float2(column, row) * pitch, level, rise);
 			lit += dot(now, half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 		}
 		return lit / ((dot(left, 1) + dot(right, 1)) * (dot(top, 1) + dot(bottom, 1)));
@@ -262,12 +295,13 @@ half Broad(float3 uvz, half weight, float pitch)
 	// weight.
 	R"hlsl(#define SHAREDLIMIT (TEST == 7 ? 1e9 : 0.06)
 #if BROAD == 2
-half2 Look(float3 uvz, half weight, float pitch, float2 odd)
+half2 Look(float3 uvz, float2 rise, half weight, float pitch, float2 odd)
 {
 #if BROAD != 3 && TEST == 8
 	return half2(saturate(uvz.z + weight + pitch), 1);
 #endif
 	float2 where = uvz.xy * shadowSize.xy;
+	float4 level = Level(uvz.z, where, rise);
 	float2 corner = (floor(where / pitch) - 1 + odd) * pitch - 0.5;
 	half2 across = (half2)(corner.x - where.x + float2(0, 2) * pitch);
 	half2 down = (half2)(corner.y - where.y + float2(0, 2) * pitch);
@@ -280,7 +314,7 @@ half2 Look(float3 uvz, half weight, float pitch, float2 odd)
 	half lit = 0;
 	[unroll] for (int row = 0; row < 2; ++row)
 		[unroll] for (int column = 0; column < 2; ++column)
-			lit += dot((half4)(tex2Dlod(shadowMap, float4((corner + float2(column, row) * 2 * pitch) * shadowSize.zw, 0, 0)) >= uvz.z),
+			lit += dot(Lit(corner + float2(column, row) * 2 * pitch, level, rise),
 				half4(right[column] * top[row], left[column] * bottom[row], right[column] * bottom[row], left[column] * top[row]));
 	return half2(lit, (left.x + left.y + right.x + right.y) * (top.x + top.y + bottom.x + bottom.y));
 }
@@ -288,7 +322,7 @@ half2 Look(float3 uvz, half weight, float pitch, float2 odd)
 )hlsl"
 	// ---- The whole filter at one point, faded into the next split's. away: the depth.
 	R"hlsl(#if BROAD == 3
-half Own(float3 position, float3 shadeAt, float away)
+half Own(float3 position, float3 shadeAt, float2 slope, float away)
 {
 	half lit = 1;
 	float3 to0 = position - spheres[0].xyz, to1 = position - spheres[1].xyz, to2 = position - spheres[2].xyz;
@@ -312,19 +346,21 @@ half Own(float3 position, float3 shadeAt, float away)
 		// (for the few that look for themselves: the one of the two splits that counts most)
 		float3 use = pick.z > 0 || inside >= 0.5 ? pick : float3(0, pick.xy);
 #endif
-		float3 in0 = shadeAt * (use.x * splitScale[0].xyz + use.y * splitScale[1].xyz + use.z * splitScale[2].xyz)
+		float3 scale0 = use.x * splitScale[0].xyz + use.y * splitScale[1].xyz + use.z * splitScale[2].xyz;
+		float3 in0 = shadeAt * scale0
 			+ (use.x * splitMove[0].xyz + use.y * splitMove[1].xyz + use.z * splitMove[2].xyz);
 		in0.z -= back;
-		lit = Wide(in0, dot(use, weights.xyz), dot(use, pitches.xyz));
+		lit = Wide(in0, Rise(slope, scale0), dot(use, weights.xyz), dot(use, pitches.xyz));
 #if HALF || TEST == 6
 		[branch] if (inside < 1)
 		{
 			half next = 1;
 			[branch] if (pick.z == 0)
 			{
-				float3 in1 = shadeAt * (pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz) + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
+				float3 scale1 = pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz;
+				float3 in1 = shadeAt * scale1 + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
 				in1.z -= back;
-				next = Wide(in1, dot(pick.xy, weights.yz), dot(pick.xy, pitches.yz));
+				next = Wide(in1, Rise(slope, scale1), dot(pick.xy, weights.yz), dot(pick.xy, pitches.yz));
 			}
 			lit = lerp(next, lit, inside);
 		}
@@ -346,6 +382,7 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 	float3 position = float3(at.zw * away, -away);
 	float3 shadeAt = shadeRay * away;
 	float2 apart = abs(ddx(shadeAt.xy)) + abs(ddy(shadeAt.xy));
+	float2 slope = Slope(shadeAt, away);
 	float3 to0 = position - spheres[0].xyz, to1 = position - spheres[1].xyz;
 	float4 split = dot(to0, to0) < spheres[0].w * spheres[0].w ? float4(splitScale[0].xyz, weights.x)
 		: dot(to1, to1) < spheres[1].w * spheres[1].w ? float4(splitScale[1].xyz, weights.y) : float4(splitScale[2].xyz, weights.z);
@@ -354,7 +391,7 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 	result = 0;
 	[branch] if (most * most * split.w <= halfMove.w)
 	{
-		result = float4(Own(position, shadeAt, away), close, 0, 1);
+		result = float4(Own(position, shadeAt, slope, away), close, 0, 1);
 	}
 }
 )hlsl"
@@ -402,6 +439,7 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 	float2 side = 0.5 - odd;
 	alone += side.x * ddx(alone);
 	alone += side.y * ddy(alone);
+	float2 slope = Slope(shadeAt, away);
 	float2 sums = 0;
 	[branch] if (shaded > 0)
 	{
@@ -415,21 +453,22 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 			back += pow(away, bias.z) * bias.x;
 		float3 in0 = shadeAt * scale0 + (pick.x * splitMove[0].xyz + pick.y * splitMove[1].xyz + pick.z * splitMove[2].xyz);
 		in0.z -= back;
-		float3 in1 = shadeAt * (pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz) + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
+		float3 scale1 = pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz;
+		float3 in1 = shadeAt * scale1 + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
 		in1.z -= back;
 		[branch] if (alone > 0.1)
-			sums = float2(Wide(in0, weight.x, pitch.x), 1);
+			sums = float2(Wide(in0, Rise(slope, scale0), weight.x, pitch.x), 1);
 		else
-			sums = Look(in0, weight.x, pitch.x, odd);
+			sums = Look(in0, Rise(slope, scale0), weight.x, pitch.x, odd);
 		[branch] if (inside < 1)
 		{
 			float2 more = sums.y;
 			[branch] if (pick.z == 0)
 			{
 				[branch] if (alone > 0.1)
-					more = float2(Wide(in1, weight.y, pitch.y), 1);
+					more = float2(Wide(in1, Rise(slope, scale1), weight.y, pitch.y), 1);
 				else
-					more = Look(in1, weight.y, pitch.y, odd);
+					more = Look(in1, Rise(slope, scale1), weight.y, pitch.y, odd);
 			}
 			sums = lerp(more, sums, inside);
 		}
@@ -441,13 +480,15 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 )hlsl"
 	// its shadow from the half size one; a pixel for which that isn't good works it out itself
 	R"hlsl(#elif BROAD == 3
+	float3 shadeAt = shadeRay * away;
+	float2 slope = Slope(shadeAt, away);
 	[branch] if (max(sun.r, max(sun.g, sun.b)) > 0.0005)
 	{
 		float2 there = tex2Dlod(halfMap, float4(at.xy - halfMove.xy, 0, 0)).xy;
 		lit = there.x;
 #if TEST != 8
 		[branch] if (abs(there.y * away - 1) > halfMove.z)
-			lit = Own(position, shadeRay * away, away);
+			lit = Own(position, shadeAt, slope, away);
 #endif
 	}
 )hlsl"
@@ -468,6 +509,8 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 )hlsl"
 	// its shadow, every pixel for itself
 	R"hlsl(#elif TEST != 1 && BROAD != 4
+	float3 shadeAt = shadeRay * away;
+	float2 slope = Slope(shadeAt, away);
 	[branch] if (max(sun.r, max(sun.g, sun.b)) > 0.0005)
 	{
 		float3 to0 = position - spheres[0].xyz, to1 = position - spheres[1].xyz, to2 = position - spheres[2].xyz;
@@ -480,34 +523,36 @@ void main(float4 at : TEXCOORD0, float3 shadeRay : TEXCOORD1, float4 cell : TEXC
 			float radius = dot(pick, radii);
 			float away2 = dot(pick, far);
 			float inside = saturate((radius - sqrt(away2)) * dot(pick, fades.xyz));
-			float3 shadeAt = shadeRay * away;
 			float back = bias.y;
 			[branch] if (bias.w > 0)
 				back += away * bias.x;
 			else
 				back += pow(away, bias.z) * bias.x;
-			float3 in0 = shadeAt * (pick.x * splitScale[0].xyz + pick.y * splitScale[1].xyz + pick.z * splitScale[2].xyz)
+			float3 scale0 = pick.x * splitScale[0].xyz + pick.y * splitScale[1].xyz + pick.z * splitScale[2].xyz;
+			float3 in0 = shadeAt * scale0
 				+ (pick.x * splitMove[0].xyz + pick.y * splitMove[1].xyz + pick.z * splitMove[2].xyz);
 			in0.z -= back;
+			float2 rise = Rise(slope, scale0);
 #if BROAD
 			[branch] if (pick.x * pitches.w > 0)
-				lit = Wide(in0, weights.x, pitches.x);
+				lit = Wide(in0, rise, weights.x, pitches.x);
 			else
-				lit = Broad(in0, dot(pick, weights.xyz), dot(pick, pitches.xyz));
+				lit = Broad(in0, rise, dot(pick, weights.xyz), dot(pick, pitches.xyz));
 #else
-			lit = Shadow(in0, dot(pick, weights.xyz), pick.x > 0 && TEST != 3);
+			lit = Shadow(in0, rise, dot(pick, weights.xyz), pick.x > 0 && TEST != 3);
 #endif
 			[branch] if (inside < 1)
 			{
 				float next = 1;
 				[branch] if (pick.z == 0)
 				{
-					float3 in1 = shadeAt * (pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz) + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
+					float3 scale1 = pick.x * splitScale[1].xyz + pick.y * splitScale[2].xyz;
+					float3 in1 = shadeAt * scale1 + (pick.x * splitMove[1].xyz + pick.y * splitMove[2].xyz);
 					in1.z -= back;
 #if BROAD
-					next = Broad(in1, dot(pick.xy, weights.yz), dot(pick.xy, pitches.yz));
+					next = Broad(in1, Rise(slope, scale1), dot(pick.xy, weights.yz), dot(pick.xy, pitches.yz));
 #else
-					next = Shadow(in1, dot(pick.xy, weights.yz), false);
+					next = Shadow(in1, Rise(slope, scale1), dot(pick.xy, weights.yz), false);
 #endif
 				}
 				lit = lerp(next, lit, inside);

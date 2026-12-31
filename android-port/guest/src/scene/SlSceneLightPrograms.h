@@ -43,6 +43,7 @@ namespace OnePass
 		kFogHeight = 31,
 		kPitches = 32,
 		kHalfMove = 33,
+		kSteepest = 34,
 		kConstantCount
 	};
 
