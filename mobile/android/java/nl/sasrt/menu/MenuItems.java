@@ -9,8 +9,6 @@ import java.util.List;
  * anew with every picture that is drawn.
  */
 final class MenuItems {
-  private static final float FIRST_OF_ALL = 1e4f;
-
   private List<MenuItem> items = new ArrayList<>();
   /** Those of the picture before this one: what is pressed now was pressed there. */
   private List<MenuItem> previous = new ArrayList<>();
@@ -98,18 +96,14 @@ final class MenuItems {
     return items.get(Math.min(focus, items.size() - 1));
   }
 
-  /**
-   * The nearest item in a direction, of which one is 0 and the other 1 or -1, on this side of the panel's edge; or null.
-   * From an item to one that lies on it, such as the arrows on a picture, goes before all that is beside it.
-   */
+  /** The nearest item in a direction, of which one is 0 and the other 1 or -1, on this side of the panel's edge; or null. */
   MenuItem nearest(int directionX, int directionY) {
     MenuItem focused = focused();
     RectF from = focused.area;
     MenuItem nearest = null;
     float least = 1e9f;
     for (MenuItem item : items) {
-      boolean isAround = item.area.contains(from.centerX(), from.centerY());
-      if (item == focused || item.isInPanel != focused.isInPanel || isAround && item.isBackdrop) {
+      if (item == focused || item.isInPanel != focused.isInPanel || item.isForFingers) {
         continue;
       }
       RectF to = item.area;
@@ -125,9 +119,8 @@ final class MenuItems {
         beside = Math.max(0, Math.max(to.left - from.right, from.left - to.right));
         isBeyond = directionY > 0 ? to.top > from.centerY() : to.bottom < from.centerY();
       }
-      boolean isOnIt = from.contains(to.centerX(), to.centerY());
-      float distance = ahead + beside * 3 - (isOnIt ? FIRST_OF_ALL : 0);
-      if (ahead > 0 && (isBeyond || isAround) && distance < least) {
+      float distance = ahead + beside * 3;
+      if (isBeyond && distance < least) {
         least = distance;
         nearest = item;
       }

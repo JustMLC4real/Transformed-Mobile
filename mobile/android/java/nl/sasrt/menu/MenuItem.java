@@ -30,8 +30,8 @@ final class MenuItem {
   Runnable slid;
   float slideFrom;
   float slideTo;
-  /** Whether it is only behind the others, where a pad has nothing to do. */
-  boolean isBackdrop;
+  /** Whether a pad passes over it, as it has another way to do the same. */
+  boolean isForFingers;
   /** Whether it lies in the list that scrolls. */
   boolean isInList;
   /** Whether it belongs to the panel of a page, which a pad enters with a press and leaves by going back. */

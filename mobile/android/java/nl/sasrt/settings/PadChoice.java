@@ -46,9 +46,18 @@ public final class PadChoice {
     int maker = device.getVendorId();
     boolean isKnown = maker != 0 || device.getProductId() != 0;
     key = isKnown ? String.format(Locale.ROOT, "%04x.%04x", maker, device.getProductId()) : device.getName();
-    isSony = maker == SONY;
+    isSony = isSony(device);
     name = device.getName();
     read();
+  }
+
+  private static boolean isSony(InputDevice device) {
+    return device != null && device.getVendorId() == SONY;
+  }
+
+  /** What stands on the button that is A on most controllers. */
+  public static String nameOfA(InputDevice device) {
+    return isSony(device) ? say("Cross") : "A";
   }
 
   private void read() {

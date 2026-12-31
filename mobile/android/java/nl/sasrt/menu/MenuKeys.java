@@ -1,15 +1,25 @@
 package nl.sasrt.menu;
 
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import nl.sasrt.common.PadState;
+import nl.sasrt.settings.PadChoice;
 import nl.sasrt.sound.Sound;
 
 /** The start screen with a pad or a keyboard: from item to item, and pressing them. */
 final class MenuKeys {
   /** How far a press scrolls the credits. */
   private static final float CREDITS_STEP = 190;
+  /** How fast the right stick scrolls a text at most, in units a second, and from where on it counts. */
+  private static final float STICK_SPEED = 600;
+  private static final float STICK_RESTS = .25f;
 
   private final MenuView menu;
   private final MenuItems items;
+  private final PadState pad = new PadState();
+  /** What the last key came from. */
+  private InputDevice device;
 
   MenuKeys(MenuView menu) {
     this.menu = menu;
@@ -18,6 +28,7 @@ final class MenuKeys {
 
   /** Whether the key means something here. */
   boolean onKeyDown(int code, KeyEvent event) {
+    device = event.getDevice();
     if (code == KeyEvent.KEYCODE_BUTTON_B) {
       if (!menu.goBack()) {
         menu.host.leave();
@@ -43,6 +54,18 @@ final class MenuKeys {
     }
     menu.invalidate();
     return true;
+  }
+
+  /** The text that a page has beside its items, wherever the pad is on it. */
+  void scrollWithStick(MotionEvent event) {
+    pad.onMotion(event);
+    menu.scroll.hold(menu.isAsking() || Math.abs(pad.rightY) < STICK_RESTS ? 0 : -pad.rightY * STICK_SPEED);
+    menu.invalidate();
+  }
+
+  /** What is on the button that presses an item. */
+  String pressName() {
+    return PadChoice.nameOfA(device);
   }
 
   private static int direction(int code, int back, int further) {

@@ -59,6 +59,7 @@ public final class Words {
     {"Made by %s", "Gemaakt door %s", "Fait par %s", "Gemacht von %s", "Creata da %s", "Hecho por %s"},
     {"Opens the page of this mod in your browser", "Opent de pagina van deze mod in je browser", "Ouvre la page de ce mod dans ton navigateur", "Öffnet die Seite dieses Mods in deinem Browser", "Apre la pagina di questa mod nel browser", "Abre la página de este mod en tu navegador"},
     {"Another picture", "Een andere foto", "Une autre image", "Ein anderes Bild", "Un'altra immagine", "Otra imagen"},
+    {"Left and right: another picture. %s: the whole screen", "Links en rechts: een andere foto. %s: hele scherm", "Gauche et droite : une autre image. %s : plein écran", "Links und rechts: ein anderes Bild. %s: ganzer Bildschirm", "Sinistra e destra: un'altra immagine. %s: tutto schermo", "Izquierda y derecha: otra imagen. %s: pantalla completa"},
     {"STOP", "STOPPEN", "ARRÊTER", "STOPPEN", "FERMA", "PARAR"},
     {"Stops the download", "Stopt het downloaden", "Arrête le téléchargement", "Stoppt den Download", "Ferma il download", "Detiene la descarga"},
     {"TURN ON", "AANZETTEN", "ACTIVER", "EINSCHALTEN", "ATTIVA", "ACTIVAR"},

@@ -13,6 +13,9 @@ final class MenuScroll {
   float end;
   /** Whether a finger is on the screen. */
   boolean isHeld;
+  /** How fast a stick moves it, in units a second, and up to when that was done. */
+  private float held;
+  private long heldUntil;
   /** How it goes on after a flick, or by the keys. */
   private final OverScroller movement;
 
@@ -29,6 +32,7 @@ final class MenuScroll {
   }
 
   void stop() {
+    held = 0;
     movement.abortAnimation();
   }
 
@@ -39,11 +43,25 @@ final class MenuScroll {
 
   /** Goes on with its movement; whether there is one. */
   boolean goOn() {
+    if (held != 0) {
+      long now = System.nanoTime();
+      moveTo(position + held * (now - heldUntil) / 1e9f);
+      heldUntil = now;
+      return true;
+    }
     if (!movement.computeScrollOffset()) {
       return false;
     }
     moveTo(movement.getCurrY());
     return true;
+  }
+
+  /** By a stick, for as long as it is held; 0: it was let go. */
+  void hold(float speed) {
+    if (held == 0) {
+      heldUntil = System.nanoTime();
+    }
+    held = speed;
   }
 
   void fling(float speed) {

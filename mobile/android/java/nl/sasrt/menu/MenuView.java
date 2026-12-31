@@ -101,7 +101,7 @@ public final class MenuView extends View {
   private final CreditsPage creditsPage;
   private final MenuPage questionPage;
   private final MenuTouch touch;
-  private final MenuKeys keys;
+  final MenuKeys keys;
 
   private Page page = Page.HOME;
   private Question question; // null when there is none
@@ -255,7 +255,7 @@ public final class MenuView extends View {
   private static int homeItemOf(Page page) {
     switch (page) {
       case CREDITS:
-        return 5;
+        return 4; // (after the tabs)
       case FILES:
         return 3;
       case MODS:
@@ -351,6 +351,9 @@ public final class MenuView extends View {
   @Override
   public boolean onGenericMotionEvent(MotionEvent event) {
     boolean isPad = (event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    if (isPad && page == Page.MOD) {
+      keys.scrollWithStick(event);
+    }
     return isPad && isForPads() && padPage.onMotion(event) || super.onGenericMotionEvent(event);
   }
 

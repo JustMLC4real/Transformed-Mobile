@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.RectF;
 import nl.sasrt.mods.Mod;
 import nl.sasrt.mods.Mods;
+import nl.sasrt.sound.Sound;
 
 /** One mod: its pictures, what its maker says about it, and getting it, turning it on or off, or removing it. */
 final class ModPage extends MenuPage {
@@ -19,6 +20,8 @@ final class ModPage extends MenuPage {
   private int number; // of the picture that is shown
   /** The picture has the whole screen. */
   private boolean isLarge;
+  /** The place of the picture among the page's items. */
+  private int pictureItem;
 
   ModPage(MenuView menu) {
     super(menu);
@@ -43,6 +46,9 @@ final class ModPage extends MenuPage {
   boolean closePicture() {
     boolean was = isLarge;
     isLarge = false;
+    if (was) {
+      items.focus = pictureItem;
+    }
     menu.invalidate();
     return was;
   }
@@ -80,14 +86,20 @@ final class ModPage extends MenuPage {
     if (count == 0) {
       return;
     }
-    MenuItem item = items.add(left, top, right, bottom, say("Shows the picture on the whole screen"), () -> {
+    String help = items.usesPad && count > 1
+        ? say("Left and right: another picture. %s: the whole screen", menu.keys.pressName())
+        : say("Shows the picture on the whole screen");
+    MenuItem item = items.add(left, top, right, bottom, help, () -> {
       isLarge = true;
+      items.focus = 0;
       menu.invalidate();
     });
+    pictureItem = item.index;
+    letPadTurn(item);
     if (items.isAimed(item)) {
       painter.drawEdge(canvas, item.area);
     }
-    drawArrows(canvas, left, right, bottom, count);
+    drawArrows(canvas, left, right, bottom, items.isAimed(item));
   }
 
   private void drawLargePicture(Canvas canvas, Mods mods) {
@@ -99,26 +111,41 @@ final class ModPage extends MenuPage {
     if (shown != null) {
       painter.drawWhole(canvas, shown, picture);
     }
-    items.add(picture.left, picture.top, picture.right, picture.bottom, "", this::closePicture).isBackdrop = true;
-    drawArrows(canvas, layout.left, layout.right, MenuLayout.HEIGHT - 24, mod.pictures.size());
+    letPadTurn(items.add(picture.left, picture.top, picture.right, picture.bottom, "", this::closePicture));
+    drawArrows(canvas, layout.left, layout.right, MenuLayout.HEIGHT - 24, items.usesPad);
   }
 
-  private void drawArrows(Canvas canvas, float left, float right, float bottom, int count) {
+  /** With a pad the picture is one thing, that left and right change; the arrows on it are for fingers. */
+  private void letPadTurn(MenuItem item) {
+    if (mod.pictures.size() > 1) {
+      item.step = way -> {
+        Sound.make(Sound.NAVIGATE);
+        turnPicture(way);
+      };
+    }
+  }
+
+  private void turnPicture(int way) {
+    int count = mod.pictures.size();
+    number = (number + way + count) % count;
+    menu.invalidate();
+  }
+
+  private void drawArrows(Canvas canvas, float left, float right, float bottom, boolean isLit) {
+    int count = mod.pictures.size();
     if (count < 2) {
       return;
     }
     float y = bottom - 30;
-    drawArrow(canvas, left + 8, y, -1, count);
-    drawArrow(canvas, right - 68, y, 1, count);
+    drawArrow(canvas, left + 8, y, -1, isLit);
+    drawArrow(canvas, right - 68, y, 1, isLit);
     painter.drawPlate(canvas, number + 1 + " / " + count, (left + right) / 2, y + 12, 14, Color.WHITE);
   }
 
-  private void drawArrow(Canvas canvas, float left, float y, int way, int count) {
-    MenuItem item = items.add(left, y - 26, left + 60, y + 26, say("Another picture"), () -> {
-      number = (number + way + count) % count;
-      menu.invalidate();
-    });
-    painter.parts.ball(canvas, left + 30, y, 23, items.isDown(item) || items.isAimed(item));
+  private void drawArrow(Canvas canvas, float left, float y, int way, boolean isLit) {
+    MenuItem item = items.add(left, y - 26, left + 60, y + 26, say("Another picture"), () -> turnPicture(way));
+    item.isForFingers = true;
+    painter.parts.ball(canvas, left + 30, y, 23, isLit || items.isDown(item));
     painter.parts.arrow(canvas, left + 30, y, way, true);
   }
 
