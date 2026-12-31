@@ -106,11 +106,6 @@ namespace art
 		}
 	} // namespace
 
-	KeyPlace PlaceOfKey()
-	{
-		return {kPackKey.start, kPackKey.size, kPackKey.sum};
-	}
-
 	Bytes ReadableList(Bytes toc, const Bytes& key)
 	{
 		if (key.size() != kPackKey.size || crc32(0, key.data(), kPackKey.size) != kPackKey.sum)
