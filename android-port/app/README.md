@@ -1,7 +1,7 @@
 # The app: the start screen, and the window of the game
 
 Transformed Mobile runs the PC version of Sonic & All-Stars Racing Transformed on Android. This folder is its app,
-"Sonic Transformed", in Java without any library. The game itself is native code; `../host/README.md` tells about that.
+"Transformed", in Java without any library. The game itself is native code; `../host/README.md` tells about that.
 
 ## The icon
 

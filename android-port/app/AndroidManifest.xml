@@ -12,7 +12,7 @@
   <uses-permission android:name="android.permission.VIBRATE"/>
   <!-- The original game reads a little past the end of some of its memory, which does no harm on Windows. So Android has to give it plain
        addresses, and may not take samples of its memory to stop the app at such a thing. -->
-  <application android:label="Sonic Transformed" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="false"
+  <application android:label="Transformed" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="false"
                android:hasCode="true" android:extractNativeLibs="false" android:largeHeap="false" android:resizeableActivity="false"
                android:allowNativeHeapPointerTagging="false" android:gwpAsanMode="never">
     <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config"/>
