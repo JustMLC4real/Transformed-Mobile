@@ -113,7 +113,9 @@ public final class Options {
   }
 
   int get(int level, int setting) {
-    return store.getInt(key(level, setting), defaults[level][setting]);
+    int value = store.getInt(key(level, setting), defaults[level][setting]);
+    // up to version 1.15 it was kept as 1
+    return setting == SettingList.MOTION_BLUR && value != 0 ? SettingList.FULL_BLUR : value;
   }
 
   public String label(int level, int setting) {

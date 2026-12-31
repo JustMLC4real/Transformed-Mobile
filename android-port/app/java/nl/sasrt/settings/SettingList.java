@@ -11,6 +11,9 @@ public final class SettingList {
   public static final int RESOLUTION = 0;
   public static final int FRAME_RATE = 1;
   static final int MODELS = 9;
+  static final int MOTION_BLUR = 12;
+  /** Of the game's levels, 0 to 4, the one that blurs as far as the original. */
+  static final int FULL_BLUR = 3;
 
   private static final int[] USUAL_FAST_RATES = {90, 120, 144};
   private static final int[] RESOLUTIONS = {25, 35, 50, 60, 70, 75, 85, 100};
@@ -55,8 +58,8 @@ public final class SettingList {
             new String[] {say("Low"), say("Medium"), say("High"), say("Very high")}, milliseconds(0, 0, 0, 0)),
         new Setting("reflections", "SART_REFLECTIONS", say("Water reflections"),
             say("The scenery and the cars show in the water."), offOn, offOnLabels, milliseconds(0, .75)),
-        new Setting("blur", "SART_MOTIONBLUR", say("Motion blur"), say("Blurs the picture at high speed."), offOn,
-            offOnLabels, milliseconds(0, 0)),
+        new Setting("blur", "SART_MOTIONBLUR", say("Motion blur"), say("Blurs the picture at high speed."),
+            new int[] {0, FULL_BLUR}, offOnLabels, milliseconds(0, 0)),
     };
   }
 
