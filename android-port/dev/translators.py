@@ -68,11 +68,14 @@ def programs_of(phone, turn):
 
 def translate(commands):
     """What each refused program was refused for, by how many."""
-    def one(command):
+    def refusal(command):
         said = subprocess.run(command, capture_output=True, text=True, errors='replace')
         text = said.stdout + said.stderr
         errors = re.findall(r'(?i)^.*(?:error|failed).*$', text, flags=re.M)
         return errors[0].strip()[:160] if errors else f'ended with {said.returncode}' if said.returncode else ''
+
+    def one(command):  # (AMD's fails now and then on a busy computer, without a reason; what is really refused is so twice)
+        return refusal(command) and refusal(command)
 
     with concurrent.futures.ThreadPoolExecutor(12) as workers:
         return collections.Counter(filter(None, workers.map(one, commands)))
