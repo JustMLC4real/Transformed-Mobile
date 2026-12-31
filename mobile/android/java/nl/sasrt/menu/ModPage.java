@@ -152,7 +152,7 @@ final class ModPage extends MenuPage {
     } else if (page == null) {
       drawState(canvas, say("Getting the mods..."), left, right, top, Color.WHITE);
     } else if (page.choices.isEmpty()) {
-      drawState(canvas, say("This mod is only for Windows. It does not work here."), left, right, top, MenuPainter.GOLD);
+      drawState(canvas, say("This mod does not work in this app."), left, right, top, MenuPainter.GOLD);
     } else {
       button(canvas, left, top, right, bottom, say("DOWNLOAD") + "   " + sizeOf(page.choices.get(0)), true,
           say("Gets this mod and turns it on. The game's own files stay as they are."), () -> choose(mods, page));
