@@ -107,7 +107,7 @@ extern const char* g_GameDatabase_racerXmlFiles[5] = {
 	"GameData\\cameras.zml"
 };  // 0x00B69EA8 cars, boats, planes, HoverPlane, cameras
 extern const char* g_GameDatabase_racerParamsFile = "GameData\\RacerParams.zml"; // 0x00B69EBC "GameData\\RacerParams.zml"
-unsigned char g_GameDatabase_zatKey[16] = { 255, 18, 52, 86, 120, 154, 188, 222, 187, 172, 157, 142, 127, 96, 81, 66 }; // 0x00B69EC0
+unsigned char g_GameDatabase_zatKey[16]; // 0x00B69EC0 (filled as g_random in SlFileSystemPackFile.cpp is)
 
 TrackInfo* GameDatabase::m_pTrackData;  // 0x00BD026C
 unsigned int GameDatabase::m_uNumTracks;  // 0x00BD0358
