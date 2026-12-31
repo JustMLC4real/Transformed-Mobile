@@ -99,7 +99,7 @@ final class ModPage extends MenuPage {
     if (shown != null) {
       painter.drawWhole(canvas, shown, picture);
     }
-    items.add(picture.left, picture.top, picture.right, picture.bottom, "", this::closePicture);
+    items.add(picture.left, picture.top, picture.right, picture.bottom, "", this::closePicture).isBackdrop = true;
     drawArrows(canvas, layout.left, layout.right, MenuLayout.HEIGHT - 24, mod.pictures.size());
   }
 
