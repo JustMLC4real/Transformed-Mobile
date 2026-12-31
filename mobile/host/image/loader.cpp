@@ -64,6 +64,7 @@ void LoadGame(const char* imagePath, const char* mapPath)
 	}
 	const size_t names = ReadFunctionNames(g_image, mapPath);
 	const int functions = GiveFunctions();
+	FillGameKeys(*g_image);
 	Log("the game's library is loaded: %d functions of the host, %zu names", functions, names);
 }
 

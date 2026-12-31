@@ -17,9 +17,8 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
 from common import BUILD  # noqa: E402  (it tells where the rest is)
-import art_names  # noqa: E402
 import paths  # noqa: E402
-import take_out  # noqa: E402
+import program_keys  # noqa: E402
 
 BELONGS = re.compile(
     r'AndroidManifest\.xml|classes\.dex|resources\.arsc|META-INF/[\w./-]+'
@@ -32,7 +31,6 @@ MADE_BY_THE_APP = ('touch_ios.tex', 'hud_ios.bin', 'intro_ios.bin', 'pause_ios.b
 PIECE = 64  # bytes held against each other at a time
 LEAST_CHANGES = 24  # a piece with fewer changes from byte to byte says nothing
 BLOCK = 1 << 27  # read at a time
-LEAST_OF_KEY = 32  # so many bytes of a key are as bad as all of it
 FACTORS = np.array([0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9, 0x27D4EB2F165667C5, 0x85EBCA77C2B2AE63,
                     0xFF51AFD7ED558CCD, 0xC4CEB9FE1A85EC53, 0x9FB21C651E98DF25], np.uint64)
 
@@ -118,14 +116,6 @@ def check_files(inside):
     return wrong
 
 
-def check_keys(inside):
-    """The key of the packs and those for the PlayStation's network: too small to stand out among what may be the same."""
-    keys = {'the key of the packs': [art_names.pack_key()], "a key for the PlayStation's network": take_out.playstation_keys()}
-    return [f'has {what}: {name}' for name, data in inside.items() for what, them in keys.items()
-            if any(key[start:start + LEAST_OF_KEY] in data for key in them
-                   for start in range(0, len(key) - LEAST_OF_KEY, LEAST_OF_KEY) if any(key[start:start + LEAST_OF_KEY]))]
-
-
 def find_originals(inside):
     """Where pieces of the game are in the apk: {(original, file in the apk): [places in that file]}."""
     names = list(inside)
@@ -168,7 +158,7 @@ def main():
     apk = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else BUILD / 'apk/sasrt.apk'
     with zipfile.ZipFile(apk) as archive:
         inside = {name: archive.read(name) for name in archive.namelist() if not name.endswith('/')}
-    wrong = check_files(inside) + check_keys(inside)
+    wrong = check_files(inside) + program_keys.in_files(inside)  # (too small to stand out among what may be the same)
     for (original, name), places in sorted(find_originals(inside).items(), key=lambda entry: -len(entry[1])):
         example = inside[name][places[0]:places[0] + 48]
         print(f'  {len(places)} pieces of {original} in {name}, such as {places[0]:#x}:', example)

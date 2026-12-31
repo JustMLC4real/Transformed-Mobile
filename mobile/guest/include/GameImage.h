@@ -19,4 +19,8 @@ struct GameImage
 	Constructor* const* lastConstructor; // one past it
 
 	int (*main)(char* commandLine, int show); // WinMain
+
+	// the keys of the game's files, empty: the host fills them (host/image/program_keys.cpp)
+	unsigned char* packKey;     // 1024 bytes, of the lists of the packs (.toc)
+	unsigned char* databaseKey; // 16 bytes, of the .zat and .zml files
 };

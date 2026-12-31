@@ -7,8 +7,6 @@ Made: build_ios/ios/share_image/game.dylib, the library with those stretches emp
   the sha256 of the stretches, one after the other
   for each: its place in the memory, from the library's start, its place in the program and its length (int32 each)
 
-The keys for the PlayStation's trophies are taken out for good: the game only copies them, and the PC version hasn't got them.
-
 usage: SASRT_PLATFORM=ios python3 scripts/ios/take_out_ios.py
 """
 import hashlib
@@ -75,14 +73,6 @@ def split(library_sections, stretch):
     return [stretch]
 
 
-def empty_playstation_keys(library):
-    """For each of the two sets of trophies a signature of 160 bytes and a passphrase of 128, after the set's name."""
-    names = list(re.finditer(rb'NPWR\d{5}\0{3}', library))
-    assert len(names) == 2, 'the keys for the PlayStation are not where they were'
-    for name in names:
-        library[name.end():name.end() + 160 + 128] = bytes(160 + 128)
-
-
 def main():
     library, program = bytearray(LIBRARY.read_bytes()), paths.pc_program().read_bytes()
     parts = sections(LIBRARY)
@@ -91,7 +81,6 @@ def main():
     for at, in_program, length in holes:
         assert library[at:at + length] == program[in_program:in_program + length]
         library[at:at + length] = bytes(length)
-    empty_playstation_keys(library)
     taken = b''.join(program[at:at + length] for _, at, length in holes)
     OUT.mkdir(parents=True, exist_ok=True)
     emptied = OUT / 'game.dylib'

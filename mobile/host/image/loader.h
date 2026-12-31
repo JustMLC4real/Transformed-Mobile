@@ -1,5 +1,5 @@
 // Loading the game's library and starting its code. The work is divided over loader.cpp (the library, and running it),
-// imports.cpp (the functions of the host that it calls) and function_names.cpp.
+// imports.cpp (the functions of the host that it calls), program_keys.cpp and function_names.cpp.
 #pragma once
 #include "guest.h"
 
@@ -12,6 +12,11 @@ int RunGameMain();
 const void* AddressInGame(); // of something in the game's library
 
 extern const void* g_constructor; // the one that runs now, or nullptr: for the crash report
+
+// ---- program_keys.cpp
+
+struct GameImage;
+void FillGameKeys(const GameImage& image); // out of the PC version's program in the game's folder
 
 // ---- function_names.cpp
 

@@ -4,16 +4,15 @@ usage: python dev/android/packs.py list <pc|ios> <pack> [part of a name]
        python dev/android/packs.py get <pc|ios> <pack> <file in it> <file to write>
 """
 import pathlib
-import re
 import struct
 import sys
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
-from common import RE_TRANSFORMED  # noqa: E402  (it tells where the rest is)
+import common  # noqa: E402,F401  (it tells where the rest is)
 import paths  # noqa: E402
+import program_keys  # noqa: E402
 
-KEY_SOURCE = RE_TRANSFORMED / 'recon/ATG/SumoLibraries/Sdk/SlFile/Common/SlFileSystemPackFile.cpp'
 HEAD_SIZE = 16
 ENTRY = struct.Struct('<IIIIII')  # hash of the name, flags, part, offset, size, place of the name
 IS_FOLDER = 1  # a flag; then offset and size are the first entry in it and how many there are
@@ -22,10 +21,7 @@ MOST_SHOWN = 60
 
 def key():
     """The lists are made unreadable with the game's own table, each byte of it with its halves the other way round."""
-    source = KEY_SOURCE.read_text(encoding='latin1')
-    table = source[source.index('g_random[1024] ='):].split('{', 1)[1].split('}', 1)[0]
-    values = [int(value) for value in re.findall(r'\d+', table)]
-    return bytes((value << 4 & 0xff) | value >> 4 for value in values)
+    return bytes((value << 4 & 0xff) | value >> 4 for value in program_keys.key('Pack'))
 
 
 class Pack:

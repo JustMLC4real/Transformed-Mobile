@@ -1,5 +1,5 @@
 #include "packs.h"
-#include "art_names.h" // where the key is
+#include "program_keys.h"
 #include <algorithm>
 #include <cstdio>
 #include <zlib.h>
@@ -108,18 +108,18 @@ namespace art
 
 	KeyPlace PlaceOfKey()
 	{
-		return {kKeyPlace, kKeySize, kKeySum};
+		return {kPackKey.start, kPackKey.size, kPackKey.sum};
 	}
 
 	Bytes ReadableList(Bytes toc, const Bytes& key)
 	{
-		if (key.size() != kKeySize || crc32(0, key.data(), kKeySize) != kKeySum)
+		if (key.size() != kPackKey.size || crc32(0, key.data(), kPackKey.size) != kPackKey.sum)
 		{
 			Fail("not the key of the packs");
 		}
 		for (size_t i = 0; i < toc.size(); ++i)
 		{
-			const uint8_t mask = key[i % kKeySize];
+			const uint8_t mask = key[i % kPackKey.size];
 			toc[i] ^= uint8_t(mask << 4 | mask >> 4);
 		}
 		return toc;
@@ -127,7 +127,7 @@ namespace art
 
 	Bytes ReadFrontendList(const std::string& data)
 	{
-		const Bytes key = ReadFile(data + "/../ASN_App_PcDx9_Final.exe", kKeyPlace, kKeySize);
+		const Bytes key = ReadFile(data + "/../ASN_App_PcDx9_Final.exe", kPackKey.start, kPackKey.size);
 		return ReadableList(ReadFile(data + "/Frontend.toc"), key);
 	}
 
