@@ -7,6 +7,9 @@ class SE_RTTI;
 class SeAttribute;
 class SeMenu;
 
+// Not from the original game: the clock steps at every tick (SeApp::RunTickGroupFrame), by the tick's length, as the original's
+// did at every update: m_updateTicks counts ticks, and m_frameSteps, the physics steps the update runs, is 1 (0 at
+// some ticks in slow motion).
 class SeClockManager : public SeManagerBase
 {
 public:
@@ -73,27 +76,3 @@ public:
 	unsigned int m_frameSteps; // +0x178
 	int m_stepRequested; // +0x17C
 };
-
-// Not from the original game: the whole update at the tick rate (SeTickRate.h). The clock steps once a
-// 60 Hz tick, at its first tick (SeApp::RunTickGroupFrame), as the original's did once an update. Its frame
-// fields (m_frameTime, m_time, m_invFrameTime, m_realFrameTime, m_measuredFrameTime, m_frameSteps) are then shown in
-// one of two views: the 60 Hz view, the 60 Hz tick's own (what the step computed), read by what runs at the 60 Hz
-// tick; and the tick view, one tick's share of it (its frame time the steps the tick runs, m_frameSteps
-// counted in ticks), read by what runs at every tick. Outside the tick loop the fields are the 60 Hz view.
-// the step just computed is the 60 Hz view (the views come into use: the tick loop)
-void SeClockManager_SaveBaseView();
-// no views: the fields are whatever the clock's step left (the closing pass)
-void SeClockManager_ViewsOff();
-// the tick view of the tick about to run, which runs steps physics steps
-void SeClockManager_SetFastView(unsigned int steps);
-// shows the tick view (1) or the 60 Hz view (0); returns the view shown before
-unsigned int SeClockManager_UseView(unsigned int fast);
-// a function told of each change of view (fast: 1 the tick view, 0 the 60 Hz view), for other state that has
-// the two views (the input: SlInput_UseView); told 1 when the views go off
-void SeClockManager_AddViewHook(void (*hook)(unsigned int fast));
-
-// the 60 Hz view's frame time (the 60 Hz tick's; the clock's while views are off)
-float SeClockManager_BaseFrameTime();
-// a tick's even share of it, for clocks that only show (in slow motion the tick view's frame time is uneven: the
-// whole steps of each tick)
-float SeClockManager_EvenFrameTime();

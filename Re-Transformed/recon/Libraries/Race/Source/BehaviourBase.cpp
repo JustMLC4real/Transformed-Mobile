@@ -39,6 +39,8 @@
 #include "SlMaths/Common/SlMathsConstants.h"
 #include <math.h>
 #include <new>
+#include "SeCore/Common/SeClockManager.h"
+#include "SeCore/Common/SeTickRate.h"
 
 namespace
 {
@@ -346,6 +348,14 @@ BehaviourBase::BehaviourBase()
 BehaviourBase::~BehaviourBase()
 {
 	m_pRacer = 0;
+}
+
+// Not in the original: whether the racer searches the track ahead at this tick (NavObjectCluster::OnUpdate, a costly search).
+// The racers take turns a sixtieth of a second apart, as the original's did an update apart.
+int BehaviourAIBase::IsSearchTurn(int racers) const
+{
+	const unsigned int gap = SeTickRate::TicksPerBaseTick();
+	return SeClockManager::ms_pSE_RTTI_SINGLETON->m_updateTicks % (racers * gap) == m_pRacer->m_index * gap;
 }
 
 // The AI behaviour starts with no racer.

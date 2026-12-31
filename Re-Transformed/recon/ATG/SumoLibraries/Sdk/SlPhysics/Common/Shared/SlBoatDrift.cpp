@@ -354,7 +354,10 @@ void BoatDrift::UpdateVelocity(float dt)
 		directionSq = 1.0f;
 	}
 	const float shortfall = m_slideAngle - fabs(angle);
-	const float turnRate = acos(directionSq) / dt;
+	// not in the original, which divided by dt: the direction is a unit vector, so the angle is only what rounding leaves of
+	// its length (up to 0.001), and by a shorter step it turned the boat more. In 1/60 s at any rate, as the original's step
+	const float kTurnsPerSecond = 60.0f;
+	const float turnRate = acos(directionSq) * kTurnsPerSecond;
 	const float correction = turnRate + shortfall + fabs(radians);
 	m_lastCorrection = correction;
 
@@ -372,9 +375,8 @@ void BoatDrift::UpdateVelocity(float dt)
 	}
 	const float driftSign = m_driftDirection < 0.0f ? -1.0f : 1.0f;
 	const float error = -(-driftSign * m_slideAngle - angle);
-	// a spring per step: its push a tick's share, the damping compounded (exact at 60 Hz)
-	m_yawRate = error * SeTickRate::PerTick(strength, SeTickRate::N()) + m_yawRate;
-	m_yawRate -= SeTickRate::FractionToTarget(dampening, SeTickRate::N()) * m_yawRate;
+	// (the original's spring a step, "rate += error * strength; rate -= rate * dampening", by the time)
+	m_yawRate = SeTickRate::DampedPush(m_yawRate, error * strength, dampening, dt);
 	float yawRate = m_yawRate;
 	if (yawRate < -12.566371f)
 	{

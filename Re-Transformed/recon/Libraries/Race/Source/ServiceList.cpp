@@ -7,7 +7,6 @@
 #include "ServiceBase.h"
 #include "ServiceFactory.h"
 #include "ServiceList.h"
-#include "SeCore/Common/SeTickRate.h"
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include <string.h>
 
@@ -331,19 +330,14 @@ void ServiceList::PreUpdateServices(float dt)
 	CleanCallbackLists();
 }
 
-void ServiceList::UpdateServices(float fastDt)
+void ServiceList::UpdateServices(float dt)
 {
-	// Not in the original: called at every tick (the whole update at the tick rate: Racer::Update), fastDt the
-	// tick's. Every service updates at each; one that needs a slower tick (60 Hz) holds itself to it (RacerAudio).
-	SeTickRate::TickPart part(SeTickRate::kPart_RacerServices, fastDt);
-	if (part.m_runs == 0)
-	{
-		return;
-	}
+	// Not in the original: called at every tick (the whole update at the tick rate: Racer::Update), dt the
+	// tick's.
 	const ServiceCallbackList& list = m_lists[kList_Update];
 	for (unsigned int i = 0; i < list.m_count; ++i)
 	{
-		list.m_items[i]->m_pService->UpdateService(part.m_dt);
+		list.m_items[i]->m_pService->UpdateService(dt);
 	}
 	CleanCallbackLists();
 }
@@ -374,21 +368,6 @@ void ServiceList::UpdateServicesPostIntegrate(float dt)
 	for (unsigned int i = 0; i < list.m_count; ++i)
 	{
 		list.m_items[i]->m_pService->UpdateServicePostIntegrate(dt);
-	}
-	CleanCallbackLists();
-}
-
-// Not in the original: a physics step for the services in the update list (a service a step deactivates leaves a gap
-// until the lists are cleaned)
-void ServiceList::StepServices(float dt)
-{
-	const ServiceCallbackList& list = m_lists[kList_Update];
-	for (unsigned int i = 0; i < list.m_count; ++i)
-	{
-		if (list.m_items[i] != 0)
-		{
-			list.m_items[i]->m_pService->StepService(dt);
-		}
 	}
 	CleanCallbackLists();
 }

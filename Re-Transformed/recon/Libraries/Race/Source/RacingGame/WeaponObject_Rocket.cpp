@@ -337,9 +337,8 @@ void WeaponObject_Rocket::UpdateDirectionToTarget(const SlSimdMath::SlVector4& t
 	const SlVec t = Normalise3(SlVec(target) - weapon->m_position);
 	// the turn rate, copied before it multiplies the per-frame step
 	const SlSimdFloat rate = m_changeDirectionRate;
-	// a 60 Hz step's blend, compounded over the step's share (SeTickRate; a blend of 1 or more stays)
-	const float n = SeTickRate::N();
-	const SlVec blend = SlVec::Splat(SeTickRate::FractionToTarget(dt / n * 60.0f * SlVec(rate).X(), n));
+	// (the original's dt * 60 * share, as a rate a second; a share of 1 or more is at once)
+	const SlVec blend = SlVec::Splat(SeTickRate::FractionOfShare(SlVec(rate).X(), dt));
 	ClearW(Normalise3((t - d) * blend + d)).Store(m_direction);
 }
 
@@ -1532,7 +1531,8 @@ void WeaponObject_Rocket::MoveAboveGround(float dt)
 		GetTrackUp(&down);
 		down = Normalise3(SlVec(down));
 		SlVector4& position = m_pWeaponObject->m_position;
-		(SlVec(position) - SlVec::Splat(m_fallSpeed) * SlVec(down)).Store(position);
+		// (the fall speed is the original's drop at each of its 60 updates a second)
+		(SlVec(position) - SlVec::Splat(SeTickRate::MoveSpeed(m_fallSpeed, gravity, dt) * 60.0f * dt) * SlVec(down)).Store(position);
 		hover = false;
 	}
 	if (hover)
@@ -1882,8 +1882,9 @@ void WeaponObject_Rocket::ApplyAcceleration(float dt)
 			SlVector4& position = m_pWeaponObject->m_position;
 			(SlVec(step) * SlVec(velocity) + position).Store(position);
 		}
+		// (a metre at each of the original's 60 updates a second: 60 metres a second)
 		SlVector4& position = m_pWeaponObject->m_position;
-		(SlVec(m_direction) + position).Store(position);
+		(SlVec::Splat(60.0f * dt) * SlVec(m_direction) + position).Store(position);
 		return;
 	}
 	case kState_HoldOffset:
@@ -1927,7 +1928,8 @@ void WeaponObject_Rocket::ApplyAcceleration(float dt)
 			{
 				limit = distance / SlVec(limit);
 				m_pWeaponObject->m_sinMovement.SetBlend(SlVec(limit).X());
-				m_respotOffset = m_respotOffset * limit.X();
+				// (it shrinks to the limit's share of itself 60 times a second, whatever the ticks)
+				m_respotOffset = m_respotOffset * powf(limit.X(), 60.0f * dt);
 				if (m_respotOffset < m_minHover)
 				{
 					m_respotOffset = m_minHover;
@@ -2159,9 +2161,8 @@ void WeaponObject_Rocket::ApplyDirectionChanges(float dt)
 			const SlVec toward = Normalise3(SetW(SlVec(target) - m_pWeaponObject->m_position, SlVec::Splat(0.0f)));
 			desired = Normalise3(Cross3(Cross3(SlVec(m_splineUpSaved), toward), SlVec(m_splineUpSaved)));
 		}
-		// a 60 Hz step's blend, compounded over the step's share (SeTickRate)
-		const float n = SeTickRate::N();
-		const SlVec turn = SlVec::Splat(SeTickRate::FractionToTarget(dt / n * 60.0f * SlVec(m_changeDirectionRate).X(), n));
+		// (the original's dt * 60 * share, as a rate a second)
+		const SlVec turn = SlVec::Splat(SeTickRate::FractionOfShare(SlVec(m_changeDirectionRate).X(), dt));
 		(turn * (desired - m_direction) + m_direction).Store(m_direction);
 		if (m_keepAcross == 0)
 		{

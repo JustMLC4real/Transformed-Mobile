@@ -325,9 +325,16 @@ void VehicleAudioBase::UpdateCollisions(float dt)
 	}
 	const float transformLeft = m_pRacer->m_statusController.GetTimeLeft(status_Flippy);
 	const unsigned int transforming = m_pRacer->m_statusController.m_activeStatusMask & status_Flippy;
-	if (((transforming != 0 && transformLeft <= 58.85f && transformLeft >= 58.8f) || (transforming == 0 && m_lastTransforming != 0)) && GetTimeInAir() <= 0.0f)
+	// (not in the original, where each update of these 0.05 s sounded it, three at 60 a second: once a flip)
+	const bool flipLanding = transforming != 0 && m_flipSounded == 0 && transformLeft <= 58.85f && transformLeft >= 58.8f;
+	if ((flipLanding || (transforming == 0 && m_lastTransforming != 0)) && GetTimeInAir() <= 0.0f)
 	{
 		m_landed = 1;
+		m_flipSounded = 1;
+	}
+	if (transforming == 0)
+	{
+		m_flipSounded = 0;
 	}
 	m_lastTransforming = m_pRacer->m_statusController.m_activeStatusMask & status_Flippy;
 	if ((m_landed | hit) == 0 || (m_vehicleType == eVehicleType_Plane && (listener->m_hitMaterials & CollisionMaterial_NoEffects) != 0))
@@ -443,6 +450,7 @@ VehicleAudioBase::VehicleAudioBase(Racer* racer, eVehicleTypes type) : m_pRacer(
 	m_vehicleType = type;
 	m_stuntsSounded = 0;
 	m_lastTransforming = 0;
+	m_flipSounded = 0;
 	for (int i = 0; i < 3; ++i)
 	{
 		m_definitions[i] = SeCreateNode< SeAudio_Wwise_ParamControl_DefinitionNode>();
@@ -517,23 +525,6 @@ void VehicleAudioBase::EngineSwitch(bool on)
 		else if (sound->IsPlaying(local ? 4 : 6) != 0)
 		{
 			sound->PlayEvent(local ? 5 : 7, 1);
-		}
-	}
-}
-
-void VehicleAudioBase::PlayEngineEvent(int event, bool flag)
-{
-	SeDefinitionNode* const engine = m_definitions[VehicleAudioDefNodes_Engine].Get();
-	if (engine == 0)
-	{
-		return;
-	}
-	for (unsigned int i = 0; i < engine->GetInstances()->GetSize(); ++i)
-	{
-		const SePtr<SeAudio_Wwise_ParamControl_InstanceNode> sound(engine->GetInstance(i));
-		if (sound.Get() != 0)
-		{
-			sound->PlayEvent(event, flag);
 		}
 	}
 }
@@ -721,7 +712,7 @@ void VehicleAudioBase::Update(float dt)
 // back to 0 when no stunt is performed. Then, for every engine instance, the first three values are
 // rounded (the first down to steps of 50, or to a whole number for the vehicle type 1; the second
 // to steps of 5; the third to tenths) and each one that changed is sent.
-void VehicleAudioBase::UpdateEngineParams(float, float first, float second, float third)
+void VehicleAudioBase::UpdateEngineParams(float first, float second, float third)
 {
 	const int control = m_pRacer->m_control;
 	if (control != EControlType_AI && control != EControlType_RemoteAI && control != EControlType_Remote &&

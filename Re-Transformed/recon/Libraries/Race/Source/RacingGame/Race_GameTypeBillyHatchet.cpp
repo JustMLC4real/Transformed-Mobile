@@ -82,6 +82,7 @@
 #include "eRaceModeEvent.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
 #include "Libraries/Race/Source/GenHashTable_TextHashes.h"
+#include "SeCore/Common/SeTickRate.h"
 #include <new>
 #include <string.h>
 #include <stdio.h>
@@ -482,17 +483,19 @@ void Ball::UpdateCamera(float dt)
 	{
 		return;
 	}
+	// (the eases' rates are a second's, SeTickRate: they go as fast as the original's dt, dt * 5, dt * 9 and dt * 7 at 60 updates a second)
+	const float share = SeTickRate::FractionPerSecond(1.0084f, dt);
 	const float rollChange = m_wantedRoll - m_roll;
 	if (rollChange < -0.001f || rollChange > 0.001f)
 	{
-		m_roll = dt * rollChange + m_roll;
+		m_roll = share * rollChange + m_roll;
 	}
 	const float heightChange = m_wantedHeight - m_height;
 	if (heightChange < -0.001f || heightChange > 0.001f)
 	{
-		m_height = dt * heightChange + m_height;
+		m_height = share * heightChange + m_height;
 	}
-	const SlVec direction = Lerp(SlVec(m_viewDirection), SlVec(m_groundNormal), dt * 5.0f);
+	const SlVec direction = Lerp(SlVec(m_viewDirection), SlVec(m_groundNormal), SeTickRate::FractionPerSecond(5.2207f, dt));
 	direction.Store(m_viewDirection);
 	const float halfHeight = m_height * 0.5f;
 	const SlVec d(m_viewDirection);
@@ -509,7 +512,7 @@ void Ball::UpdateCamera(float dt)
 	{
 		step = (step + anchor) - SlVec(m_pCamera->m_position);
 		LengthSq3(step);                                                    // computed and unused
-		step = step * SlVec::Splat(dt * 9.0f);
+		step = step * SlVec::Splat(SeTickRate::FractionPerSecond(9.7511f, dt));
 	}
 	const SlVec behind = anchor - SlVec(m_pCamera->m_lookAt);
 	const double kFollowScale = 1.1f;
@@ -521,7 +524,7 @@ void Ball::UpdateCamera(float dt)
 			follow = 1.0f;
 		}
 		SlVector4& target = m_pCamera->m_lookAt;
-		(SlVec::Splat(follow * 7.0f * dt) * behind + SlVec(target)).Store(target);
+		(SlVec::Splat(SeTickRate::FractionOfRate(follow * 7.0f, dt)) * behind + SlVec(target)).Store(target);
 	}
 	SlVector4& position = m_pCamera->m_position;
 	(step + SlVec(position)).Store(position);
@@ -1007,7 +1010,7 @@ void Ball::Move(float dt, float forward, float sideways)
 	const float grow = m_wantedSize - m_size;
 	if (!(grow < 0.001f) || !(grow > -0.001f))
 	{
-		m_size = dt * 1000.0f * 0.002f * grow + m_size;
+		m_size = SeTickRate::FractionOfRate(2.0f, dt) * grow + m_size;
 		m_pBody->SetBall(m_size * 0.5f);
 	}
 

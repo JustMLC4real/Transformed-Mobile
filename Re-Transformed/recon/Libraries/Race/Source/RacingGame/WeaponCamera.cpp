@@ -22,6 +22,7 @@
 #include "SlPhysics/Common/Camera/SlCameraPerlinNoise.h"
 #include "SeRender/Common/SeCamera.h"
 #include "SeCore/Common/SeClockManager.h"
+#include "SeCore/Common/SeTickRate.h"
 #include "Libraries/Water/Common/WaterSceneTaskHD.h"
 #include "Libraries/Race/Source/JumboMapHUD.h"
 #include "SeRender/Common/SePrimManager.h"
@@ -71,7 +72,7 @@ namespace
 	};
 
 	const float kFollowRacerTime = 5.0f;
-	const float kWeaponMatrixKeep = 0.9f;
+	const float kWeaponMatrixRate = 6.3216f;  // a second (the original kept 0.9 an update)
 	const double kRacerEaseRate = 0.75;
 }
 
@@ -518,16 +519,20 @@ void WeaponCamera::Disable()
 void WeaponCamera::TrackObject(const SlSimdMath::SlMatrix4& matrix, const CameraOffset& offset)
 {
 	using namespace SlSimdMath;
+	// the move an update of the original's (60 a second), squared: the speed at any tick
+	const float kMaxMoved = 12.0f;
+	const float updates = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime * 60.0f;
 	float moved = LengthSq3(SlVec(matrix.row[3]) - SlVec(m_lastPosition)).X();
+	moved = updates > 0.0f ? moved / (updates * updates) : 0.0f;
 	if (moved < 0.0f)
 	{
 		moved = 0.0f;
 	}
-	else if (moved > 12.0f)
+	else if (moved > kMaxMoved)
 	{
-		moved = 12.0f;
+		moved = kMaxMoved;
 	}
-	moved = moved / 12.0f;
+	moved = moved / kMaxMoved;
 	const float side = SlCameraPerlinNoise::GetPerlinNoise(m_clock + 100.0f, 0.5f, 6) * moved;
 	const float lift = SlCameraPerlinNoise::GetPerlinNoise(m_clock + 50.0f, 0.5f, 6) * moved;
 	const float back = SlCameraPerlinNoise::GetPerlinNoise(m_clock, 0.5f, 6) * moved;
@@ -733,7 +738,14 @@ void WeaponCamera::OnUpdate()
 				SlSimdMath::SlMat(target).Store(m_lastWeaponMatrix);
 			}
 			SlSimdMath::SlMatrix4 blended;
-			SlSimdMath::SlMat(BlendMatrices(target, m_lastWeaponMatrix, blended, kWeaponMatrixKeep)).Store(m_lastWeaponMatrix);
+			const float dt = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
+			SlSimdMath::SlMat(BlendMatrices(target, m_lastWeaponMatrix, blended, SeTickRate::Kept(kWeaponMatrixRate, dt))).Store(m_lastWeaponMatrix);
+			// (the blend shortens the up by the forward's length squared; by the time here, not once a tick)
+			const float shortened = SlSimdMath::LengthSq3(SlSimdMath::SlVec(blended.row[2])).X();
+			if (shortened > 0.0f)
+			{
+				(SlSimdMath::SlVec::Splat(powf(shortened, 60.0f * dt - 1.0f)) * SlSimdMath::SlVec(blended.row[1])).Store(m_lastWeaponMatrix.row[1]);
+			}
 			m_lastWeaponMatrix.row[3] = target.row[3];
 			const WeaponObject* const weapon = m_pObject;
 			const int weaponType = GetRealWeaponType(weapon);

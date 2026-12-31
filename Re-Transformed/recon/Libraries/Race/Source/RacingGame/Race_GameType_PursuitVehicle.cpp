@@ -1338,7 +1338,8 @@ void PursuitVehicle::UpdateTurret(float dt)
 		const SlSimdMath::SlVector4 local = SlSimdMath::TransformPoint(SlSimdMath::SlVec(leader->GetPhysPosition()), inverse);
 		const float current = NormRot(m_yaw);
 		const float wanted = static_cast<float>(atan2(local.X(), local.Z()));
-		m_yaw = static_cast<float>(NormRot(wanted - current) * SeTickRate::Fraction(0.2f, SeTickRate::N()) + current); // per 60 Hz step (SeTickRate)
+		const float kTurnRate = 13.3886f;  // a second (the original's fifth of the way an update)
+		m_yaw = static_cast<float>(NormRot(wanted - current) * SeTickRate::FractionPerSecond(kTurnRate, dt) + current);
 	}
 	else
 	{
@@ -1384,11 +1385,6 @@ void PursuitVehicle::UpdateAttackColour(float dt)
 		m_fade = 1.0f;
 	}
 	colour[3] = m_fade;
-	// not in the original: the fade in (1 a second) and the shield's pulse (down to its base as the shield time runs
-	// out) drawn at the frame's time
-	const float target[4] = { m_shielded != 0 ? static_cast<float>(kPulseBase) : colour[0], colour[1], colour[2], 1.0f };
-	const float rate[4] = { m_shielded != 0 ? static_cast<float>(kPulseScale) : 0.0f, 0.0f, 0.0f, 1.0f };
-	SeInstanceEntityNode::ColourMotion motion(target, rate);
 	SeInstanceEntityNode::SetColourMul(node, colour, 1, 1);
 	SlSimdMath::SlVector4 tint;
 	tint.X() = colour[0];

@@ -110,13 +110,11 @@ public:
 	void ResetAtTransform(const SlSimdMath::SlVector4&, const SlSimdMath::SlMatrix4&, unsigned int, unsigned int);  // 0x007B27D0
 	void OnUpdateVehicleMaterials(SlRenderContext&, void*);  // 0x007B2B00
 	void OnUpdateTankTrackMaterials(SlRenderContext&, void*);  // 0x007B2C20
-	void SynchronisedUpdate();  // 0x007B2F50
+	void UpdateProcNodes(float dt);  // 0x007B2F50 (SynchronisedUpdate in the original)
 	SlBody* CreatePhysicsBody(eVehicleTypes, Racer*);  // 0x007B2F80
 	void Enable(unsigned int, unsigned int);  // 0x007B31C0
 	void Disable(unsigned int, unsigned int);  // 0x007B3280
 	void UpdateSkidMarks(float);  // 0x007B3340
-	// Not in the original: with tip, a physics step's provisional points (CarTyreMarks::UpdateWheelTip) and no decay
-	void UpdateSkidMarks(float, int tip);
 	void AddToWorld(SeInstanceNode*);  // 0x007B3B90
 	void UpdateWheelRoll(float);  // 0x007B3DC0
 	void UpdateWheelTurn(float);  // 0x007B3F50

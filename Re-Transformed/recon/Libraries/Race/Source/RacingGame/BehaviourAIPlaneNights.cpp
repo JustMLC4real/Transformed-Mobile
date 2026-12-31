@@ -69,13 +69,6 @@ void BehaviourAIPlaneNights::UpdateControls()
 	float steerX;
 	float steerY;
 	UpdateSteering(steerX, steerY);
-	// not in the original: the weapon's fire at each of the behaviour's ticks (SeTickRate::kPart_RacerBehaviour), as
-	// the player's (BehaviourHuman::UpdateControls)
-	SeTickRate::TickPart weaponPart(SeTickRate::kPart_RacerBehaviour, SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
-	if (weaponPart.m_runs == 0)
-	{
-		return;
-	}
 	SlInputDevice* const pad = m_pRacer->GetGamepad();
 	const ControlScheme* const scheme = &ControlSchemeList::GetPadSchemeList(static_cast<SlGamepad*>(pad), m_pRacer->m_pUser)->m_schemes[2];
 	const bool first = scheme->GetInputAmount(eControlFunction_UseWeapon, pad, eControlButtonType_Pressed, 0) > 0.5f;
@@ -187,10 +180,8 @@ void BehaviourAIPlaneNights::UpdateSteering(float&, float&)
 	toward = SlVec::Splat(0.0f);
 	racer->SetLinVelocity(toward);
 	m_flying = 1;
-	// (a 60 Hz tick's inertia and push: a tick's share, SeTickRate, the push summed as the 60 Hz ticks' would
-	// have decayed over it)
-	const float n = SeTickRate::NForDt(SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
-	const float decay = SeTickRate::Factor(inertia, n);
+	// (the original's inertia an update as a rate a second, the push so that it settles at the same velocity)
+	const float decay = SeTickRate::Kept(SeTickRate::RateOfShare(1.0f - inertia), SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
 	const float pushScale = (1.0f - decay) / (1.0f - inertia);
 	if (Sqrt(Dot3(SlVec(m_flightVelocity), SlVec(m_flightVelocity))).X() > 0.001f)
 	{

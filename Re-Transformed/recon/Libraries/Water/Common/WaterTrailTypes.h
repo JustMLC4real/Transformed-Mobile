@@ -61,9 +61,8 @@ struct __declspec(align(16)) WaterTrailEmitData
 	float m_sideSpeed; // +0x148
 	float m_foam; // +0x14C
 	unsigned int m_active; // +0x150
-	unsigned int m_emitsPerTick; // +0x154 not in the original: the emits a 60 Hz tick (WaterTrail::OnEmit)
-	float m_timeAhead; // +0x158 not in the original: the water's time stepped since it was last handed on (OnEmit)
-	char m_unknown15C[0x4];
+	float m_timeAhead; // +0x154 not in the original: the water's time stepped since it was last handed on (OnEmit)
+	char m_unknown158[0x8];
 };
 
 // a vertex of the trail's ribbon, as the fill writes it
@@ -107,12 +106,10 @@ public:
 
 	SlSimdMath::SlVector4 m_lastLeft; // +0x00 of the last finished cross-section
 	SlSimdMath::SlVector4 m_lastRight; // +0x10
-	SlSimdMath::SlVector4 m_lastCentre; // +0x20
 	SlSimdMath::SlVector4 m_lastAcross; // +0x30 left to right, normalised
 	char m_unknown40[0x10];
 	unsigned int m_active; // +0x50
-	float m_startAlpha; // +0x54
-	float m_alphaSlope; // +0x58
+	float m_startAlpha; // +0x54 at the last finished cross-section
 	float m_lastAlpha; // +0x5C
 	SePtr<WaterTrailDefinitionNode> m_pDefinition; // +0x60
 	WaterTrailSegment* m_pFirstSegment; // +0x68
@@ -125,7 +122,4 @@ public:
 	bool m_emitting; // +0x90
 	char m_pad91[0x3];
 	char m_unknown94[0xC];
-	// not in the original: the emits since the last cross-section (the fade's slope starts a new one at
-	// most once a 60 Hz tick's emits, as the original's emit once a tick: OnEmit)
-	unsigned int m_emitsSinceRow;
 };

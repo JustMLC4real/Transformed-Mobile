@@ -32,8 +32,10 @@ public:
 	void Add(float, float);  // 0x006B56E0
 	void GetAverage(float, float*);  // 0x006B5740
 
-	float m_values[600]; // +0x0
-	float m_times[600]; // +0x960
+	// (the original's 600 samples, one a 60 Hz tick: one a tick here, for the same 10 s)
+	enum { kSize = 600 * (SeTickRate::kMaxRate / SeTickRate::kBaseRate) };
+	float m_values[kSize]; // +0x0
+	float m_times[kSize]; // +0x960
 	unsigned int m_next; // +0x12C0
 	unsigned int m_count; // +0x12C4
 };
@@ -528,8 +530,6 @@ public:
 	int m_launchDirectionOverride; // +0xEB90
 	int m_launchSetting; // +0xEB94
 	int m_replay; // +0xEB98
-	unsigned int m_statusStepped;  // not in the original: the physics steps counted the statuses down (Racer_StepServices)
-	unsigned int m_stuntStepRead;  // not in the original: a physics step set the stunt from the pad (Racer_StepStuntInput)
 };
 
 class SeGraphNode;

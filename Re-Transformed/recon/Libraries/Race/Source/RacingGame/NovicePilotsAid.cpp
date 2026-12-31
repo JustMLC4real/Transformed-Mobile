@@ -39,6 +39,7 @@ class SlXMLAttribute;
 namespace
 {
 	const float kUnsetSize = -1.0f;
+	const float kStepsPerSecond = 60.0f;  // not in the original: the settings with a step an update are for 60 a second
 
 	const unsigned int kNumMarkers = 32;
 
@@ -159,12 +160,14 @@ void NovicePilotsAid::ProjectOntoSegment(SlSimdMath::SlVector4& direction, SlSim
 void NovicePilotsAid::UpdateFlightDimension(float& size, float& wanted)
 {
 	const float delta = wanted - size;
-	if (size == kUnsetSize || fabsf(delta) < ms_fFlightBoundsMaxDelta)
+	// (the setting is the original's step at each of 60 updates a second: a speed)
+	const float step = ms_fFlightBoundsMaxDelta * kStepsPerSecond * SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
+	if (size == kUnsetSize || fabsf(delta) < step)
 	{
 		size = wanted;
 		return;
 	}
-	size += ms_fFlightBoundsMaxDelta * (delta < 0.0f ? -1.0f : 1.0f);
+	size += step * (delta < 0.0f ? -1.0f : 1.0f);
 }
 
 // The debug display's markers: the route's waypoints from the racer's segment on.
@@ -376,9 +379,11 @@ void NovicePilotsAid::CalculateAid(SlSimdMath::SlVector4& driftTarget, SlSimdMat
 	{
 		wantedPitch = 1.0f;
 	}
-	// each input moves towards the wanted one by at most the step (the bigger step when growing)
+	// each input moves towards the wanted one by at most the step (the smaller step when growing; the settings are the
+	// original's steps at each of 60 updates a second: speeds)
+	const float steps = kStepsPerSecond * SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
 	const float steerDelta = wantedSteer - m_steer;
-	const float steerStep = fabsf(wantedSteer) > fabsf(m_steer) ? ms_fInputMaxIncDelta : ms_fInputMaxDecDelta;
+	const float steerStep = (fabsf(wantedSteer) > fabsf(m_steer) ? ms_fInputMaxIncDelta : ms_fInputMaxDecDelta) * steps;
 	if (steerStep < fabsf(steerDelta))
 	{
 		const float sign = steerDelta < 0.0f ? -1.0f : 1.0f;
@@ -389,7 +394,7 @@ void NovicePilotsAid::CalculateAid(SlSimdMath::SlVector4& driftTarget, SlSimdMat
 		m_steer = wantedSteer;
 	}
 	const float pitchDelta = wantedPitch - m_pitch;
-	const float pitchStep = fabsf(wantedPitch) > fabsf(m_pitch) ? ms_fInputMaxIncDelta : ms_fInputMaxDecDelta;
+	const float pitchStep = (fabsf(wantedPitch) > fabsf(m_pitch) ? ms_fInputMaxIncDelta : ms_fInputMaxDecDelta) * steps;
 	if (pitchStep < fabsf(pitchDelta))
 	{
 		const float sign = pitchDelta < 0.0f ? -1.0f : 1.0f;
@@ -423,10 +428,10 @@ void NovicePilotsAid::ApplyAid(float pitch, float roll, float& pitchInput, float
 	{
 		rollShare = 1.0f;
 	}
-	// (blends to 1 by a 60 Hz tick's factor: a tick's share of it, SeTickRate)
-	const float n = SeTickRate::NForDt(SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
-	pitchShare = SeTickRate::Factor(pitchShare, n);
-	rollShare = SeTickRate::Factor(rollShare, n);
+	// (the original kept these shares an update as the weights eased to 1, here as rates a second)
+	const float dt = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
+	pitchShare = SeTickRate::Kept(SeTickRate::RateOfShare(1.0f - pitchShare), dt);
+	rollShare = SeTickRate::Kept(SeTickRate::RateOfShare(1.0f - rollShare), dt);
 	m_latWeight = pitchShare * m_latWeight + (1.0f - pitchShare);
 	m_vertWeight = rollShare * m_vertWeight + (1.0f - rollShare);
 	float input = pitchInput;

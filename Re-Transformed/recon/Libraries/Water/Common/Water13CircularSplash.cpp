@@ -47,7 +47,6 @@ Water13CircularSplash::Splash::Splash(const Water13CircularSplash::Definition& d
 	state.Store(m_state);
 	state.Store(m_renderData);
 	SlSimdMath::SlVec(definition.m_width, -amplitudeOverRange, 0.0f, 0.0f).Store(m_decay);
-	SlSimdMath::SlVec::Zero().Store(m_renderDecay);
 	SlSimdMath::SlVec(0.0f, -definition.m_damping, 0.0f, 0.0f).Store(m_damping);
 	const float wavelength = definition.m_length + definition.m_length;
 	SlSimdMath::SlVec(1.0f / wavelength, -1.0f / definition.m_speed, definition.m_speed / definition.m_speed, wavelength * definition.m_speed).Store(m_coefficients);
@@ -74,7 +73,6 @@ namespace
 		Callback m_callback;
 		unsigned int m_reserved;
 		SlSimdMath::SlVector4 m_state;
-		SlSimdMath::SlVector4 m_decay;  // not in the original
 	};
 
 	// pi, 2 pi, 1 / pi, 1 / 2 pi
@@ -92,8 +90,7 @@ namespace
 
 void Water13CircularSplash::Splash::OnUpdate(void* task)
 {
-	m_renderData = static_cast<const SlSimdMath::SlVector4*>(task)[0];
-	m_renderDecay = static_cast<const SlSimdMath::SlVector4*>(task)[1];  // not in the original
+	m_renderData = *static_cast<const SlSimdMath::SlVector4*>(task);
 }
 
 bool Water13CircularSplash::Splash::PreIntergrate(const SlSimdMath::SlVector4& step, const SlSimdMath::SlVector4& inverseStep)
@@ -111,26 +108,26 @@ bool Water13CircularSplash::Splash::PreIntergrate(const SlSimdMath::SlVector4& s
 	(SlVec(step) * m_decay + m_state).Store(m_state);
 	SetW(SlVec(m_coefficients), SlVec(inverseStep)).Store(m_coefficients);
 
-	// (not in the original: 64 bytes with the rate)
-	const WaterTaskLock lock;
+	const WaterTaskLock lock;  // not in the original
 	ClassWaterTaskHeader* const header = static_cast<ClassWaterTaskHeader*>(WaterManager::ms_pSE_RTTI_SINGLETON->AllocTask(sizeof(ClassWaterTaskHeader) + sizeof(CircularSplashUpdateTask)));
 	CircularSplashUpdateTask* const task = new (header + 1) CircularSplashUpdateTask(this);
 	header->m_dataOffset = offsetof(CircularSplashUpdateTask, m_state);
 	header->m_size = sizeof(ClassWaterTaskHeader) + sizeof(CircularSplashUpdateTask);
 	task->m_state = m_state;
-	task->m_decay = m_decay;
 	return true;
 }
 
 // The circular splash's height at a position: a ring around its centre (flat, the y of the position
 // does not count), a sine squared across the ring, its top scaled by a ramp clamped to 0..1.
+// (The original took the state's lanes the wrong way round, the height as the radius and the radius as the height, so what
+// floats on the water did not follow the ring that is drawn; 0x0046A6E0.)
 float Water13CircularSplash::Splash::GetHeight(const SlSimdMath::SlVector4& position) const
 {
 	using namespace SlSimdMath;
 	// the position on the water plane: its y and w from (0, 0, 0, 1)
 	const SlVec offset = Select(Swizzle<0xE4>(SlVec(position)), Swizzle<0xE4>(SlVec(g_SlVector4_Origin)), ConstantAt(g_SlVector4_MaskYW)) - SlVec(m_centre);
 	const float distance = Sqrt(LengthSq3(offset)).X();
-	const float across = (m_state.Y() - distance) * m_coefficients.X();
+	const float across = (m_state.X() - distance) * m_coefficients.X();
 	const float angle = static_cast<float>(static_cast<double>(kPi) - across * static_cast<double>(kPi));
 	// past the crest (across above 1) the ramp falls off along y * across + z
 	const float scale = across > 1.0f ? m_coefficients.Y() : 1.0f;
@@ -139,14 +136,13 @@ float Water13CircularSplash::Splash::GetHeight(const SlSimdMath::SlVector4& posi
 	ramp = ramp < 1.0f ? ramp : 1.0f;
 	ramp = ramp > 0.0f ? ramp : 0.0f;
 	const float sine = sinf(angle);
-	return ramp * m_state.X() * sine * sine;
+	return ramp * m_state.Y() * sine * sine;
 }
 
 void Water13CircularSplash::Splash::Apply(const Water13Renderable_Platform::SimulationJobData& job) const
 {
 	using namespace SlSimdMath;
-	// not in the original: the ring at the frame's time (moved back from the newest step, g_WaterSceneTask_StepBehind)
-	const SlVec state = SlVec(m_renderData) - SlVec(m_renderDecay) * SlVec::Splat(g_WaterSceneTask_StepBehind);
+	const SlVec state(m_renderData);
 	const SlVec cull(job.m_cullSphere);
 	const SlVec reach = state + SplatW(cull);
 	const SlVec toCentre = SlVec(m_centre) - cull;

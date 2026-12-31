@@ -2,8 +2,8 @@
 # Runs the built game from the repository (the install is not changed, settings.xml is not touched) in a window,
 # once per mode, with the self-test log on (SART_SELFTEST_*, SeApp.cpp), and checks each log:
 #   - no crash, no hang (a frame over the hang limit, or the log going quiet), a clean quit on time;
-#   - game speed: the clock's 60 Hz steps per second and simulated seconds per second;
-#   - render-only frames happen, more frames than updates, blended re-sends when entities are tracked.
+#   - game speed: the ticks and physics steps per second against the tick rate, and simulated seconds per second;
+#   - blended re-sends when entities are tracked.
 # By default each run goes straight into a single race of AI cars (SART_AUTORACE; -Race "cup,track" picks it, -Race 0 stays
 # on the title screen; -Event "pp,n" or "wt,n" races a party play or World Tour event instead, and -EventList names a file
 # the tracks and events are listed to, see SartTestHooks.h; -Hud makes the single race's car 0 an idle human car the AI
@@ -96,9 +96,6 @@ $modeTable = @{
     "uncapped240" = @{ SART_FRAMECAP = "240"; SART_VSYNC = "0" }
     "uncapped30"  = @{ SART_FRAMECAP = "30"; SART_VSYNC = "0" }
     "uncapped5"   = @{ SART_FRAMECAP = "5"; SART_VSYNC = "0" }
-    # uncapped, the HUD updated with the 60 Hz tick as the original did (SART_HUDFRAME=0), its markers moved along their
-    # 60 Hz screen velocity to the frame's time: the draw group's reference
-    "hudtick"     = @{ SART_FRAMECAP = "0"; SART_VSYNC = "0"; SART_HUDFRAME = "0" }
     # the first car respotted 6 m back at 6 s and 10 s of racing, a burst captured across each respot
     "respot144"   = @{ SART_FRAMECAP = "144"; SART_VSYNC = "0"; SART_RESPOT = "6,10"; SART_CAPTURE = "5.85,9.85" }
     # the shipped defaults (no SART_SIMRATE: 240 Hz, frames on their own timeline, the settings file's maxfps)
@@ -121,8 +118,6 @@ $modeTable = @{
     "texture0" = @{ SART_VSYNC = "0"; TEXTURELEVEL = "0" }
     # Direct3D 9 on Vulkan (DXVK, linked into the game: the <vulkan> setting), uncapped; DXVK's log in the run's folder
     "vulkan" = @{ SART_VULKAN = "1"; SART_FRAMECAP = "0"; SART_VSYNC = "0" }
-    # vulkan with the HUD updated with the 60 Hz tick (SART_HUDFRAME=0): the draw group's cost, against vulkan
-    "vulkanhudtick" = @{ SART_VULKAN = "1"; SART_FRAMECAP = "0"; SART_VSYNC = "0"; SART_HUDFRAME = "0" }
     # the Vulkan renderer with <resizablebar> off: dynamic buffers in cached memory (DXVK's profile for the game)
     "vulkancached" = @{ SART_VULKAN = "1"; SART_RESIZABLEBAR = "0"; SART_FRAMECAP = "0"; SART_VSYNC = "0" }
     # <lowlatency>: each frame held until the GPU is ready for it, by the game's own method or (vulkanlatencydriver) the
@@ -244,7 +239,7 @@ foreach ($mode in $Modes.Split(",")) {
     Write-Host "== $mode ($Seconds s)"
 
     # the game's console output to files; the settings through the environment (Start-Process inherits it)
-    $names = @("SART_FRAMECAP", "SART_VSYNC", "SART_WINDOWED", "SART_SELFTEST_LOG", "SART_SELFTEST_SECONDS", "SART_SKIPINTRO", "SART_AUTORACE", "SART_SELFTEST_RACE", "SART_CAPTURE", "SART_CAPTURE_FRAMES", "SART_CAPTURE_DIR", "SART_RESPOT", "SART_FRAMETIME_LOG", "SART_SIMRATE", "SART_AUTOEVENT", "SART_EVENTLIST", "SART_AUTOHUD", "SART_CAR0", "SART_ALLSTAR", "SART_AUTOMENU", "SART_TESTCURSOR", "SART_KEYTAPS", "SART_MACHINEGUN", "SART_MENUKEYS", "SART_MENULOG", "SART_SAVEFILE", "SART_TEXCHECK", "SART_VULKAN", "SART_RESIZABLEBAR", "SART_LOWLATENCY", "SART_SEED", "SART_DLC", "SART_HUDFRAME", "SART_STUNTTEST", "SART_PAUSETEST", "DXVK_LOG_PATH", "SteamAppId")
+    $names = @("SART_FRAMECAP", "SART_VSYNC", "SART_WINDOWED", "SART_SELFTEST_LOG", "SART_SELFTEST_SECONDS", "SART_SKIPINTRO", "SART_AUTORACE", "SART_SELFTEST_RACE", "SART_CAPTURE", "SART_CAPTURE_FRAMES", "SART_CAPTURE_DIR", "SART_RESPOT", "SART_FRAMETIME_LOG", "SART_SIMRATE", "SART_AUTOEVENT", "SART_EVENTLIST", "SART_AUTOHUD", "SART_CAR0", "SART_ALLSTAR", "SART_AUTOMENU", "SART_TESTCURSOR", "SART_KEYTAPS", "SART_MACHINEGUN", "SART_MENUKEYS", "SART_MENULOG", "SART_SAVEFILE", "SART_TEXCHECK", "SART_VULKAN", "SART_RESIZABLEBAR", "SART_LOWLATENCY", "SART_SEED", "SART_DLC", "SART_STUNTTEST", "SART_PAUSETEST", "DXVK_LOG_PATH", "SteamAppId")
     $saved = @{}
     foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process"); [Environment]::SetEnvironmentVariable($name, $null, "Process") }
     # Vulkan and <lowlatency> are on by default: a mode that does not ask for them runs without, so its results stay
@@ -435,7 +430,9 @@ foreach ($mode in $Modes.Split(",")) {
     }
     $steady = @($rows | Where-Object { $_.Time -ge $from + $WarmUp })
     if ($steady.Count -lt 3) { $steady = $rows }
-    $span = $steady[-1].Time - $steady[0].Time + 1.0
+    # (each row covers the time since the one before: the first is longer than a second when the game starts slowly)
+    $firstRow = [array]::IndexOf($rows, $steady[0])
+    $span = $steady[-1].Time - $(if ($firstRow -gt 0) { $rows[$firstRow - 1].Time } else { 0.0 })
     $frames = ($steady | Measure-Object Frames -Sum).Sum
     $renderOnly = ($steady | Measure-Object RenderOnly -Sum).Sum
     $updates = ($steady | Measure-Object Updates -Sum).Sum
@@ -447,7 +444,9 @@ foreach ($mode in $Modes.Split(",")) {
     $worstSteady = ($steady | Measure-Object MaxFrameMs -Maximum).Maximum
     $fps = $frames / $span; $ups = $updates / $span; $sps = $steps / $span; $speed = $simTime / $span
 
-    Result $mode "game speed (steps/s)" ([math]::Abs($sps - 60.0) -le 0.75) ("{0:F2} steps/s" -f $sps)
+    $rateMatch = [regex]::Match($text, "(?m)^# rate=([0-9]+)")
+    $rateNow = $(if ($rateMatch.Success) { [int]$rateMatch.Groups[1].Value } else { 240 })
+    Result $mode "game speed (steps/s)" ([math]::Abs($sps / $rateNow - 1.0) -le 0.0125) ("{0:F1} steps/s at {1} Hz" -f $sps, $rateNow)
     # (-PauseTest holds the race paused about half the time: shown, not judged)
     if ($PauseTest -and $racing) { $report.Add("    game speed (sim s/s): {0:F4} (paused by the pause test)" -f $speed) }
     else { Result $mode "game speed (sim s/s)" ([math]::Abs($speed - 1.0) -le 0.0125) ("{0:F4}" -f $speed) }
@@ -456,17 +455,16 @@ foreach ($mode in $Modes.Split(",")) {
     $cap = [int]$modeTable[$mode].SART_FRAMECAP
     if ($cap -gt 60) {
         # held under the cap, and above the original's 60 Hz (a race may not reach the cap on every machine)
-        Result $mode "frame rate" ($fps -gt 66.0 -and $fps -le $cap * 1.03) ("{0:F1} fps (cap {1}), {2:F1} updates/s" -f $fps, $cap, $ups)
+        Result $mode "frame rate" ($fps -gt 66.0 -and $fps -le $cap * 1.03) ("{0:F1} fps (cap {1}), {2:F1} ticks/s" -f $fps, $cap, $ups)
     } elseif ($cap -eq 0) {
-        Result $mode "frame rate" ($fps -gt 66.0) ("{0:F1} fps (no cap), {1:F1} updates/s" -f $fps, $ups)
+        Result $mode "frame rate" ($fps -gt 66.0) ("{0:F1} fps (no cap), {1:F1} ticks/s" -f $fps, $ups)
     } else {
-        # a cap up to 60: a frame may follow several 60 Hz updates, which still all run
-        Result $mode "frame rate" ($fps -ge 0.9 * $cap -and $fps -le $cap * 1.03) ("{0:F1} fps (cap {1}), {2:F1} updates/s" -f $fps, $cap, $ups)
-        Result $mode "updates at 60 Hz" ([math]::Abs($ups - 60.0) -le 1.5) ("{0:F2} updates/s" -f $ups)
+        # a cap up to 60: a frame follows several ticks, which still all run
+        Result $mode "frame rate" ($fps -ge 0.9 * $cap -and $fps -le $cap * 1.03) ("{0:F1} fps (cap {1}), {2:F1} ticks/s" -f $fps, $cap, $ups)
     }
+    Result $mode "every tick" ([math]::Abs($ups / $rateNow - 1.0) -le 0.025) ("{0:F1} ticks/s at {1} Hz" -f $ups, $rateNow)
     if ($cap -eq 0 -or $cap -gt 60) {
-        Result $mode "render-only frames" ($renderOnly -gt 0) ("{0} ({1:P0} of frames)" -f $renderOnly, ($renderOnly / [math]::Max(1, $frames)))
-        Result $mode "updates at 60 Hz" ([math]::Abs($ups - 60.0) -le 1.5) ("{0:F2} updates/s" -f $ups)
+        $report.Add(("    frames with no tick since the last: {0} ({1:P0})" -f $renderOnly, ($renderOnly / [math]::Max(1, $frames))))
         Result $mode "blending" ($tracked -eq 0 -or $sends -gt 0) ("{0} sends, up to {1} entities tracked" -f $sends, $tracked)
     }
     # where the frame time goes ("# timing" lines, one a second; averages weighted by frames), for information
@@ -491,7 +489,7 @@ foreach ($mode in $Modes.Split(",")) {
             elseif ($avgOf["sync"] -lt 1.0) { "the game thread" }
             elseif ($avgOf["gpuqueue"] -ge 1.5) { "the GPU (frames queue for it)" }
             else { "the render thread" })
-        Result $mode "timing (ms a frame)" $true ("{0}; ticks {1:F2} ms a 60 Hz update; held by {2}" -f $text1, $perUpdate, $limit)
+        Result $mode "timing (ms a frame)" $true ("{0}; {1:F2} ms a tick; held by {2}" -f $text1, $perUpdate, $limit)
     }
     # how late ticks start after falling due ("# pacing time ticks onTime averageMs maxMs", one a second): ticks
     # should start within 1 ms (99% of them)
@@ -521,16 +519,16 @@ foreach ($mode in $Modes.Split(",")) {
         $detail = "{0:P1} of {1} ticks within 1 ms of due, {2:F2} ms late on average, {3:F1} at most; {4} render-bound s (without them: {5:P1})" -f $share, $allTicks, ($allLateSum / [math]::Max(1, $allTicks)), $allLateMax, $left, ($onTime / [math]::Max(1, $ticks))
         Result $mode "tick pacing" ($share -ge 0.99) $detail
     }
-    # GPU isolation ("# fast ... <ring waits> <ring wait ms>", fields 11-12): the game thread waiting on a full render
+    # GPU isolation ("# fast ... <ring waits> <ring wait ms>", fields 5-6): the game thread waiting on a full render
     # command ring, i.e. a render thread stall reaching the ticks; shown, and a failure past 1 ms a second on average
-    $ring = @([regex]::Matches($text, "(?m)^# fast ([0-9.]+)(?: [0-9a-f]+){9} ([0-9]+) ([0-9.]+)(?: |\r?$)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    $ring = @([regex]::Matches($text, "(?m)^# fast ([0-9.]+)(?: [0-9]+){3} ([0-9]+) ([0-9.]+) ") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
     if ($ring.Count -gt 0) {
         $waits = 0; $waitMs = 0.0
         foreach ($m in $ring) { $waits += [int]$m.Groups[2].Value; $waitMs += [double]$m.Groups[3].Value }
         Result $mode "render ring waits" ($waitMs / $ring.Count -le 1.0) ("{0} waits, {1:F1} ms over {2} s" -f $waits, $waitMs, $ring.Count)
     }
-    # the HUD at the frame's time ("# hud <time> <moved> <turned> <scaled> <animated>", once a second, summed over the
-    # frames): with -Hud the racing HUD's markers (name tags, reticles) must have been moved; the rest is shown
+    # the HUD at the frame's time ("# hud <time> <animated> <compared> <still>", once a second, summed over the frames):
+    # with -Hud the racing HUD's markers must have been placed by the frame's camera; the rest is shown
     # the menu presses ("<seconds since the start> <button> <scenes>"), for choosing capture times
     $menuLog = Join-Path $dir "menu.txt"
     if (Test-Path $menuLog) { foreach ($line in Get-Content $menuLog) { if ($line -notmatch "^keytaps") { $report.Add("    menu press: " + $line) } } }
@@ -542,104 +540,60 @@ foreach ($mode in $Modes.Split(",")) {
         if ($tapLine -match "^keytaps ([0-9]+) ([0-9]+)") { $taps = [int]$Matches[1]; $taken = [int]$Matches[2] }
         Result $mode "keyboard taps taken" ($taps -ge 10 -and $taken -ge $taps - 1 -and $taken -le $taps) ("{0} of {1} taps taken by the menus" -f $taken, $taps)
     }
-    $hudLines = @([regex]::Matches($text, "(?m)^# hud ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    $hudLines = @([regex]::Matches($text, "(?m)^# hud ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
     if ($hudLines.Count -gt 0) {
-        $sum = @(0, 0, 0, 0)
-        foreach ($m in $hudLines) { for ($i = 0; $i -lt 4; $i++) { $sum[$i] += [int]$m.Groups[$i + 2].Value } }
-        # (in the draw group the name tags, nav arrows and map icons are placed at each frame through the camera as the
-        # frame draws it, "# hudjerk"'s second field, rather than moved along their 60 Hz screen velocity)
-        $placed = 0
+        $animated = 0; $compared = 0; $still = 0; $placed = 0
+        foreach ($m in $hudLines) { $animated += [int]$m.Groups[2].Value; $compared += [int]$m.Groups[3].Value; $still += [int]$m.Groups[4].Value }
+        # (the name tags, nav arrows and warnings, placed at each frame through the camera as the frame draws it:
+        # "# hudjerk"'s second field)
         foreach ($m in [regex]::Matches($text, "(?m)^# hudjerk ([0-9.]+) ([0-9]+)")) { if ([double]$m.Groups[1].Value -ge $from + $WarmUp) { $placed += [int]$m.Groups[2].Value } }
-        $detail = "markers moved {0}, turned {1}, scaled {2}, placed by the frame's camera {5}; animations shown {3} (object frames over {4} s)" -f $sum[0], $sum[1], $sum[2], $sum[3], $hudLines.Count, $placed
-        if ($Hud -and $racing) { Result $mode "HUD at frame time" ($sum[0] -gt 0 -or $placed -gt 0) $detail } else { $report.Add("    HUD at frame time: " + $detail) }
-    }
-    # the HUD markers each frame ("# hud ... <compared> <still>"): a marker moving at the tick and drawn in two frames
-    # running must have moved between them (at most 1% held), so the HUD moves every frame however few ticks fall between
-    $hudFrames = @([regex]::Matches($text, "(?m)^# hud ([0-9.]+) [0-9]+ [0-9]+ [0-9]+ [0-9]+ ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
-    if ($hudFrames.Count -gt 0) {
-        $compared = 0; $still = 0
-        foreach ($m in $hudFrames) { $compared += [int]$m.Groups[2].Value; $still += [int]$m.Groups[3].Value }
+        $detail = "markers placed by the frame's camera {0}; animations stepped {1} (object frames over {2} s)" -f $placed, $animated, $hudLines.Count
+        if ($Hud -and $racing) { Result $mode "HUD at frame time" ($placed -gt 0) $detail } else { $report.Add("    HUD at frame time: " + $detail) }
+        # a name tag that moved into a frame must move into the next too (at most 1% held), so the HUD moves every frame
+        # however few ticks fall between
         $detail = "{0} of {1} moving markers held from the frame before ({2:F2}%)" -f $still, $compared, $(if ($compared -gt 0) { 100.0 * $still / $compared } else { 0 })
         if ($Hud -and $racing) { Result $mode "HUD every frame" ($compared -gt 0 -and $still -le $compared / 100) $detail } else { $report.Add("    HUD every frame: " + $detail) }
     }
-    # the draw group ("# hudframe <time> <frames> <updates>"): with -Hud, racing, the HUD must have updated at (nearly)
-    # every display frame, unless the mode keeps it on the 60 Hz tick (SART_HUDFRAME=0: none); and with about one update
-    # a frame, or one a 60 Hz step when frames are longer (a frame splits only into whole steps)
-    $hudFrameLines = @([regex]::Matches($text, "(?m)^# hudframe ([0-9.]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    # the draw group ("# hudframe <time> <frames> <points on a blended node> <on another>"): with -Hud, racing, the HUD
+    # must have updated at (nearly) every display frame, whatever the mode
+    $hudFrameLines = @([regex]::Matches($text, "(?m)^# hudframe ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
     if ($hudFrameLines.Count -gt 0) {
-        $hudFrameCount = 0; $hudUpdates = 0
-        foreach ($m in $hudFrameLines) { $hudFrameCount += [int]$m.Groups[2].Value; $hudUpdates += [int]$m.Groups[3].Value }
-        $tickHud = $modeTable[$mode].SART_HUDFRAME -eq "0"
+        $hudFrameCount = 0; $onNode = 0; $offNode = 0
+        foreach ($m in $hudFrameLines) { $hudFrameCount += [int]$m.Groups[2].Value; $onNode += [int]$m.Groups[3].Value; $offNode += [int]$m.Groups[4].Value }
         $wanted = $frames * $hudFrameLines.Count / [math]::Max($span, 1.0)
-        $mostUpdates = 1.1 * [math]::Max($hudFrameCount, 60 * $hudFrameLines.Count)
-        $detail = "{0} frames updated the HUD ({1} updates, {2:F2} a frame; at most {3:F0}) of about {4:F0} drawn" -f $hudFrameCount, $hudUpdates, $(if ($hudFrameCount -gt 0) { $hudUpdates / $hudFrameCount } else { 0 }), $mostUpdates, $wanted
-        $ok = $(if ($tickHud) { $hudFrameCount -eq 0 } else { $hudFrameCount -ge 0.9 * $wanted -and $hudUpdates -le $mostUpdates })
+        $detail = "{0} frames updated the HUD of about {1:F0} drawn; {2} points placed where the frame draws the racer or weapon, {3} where the tick left it" -f $hudFrameCount, $wanted, $onNode, $offNode
+        $ok = $hudFrameCount -ge 0.9 * $wanted -and $onNode -gt 0
         # (the HUD stops while -PauseTest holds the race paused: shown, not judged)
         if ($Hud -and $racing -and -not $PauseTest) { Result $mode "HUD per frame" $ok $detail } else { $report.Add("    HUD per frame: " + $detail) }
     }
-    # the name tags ("# hudjerk <time> <placed by the frame's camera> <samples> <sum> <samples> <sum>"): how many markers
-    # were placed through the camera as the frame draws it, and the mean change of the tags' screen velocity between
-    # frames (screen units a second), between 60 Hz ticks and across one. A tag placed at the tick kinks at each tick (its
-    # jitter: several times the change between ticks); one placed at each frame changes as the view does (reported)
-    $jerkLines = @([regex]::Matches($text, "(?m)^# hudjerk ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9.]+) ([0-9]+) ([0-9.]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    # the name tags ("# hudjerk <time> <placed by the frame's camera> <samples> <sum>"): how many markers were placed
+    # through the camera as the frame draws it, and the mean change of the tags' screen velocity between frames
+    # (screen units a second; reported)
+    $jerkLines = @([regex]::Matches($text, "(?m)^# hudjerk ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9.]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
     if ($jerkLines.Count -gt 0) {
-        $exact = 0; $n = @(0, 0); $sum = @(0.0, 0.0)
-        foreach ($m in $jerkLines) {
-            $exact += [int]$m.Groups[2].Value
-            $n[0] += [int]$m.Groups[3].Value; $sum[0] += [double]$m.Groups[4].Value
-            $n[1] += [int]$m.Groups[5].Value; $sum[1] += [double]$m.Groups[6].Value
-        }
-        $between = if ($n[0] -gt 0) { $sum[0] / $n[0] } else { 0 }
-        $across = if ($n[1] -gt 0) { $sum[1] / $n[1] } else { 0 }
-        $report.Add(("    name tags: {0} placed by the frame's camera; velocity change between frames {1:F4} between 60 Hz ticks, {2:F4} across one ({3:F2}x; {4} samples)" -f $exact, $between, $across, $(if ($between -gt 0) { $across / $between } else { 0 }), ($n[0] + $n[1])))
+        $exact = 0; $n = 0; $sum = 0.0
+        foreach ($m in $jerkLines) { $exact += [int]$m.Groups[2].Value; $n += [int]$m.Groups[3].Value; $sum += [double]$m.Groups[4].Value }
+        $report.Add(("    name tags: {0} placed by the frame's camera; velocity change between frames {1:F4} ({2} samples)" -f $exact, $(if ($n -gt 0) { $sum / $n } else { 0 }), $n))
     }
     # the physics rate ("# rate=N"): judged when the mode sets it (SART_SIMRATE, or PHYSICSRATE's settings file);
     # otherwise the settings file's (the player's, or SART_SETTINGS's) is only reported
-    $rateMatch = [regex]::Match($text, "(?m)^# rate=([0-9]+)")
     $expectRate = $(if ($modeTable[$mode].SART_SIMRATE) { [int]$modeTable[$mode].SART_SIMRATE } elseif ($modeTable[$mode].PHYSICSRATE) { 60 * [int]$modeTable[$mode].PHYSICSRATE } else { 0 })
     $rateText = $(if ($rateMatch.Success) { "$($rateMatch.Groups[1].Value) Hz" } else { "not logged" })
     if ($expectRate -gt 0) { Result $mode "tick rate" ($rateMatch.Success -and [int]$rateMatch.Groups[1].Value -eq $expectRate) ("{0} (asked for {1} Hz)" -f $rateText, $expectRate) }
     else { $report.Add("    tick rate: $rateText") }
-    # the racer services of the input group ("# svcsteps <time> <steps> <60 Hz updates>" for each kStepService_*:
-    # boost, slowdown, weapon effects, drift boost, stunt, air shield, targeting, other): racing above 60 Hz, each
-    # must advance at the physics steps (boost, slowdown and drift boost at every step of every car) and not in the
-    # 60 Hz update
-    $svcLines = @([regex]::Matches($text, "(?m)^# svcsteps ([0-9.]+)((?: [0-9]+ [0-9]+)+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
-    if ($svcLines.Count -gt 0) {
-        $svcNames = @("boost", "slowdown", "weapon effects", "drift boost", "stunt", "air shield", "targeting", "other")
-        $svcSteps = New-Object int[] 8; $svcTicks = New-Object int[] 8
-        foreach ($m in $svcLines) {
-            $v = @($m.Groups[2].Value.Trim().Split(" ") | ForEach-Object { [int]$_ })
-            for ($i = 0; $i -lt 8 -and 2 * $i + 1 -lt $v.Count; ++$i) { $svcSteps[$i] += $v[2 * $i]; $svcTicks[$i] += $v[2 * $i + 1] }
-        }
-        $rateNow = $(if ($rateMatch.Success) { [int]$rateMatch.Groups[1].Value } else { 0 })
-        $parts = @(); $ok = $true
-        for ($i = 0; $i -lt 8; ++$i) {
-            if ($svcSteps[$i] + $svcTicks[$i] -eq 0) { continue }
-            $parts += "{0} {1:F0}/s at steps, {2:F1}/s at 60 Hz" -f $svcNames[$i], ($svcSteps[$i] / $svcLines.Count), ($svcTicks[$i] / $svcLines.Count)
-            # (a service switched on in the 60 Hz update, a weapon effect by a hit, has its first update there: up to
-            # 0.5 a second allowed, as a race with many hits has 0.3)
-            if ($rateNow -gt 0) { if ($svcTicks[$i] -gt [math]::Max(($svcSteps[$i] + $svcTicks[$i]) / 100, 0.5 * $svcLines.Count)) { $ok = $false } }
-        }
-        # every car's boost, slowdown and drift boost at every step (10 cars, less a few for transforms and finishes)
-        if ($rateNow -gt 0) { foreach ($i in 0, 1, 3) { if ($svcSteps[$i] / $svcLines.Count -lt 0.5 * $rateNow * 8) { $ok = $false } } }
-        $detail = $(if ($parts.Count -gt 0) { $parts -join "; " } else { "none" })
-        if ($racing) { Result $mode "services at steps" $ok $detail } else { $report.Add("    services at steps: " + $detail) }
-    }
-    # -PauseTest: the pause key's taps ("# pause <time> <presses> <starts> <fast starts> <ends> <latency sum ms> <max
-    # ms> <double starts>"). Every other tap pauses and the next resumes: pauses and resumes both near half the taps,
+    # -PauseTest: the pause key's taps ("# pause <time> <presses> <starts> <ends> <latency sum ms> <max ms>
+    # <double starts>"). Every other tap pauses and the next resumes: pauses and resumes both near half the taps,
     # never a pause started while paused. Above 60 Hz the pause handler runs at every tick, so the press-to-pause
-    # time is on average under half a 60 Hz tick (8.3 ms; at 60 Hz it is about 12 ms); the pauses started between 60 Hz ticks
-    # that is not a 60 Hz tick's last are shown
+    # time is on average under 8.3 ms (at 60 Hz it is about 12 ms)
     if ($PauseTest -and $racing) {
-        $pLines = @([regex]::Matches($text, "(?m)^# pause [0-9.]+ ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9.]+) ([0-9.]+) ([0-9]+)"))
-        $pPresses = 0; $pStarts = 0; $pFast = 0; $pEnds = 0; $pSum = 0.0; $pMax = 0.0; $pDouble = 0
-        foreach ($m in $pLines) { $pPresses += [int]$m.Groups[1].Value; $pStarts += [int]$m.Groups[2].Value; $pFast += [int]$m.Groups[3].Value; $pEnds += [int]$m.Groups[4].Value; $pSum += [double]$m.Groups[5].Value; $pMax = [math]::Max($pMax, [double]$m.Groups[6].Value); $pDouble += [int]$m.Groups[7].Value }
+        $pLines = @([regex]::Matches($text, "(?m)^# pause [0-9.]+ ([0-9]+) ([0-9]+) ([0-9]+) ([0-9.]+) ([0-9.]+) ([0-9]+)"))
+        $pPresses = 0; $pStarts = 0; $pEnds = 0; $pSum = 0.0; $pMax = 0.0; $pDouble = 0
+        foreach ($m in $pLines) { $pPresses += [int]$m.Groups[1].Value; $pStarts += [int]$m.Groups[2].Value; $pEnds += [int]$m.Groups[3].Value; $pSum += [double]$m.Groups[4].Value; $pMax = [math]::Max($pMax, [double]$m.Groups[5].Value); $pDouble += [int]$m.Groups[6].Value }
         $half = [math]::Floor($pPresses / 2)
         $ok = $pPresses -ge 6 -and $pStarts -ge $half -and $pEnds -ge $half - 1 -and $pEnds -le $pStarts -and $pDouble -eq 0
         $pMean = $(if ($pStarts -gt 0) { $pSum / $pStarts } else { 0 })
         if ($rateMatch.Success -and [int]$rateMatch.Groups[1].Value -gt 60) { $ok = $ok -and $pMean -lt 500.0 / 60.0 }
-        Result $mode "pause key" $ok ("{0} taps, {1} pauses ({2} between 60 Hz ticks), {3} resumes, {4} started while paused; press to pause {5:F1} ms mean, {6:F1} ms most" -f $pPresses, $pStarts, $pFast, $pEnds, $pDouble, $pMean, $pMax)
+        Result $mode "pause key" $ok ("{0} taps, {1} pauses, {2} resumes, {3} started while paused; press to pause {4:F1} ms mean, {5:F1} ms most" -f $pPresses, $pStarts, $pEnds, $pDouble, $pMean, $pMax)
     }
     # -WithIntro: the movies' speed ("# movie <time> <frames shown> <movie ms> <real ms>", sums: the last line counts)
     $vLines = @([regex]::Matches($text, "(?m)^# movie [0-9.]+ ([0-9]+) ([0-9]+) ([0-9]+)"))
@@ -649,23 +603,11 @@ foreach ($mode in $Modes.Split(",")) {
         $vSpeed = $(if ($vReal -gt 0) { [double]$last[2].Value / $vReal } else { 0 })
         Result $mode "movie speed" ([math]::Abs($vSpeed - 1) -lt 0.02) ("{0:F3} of real time over {1:F1} s, {2} frames" -f $vSpeed, ($vReal / 1000), $last[1].Value)
     }
-    # The scene nodes ("# nodes <time> <node updates>"): above 60 Hz every node updates at every tick, so between
-    # the 60 Hz ticks too (counted there); at 60 Hz never
-    if ($racing) {
-        $nLines = @([regex]::Matches($text, "(?m)^# nodes [0-9.]+ ([0-9]+)"))
-        if ($nLines.Count -gt 0) {
-            $nFast = 0
-            foreach ($m in $nLines) { $nFast += [int]$m.Groups[1].Value }
-            $fastRate = $rateMatch.Success -and [int]$rateMatch.Groups[1].Value -gt 60
-            $ok = $(if ($fastRate) { $nFast -gt 0 } else { $nFast -eq 0 })
-            Result $mode "scene nodes" $ok ("{0:F0} updates a second between the 60 Hz ticks" -f ($nFast / $nLines.Count))
-        }
-    }
     # -StuntTest: the stunt key's presses and the stunts they start ("# stuntin <time> <presses> <starts> <latency sum
     # ms> <max ms>, for a 45 ms hold then a 10 ms flick, <extra starts> <keys: car boat plane>"). Above 60 Hz the stunt
-    # stick is read at the physics steps: every press starts its stunt (a few may not, the car landing first), on
-    # average within about two steps plus the step itself (6.5 ms), the flicks too, and nothing starts without one;
-    # at 60 Hz (the original's read with the 60 Hz input update) only reported
+    # buttons are read at each tick: every press starts its stunt (a few may not, the car landing first), on
+    # average within about a tick and a half (6.5 ms), the flicks too, and nothing starts without one;
+    # at 60 Hz only reported
     if ($StuntTest -and $racing) {
         $sLines = @([regex]::Matches($text, "(?m)^# stuntin [0-9.]+ ([0-9]+) ([0-9]+) ([0-9.]+) ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9.]+) ([0-9.]+) ([0-9]+) (-?[0-9]+) (-?[0-9]+) (-?[0-9]+)"))
         $sP = @(0, 0); $sS = @(0, 0); $sSum = @(0.0, 0.0); $sMax = @(0.0, 0.0); $sExtra = 0; $sKeys = "none"
@@ -686,7 +628,7 @@ foreach ($mode in $Modes.Split(",")) {
         }
         if ($rateMatch.Success -and [int]$rateMatch.Groups[1].Value -gt 60 -and $sExtra -gt 0) { $ok = $false }
         $detail = "{0}; {1} without a press; keys {2}" -f ($sParts -join "; "), $sExtra, $sKeys
-        if ($rateMatch.Success -and [int]$rateMatch.Groups[1].Value -gt 60) { Result $mode "stunt input at steps" $ok $detail }
+        if ($rateMatch.Success -and [int]$rateMatch.Groups[1].Value -gt 60) { Result $mode "stunt input at ticks" $ok $detail }
         else { $report.Add("    stunt input: " + $detail) }
     }
     # the shadow texture ("# shadow <time> <size> <columns> <rows> <splits> <farthest>", once a second): a level past 2 must
@@ -735,20 +677,17 @@ foreach ($mode in $Modes.Split(",")) {
         $detail = if ($checks.Count -eq 0) { "nothing compared" } else { "{0} textures: {1}{2}{3}" -f $checks.Count, $counts, $(if ($nearMost) { " (levels under 4 pixels a side: D3DX's encoding within $nearMost of 255)" } else { "" }), $(if ($bad.Count -gt 0) { "; first: " + $bad[0] } else { "" }) }
         Result $mode "textures as D3DX made them" ($checks.Count -gt 0 -and $bad.Count -eq 0) $detail
     }
-    # the water's waves at the frame's time ("# water <time> <views> <shifted> <bodies>", once a second): water drawn
-    # while racing must have been moved back to the frame's time some of the time (a frame exactly on a step is not). A
-    # race on a track with water (bodies: its water simulations) must draw it at all
-    $waterLines = @([regex]::Matches($text, "(?m)^# water ([0-9.]+) ([0-9]+) ([0-9]+)(?: ([0-9]+))?") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
-    if ($waterLines.Count -gt 0) {
-        $views = 0; $shifted = 0; $bodies = 0
+    # the water ("# water <time> <views> <bodies>", once a second): a race on a track with water (bodies: its water
+    # simulations) must draw it
+    $waterLines = @([regex]::Matches($text, "(?m)^# water ([0-9.]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    if ($racing -and $waterLines.Count -gt 0) {
+        $views = 0; $bodies = 0
         foreach ($m in $waterLines) {
-            $views += [int]$m.Groups[2].Value; $shifted += [int]$m.Groups[3].Value
-            if ($m.Groups[4].Success) { $bodies = [math]::Max($bodies, [int]$m.Groups[4].Value) }
+            $views += [int]$m.Groups[2].Value
+            $bodies = [math]::Max($bodies, [int]$m.Groups[3].Value)
         }
-        $detail = "{0} of {1} water views moved to the frame's time over {2} s" -f $shifted, $views, $waterLines.Count
-        if ($racing -and $bodies -gt 0) { Result $mode "water drawn" ($views -gt 0) ("{0} water views over {1} s ({2} water simulations)" -f $views, $waterLines.Count, $bodies) }
-        elseif ($racing) { $report.Add("    water drawn: the track has no water ($views views over $($waterLines.Count) s)") }
-        if ($racing -and $views -gt 0) { Result $mode "water at frame time" ($shifted -gt 0) $detail } else { $report.Add("    water at frame time: " + $detail) }
+        if ($bodies -gt 0) { Result $mode "water drawn" ($views -gt 0) ("{0} water views over {1} s ({2} water simulations)" -f $views, $waterLines.Count, $bodies) }
+        else { $report.Add("    water drawn: the track has no water ($views views over $($waterLines.Count) s)") }
     }
     # skid marks and boat water trails ("# marks <time> <skid points> <overwritten> <trail emits> <trail rows>", once a
     # second): shown (a race need not have them). Points a full delta wrote over must stay few: a delta holds a 60 Hz
@@ -762,16 +701,32 @@ foreach ($mode in $Modes.Split(",")) {
         # time swept per tracer should be the same at every tick rate: compare the modes' figures)
         if ($MachineGun -and $racing) {
             $perShot = $(if ($shots -gt 0) { $sweptUs / 1000.0 / $shots } else { 0 })
-            Result $mode "machine-gun tracer sweeps" ($gunHeld -gt 0 -and $shots -gt 0 -and $sweeps -gt 0) ("fire held {0} 60 Hz ticks, {1} tracers, {2} sweeps, {3:F1} ms of flight swept per tracer" -f $gunHeld, $shots, $sweeps, $perShot)
+            Result $mode "machine-gun tracer sweeps" ($gunHeld -gt 0 -and $shots -gt 0 -and $sweeps -gt 0) ("fire held {0} ticks, {1} tracers, {2} sweeps, {3:F1} ms of flight swept per tracer" -f $gunHeld, $shots, $sweeps, $perShot)
         }
     }
-    # entity colour fades at the frame's time and particle references blended ("# fades <time> <sends> <references>",
-    # once a second): shown (a race need not have them)
-    $fadeLines = @([regex]::Matches($text, "(?m)^# fades ([0-9.]+) ([0-9]+)(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?(?: ([0-9]+))?") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
-    if ($fadeLines.Count -gt 0) {
-        $sends = 0; $busy = 0; $refs = 0; $vis = 0; $racerFrames = 0; $skidTips = 0; $fillFrames = 0; $lightFrames = 0; $splashFrames = 0; $vehicleFrames = 0; $mapFrames = 0; $camSpans = 0
-        foreach ($m in $fadeLines) { $n = [int]$m.Groups[2].Value; $sends += $n; if ($n -gt 0) { $busy++ }; if ($m.Groups[3].Success) { $refs += [int]$m.Groups[3].Value }; if ($m.Groups[4].Success) { $vis += [int]$m.Groups[4].Value }; if ($m.Groups[5].Success) { $racerFrames += [int]$m.Groups[5].Value }; if ($m.Groups[6].Success) { $skidTips += [int]$m.Groups[6].Value }; if ($m.Groups[7].Success) { $fillFrames += [int]$m.Groups[7].Value }; if ($m.Groups[8].Success) { $lightFrames += [int]$m.Groups[8].Value }; if ($m.Groups[9].Success) { $splashFrames += [int]$m.Groups[9].Value }; if ($m.Groups[10].Success) { $vehicleFrames += [int]$m.Groups[10].Value }; if ($m.Groups[11].Success) { $mapFrames += [int]$m.Groups[11].Value }; if ($m.Groups[12].Success) { $camSpans += [int]$m.Groups[12].Value } }
-        $report.Add(("    colour fades at frame time: {0} blended sends, in {1} of {2} s; particle references blended: {3}; visibility fades blended: {4}; track racer positions at frame time: {5} frames; skid mark tips: {6}; water fill at frame time: {7} quads; light-set blends at frame time: {8}; screen splashes and portals at frame time: {9}; vehicle lights and tank tracks at frame time: {10}; mini maps at frame time: {11}; cameras over a 60 Hz tick: {12}" -f $sends, $busy, $fadeLines.Count, $refs, $vis, $racerFrames, $skidTips, $fillFrames, $lightFrames, $splashFrames, $vehicleFrames, $mapFrames, $camSpans))
+    # drawn at the frame's time ("# frames <time> <references> <racers> <screen> <vehicle>", once a second):
+    # shown (a race need not have them)
+    $frameLines = @([regex]::Matches($text, "(?m)^# frames ([0-9.]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    if ($frameLines.Count -gt 0) {
+        $sums = @(0, 0, 0, 0)
+        foreach ($m in $frameLines) { for ($i = 0; $i -lt 4; $i++) { $sums[$i] += [int]$m.Groups[$i + 2].Value } }
+        $report.Add(("    at the frame's time: particle references blended: {0}; track racer positions: {1} frames; screen splashes: {2}; tank tracks: {3}" -f $sums[0], $sums[1], $sums[2], $sums[3]))
+    }
+    # the eye's adaptation where the track blends two light sets' tone mappers ("# adapt <time> <blends> <seconds> <lowest>
+    # <highest>", once a second): a second of it a second for each blend a frame, at any frame rate (a frame time left
+    # from loading made it another speed each start). Judged for one car's view of a race that is not paused
+    $adaptLines = @([regex]::Matches($text, "(?m)^# adapt ([0-9.]+) ([0-9]+) ([0-9.]+) ([0-9.]+) ([0-9.]+)") | Where-Object { [double]$_.Groups[1].Value -ge $from + $WarmUp })
+    if ($adaptLines.Count -gt 5 -and @($adaptLines | Where-Object { [int]$_.Groups[2].Value -eq 0 }).Count -eq 0) {
+        $adaptSeconds = 0.0
+        foreach ($m in ($adaptLines | Select-Object -Skip 1)) { $adaptSeconds += [double]$m.Groups[3].Value }
+        $adaptRate = $adaptSeconds / ([double]$adaptLines[$adaptLines.Count - 1].Groups[1].Value - [double]$adaptLines[0].Groups[1].Value)
+        $adaptViews = [math]::Max(1, [math]::Round($adaptRate))
+        $adaptDetail = "{0:N3} s of adaptation a second, {1} blend(s) a frame" -f $adaptRate, $adaptViews
+        if ($racing -and $Players -eq 1 -and -not $PauseTest) {
+            Result $mode "light-set adaptation" ([math]::Abs($adaptRate / $adaptViews - 1.0) -le 0.05) $adaptDetail
+        } else {
+            $report.Add("    light-set adaptation: $adaptDetail")
+        }
     }
     # every object of the level files registered: a class whose size differs from the file's ("class size mismatch",
     # SeRTTI.cpp) is refused, and its nodes never join the graph (the NiGHTS portals went missing so)
@@ -795,7 +750,7 @@ foreach ($mode in $Modes.Split(",")) {
     }
     $profile = @([regex]::Matches($text, "(?m)^# profile ([a-z]+) ([0-9.]+) ([0-9.]+) ([0-9]+) (.+)$") | Select-Object -First 12)
     if ($profile.Count -gt 0) {
-        $report.Add("    costliest managers (ms an update, render per frame): " + (($profile | ForEach-Object { "{0} {1} {2}" -f $_.Groups[5].Value.Trim(), $_.Groups[1].Value, $_.Groups[2].Value }) -join "; "))
+        $report.Add("    costliest managers (ms a tick, render per frame): " + (($profile | ForEach-Object { "{0} {1} {2}" -f $_.Groups[5].Value.Trim(), $_.Groups[1].Value, $_.Groups[2].Value }) -join "; "))
     }
     if ($modeCapture -ne "") {
         $bursts = @(Get-ChildItem -Directory (Join-Path $dir "capture") -ErrorAction SilentlyContinue | Sort-Object Name)

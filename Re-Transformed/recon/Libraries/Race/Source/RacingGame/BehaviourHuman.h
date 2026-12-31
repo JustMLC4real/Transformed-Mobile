@@ -49,11 +49,10 @@ public:
 	// and forward, back and forward swapped by the owner's invert stunts option (eStuntDirection_None if none; no owner:
 	// not swapped)
 	static int ReadStuntButtons(const ControlScheme* scheme, SlInputDevice* pad, const ::User* owner);
-	// Not in the original: the stunt stick read at a physics step (Racer_StepStuntInput, SeTickRate): 1 when the
-	// racer's stunt direction was set from a side read of its pad (SlGamepadVirtual_Platform::BeginSideRead), 0
-	// when it is left to UpdateControls (tilt or touch controls, free cam, eliminated, no user or pad, or no device read)
-	int StepStuntInput();
-	// Not in the original: the weapon's fire (UpdateControls, at the behaviour part's ticks: SeTickRate::kPart_RacerBehaviour)
+	// Not in the original: the racer's stunt direction from its pad's buttons, ahead of the services (Racer). Left to
+	// UpdateControls with tilt or touch controls, the free cam, eliminated, or no user or pad.
+	void UpdateStuntInput();
+	// Not in the original: the weapon's fire (UpdateControls)
 	void UpdateWeaponControls(const ControlScheme* scheme, SlInputDevice* pad, unsigned int transforming);
 
 	BehaviourHuman();  // 0x0083AEC0
@@ -74,6 +73,4 @@ public:
 	BehaviourHumanInputHistory m_motionRateHistoryY; // +0x1F50
 	int m_sideFlickArmed; // +0x26D8
 	int m_verticalFlickArmed; // +0x26DC
-	// not in the original: a transform pending at a tick since the weapon's fire was last read (UpdateControls)
-	unsigned int m_weaponTransforming;
 };

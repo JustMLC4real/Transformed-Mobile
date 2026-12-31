@@ -24,6 +24,7 @@
 #include "SlCore/Common/FnvHashLiteral.h"
 #include "SeSceneGraph/Common/SeLocator.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
+#include "SeCore/Common/SeTickRate.h"
 #include <math.h>
 #include <string.h>
 
@@ -36,7 +37,8 @@ namespace
 	const float kHitSlowFactor = 0.5f;
 
 	const float kLine_LookAhead = 10.5f;
-	const float kLine_Ease = 0.1f;
+	const float kLine_Ease = 6.3216f;  // a second (SeTickRate::FractionPerSecond; the original's 0.1 an update)
+	const float kLine_SpeedScale = 60.0f;  // not in the original: the line's speeds are in metres an update of the original's 60 a second
 
 	const unsigned int kNumMines = 64;
 	const int kEvent_HitTrackObject = static_cast<int>(HASH_TargetSmash);
@@ -258,11 +260,13 @@ void DeRezLine::Move(float dt)
 			m_slowFactor = 1.0f;
 		}
 	}
-	const SlVector4 target = Normalise3(way) * SlVec::Splat(speed);
-	m_velocity.X() = m_velocity.X() + (target.X() - m_velocity.X()) * kLine_Ease;
-	m_velocity.Y() = m_velocity.Y() + (target.Y() - m_velocity.Y()) * kLine_Ease;
-	m_velocity.Z() = m_velocity.Z() + (target.Z() - m_velocity.Z()) * kLine_Ease;
-	(SlVec(m_velocity) + m_position).Store(m_position);
+	const SlVector4 target = Normalise3(way) * SlVec::Splat(speed * kLine_SpeedScale);
+	// (the velocity is in metres a second)
+	const float ease = SeTickRate::FractionPerSecond(kLine_Ease, dt);
+	m_velocity.X() = m_velocity.X() + (target.X() - m_velocity.X()) * ease;
+	m_velocity.Y() = m_velocity.Y() + (target.Y() - m_velocity.Y()) * ease;
+	m_velocity.Z() = m_velocity.Z() + (target.Z() - m_velocity.Z()) * ease;
+	(SlVec::Splat(dt) * SlVec(m_velocity) + m_position).Store(m_position);
 	m_position.W() = 1.0f;
 	UpdatePosition(m_position, 0);
 }
@@ -512,6 +516,7 @@ void Race_GameTypeDeRez::UpdateTrackObstacles(float dt)
 {
 	static float speed = 3.0f;  // 0x00B8B0EC
 	using namespace SlSimdMath;
+	const float most = speed * 60.0f * dt;  // (the original's 3 m an update, as a speed)
 	TriggerMineWave(dt);
 	for (unsigned int i = 0; i < kNumMines; ++i)
 	{
@@ -525,9 +530,9 @@ void Race_GameTypeDeRez::UpdateTrackObstacles(float dt)
 		{
 			const SlVec d = SlVec(mine.m_matrix.row[3]) - node->m_local.row[3];
 			float step = Sqrt(Dot3(d, d)).X();
-			if (step > speed)
+			if (step > most)
 			{
-				step = speed;
+				step = most;
 			}
 			const SlVec n = SplatX(InvLength(Dot3(d, d)));
 			SlMatrix4R matrix;

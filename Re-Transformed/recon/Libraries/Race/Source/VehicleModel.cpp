@@ -94,6 +94,7 @@ namespace
 {
 	float kTrackScrollRate = 3.0f;  // 0x00B8D530 (writable)
 	const float kLightRate = 8.0f;
+	const float kLightFlashRate = 0.6f;  // a second (the original's 0.01 an update)
 
 	const unsigned int kNoRay = 0xFFFFFFFF;
 
@@ -115,33 +116,16 @@ namespace
 		unsigned int m_tick;  // not in the original: the update's tick (SeTickRate::g_simTick)
 	};
 
-	// what UpdateBrakeLights hands the render thread: the light material, the brake and reverse colours, and (not in
-	// the original) the level's speed (a second)
-	struct LightTask
-	{
-		VehicleMaterial m_material;
-		unsigned int m_colours[2];
-		float m_rate;
-		unsigned int m_tick;
-	};
-
-	// not in the original: the render thread draws the vehicle's lights and tank tracks at the frame's time (the level
-	// or scroll moved on by its speed x the frame's offset from the update that sent them, at its tick)
-	float VehicleModel_FrameOffset(unsigned int tick)
-	{
-		return SeTickRate::ClampFrameOffset(SeTickRate::FrameOffsetSince(tick));
-	}
-
 	// the task data (the original's 36 bytes from the member, then the speed and the tick), plain bytes as the
 	// original copies them (never a constructed VehicleMaterial: its destructor would release the material the bytes
 	// point at)
 	struct VehicleTaskData
 	{
-		unsigned char m_member[offsetof(LightTask, m_rate)];
+		unsigned char m_member[offsetof(TankTrackTask, m_rate)];
 		float m_rate;
 		unsigned int m_tick;
 	};
-	static_assert(sizeof(TankTrackTask) == sizeof(VehicleTaskData) && sizeof(LightTask) == sizeof(VehicleTaskData) &&
+	static_assert(sizeof(TankTrackTask) == sizeof(VehicleTaskData) &&
 		offsetof(TankTrackTask, m_rate) == offsetof(VehicleTaskData, m_rate), "task layout");
 	void VehicleModel_FillTask(VehicleTaskData& task, const void* member, float rate)
 	{
@@ -165,7 +149,7 @@ int g_VehicleModel_SkidMarkWheels[10] = {
 };  // 0x00B8D490
 int g_VehicleModel_WheelPairs[10][2] = { { 0, 4 },{ 1, 4 },{ 2, 4 },{ 3, 4 },{ 0, 1 },{ 2, 3 },{ 2, 0 },{ 3, 1 },{ 2, 0 },{ 3, 1 } }; // 0x00B8D4B8
 unsigned int g_SuspensionType3Hash = DESC_Suspension_Type3;  // 0x00B8D524
-float g_VehicleModel_TurnRate = 5.0f;  // 0x00B8D528
+float g_VehicleModel_TurnRate = 5.2207f;  // 0x00B8D528 (the original's 5 x its update's dt, 60 a second)
 float g_VehicleModel_YawCounterSteer = 0.17453292f;  // 0x00B8D52C
 
 unsigned int g_WishboneHash = SlStringIdHash<9>::Calc("Wishbone", kFnvOffsetBasis);  // 0x00C4BD40
@@ -390,16 +374,7 @@ void VehicleModel::OnUpdateVehicleMaterials(SlRenderContext& context, void* data
 	{
 		return;
 	}
-	// not in the original: the level at the frame's time, kept in 0..2 (flashing runs to 2; above 1 draws as 1)
-	float level = record->m_level;
-	const float rate = static_cast<const LightTask*>(data)->m_rate;
-	const float offset = rate != 0.0f ? VehicleModel_FrameOffset(static_cast<const LightTask*>(data)->m_tick) : 0.0f;
-	if (offset != 0.0f)
-	{
-		level += rate * offset;
-		level = level < 0.0f ? 0.0f : (level > 2.0f ? 2.0f : level);
-		++SeTickRate::g_statVehicleFrames;
-	}
+	const float level = record->m_level;
 	// the colour's components in 0..1 (converted before the clamp)
 	const float red = static_cast<float>(record->m_colour.Red()) / 255.0f;
 	const float green = static_cast<float>(record->m_colour.Green()) / 255.0f;
@@ -433,7 +408,7 @@ void VehicleModel::OnUpdateTankTrackMaterials(SlRenderContext& context, void* da
 	}
 	// not in the original: the scroll at the frame's time
 	float moved = task->m_scroll;
-	const float offset = task->m_rate != 0.0f ? VehicleModel_FrameOffset(task->m_tick) : 0.0f;
+	const float offset = task->m_rate != 0.0f ? SeTickRate::FrameOffsetSince(task->m_tick) : 0.0f;
 	if (offset != 0.0f)
 	{
 		moved += task->m_rate * offset;
@@ -500,11 +475,13 @@ static SlSimdMath::SlVector4 GetWheelPosFromRay(SlCollisionRayGroup& group, cons
 	return result;
 }
 
-void VehicleModel::SynchronisedUpdate()
+// the parts that spin by themselves (a boat's fans, a plane's propellers). Not in the original: with the other moving parts
+// in the racer's update (Racer.cpp), where the original turned them in its synchronised update, 60 times a second.
+void VehicleModel::UpdateProcNodes(float dt)
 {
 	for (unsigned int i = 0; i < m_parts.size(); ++i)
 	{
-		m_parts[i]->Update();
+		m_parts[i]->Update(dt);
 	}
 }
 
@@ -637,21 +614,13 @@ void VehicleModel::Disable(unsigned int physics, unsigned int visual)
 // 0x77E564C0) or a surface that always marks marks fully; surface 0 never.
 void VehicleModel::UpdateSkidMarks(float dt)
 {
-	UpdateSkidMarks(dt, 0);
-}
-
-void VehicleModel::UpdateSkidMarks(float dt, int tip)
-{
 	using namespace SlSimdMath;
 	if (m_pTyreMarks == 0)
 	{
 		return;
 	}
 	Animator* const animator = m_pRacer->GetVehicleAnimator();
-	if (tip == 0)
-	{
-		m_pTyreMarks->PreUpdate(dt);
-	}
+	m_pTyreMarks->PreUpdate(dt);
 	CarPhysics* const car = static_cast<CarPhysics*>(m_pRacer->m_models[eVehicleType_Car].m_pBody);
 	for (unsigned int i = 0; i < 10; ++i)
 	{
@@ -713,11 +682,6 @@ void VehicleModel::UpdateSkidMarks(float dt, int tip)
 				}
 				position = SlVec::Splat(0.05f) * SlVec(normal) + SlVec(position);
 			}
-		}
-		if (tip != 0)
-		{
-			m_pTyreMarks->UpdateWheelTip(static_cast<int>(i), intensity, surface, width, position, across, normal);
-			continue;
 		}
 		record.m_skidPoint = position;
 		m_pTyreMarks->UpdateWheel(static_cast<int>(i), intensity, surface, width, position, across, normal);
@@ -866,14 +830,6 @@ void VehicleModel::AddToWorld(SeInstanceNode* parent)
 
 // for a car, each wheel record's roll node whose physics wheel (the first index of its pair) exists takes the identity turned
 // about x by the wheel's roll as its rotation rows, marked dirty row by row, and is told.
-// Not in the original: a blend toward a target at a rate per second, tuned as "x += (target - x) * rate * dt" at 60 Hz.
-// The parts now follow every physics step (Racer_PhysicsRunning), so the blend is the 60 Hz tick's share for a step
-// dt long (SeTickRate: 1 - (1 - rate / 60)^(dt * 60)).
-static float VehicleModel_Blend(float rate, float dt)
-{
-	return SeTickRate::FractionToTarget(rate / 60.0f, dt * 60.0f);
-}
-
 void VehicleModel::UpdateWheelRoll(float)
 {
 	if (m_type != eVehicleType_Car)
@@ -998,7 +954,7 @@ void VehicleModel::UpdateWheelTurn(float dt)
 				target += g_VehicleModel_YawCounterSteer * yaw;
 			}
 		}
-		const float step = fabsf(target - turn) * VehicleModel_Blend(g_VehicleModel_TurnRate, dt);
+		const float step = fabsf(target - turn) * SeTickRate::FractionPerSecond(g_VehicleModel_TurnRate, dt);
 		if (target > turn)
 		{
 			turn += step;
@@ -1343,7 +1299,7 @@ void VehicleModel::UpdateRudderPositions(float dt)
 		}
 		const float limit = info->m_wingFlapMaxAngle[i];
 		float& angle = flap.m_angle;
-		const float value = (targets[i] - angle) * VehicleModel_Blend(info->m_wingFlapsSpeed, dt) + angle;
+		const float value = (targets[i] - angle) * SeTickRate::FractionPerSecond(info->m_wingFlapsSpeed, dt) + angle;
 		angle = value < -limit ? -limit : (limit < value ? limit : value);
 		SlSimdMath::SlMatrix4 matrix;
 		matrix.row[0] = SlSimdMath::SlVec(1.0f, 0.0f, 0.0f, 0.0f);
@@ -1369,7 +1325,7 @@ void VehicleModel::UpdateRudderPositions(float dt)
 		}
 		const float limit = info->m_planeRudderMaxAngle;
 		float& angle = rudder.m_angle;
-		const float value = VehicleModel_Blend(info->m_planeRudderSpeed, dt) * (pitch - angle) + angle;
+		const float value = SeTickRate::FractionPerSecond(info->m_planeRudderSpeed, dt) * (pitch - angle) + angle;
 		angle = value < -limit ? -limit : (limit < value ? limit : value);
 		SlSimdMath::SlMatrix4 matrix;
 		matrix.row[0] = SlSimdMath::SlVec(1.0f, 0.0f, 0.0f, 0.0f);
@@ -1472,7 +1428,7 @@ void VehicleModel::UpdateThrusterPositions(float dt)
 		SlSimdMath::SlVec(_mm_set_ps(0.0f, 0.0f, 1.0f, 0.0f)).Store(matrix.row[1]);
 		SlSimdMath::SlVec(_mm_set_ps(0.0f, 1.0f, 0.0f, 0.0f)).Store(matrix.row[2]);
 		SlSimdMath::SlVec(_mm_set_ps(1.0f, 0.0f, 0.0f, 0.0f)).Store(matrix.row[3]);
-		thruster.m_angle = VehicleModel_Blend(info->m_thrusterSpeed, dt) * (target - thruster.m_angle) + thruster.m_angle;
+		thruster.m_angle = SeTickRate::FractionPerSecond(info->m_thrusterSpeed, dt) * (target - thruster.m_angle) + thruster.m_angle;
 		SlMatrix4_PreRotateX(&matrix, thruster.m_angle);
 		for (int row = 0; row < 3; ++row)
 		{
@@ -1595,6 +1551,7 @@ void VehicleModel::SetTransform(const SlSimdMath::SlMatrix4& matrix)
 		node->SignalDirty();
 		node->m_bLocalChanged = 1;
 		SlSimdMath::CopyMatrix(node->m_local, matrix);
+		SeInstanceEntityNode::TrackDrawn(node, matrix);  // not in the original: the HUD follows it at the display frames
 	}
 }
 
@@ -1646,22 +1603,21 @@ void VehicleModel::UpdateTankTracks(float dt)
 	{
 		return;
 	}
-	float scroll = 0.0f;
+	float speed = 0.0f;
 	const CarPhysics* const car = static_cast<const CarPhysics*>(racer->m_models[eVehicleType_Car].m_pBody);
 	if (car != 0)
 	{
-		scroll = -car->m_pWheels[0]->m_forwardSpeed * dt;
+		speed = -car->m_pWheels[0]->m_forwardSpeed;
 	}
-	// not in the original: the scroll's speed for the frame's time. The texture repeats every 1, and at speed a tick
-	// moves it more than half a repeat, so the 60 Hz original shows the step wrapped to -0.5..0.5 (fast tracks seem to
-	// creep or run back); that wrapped step is the speed drawn, so the tracks look as they did. A tick (n of a 60 Hz
-	// tick) moves the tracks its share of the 60 Hz tick's wrapped step.
-	const float n = SeTickRate::NForDt(dt);
+	// not in the original: the scroll's speed a second. The texture repeats every 1, and at speed one of the original's
+	// updates (1/60 s) moved it more than half a repeat, so its step showed wrapped to -0.5..0.5 (fast tracks seem to
+	// creep or run back); that wrapped step is the speed drawn, so the tracks look as they did.
 	float rate = 0.0f;
 	if (dt > 0.0f)
 	{
-		const float step = kTrackScrollRate * scroll / n;
-		rate = (step - floorf(step + 0.5f)) * n / dt;
+		const float kUpdatesPerSecond = 60.0f;
+		const float step = kTrackScrollRate * speed / kUpdatesPerSecond;
+		rate = (step - floorf(step + 0.5f)) * kUpdatesPerSecond;
 	}
 	m_trackScroll = rate * dt + m_trackScroll;
 	const SeGraphNode* const root = m_pEntity;
@@ -1675,8 +1631,6 @@ void VehicleModel::UpdateTankTracks(float dt)
 
 void VehicleModel::UpdateBrakeLights(float dt)
 {
-	// not in the original: the level's speed after this update's step (a second), for the frame's time
-	float rate = 0.0f;
 	switch (m_lightState)
 	{
 	case kLight_Off:
@@ -1685,14 +1639,12 @@ void VehicleModel::UpdateBrakeLights(float dt)
 			m_lightLevel = 0.0f;
 			m_lightState = kLight_Brake;
 			m_lightMaterial.m_colour = m_brakeColour;
-			rate = kLightRate;
 		}
 		else if (m_pRacer->GetIsReversing() != 0)
 		{
 			m_lightLevel = 0.0f;
 			m_lightState = kLight_Reverse;
 			m_lightMaterial.m_colour = m_reverseColour;
-			rate = kLightRate;
 		}
 		break;
 	case kLight_Brake:
@@ -1701,11 +1653,9 @@ void VehicleModel::UpdateBrakeLights(float dt)
 		{
 			m_lightLevel = 1.0f;
 		}
-		rate = m_lightLevel < 1.0f ? kLightRate : 0.0f;
 		if (m_pRacer->GetIsBraking() == 0)
 		{
 			m_lightState = kLight_FadeOut;
-			rate = -kLightRate;
 		}
 		break;
 	case kLight_Reverse:
@@ -1714,27 +1664,22 @@ void VehicleModel::UpdateBrakeLights(float dt)
 		{
 			m_lightLevel = 1.0f;
 		}
-		rate = m_lightLevel < 1.0f ? kLightRate : 0.0f;
 		if (m_pRacer->GetIsReversing() == 0)
 		{
 			m_lightState = kLight_FadeOut;
-			rate = -kLightRate;
 		}
 		break;
 	case kLight_FadeOut:
 		m_lightLevel = m_lightLevel - dt * kLightRate;
-		rate = -kLightRate;
 		if (m_lightLevel < 0.0f)
 		{
 			m_lightLevel = 0.0f;
 			m_lightState = kLight_Off;
 			m_lightMaterial.m_colour = m_brakeColour;
-			rate = 0.0f;
 		}
 		break;
 	case kLight_Flash:
-		// a step of 0.01 a 60 Hz tick (not in the original: its share of it for a shorter step)
-		m_lightLevel = m_lightFlash * 0.01f * SeTickRate::NForDt(dt) + m_lightLevel;
+		m_lightLevel = m_lightFlash * kLightFlashRate * dt + m_lightLevel;
 		if (m_lightLevel > 2.0f)
 		{
 			m_lightFlash = -1.0f;
@@ -1745,17 +1690,14 @@ void VehicleModel::UpdateBrakeLights(float dt)
 			m_lightFlash = 1.0f;
 			m_lightLevel = 0.0f;
 		}
-		// a step a 60 Hz tick
-		rate = dt > 0.0f ? m_lightFlash * 0.01f * SeTickRate::NForDt(dt) / dt : 0.0f;
 		break;
 	}
 	m_lightMaterial.m_level = m_lightLevel;
 	const SeGraphNode* const root = m_pEntity;
 	if (root != 0 && (root->m_nodeFlags & SeNodeBaseFlag_EnableRender) != 0)
 	{
-		VehicleTaskData task;
-		VehicleModel_FillTask(task, &m_lightMaterial, rate);
-		SlRenderer::AddRenderTask(this, &VehicleModel::OnUpdateVehicleMaterials, &task, sizeof(task));
+		SlRenderer::AddRenderTask(this, &VehicleModel::OnUpdateVehicleMaterials, &m_lightMaterial,
+			sizeof(m_lightMaterial) + sizeof(m_brakeColour) + sizeof(m_reverseColour));
 	}
 }
 

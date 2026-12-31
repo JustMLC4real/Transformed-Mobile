@@ -12,6 +12,7 @@
 #include "SeRender/Common/SeWindow.h"
 #include "Libraries/Race/Source/ServiceList.h"
 #include "TargetingSystem.h"
+#include "RacerMarkerService.h"
 #include "WeaponLauncherManager.h"
 #include "Libraries/Race/Source/WeaponManager.h"
 #include "WeaponTargetLocator.h"
@@ -26,7 +27,6 @@
 #include "Libraries/Race/Source/GenHashTable_ServiceHashes.h"
 #include "Libraries/Race/Source/StatusEffect.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
-#include "SeCore/Common/SeTickRate.h"
 
 namespace
 {
@@ -54,7 +54,6 @@ void TargetingSystem::SetServiceObject(void* owner)
 
 TargetingSystem::TargetingSystem()
 {
-	m_stepped = 0;
 	m_pRacer = 0;
 	m_pTargetRacer = 0;
 	m_targetingAllowed = 1;
@@ -191,14 +190,14 @@ int TargetingSystem::GetTargetBox(SeWindowNode* window, Racer* racer, SlSimdMath
 		SlVector4 from;
 		SlVector4 to;
 		SlVec(SlVec(window->m_pCamera->m_world.row[3]).m).Store(from);
-		SlVec(SlVec(racer->GetPhysPosition()).m).Store(to);
+		SlVec(SlVec(RacerMarkers_DrawnPosition(racer)).m).Store(to);
 		if (IsBlockedBetween(from, to, distance) == 1)
 		{
 			m_boxVisible = 0;
 			return false;
 		}
 		const SlAABB_CE& bounds = racer->GetPhysicsBody()->m_pShape->m_aabb;
-		SlVec(SlVec(bounds.m_centre).m).Store(box.m_centre);
+		SlVec(SlVec(RacerMarkers_DrawnPosition(racer, bounds.m_centre)).m).Store(box.m_centre);
 		SlVec(SlVec(bounds.m_extent).m).Store(box.m_extent);
 	}
 	return ProjectBoxToWindow(window, box, minOut, maxOut);
@@ -214,35 +213,9 @@ TargetingSystem::~TargetingSystem()
 	SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_world.Remove(&m_ray);
 }
 
-// Not in the original: a physics step (Racer_StepServices)
-void TargetingSystem::StepService(float dt)
-{
-	m_stepped = 1;
-	if (m_pRacer != 0 && m_pInventory != 0)
-	{
-		++SeTickRate::g_statServiceSteps[SeTickRate::kStepService_Targeting];
-	}
-	AdvanceService(dt);
-}
-
-void TargetingSystem::UpdateService(float dt)
-{
-	if (m_stepped != 0)
-	{
-		m_stepped = 0;
-		return;
-	}
-	if (m_pRacer != 0 && m_pInventory != 0)
-	{
-		++SeTickRate::g_statServiceTicks[SeTickRate::kStepService_Targeting];
-	}
-	AdvanceService(dt);
-}
-
 // Registers the box with the overlay, and with an aimable weapon selected lets the locator pick
 // the racer to mark.
-// (the original's UpdateService)
-void TargetingSystem::AdvanceService(float dt)
+void TargetingSystem::UpdateService(float dt)
 {
 	if (m_pRacer == 0 || m_pInventory == 0)
 	{

@@ -109,14 +109,12 @@ void CarInAir::ApplyDampen(float dt)
 	{
 		return;
 	}
-	// the rates are the part of the spin taken off each step (of a 60 Hz tick; compounded for a tick, exact at
-	// 60 Hz)
-	const float n = SeTickRate::N();
+	// (the setup gives the share of the spin the original took off each step, here as rates a second)
 	const float inverse = 1.0f / dt;
 	float rate[3];
-	rate[0] = SeTickRate::FractionToTarget(setup->m_pitchDampRatePs, n) * inverse;
-	rate[1] = SeTickRate::FractionToTarget(setup->m_yawDampRatePs, n) * inverse;
-	rate[2] = inverse * SeTickRate::FractionToTarget(setup->m_rollDampRatePs, n);
+	rate[0] = SeTickRate::FractionOfShare(setup->m_pitchDampRatePs, dt) * inverse;
+	rate[1] = SeTickRate::FractionOfShare(setup->m_yawDampRatePs, dt) * inverse;
+	rate[2] = inverse * SeTickRate::FractionOfShare(setup->m_rollDampRatePs, dt);
 	CarPhysics* const car = m_pCar;
 	const SlVec angular(car->m_velocity.m_angular);
 	SlVec damped = SlVec::Zero();
@@ -155,7 +153,10 @@ void CarInAir::ApplyDampen(float dt)
 // track's up gains that rate, kept within the maximum, and its velocity turns about the same axis
 // by the rate over the step, scaled by the angle between the flattened velocity and the forward
 // (full at K_MAX_ANGLE). Otherwise both are 0.
-void CarInAir::ApplyAfterTouch(float dt)
+// The original added the whole rate to the spin at each of its steps, after the stabiliser (ApplyOrientate) had taken a
+// share of the spin off (stabilised). Not in the original: the step's part of the rate is as large, against the whole, as
+// the stabiliser's part of its share, so the spin builds and settles as the original's did, whatever the step.
+void CarInAir::ApplyAfterTouch(float dt, float stabilised)
 {
 	using namespace SlSimdMath;
 	static const double K_MAX_ANGLE = 0.34906584f;
@@ -209,13 +210,15 @@ void CarInAir::ApplyAfterTouch(float dt)
 	}
 	m_afterTouch[1] = rate;
 	const float turn = m_afterTouch[1] * m_afterTouch[0];
+	const float part = stabilised > 0.0001f ? SeTickRate::FractionOfShare(stabilised, dt) / stabilised : 60.0f * dt;
+	const float added = part * turn;
 
 	// the spin about the track's up gains the rate, within the maximum
 	car = m_pCar;
 	const SlVec angular(car->m_velocity.m_angular);
 	const float along = Dot3(angular, SlVec(axis)).X();
-	const float total = turn + along;
-	float gain = turn;
+	const float total = added + along;
+	float gain = added;
 	if (total > maxRate)
 	{
 		gain = maxRate - along;
@@ -279,9 +282,11 @@ namespace
 	}
 }
 
-void CarInAir::ApplyOrientate(float dt)
+// (returns the share of the spin the stabiliser took off at each step of the original's, 0 when it did nothing)
+float CarInAir::ApplyOrientate(float dt)
 {
 	using namespace SlSimdMath;
+	float blend = 0.0f;
 	m_orientateState = 0;
 	CopyMatrix(m_orientation, m_pCar->m_shapeTransform);
 	SlVec::Zero().Store(m_orientation.row[3]);
@@ -399,7 +404,7 @@ void CarInAir::ApplyOrientate(float dt)
 					: (stabiliser->m_airStabiliserSpeedMul * angle > stabiliser->m_airStabiliserMaxRotVelRadsSec
 					? stabiliser->m_airStabiliserMaxRotVelRadsSec : stabiliser->m_airStabiliserSpeedMul * angle);
 				const SlVec target = SlVec::Splat(rate) * axis;
-				float blend = 1.0f;
+				blend = 1.0f;
 				if (stabiliser->m_airStabiliserBlendInTime > 0.0f)
 				{
 					const float t = m_airTime / stabiliser->m_airStabiliserBlendInTime < 0.0f ? 0.0f
@@ -409,11 +414,12 @@ void CarInAir::ApplyOrientate(float dt)
 				}
 				const SlVec angular(car->m_velocity.m_angular);
 				SlVector4 spin;
-				// (the blend is per step: compounded for a tick)
-				(SlVec::Splat(SeTickRate::FractionToTarget(blend, SeTickRate::N())) * (target - angular) + angular).Store(spin);
+				// (the original's share a step, here as a rate a second)
+				(SlVec::Splat(SeTickRate::FractionOfShare(blend, dt)) * (target - angular) + angular).Store(spin);
 				car->SetAngularVelocity(spin);
 			}
 		}
 	}
 	m_orientation.row[3] = m_pCar->m_shapeTransform.row[3];
+	return blend;
 }

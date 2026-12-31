@@ -25,9 +25,9 @@
 #include "SlAeroplane.h"
 #include "SlMaths/Common/SlMathsConstants.h"
 #include "SlMaths/Common/SlMatrix4Helpers.h"
+#include "SeCore/Common/SeTickRate.h"
 #include <math.h>
 #include <new>
-#include "SeCore/Common/SeTickRate.h"
 
 void BoatPhysics::SetTopSpeedMul(float multiplier)
 {
@@ -312,12 +312,8 @@ void BoatPhysics::UpdateControls(float dt)
 	{
 		brake = 0.0f;
 	}
-	// (the AI sets the flag at each of its updates, every tick: cleared after each. Should its behaviour need a slower
-	// tick (60 Hz), it is kept for all the ticks in it)
-	if (SeTickRate::PartFast(SeTickRate::kPart_RacerBehaviour) || SeTickRate::IsBaseTick())
-	{
-		m_brakeThisFrame = 0;
-	}
+	// (the AI sets the flag at each of its updates, every tick)
+	m_brakeThisFrame = 0;
 	m_pMotor->m_brake = brake;
 	m_pMotor->m_throttle = m_pControls->m_throttleAxis > m_pControls->m_throttleAssist ? m_pControls->m_throttleAxis : m_pControls->m_throttleAssist;
 	m_pMotor->m_steer = steer;
@@ -454,9 +450,10 @@ void BoatPhysics::UpdateExtraRoll(float dt)
 		target = rest > 0.0f ? 0.0f : rest;
 	}
 	const float rollTarget = (1.0f - setup->m_buoyancy.m_mFAntiRoll) * target;
-	m_extraRollVelocity += dt * ((rollTarget - m_extraRoll) * setup->m_general.m_mFExtraRollSpringStiffness -
-		setup->m_general.m_mFExtraRollSpringDamping * m_extraRollVelocity);
-	m_extraRoll += m_extraRollVelocity * dt;
+	float offset = m_extraRoll - rollTarget;
+	SeTickRate::StepSpring(offset, m_extraRollVelocity, setup->m_general.m_mFExtraRollSpringStiffness,
+		setup->m_general.m_mFExtraRollSpringDamping, dt);
+	m_extraRoll = rollTarget + offset;
 }
 
 BoatPhysics::~BoatPhysics()

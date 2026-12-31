@@ -1,23 +1,25 @@
 // Not from the original game: unit tests for the uncapped frame rate work (docs/UncappedFrameRate*.docx).
 // Built and run by tests\run_tests.bat with the same compiler as the game (Visual Studio 2026, v145).
+#include "Libraries/Race/Source/iSCarClasses/iSEngAuSim.cpp"
 #include "SeCore/Common/SeTickRate.h"
 #include "SeCore/Common/SeFrameScheduler.h"
 #include "SeCore/Common/SeInterpolation.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffScreenFit.h"
+#include "Libraries/Race/Source/ScreenSplashWaterStep.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 unsigned int SeTickRate::g_rate = SeTickRate::kDefaultRate;
-unsigned int SeTickRate::g_fastTick = 0;
-unsigned int SeTickRate::g_renderOnlyFrame = 0;
 float SeTickRate::g_renderDt = 1.0f / 60.0f;
 float SeTickRate::g_alpha = 0.0f;
 unsigned int SeTickRate::g_simTick = 0;
+unsigned int SeTickRate::g_tickLoop = 0;
+unsigned int SeTickRate::g_frameTick = 0;
+float SeTickRate::g_frameAlpha = 1.0f;
 unsigned int SeTickRate::g_statBlendSends = 0;
 unsigned int SeTickRate::g_statTrackedNodes = 0;
 unsigned int SeTickRate::g_statRace = 0;
-unsigned int SeTickRate::g_clockSteps = 0;
 
 float g_testAspect = 16.0f / 9.0f;
 
@@ -55,160 +57,298 @@ namespace
 
 	// ---------------------------------------------------------------- SeTickRate
 
-	void TestIdentityAtBaseRate()
-	{
-		// at n == 1 (a step of the 60 Hz update) every helper must hand its input back bit for bit (the original's numbers)
-		const float values[] = { 0.0f, -0.0f, 1.0f, 0.1f, 0.999999f, 1.5f, -0.3f, 1e-30f, 3.0e38f, 0.123456789f };
-		for (unsigned int i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
-		{
-			const float v = values[i];
-			CHECK(SameBits(SeTickRate::PerTick(v, 1.0f), v));
-			CHECK(SameBits(SeTickRate::Fraction(v, 1.0f), v));
-			CHECK(SameBits(SeTickRate::Factor(v, 1.0f), v));
-		}
-		for (unsigned int t = 0; t < 1000; ++t)
-		{
-			CHECK(SeTickRate::Ticks(t, 1.0f) == t);
-		}
-	}
-
 	void TestRateAccessors()
 	{
 		CHECK(SeTickRate::kMinRate == 60 && SeTickRate::kDefaultRate == 240);
 		SeTickRate::g_rate = 60;
 		CHECK(SeTickRate::TicksPerBaseTick() == 1);
-		CHECK(SeTickRate::N() == 1.0f);
 		SeTickRate::g_rate = 120;
 		CHECK(SeTickRate::TicksPerBaseTick() == 2);
-		CHECK(SeTickRate::N() == 0.5f);
 		SeTickRate::g_rate = 240;
 		CHECK(SeTickRate::TicksPerBaseTick() == 4);
-		CHECK(SeTickRate::N() == 0.25f);
 		CHECK(Near(SeTickRate::Dt(), 1.0 / 240.0, 1e-9));
 		SeTickRate::g_rate = 300;
 		CHECK(SeTickRate::TicksPerBaseTick() == 5);
-		CHECK(SeTickRate::N() == 0.2f);
 		SeTickRate::g_rate = SeTickRate::kDefaultRate;
 	}
 
-	void TestCompounding()
+	// the original's update, 60 a second, against the formulas by the time (FractionPerSecond and the rest)
+	const float kUpdate = 1.0f / 60.0f;
+
+	void TestAsOriginalAt60()
 	{
-		// k ticks of length 1/k must do what one 60 Hz tick did
-		const float ns[] = { 0.5f, 0.25f };
-		const unsigned int counts[] = { 2, 4 };
-		const float rs[] = { 0.01f, 0.1f, 0.3f, 0.5f, 0.9f, 0.99f };
-		for (unsigned int j = 0; j < 2; ++j)
+		const float shares[] = { 0.0f, 0.01f, 0.1f, 0.3f, 0.5f, 0.9f, 0.99f };
+		for (unsigned int i = 0; i < sizeof(shares) / sizeof(shares[0]); ++i)
 		{
-			for (unsigned int i = 0; i < sizeof(rs) / sizeof(rs[0]); ++i)
+			const float share = shares[i];
+			CHECK(Near(SeTickRate::FractionPerSecond(SeTickRate::RateOfShare(share), kUpdate), share, 1e-5));
+			CHECK(Near(SeTickRate::Kept(SeTickRate::RateOfShare(share), kUpdate), 1.0 - share, 1e-5));
+			CHECK(Near(SeTickRate::FractionPerSecond(SeTickRate::RatePerSecond(share * 60.0f), kUpdate), share, 1e-5));
+			// "speed += push; speed -= speed * damping"
+			CHECK(Near(SeTickRate::DampedPush(2.0f, 0.7f, share, kUpdate), (2.0 + 0.7) * (1.0 - share), 1e-4));
+		}
+	}
+
+	void TestSameAtAnyRate()
+	{
+		// a second in steps of any length does what 60 of the original's updates did
+		const unsigned int rates[] = { 60, 120, 240, 480 };
+		const float shares[] = { 0.01f, 0.05f, 0.12f, 0.3f };
+		for (unsigned int j = 0; j < sizeof(rates) / sizeof(rates[0]); ++j)
+		{
+			const float dt = 1.0f / static_cast<float>(rates[j]);
+			for (unsigned int i = 0; i < sizeof(shares) / sizeof(shares[0]); ++i)
 			{
-				const float r = rs[i];
-				// blend towards a target: x += (target - x) * r
-				const float p = SeTickRate::Fraction(r, ns[j]);
-				double x = 0.0;
-				for (unsigned int k = 0; k < counts[j]; ++k)
+				const float share = shares[i];
+				double original = 0.0;
+				double originalSpeed = 0.0;
+				for (unsigned int k = 0; k < 20; ++k)
 				{
-					x += (1.0 - x) * p;
+					original += (1.0 - original) * share;
+					originalSpeed = (originalSpeed + 0.5) * (1.0 - share);
 				}
-				CHECK(Near(x, r, 1e-5));
-				// a factor: v *= k
-				const float f = SeTickRate::Factor(1.0f - r, ns[j]);
-				double v = 1.0;
-				for (unsigned int k = 0; k < counts[j]; ++k)
+				double eased = 0.0;
+				float speed = 0.0f;
+				for (unsigned int k = 0; k < rates[j] / 3; ++k)
 				{
-					v *= f;
+					eased += (1.0 - eased) * SeTickRate::FractionPerSecond(SeTickRate::RateOfShare(share), dt);
+					speed = SeTickRate::DampedPush(speed, 0.5f, share, dt);
 				}
-				CHECK(Near(v, 1.0 - r, 1e-5));
-				// an amount per tick
-				double sum = 0.0;
-				for (unsigned int k = 0; k < counts[j]; ++k)
-				{
-					sum += SeTickRate::PerTick(r, ns[j]);
-				}
-				CHECK(Near(sum, r, 1e-6));
+				CHECK(Near(eased, original, 1e-4));
+				CHECK(Near(speed, originalSpeed, 1e-3));
 			}
 		}
 	}
 
 	void TestEdgeCases()
 	{
-		// a blend at or past the ends has no compounding form: scaled
-		CHECK(SeTickRate::Fraction(0.0f, 0.25f) == 0.0f);
-		CHECK(SeTickRate::Fraction(1.0f, 0.25f) == 0.25f);
-		CHECK(SeTickRate::Fraction(1.5f, 0.5f) == 0.75f);
-		// a non-positive factor is kept
-		CHECK(SeTickRate::Factor(0.0f, 0.25f) == 0.0f);
-		CHECK(SeTickRate::Factor(-0.5f, 0.25f) == -0.5f);
-		// counts
-		CHECK(SeTickRate::Ticks(0, 0.25f) == 0);
-		CHECK(SeTickRate::Ticks(1, 0.25f) == 4);
-		CHECK(SeTickRate::Ticks(30, 0.25f) == 120);
-		CHECK(SeTickRate::Ticks(7, 0.5f) == 14);
-		CHECK(SeTickRate::Ticks(1, 4.0f) == 1);  // never rounded down to nothing
+		// a share of the whole way or more is at once in any step
+		CHECK(SeTickRate::FractionPerSecond(SeTickRate::RateOfShare(1.0f), 1.0f / 480.0f) == 1.0f);
+		CHECK(SeTickRate::FractionPerSecond(SeTickRate::RateOfShare(1.5f), 1.0f / 480.0f) == 1.0f);
+		CHECK(SeTickRate::Kept(SeTickRate::RateOfShare(1.0f), 1.0f / 480.0f) == 0.0f);
+		// no time, no change
+		CHECK(SeTickRate::FractionPerSecond(5.0f, 0.0f) == 0.0f);
+		CHECK(SeTickRate::Kept(5.0f, 0.0f) == 1.0f);
+		// a push with no damping adds up; one wholly damped is gone
+		CHECK(Near(SeTickRate::DampedPush(1.0f, 0.5f, 0.0f, kUpdate), 1.5, 1e-6));
+		CHECK(SeTickRate::DampedPush(1.0f, 0.5f, 1.0f, kUpdate) == 0.0f);
+		// waits
+		SeTickRate::g_rate = 60;
+		CHECK(SeTickRate::TicksIn(4.0f / 60.0f) == 4);
+		CHECK(SeTickRate::TicksIn(0.5f) == 30);
+		SeTickRate::g_rate = 240;
+		CHECK(SeTickRate::TicksIn(4.0f / 60.0f) == 16);
+		CHECK(SeTickRate::TicksIn(0.5f) == 120);
+		CHECK(SeTickRate::TicksIn(0.0f) == 1);  // never rounded down to nothing
+		SeTickRate::g_rate = SeTickRate::kDefaultRate;
 	}
 
 	void TestBaseTickService()
 	{
-		SeTickRate::g_rate = 240;
-		unsigned int baseTicks = 0;
-		for (SeTickRate::g_fastTick = 0; SeTickRate::g_fastTick < 400; ++SeTickRate::g_fastTick)
+		SeTickRate::g_tickLoop = 1;
+		const unsigned int rates[] = { 60, 180, 240, 480 };
+		for (unsigned int i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i)
 		{
-			if (SeTickRate::IsBaseTick())
+			SeTickRate::g_rate = rates[i];
+			unsigned int baseTicks = 0;
+			for (SeTickRate::g_simTick = 1; SeTickRate::g_simTick <= 10 * rates[i]; ++SeTickRate::g_simTick)
 			{
-				++baseTicks;
-				CHECK(SeTickRate::g_fastTick % 4 == 3);
+				baseTicks += SeTickRate::IsBaseTick();
 			}
+			CHECK(baseTicks == 600);
 		}
-		CHECK(baseTicks == 100);
-		SeTickRate::g_rate = 180;
-		baseTicks = 0;
-		for (SeTickRate::g_fastTick = 0; SeTickRate::g_fastTick < 300; ++SeTickRate::g_fastTick)
-		{
-			if (SeTickRate::IsBaseTick())
-			{
-				++baseTicks;
-				CHECK(SeTickRate::g_fastTick % 3 == 2);
-			}
-		}
-		CHECK(baseTicks == 100);
 		SeTickRate::g_rate = SeTickRate::kDefaultRate;
-		SeTickRate::g_fastTick = 0;
+		SeTickRate::g_simTick = 1;
+		SeTickRate::g_tickLoop = 0;
+		CHECK(SeTickRate::IsBaseTick() != 0);  // outside the loop: always
+		SeTickRate::g_simTick = 0;
 	}
 
-	// the tone mapping adaptation (SeToneMappingRefNode.cpp): renders at any rate compose to the
-	// fraction one 60 Hz tick moved, so the eye adapts at the original speed
-	float AdaptFrameTime(float tick, float speed, float renderDt)
-	{
-		const float fraction = SeTickRate::Fraction(tick * speed, renderDt / tick);
-		return fraction / speed;
-	}
-
+	// the tone mapping adaptation (SeToneMappingRefNode.cpp, FrameAdaptTime): the eye adapts as fast at any frame
+	// rate, close to the original's speed
 	void TestToneMapAdaptation()
 	{
-		const float tick = 1.0f / 60.0f;
 		const float speeds[] = { 0.5f, 1.0f, 3.0f, 10.0f };
-		const double displays[] = { 60.0, 144.0, 240.0, 500.0 };
+		const double displays[] = { 30.0, 60.0, 144.0, 240.0, 500.0 };
 		for (unsigned int i = 0; i < sizeof(speeds) / sizeof(speeds[0]); ++i)
 		{
-			// at 60 fps exactly the original
-			CHECK(SameBits(AdaptFrameTime(tick, speeds[i], tick) * speeds[i], tick * speeds[i]) ||
-				Near(AdaptFrameTime(tick, speeds[i], tick) * speeds[i], tick * speeds[i], 1e-7));
+			CHECK(SeTickRate::FractionPerSecond(speeds[i], 0.0f) == 0.0f);
+			// a long frame never passes the target
+			CHECK(SeTickRate::FractionPerSecond(speeds[i], 100.0f) <= 1.0f);
+			// the original: 60 updates a second, each 1/60 of the speed of the way
+			const double original = pow(1.0 - speeds[i] / 60.0, 60.0);
 			for (unsigned int j = 0; j < sizeof(displays) / sizeof(displays[0]); ++j)
 			{
-				// one second of renders against one second of 60 Hz ticks: the remaining distance
+				// the distance left after a second of renders is the same at any frame rate, and close to the original's
 				const float renderDt = static_cast<float>(1.0 / displays[j]);
 				double remaining = 1.0;
 				const unsigned int renders = static_cast<unsigned int>(displays[j] + 0.5);
 				for (unsigned int k = 0; k < renders; ++k)
 				{
-					remaining *= 1.0 - AdaptFrameTime(tick, speeds[i], renderDt) * speeds[i];
+					remaining *= 1.0 - SeTickRate::FractionPerSecond(speeds[i], renderDt);
 				}
-				double original = 1.0;
-				for (unsigned int k = 0; k < 60; ++k)
-				{
-					original *= 1.0 - tick * speeds[i];
-				}
-				CHECK(Near(remaining, original, 1e-4));
+				CHECK(Near(remaining, exp(-static_cast<double>(speeds[i])), 1e-4));
+				CHECK(Near(remaining, original, 5e-3));
 			}
+		}
+	}
+
+	// the easings whose rates are a second (the motion blur, the drift spray, the wheels' turn): over 1/60 s each goes the
+	// share the original's update went
+	void TestRatesPerSecond()
+	{
+		const float rates[] = { 6.3216f, 0.60302f, 3.0776f, 5.2207f };
+		const float shares[] = { 0.1f, 0.01f, 0.05f, 5.0f / 60.0f };
+		for (unsigned int i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i)
+		{
+			CHECK(Near(SeTickRate::FractionPerSecond(rates[i], 1.0f / 60.0f), shares[i], 2e-6));
+		}
+		// the vehicle data's rates, converted as they are read
+		const float data[] = { 0.0f, 1.0f, 5.0f, 10.0f, 30.0f };
+		for (unsigned int i = 0; i < sizeof(data) / sizeof(data[0]); ++i)
+		{
+			CHECK(Near(SeTickRate::FractionPerSecond(SeTickRate::RatePerSecond(data[i]), 1.0f / 60.0f), data[i] / 60.0f, 1e-6));
+		}
+		CHECK(SeTickRate::FractionPerSecond(SeTickRate::RatePerSecond(60.0f), 1.0f / 240.0f) > 0.9999f);
+	}
+
+	// the draw group's clock: at any frame rate the frames add up to the time they show, never going back
+	void TestFrameClock()
+	{
+		const unsigned int fps[] = { 30, 60, 144, 240, 1000 };
+		for (unsigned int i = 0; i < sizeof(fps) / sizeof(fps[0]); ++i)
+		{
+			SeTickRate::FrameClock clock;
+			SeTickRate::g_simTick = 101;  // (reset in the first tick that moves it on)
+			clock.Reset();
+			SeTickRate::g_simTick = 100;
+			const float step = 1.0f / 240.0f;
+			double shown = 0.0;
+			for (unsigned int f = 1; f <= 2 * fps[i]; ++f)
+			{
+				// the ticks up to the frame's time, the last at it or past it
+				const double ticks = 240.0 * f / fps[i];
+				while (static_cast<double>(SeTickRate::g_simTick - 100) < ticks - 1e-6)
+				{
+					++SeTickRate::g_simTick;
+					CHECK(clock.Runs());
+					clock.Tick(step);
+				}
+				SeTickRate::g_frameTick = SeTickRate::g_simTick;
+				SeTickRate::g_frameAlpha = static_cast<float>(ticks - static_cast<double>(SeTickRate::g_simTick - 101));
+				CHECK(clock.InFrame());
+				const float dt = clock.Frame();
+				CHECK(Near(dt, 1.0f / fps[i], 1e-5));
+				shown += dt;
+				CHECK(clock.Frame() == 0.0f);
+			}
+			CHECK(Near(static_cast<float>(shown), 2.0f, 1e-4));
+			// its owner did not update in this tick: the frames leave it; after two it starts again
+			SeTickRate::g_frameTick = ++SeTickRate::g_simTick;
+			CHECK(!clock.InFrame() && clock.Runs());
+			++SeTickRate::g_simTick;
+			CHECK(!clock.Runs());
+		}
+		SeTickRate::g_simTick = 0;
+		SeTickRate::g_frameTick = 0;
+		SeTickRate::g_frameAlpha = 1.0f;
+	}
+
+	// ---------------------------------------------------------------- ScreenSplashWaterStep
+
+	// the original's update of a water splash, 60 a second (ScreenSplashSgNode::OnUpdate)
+	void OriginalSplashUpdate(ScreenSplashWater& w, float animTime, const float* scrollAnUpdate, const float* tile)
+	{
+		switch (w.m_phase)
+		{
+		case ScreenSplashWater::kForcedIn:
+		case ScreenSplashWater::kIn:
+			w.m_tint = w.m_phase == ScreenSplashWater::kForcedIn ? 1.0f : 0.0f;
+			if (w.m_alpha >= 1.0f)
+			{
+				w.m_alpha = 1.0f;
+				w.m_phase = ScreenSplashWater::kHold;
+			}
+			else
+			{
+				w.m_alpha += 0.3f;
+			}
+			break;
+		case ScreenSplashWater::kHold:
+			w.m_tint -= 0.06f;
+			w.m_clock += 1.0f / 60.0f;
+			w.m_phase = animTime < w.m_clock ? ScreenSplashWater::kOut : ScreenSplashWater::kHold;
+			break;
+		case ScreenSplashWater::kOut:
+			w.m_alpha -= 0.02f;
+			w.m_tint -= 0.06f;
+			if (w.m_alpha < 0.0f)
+			{
+				w.m_phase = ScreenSplashWater::kOff;
+				w.m_alpha = 0.0f;
+			}
+			break;
+		}
+		w.m_tint = w.m_tint < 0.0f ? 0.0f : w.m_tint;
+		const float speed = (animTime - w.m_clock) / animTime + 0.1f;
+		for (int i = 0; i < 3; ++i)
+		{
+			w.m_scroll[i] -= speed * scrollAnUpdate[i];
+			w.m_scroll[i] = w.m_scroll[i] < 0.0f ? 1.0f / tile[i] : w.m_scroll[i];
+		}
+	}
+
+	void TestScreenSplash()
+	{
+		const float animTime = 2.0f;
+		// (starts far from a wrap, so that the scrolls compare)
+		const float scrollAnUpdate[3] = { 0.002f, 0.003f, 0.001f };
+		const float scrollSpeed[3] = { 0.12f, 0.18f, 0.06f };
+		const float tile[3] = { 0.5f, 0.75f, 1.25f };
+		const unsigned int fps[] = { 30, 60, 144, 240, 500 };
+		for (int forced = 0; forced < 2; ++forced)
+		{
+			const ScreenSplashWater start = { forced != 0 ? ScreenSplashWater::kForcedIn : ScreenSplashWater::kIn, 0.0f, 0.0f,
+				{ 1.0f, 1.0f, 1.0f }, 0.0f };
+			for (float seconds = 0.5f; seconds < 4.0f; seconds += 0.5f)
+			{
+				ScreenSplashWater original = start;
+				for (unsigned int k = 0; k < static_cast<unsigned int>(seconds * 60.0f + 0.5f); ++k)
+				{
+					OriginalSplashUpdate(original, animTime, scrollAnUpdate, tile);
+				}
+				// one step of the whole time: what every frame rate must come to
+				ScreenSplashWater whole = start;
+				ScreenSplashWater_Step(whole, seconds, seconds, animTime, scrollSpeed, tile);
+				CHECK(whole.m_phase == original.m_phase);
+				CHECK(Near(whole.m_alpha, original.m_alpha, 0.07));
+				CHECK(Near(whole.m_tint, original.m_tint, 1e-3));
+				for (unsigned int j = 0; j < sizeof(fps) / sizeof(fps[0]); ++j)
+				{
+					ScreenSplashWater water = start;
+					const unsigned int frames = static_cast<unsigned int>(seconds * static_cast<float>(fps[j]) + 0.5f);
+					for (unsigned int k = 0; k < frames; ++k)
+					{
+						const float dt = seconds / static_cast<float>(frames);
+						ScreenSplashWater_Step(water, dt, dt, animTime, scrollSpeed, tile);
+						CHECK(water.m_alpha >= 0.0f && water.m_alpha <= 1.0f);
+					}
+					CHECK(water.m_phase == whole.m_phase);
+					CHECK(Near(water.m_alpha, whole.m_alpha, 1e-3) && Near(water.m_tint, whole.m_tint, 1e-3));
+					for (int i = 0; i < 3; ++i)
+					{
+						CHECK(Near(water.m_scroll[i], whole.m_scroll[i], 1e-3));
+						CHECK(whole.m_phase == ScreenSplashWater::kOff || Near(water.m_scroll[i], original.m_scroll[i], 0.02));
+					}
+				}
+			}
+			// its own time standing: the fades go on, the hold does not end
+			ScreenSplashWater held = start;
+			for (unsigned int k = 0; k < 1440; ++k)
+			{
+				ScreenSplashWater_Step(held, 1.0f / 144.0f, 0.0f, animTime, scrollSpeed, tile);
+			}
+			CHECK(held.m_phase == ScreenSplashWater::kHold && held.m_alpha == 1.0f && held.m_tint == 0.0f);
 		}
 	}
 
@@ -555,6 +695,11 @@ namespace
 		set.Record(key, b, 2);
 		set.Emit(2, 0.25f, &RecordSink, &sent);
 		CHECK(sent.m_count == 1 && sent.m_lastKey == key && Near(sent.m_last[12], 0.25f, 1e-6));
+		// (WorldAt: the same world, asked for)
+		float shown[16], newest[16];
+		CHECK(set.WorldAt(key, 2, 0.25f, shown, newest) && SameMatrix(shown, sent.m_last) && SameMatrix(newest, b));
+		CHECK(set.WorldAt(key, 3, 0.25f, shown, newest) && SameMatrix(shown, b));
+		CHECK(!set.WorldAt(&set, 2, 0.25f, shown, newest));
 		set.Emit(2, 0.75f, &RecordSink, &sent);
 		CHECK(sent.m_count == 2 && Near(sent.m_last[12], 0.75f, 1e-6));
 		// still in tick 3: its final matrix once, then nothing
@@ -760,16 +905,94 @@ namespace
 		CHECK(SiffScreenFit::InsideShare(1.0f, 1.2f) == 0.0f && SiffScreenFit::InsideShare(-0.3f, 0.0f) == 0.0f);
 		CHECK(Near(SiffScreenFit::InsideShare(0.9925f, 1.2f), 0.5, 1e-4));
 	}
+
+	// a spring steps to the same place at any tick rate, the original's at 60 updates a second: swinging, crawling, critical
+	void TestSprings()
+	{
+		const float springs[][2] = { { 100.0f, 4.0f }, { 30.0f, 25.0f }, { 100.0f, 20.0f }, { 400.0f, 0.0f }, { 0.0f, 5.0f } };
+		for (unsigned int s = 0; s < sizeof(springs) / sizeof(springs[0]); ++s)
+		{
+			for (unsigned int rate = 60; rate <= 480; rate += 60)
+			{
+				float x = 2.0f, v = -3.0f;
+				double ox = 2.0, ov = -3.0;
+				for (unsigned int update = 0; update < 90; ++update)
+				{
+					ov += (-ox * springs[s][0] - ov * springs[s][1]) / 60.0;
+					ox += ov / 60.0;
+					for (unsigned int tick = 0; tick < rate / 60; ++tick)
+					{
+						SeTickRate::StepSpring(x, v, springs[s][0], springs[s][1], 1.0f / rate);
+					}
+					CHECK(fabs(x - ox) < 0.001 && fabs(v - ov) < 0.01);
+				}
+			}
+		}
+		// and a fall
+		for (unsigned int rate = 60; rate <= 480; rate += 60)
+		{
+			float speed = 0.0f, way = 0.0f;
+			for (unsigned int tick = 0; tick < rate; ++tick)
+			{
+				speed += 10.0f / rate;
+				way += SeTickRate::MoveSpeed(speed, 10.0f, 1.0f / rate) / rate;
+			}
+			CHECK(fabs(way - 10.0f * 61.0f / 120.0f) < 0.001f);
+		}
+	}
+
+	// the engine sound's revs on the same input at any tick rate: as many gear changes, of the same length, at the same revs
+	void TestEngineRevs()
+	{
+		const unsigned int rate = SeTickRate::g_rate;
+		double rpm60 = 0.0;
+		int shifts60 = 0;
+		for (unsigned int r = 60; r <= 480; r *= 2)
+		{
+			SeTickRate::g_rate = r;
+			iSEngAuSim engine(0);
+			double rpm = 0.0;
+			int shifts = 0;
+			unsigned int length = 0;
+			for (unsigned int i = 1; i <= 120 * r; ++i)
+			{
+				const double t = static_cast<double>(i) / r;
+				engine.Update(SeTickRate::Dt(), static_cast<float>(1.1 + 0.9 * sin(t * 0.35)), fmod(t, 7.0) < 5.2 ? 1.0f : 0.0f);
+				rpm += engine.getRpm() / (120.0 * r);
+				if (engine.m_iShiftState != 0)
+				{
+					shifts += length == 0 ? 1 : 0;
+					++length;
+				}
+				else if (length != 0)
+				{
+					CHECK(length == r / 10 || length == r * 7 / 60);  // up, down
+					length = 0;
+				}
+			}
+			if (r == 60)
+			{
+				rpm60 = rpm;
+				shifts60 = shifts;
+			}
+			CHECK(shifts > 20 && abs(shifts - shifts60) <= 2);
+			CHECK(Near(rpm / rpm60, 1.0, 0.005));
+		}
+		SeTickRate::g_rate = rate;
+	}
 }
 
 int main()
 {
-	TestIdentityAtBaseRate();
+	TestAsOriginalAt60();
 	TestRateAccessors();
-	TestCompounding();
+	TestSameAtAnyRate();
 	TestEdgeCases();
 	TestBaseTickService();
 	TestToneMapAdaptation();
+	TestRatesPerSecond();
+	TestFrameClock();
+	TestScreenSplash();
 	TestSchedulerRates();
 	TestSchedulerSlowDisplay();
 	TestSchedulerHighRate();
@@ -785,6 +1008,8 @@ int main()
 	TestSetOwed();
 	TestSetMany();
 	TestScreenFit();
+	TestSprings();
+	TestEngineRevs();
 	printf("%d checks, %d failed\n", g_checks, g_failures);
 	return g_failures != 0 ? 1 : 0;
 }

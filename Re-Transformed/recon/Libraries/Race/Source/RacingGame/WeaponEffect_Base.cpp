@@ -232,35 +232,16 @@ WeaponEffect_Base::WeaponEffect_Base(GenHashTable_GameEffectHashes effect)
 	m_pStatusEffect = 0;
 	m_originator = SlowdownOriginator_None;
 	m_effectHash = static_cast<unsigned int>(effect);
-	m_stepped = 0;
 	m_statusParticles = GameEffectHash_None;
 	m_severity = -1;
 }
 
 void WeaponEffect_Base::UpdateService(float deltaTime)
 {
-	if (m_stepped != 0)
-	{
-		// the physics steps since the last update ran it (StepService)
-		m_stepped = 0;
-		return;
-	}
 	if (m_pRacer != 0)
 	{
-		++SeTickRate::g_statServiceTicks[SeTickRate::kStepService_WeaponEffects];
 		CheckForEnable();
 		UpdateEffect(deltaTime);
-	}
-}
-
-void WeaponEffect_Base::StepService(float dt)
-{
-	if (m_pRacer != 0)
-	{
-		m_stepped = 1;
-		++SeTickRate::g_statServiceSteps[SeTickRate::kStepService_WeaponEffects];
-		CheckForEnable();
-		UpdateEffect(dt);
 	}
 }
 
@@ -344,6 +325,8 @@ WeaponEffect_Base::~WeaponEffect_Base()
 	g_WeaponEffect_Base_m_setupLoaded = 0;
 }
 
+// The hit's kick: up, and away from where it came from. It is asked for once, when the effect starts, and is a change of
+// speed: kKickSeconds of the setup's accelerations, given in one tick (not in the original, whose update was that long).
 void WeaponEffect_Base::ApplyPhysicsForce()
 {
 	using namespace SlSimdMath;
@@ -353,12 +336,14 @@ void WeaponEffect_Base::ApplyPhysicsForce()
 		return;
 	}
 	const WeaponEffectSetupParams* const block = GetVehicleSetup();
-	SlVector4 lift = SlVec(0.0f, block->m_accnUp, 0.0f, 0.0f);
+	const float kKickSeconds = 1.0f / 60.0f;
+	const float kick = kKickSeconds / SeTickRate::Dt();
+	SlVector4 lift = SlVec(0.0f, block->m_accnUp * kick, 0.0f, 0.0f);
 	lift = SlVec::Splat(racer->GetPhysicsBody()->m_mass) * SlVec(lift);
 	m_pRacer->GetPhysicsBody()->AddWorldForce(lift, m_hitPoint);
 	const SlVec d = SlVec(m_pRacer->GetPhysPosition()) - m_origin;
 	SlVector4 push = SplatX(InvLength(Dot3(d, d))) * d;
-	push = SlVec::Splat(block->m_accnAway) * SlVec(push);
+	push = SlVec::Splat(block->m_accnAway * kick) * SlVec(push);
 	push = SlVec::Splat(m_pRacer->GetPhysicsBody()->m_mass) * SlVec(push);
 	SlVector4 at = m_pRacer->GetPhysicsBody()->m_shapeTransform.row[2];
 	at = SlVec::Splat(block->m_accnAwayComOffsetZ) * SlVec(at);

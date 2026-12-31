@@ -1,4 +1,3 @@
-#include "SeCore/Common/SeTickRate.h"
 #include "Libraries/Race/Source/AIProfileTypes.h"
 #include "Libraries/Race/Source/BehaviourAITrackZone.h"
 #include "BehaviourAIBoatBase.h"
@@ -290,7 +289,9 @@ void BehaviourAIBoatTrack::UpdateSteeringDrift()
 				&& (m_lastDriftAngle == 0.0f || m_lastDriftAngle < size))
 			{
 				m_offTrack = 1;
-				m_lastDriftAngle = size - 0.05f;
+				// (the angle may fall this fast, in radians a second: the original's 0.05 an update)
+				const float kFallRate = 3.0f;
+				m_lastDriftAngle = size - kFallRate * SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
 			}
 		}
 	}
@@ -495,10 +496,7 @@ void BehaviourAIBoatTrack::UpdateSteeringTarget()
 		}
 	}
 	const float speed = static_cast<BoatPhysics*>(m_pRacer->m_models[eVehicleType_Boat].m_pBody)->m_speed;
-	// (each racer's turn comes at a 60 Hz tick: its last tick, SeTickRate, as the original's update)
-	if (m_lineOffsetDirty != 0
-		|| (m_pRacer->m_index == SeClockManager::ms_pSE_RTTI_SINGLETON->m_updateTicks % RaceHandler::m_iNumActiveRacers &&
-			SeTickRate::IsBaseTick() != 0))
+	if (m_lineOffsetDirty != 0 || IsSearchTurn(RaceHandler::m_iNumActiveRacers) != 0)
 	{
 		m_navCluster.OnUpdate(m_pTracker, speed, &m_lineOffset);
 		m_lineOffsetDirty = 0;

@@ -49,6 +49,7 @@ public:
 	static int s_bMultiViewportLowQualityEnabled;  // 0x00BC6A3C
 	// Not in the original: 1 (always, but for comparisons) dithers the final picture and keeps the bright parts in 16 bits
 	static int s_dither;
+	static float s_motionBlurLength;  // not in the original: the motion blur's length, 1 the original's
 	void SetupViewport(const SlResPtr<SlTexture>&, SlViewport&);
 	static int ClassId() { static int s_id = SlSceneRtti::CreateId(); return s_id; }
 	void GetSampleOffsetsDownScale4x4(unsigned int, unsigned int, float*);  // 0x0062DCF0
@@ -136,4 +137,5 @@ public:
 	SlResPtr<SlTexture> m_screenScene;
 	SlResPtr<SlTexture> m_solidScene;  // the scene before smoke, trails, water and the like (SeWindowNode's copy), or 0
 	SlResPtr<SlTexture> m_picture;     // a scene of another size without an upscaler: the finished picture, before it is made the screen's size
+	unsigned int m_historyDrawn;       // the last frame was motion blurred, so the history holds it
 };

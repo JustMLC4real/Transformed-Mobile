@@ -557,7 +557,7 @@ void RacerCollisionResponseSlideWall::Process(const RacerCollisionResponseSlideW
 						slow = amount;
 					}
 				}
-				(velocity * (1.0f - step.m_timeStep * slow)).Store(output.m_velocity);
+				(velocity * SeTickRate::Kept(SeTickRate::RatePerSecond(slow), step.m_timeStep)).Store(output.m_velocity);
 			}
 			if (params.m_impactSlowdown != 0 && m_touching != 0)
 			{
@@ -580,7 +580,7 @@ void RacerCollisionResponseSlideWall::Process(const RacerCollisionResponseSlideW
 				{
 					ratio = input.m_holdBack;
 				}
-				ratio = SeTickRate::FractionToTarget(ratio, SeTickRate::N()); // a 60 Hz step's share (SeTickRate)
+				ratio = SeTickRate::FractionOfShare(ratio, step.m_timeStep); // (the original's share a step, as a rate a second)
 				(velocity - bounce * ratio).Store(output.m_velocity);
 			}
 

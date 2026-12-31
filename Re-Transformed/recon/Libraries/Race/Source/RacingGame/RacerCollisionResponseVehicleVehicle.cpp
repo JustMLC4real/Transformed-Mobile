@@ -15,6 +15,7 @@
 #include "Libraries/Race/Source/GameDatabase.h"
 #include "SlMaths/Common/SlMathsConstants.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
+#include "SeCore/Common/SeTickRate.h"
 #include <math.h>
 
 class SlBodyTimeStep;
@@ -24,6 +25,9 @@ namespace
 	const float kLevel = 0.707f;
 	const float k_MAX_MUL = 1.5f;
 	const float k_MAX_SPEED = 12.5f;
+	const float kPushSeconds = 1.0f / 60.0f;  // not in the original: how long a shove acts
+	// the tick of the last shove between two racers, whichever of them it moved (not in the original): the lower index first
+	unsigned int g_VehicleVehicle_shoveTick[RaceHandler::kMaxRacers][RaceHandler::kMaxRacers] = {};
 }
 
 RacerCollisionResponseVehicleVehicle::RacerCollisionResponseVehicleVehicle(unsigned int value)
@@ -336,6 +340,22 @@ unsigned int RacerCollisionResponseVehicleVehicle::Process(SlCollisionPoint* poi
 			cap = push;
 		}
 		float amount = excess < k_MAX_MUL ? k_MAX_MUL : (cap < excess ? cap : excess);
+		// A shove is a change of speed: kPushSeconds of the force, given in one tick. While the cars stay in contact the next
+		// one follows when that time is up (not in the original, whose update was that long). Each point of a contact shoves,
+		// as in the original, so the shoves of one tick all count.
+		const int low = racerA->m_index < racerB->m_index ? racerA->m_index : racerB->m_index;
+		const int high = racerA->m_index < racerB->m_index ? racerB->m_index : racerA->m_index;
+		unsigned int& lastShove = g_VehicleVehicle_shoveTick[low][high];
+		const unsigned int ticks = SeTickRate::g_simTick - lastShove;
+		if (ticks == 0 || static_cast<float>(ticks) * SeTickRate::Dt() > kPushSeconds * 0.99f)
+		{
+			lastShove = SeTickRate::g_simTick;
+			amount *= kPushSeconds / SeTickRate::Dt();
+		}
+		else
+		{
+			amount = 0.0f;
+		}
 		amount *= speedRatio;
 		if (pusherRacer->IsPlayerRacer() != 0 && otherRacer->IsUnderAiControl())
 		{

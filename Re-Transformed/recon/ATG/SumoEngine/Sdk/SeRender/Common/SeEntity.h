@@ -104,30 +104,14 @@ public:
 	// (SeInterpolation.h). The pose stays the one the tick sent. Forget: the node leaves the graph or is deleted.
 	// Snap: the node jumped this tick and is not blended.
 	static void InterpolateRenderFrame(unsigned int tick, float alpha);
-	// Not in the original: a transform node that follows a joint of an animator (the front end's navigator
-	// locators, whose islands move too far in a tick to be blended): each display frame, the entities under it are
-	// drawn where the joint is at the frame's time (the animator's streams sampled, SeAnimationSample). follow
-	// false: no more, the entities sent their tick matrices again (before the animation stops or restarts, whose
-	// frames would sample between the old and new streams, and before the node goes).
-	static void FollowJointAtFrameTime(SeGraphNode* node, bool follow);
-	// the followers' nodes for this display frame (after every blend, SeWindowManager_InterpolateRenderFrame)
-	static void SendJointFollowers(unsigned int tick, float alpha);
 	static void ForgetInterpolation(SeInstanceEntityNode* node);
-	// Not in the original: the colour changes made in the last 60 Hz update under a ColourMotion sent again each
-	// display frame, moved on toward their target by the frame's offset from the tick (seconds,
-	// SeTickRate::g_frameOffset), after the tick's own
-	static void InterpolateColours(float offset);
-	// Not in the original: while one is alive, the colour changes made (SetColourMul / SetColourAdd) are fading,
-	// each channel toward target at rate (per second), so they are drawn at the frame's time. Other changes are
-	// drawn as they are set, as the original does.
-	struct ColourMotion
-	{
-		ColourMotion(const float* target, const float* rate);
-		~ColourMotion();
-		const float* m_target;
-		const float* m_rate;
-		const ColourMotion* m_outer;
-	};
+	// Not in the original: a world point that moves with node, where the display frame being built draws it (as it is, for
+	// a node that is neither an entity nor given to TrackDrawn). Main thread, while the draw group runs.
+	static SlSimdMath::SlVector4 DrawnPoint(SeNodeBase* node, const SlSimdMath::SlVector4& point);
+	// Not in the original: a node that is no entity itself (a racer's, over its models) moved to world in this tick:
+	// DrawnPoint has it where the frame draws the entities under it. ForgetDrawn before it goes away.
+	static void TrackDrawn(SeNodeBase* node, const SlSimdMath::SlMatrix4& world);
+	static void ForgetDrawn(SeNodeBase* node);
 
 	SlSceneRef<SlSceneModel> m_pSceneEntity; // +0x160
 	char m_unknown164[0x4];

@@ -3,6 +3,7 @@
 #include "Inventory.h"
 #include "Libraries/Race/Source/RacingGame/ViewportOverlayNode.h"
 #include "Racer.h"
+#include "Libraries/Race/Source/RacingGame/RacerMarkerService.h"
 #include "ServiceList.h"
 #include "World.h"
 #include "SlMaths/Common/SlVector4.h"
@@ -19,7 +20,6 @@
 #include "GameDatabase.h"
 #include "GenHashTable_ServiceHashes.h"
 #include "VehicleAudioTweaks.h"
-#include "SeCore/Common/SeTickRate.h"
 
 void TargetingAir::InitialiseService()
 {
@@ -33,7 +33,6 @@ void TargetingAir::InitialiseService()
 
 TargetingAir::TargetingAir()
 {
-	m_stepped = 0;
 	m_pRacer = 0;
 	m_pTargetRacer = 0;
 	m_initialised = 0;
@@ -82,36 +81,10 @@ int TargetingAir::ProjectToWindow(SeWindowNode* window, const SlSimdMath::SlVect
 	return 1;
 }
 
-// Not in the original: a physics step (Racer_StepServices)
-void TargetingAir::StepService(float dt)
-{
-	m_stepped = 1;
-	if (m_pRacer != 0 && m_pInventory != 0)
-	{
-		++SeTickRate::g_statServiceSteps[SeTickRate::kStepService_Targeting];
-	}
-	AdvanceService(dt);
-}
-
-void TargetingAir::UpdateService(float dt)
-{
-	if (m_stepped != 0)
-	{
-		m_stepped = 0;
-		return;
-	}
-	if (m_pRacer != 0 && m_pInventory != 0)
-	{
-		++SeTickRate::g_statServiceTicks[SeTickRate::kStepService_Targeting];
-	}
-	AdvanceService(dt);
-}
-
 // The service adds itself (its ViewportOverlayNodeRenderable base) to the world's viewport overlay
 // node every update and records whether the current inventory slot holds weapon 7, the one that
 // targets in the air.
-// (the original's UpdateService)
-void TargetingAir::AdvanceService(float)
+void TargetingAir::UpdateService(float)
 {
 	if (m_pRacer == 0 || m_pInventory == 0)
 	{
@@ -146,7 +119,7 @@ void TargetingAir::UpdateRenderData(ViewportOverlayNodeRenderTaskData* data)
 		if (launcher != 0)
 		{
 			using namespace SlSimdMath;
-			const SlVector4 position = launcher->GetPosition(weapon_locator_position_Front);
+			const SlVector4 position = RacerMarkers_DrawnPosition(m_pRacer, launcher->GetPosition(weapon_locator_position_Front));
 			const SlVector4 direction = launcher->GetDirection(-1);
 			const float distance = 0.0f;
 			const SlVec aim = SlVec::Splat(distance) * SlVec(direction) + SlVec(position);
@@ -196,7 +169,7 @@ void TargetingAir::UpdateRenderData(ViewportOverlayNodeRenderTaskData* data)
 			{
 				float x;
 				float y;
-				if (ProjectToWindow(window, racer->GetPhysPosition(), &x, &y) && left < x && x < right && top < y && y < bottom)
+				if (ProjectToWindow(window, RacerMarkers_DrawnPosition(racer), &x, &y) && left < x && x < right && top < y && y < bottom)
 				{
 					m_pTargetRacer = racer;
 				}

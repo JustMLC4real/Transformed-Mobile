@@ -100,8 +100,8 @@ void WaterTrail::OnDestroyStaticData(SlRenderContext&, void*)
 
 // joins the manager's list and takes the trail definition with this tag, else an untagged one
 WaterTrail::WaterTrail(const char* tag)
-	: m_active(0), m_startAlpha(0.0f), m_alphaSlope(0.0f), m_lastAlpha(0.0f), m_pFirstSegment(0),
-	m_pCurrentSegment(0), m_pNext(0), m_platform(*this), m_emitting(false), m_emitsSinceRow(0)
+	: m_active(0), m_startAlpha(0.0f), m_lastAlpha(0.0f), m_pFirstSegment(0),
+	m_pCurrentSegment(0), m_pNext(0), m_platform(*this), m_emitting(false)
 {
 	WaterManager* const manager = WaterManager::ms_pSE_RTTI_SINGLETON;
 	manager->AddTrail(this);
@@ -277,7 +277,7 @@ void WaterTrailSegment::Attach(WaterTrailSegment* previous)
 // for it.
 static float WaterTrail_FrameOffset()
 {
-	return -SeTickRate::g_renderStepBehind;
+	return (SeTickRate::g_renderAlpha - 1.0f) * SeTickRate::Dt();
 }
 
 void WaterTrail_Render(SlRenderContext& context, WaterTrail* trail, unsigned int pass)
@@ -432,22 +432,12 @@ void WaterTrail::OnEmit(void* taskData)
 			{
 				newRow = true;
 			}
-			// Not in the original: the emits come a tick apart, the head moving a fraction of a
-			// 60 Hz tick's way, so the fade's slope (its change over the way since the last cross-section) is tested
-			// once a 60 Hz tick's emits have passed, as the original's one emit a tick: the cross-sections it starts
-			// keep their spacing (distance and turn above are lengths, the same at any rate)
-			++m_emitsSinceRow;
-			const float slope = (alpha - m_startAlpha) / Sqrt(SlVec::Scalar(LengthSq3(SlVec(centre.m_centre) - m_lastCentre).X())).X();
-			if (m_emitsSinceRow >= data->m_emitsPerTick)
+			// Not in the original, which tested the fade's slope at each update, so that a steep fade left a cross-section an
+			// update: one is left each time the fade has moved this far (about as many as the original's)
+			const float kFadeStep = 0.05f;
+			if (fabsf(alpha - m_startAlpha) > kFadeStep)
 			{
-				if (fabs(static_cast<float>(slope - m_alphaSlope)) > static_cast<double>(0.025f))
-				{
-					newRow = true;
-				}
-				else
-				{
-					m_alphaSlope = slope;
-				}
+				newRow = true;
 			}
 		}
 		else
@@ -480,15 +470,12 @@ void WaterTrail::OnEmit(void* taskData)
 	{
 		WaterTrailSegment* const segment = m_pCurrentSegment;
 		m_lastLeft = segment->m_positions[segment->m_job.m_count - 3];
-		m_lastCentre = segment->m_positions[segment->m_job.m_count - 2];
 		const SlVec last(segment->m_positions[segment->m_job.m_count - 1]);
 		(SlVec(m_lastLeft) - last).Store(m_lastAcross);
 		last.Store(m_lastRight);
 		Normalise3(SlVec(m_lastAcross)).Store(m_lastAcross);
 		m_pCurrentSegment->m_job.m_count += 3;
 		++SeTickRate::g_statTrailRows;  // not in the original: self test
-		m_emitsSinceRow = 0;
-		m_alphaSlope = 0.0f;
 		m_startAlpha = m_lastAlpha;
 	}
 	m_lastAlpha = alpha;
@@ -716,8 +703,7 @@ void WaterTrail_Fill(WaterTrail* trail, unsigned int* vertexCursor, unsigned int
 		// laid within the last two ticks (not a trail the boat has left) and after the row before it
 		if (g_Water_RenderTime[0] - newestTime < SeTickRate::kMaxFrameOffset && span > 0.001f)
 		{
-			const float carry = SeTickRate::ClampFrameOffset(frameOffset);
-			const SlVec move = ClearW(newest - before) * SlVec::Splat(carry / span) + SetW(SlVec::Zero(), SlVec::Splat(carry));
+			const SlVec move = ClearW(newest - before) * SlVec::Splat(frameOffset / span) + SetW(SlVec::Zero(), SlVec::Splat(frameOffset));
 			for (unsigned int i = 0; i < 3; ++i)
 			{
 				savedHead[i] = head->m_positions[row + i];
@@ -772,8 +758,6 @@ void WaterTrail::Update(const BoatPhysics* boat, float)
 	WaterTrailEmitData* const data = WaterTrail_AllocEmit(WaterManager::ms_pSE_RTTI_SINGLETON, this);
 	const int state = boat->m_pInAir->m_state;
 	const BoatBuoyancy* const buoyancy = boat->m_pBuoyancy;
-	// not in the original: emits at every tick with the world's effects (GameEffectBoat::Update)
-	data->m_emitsPerTick = SeTickRate::PartFast(SeTickRate::kPart_World) ? SeTickRate::TicksPerBaseTick() : 1;
 	// the water's time the physics steps moved on since the manager last handed it to the render thread (its task
 	// runs before or after this one in the order they were queued: OnEmit; with the manager at every tick, the
 	// tick's own step when the emit comes before the manager's update, else none)

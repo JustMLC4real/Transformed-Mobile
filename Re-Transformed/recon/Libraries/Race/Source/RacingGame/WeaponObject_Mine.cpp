@@ -129,8 +129,9 @@ void WeaponObject_Mine::UpdateForwardTargeting(float dt)
 	}
 	using namespace SlSimdMath;
 	const SlVec toTarget = SlVec(target->GetPhysPosition()) - m_position;
-	dt = m_pSetup->m_homingDirBlendRate * dt;
-	(Normalise3(toTarget) * SlVec::Splat(dt) + m_direction).Store(m_direction);
+	// (the original's "direction += to target * rate * dt" at 60 updates a second, as a share of the way)
+	const float pull = m_pSetup->m_homingDirBlendRate / 60.0f;
+	((Normalise3(toTarget) - m_direction) * SlVec::Splat(SeTickRate::FractionOfShare(pull / (1.0f + pull), dt)) + m_direction).Store(m_direction);
 	Normalise3(SlVec(m_direction)).Store(m_direction);
 }
 
@@ -238,8 +239,9 @@ int WeaponObject_Mine::RepositionOnLand(SlSimdMath::SlVector4* position)
 	else
 	{
 		const float clock = SeClockManager::ms_pSE_RTTI_SINGLETON->m_realFrameTime;
-		m_fallSpeed = clock * 50.0f + m_fallSpeed;
-		const float step = m_fallSpeed * clock;
+		const float kFallAcceleration = 50.0f;
+		m_fallSpeed = clock * kFallAcceleration + m_fallSpeed;
+		const float step = SeTickRate::MoveSpeed(m_fallSpeed, kFallAcceleration, clock) * clock;
 		start = SlVec::Splat(step) * SlVec(down) + SlVec(start);
 		start.W() = 1.0f;
 		result = SlVec(start);
@@ -748,7 +750,8 @@ void WeaponObject_Mine::UpdateTrackTarget(float dt, int mode)
 		const SlBody* const body = m_pFacing->GetPhysicsBody();
 		SlVector4 delta = SlVec(body->m_shapeTransform.row[3]) - m_position;
 		delta.W() = 1.0f;
-		(SlVec::Splat(0.1f) * (Normalise3(SlVec(delta)) - m_backDirection) + m_backDirection).Store(m_backDirection);
+		const float kEase = 6.3216f;  // a second (the original's tenth of the way an update)
+		(SlVec::Splat(SeTickRate::FractionPerSecond(kEase, dt)) * (Normalise3(SlVec(delta)) - m_backDirection) + m_backDirection).Store(m_backDirection);
 		SlMatrix4_FromDirection(&m_pWeapon->m_model, m_backDirection, normal, g_SlVector4_Origin);
 	}
 	m_pWeapon->m_position = m_position;
@@ -773,7 +776,7 @@ void WeaponObject_Mine::UpdateTrackTarget(float dt, int mode)
 // of a first launch, count (0 otherwise). Heading into the surface, a bouncing mine reflects its direction about the
 // normal -- unless it has bounced its limit (-1 for none; then it dies) -- puts its weapon's body and matrix at its
 // position in the body's orientation, loses speed (times the damping, at least 0.5 in the first 0.4 s), counts the
-// bounce, plays the bounce sound, keeps its offset and steps one 60 Hz frame along the new direction. A mine
+// bounce, plays the bounce sound, keeps its offset and moves a step along the new direction. A mine
 // that does not bounce returns 0.
 int WeaponObject_Mine::RessolveTrackCollisionInternal(const SlSimdMath::SlVector4& normal, unsigned int flags)
 {
@@ -831,8 +834,8 @@ int WeaponObject_Mine::RessolveTrackCollisionInternal(const SlSimdMath::SlVector
 	weapon->PlaySound(kPlay_Extra_3, AudioNodesType_Weapon, 0, 1);
 	m_delta = m_position;
 	(SlSimdMath::SlVec(m_delta) - m_groundOffset).Store(m_delta);
-	// one physics step's travel (a 60 Hz frame's in the original; SeTickRate: a step's share at 120 and 240 Hz)
-	const float step = static_cast<float>(m_speed * static_cast<double>(SeTickRate::PerTick(1.0f / 60.0f, SeTickRate::N())));
+	// one physics step's travel
+	const float step = m_speed * SeTickRate::Dt();
 	(SlSimdMath::SlVec::Splat(step) * m_direction + m_position).Store(m_position);
 	m_position.W() = 1.0f;
 	return 1;
@@ -894,9 +897,9 @@ int WeaponObject_Mine::Update_Water(float dt, float distance)
 	}
 	else
 	{
-		const float fall = dt * 9.8f + m_fallSpeed;
-		m_fallSpeed = fall;
-		m_position.Y() = m_position.Y() - fall * dt;
+		const float kFallAcceleration = 9.8f;
+		m_fallSpeed = dt * kFallAcceleration + m_fallSpeed;
+		m_position.Y() = m_position.Y() - SeTickRate::MoveSpeed(m_fallSpeed, kFallAcceleration, dt) * dt;
 		m_waterPosition = m_position;
 		SlMatrix4R m;
 		const SlVec w = SlVec(cWAxis);

@@ -26,10 +26,13 @@
 #include "SeCore/Common/SeClockManager.h"
 #include "TickerMessage.h"
 #include "Libraries/Race/Source/RacingGame/CarSkidMarks.h"
+#include "Libraries/Race/Source/RacingGame/Track.h"
 #include "GameConfig.h"
 #include "SlMemory/Common/SlMemory.h"
 #include "SlPhysics/Common/Shared/SlPhysicsManager.inl"
 #include "NetworkFEHelpers.h"
+#include "SeRender/Common/SeWindow.h"
+#include "Libraries/Race/Source/RacingGame/ViewportOverlayNode.h"
 #include "VehicleAudioTweaks.h"
 
 class SeInstanceViewportOverlayNode;
@@ -56,43 +59,42 @@ void RacerMarkers_FrameUpdate(float dt);  // RacerMarkerService.cpp
 void GameStatePlayGame_KnobFrameUpdate();  // GameStatePlayGame.cpp
 #endif
 
-// Not in the original: the HUD is the draw group's (SeTickRate::g_hudPerFrame). Its update runs at each display
+// Not in the original: the HUD is the draw group's. Its update runs at each display
 // frame, by the time the frame shows (its clock moved on by the world updates' steps), after the racers' markers are
-// placed over the cars as the frame draws them; a frame two or more world update steps on updates it in about that
-// many steps. It stops with the world's updates.
+// placed over the cars, and before the reticules are, as in the original's update, all through the cameras as the frame
+// draws them. It stops with the world's updates.
 namespace
 {
 	World* g_World_frameWorld = 0;
 	SeTickRate::FrameClock g_World_hudClock;
-	unsigned int g_World_hudUpdate = 0;  // SeTickRate::g_slowUpdates as the world's last update ran
 }
 
 static void World_FrameUpdate()
 {
 	World* const world = g_World_frameWorld;
-	if (world == 0 || world->m_pHUDManager == 0 || SeTickRate::g_hudPerFrame == 0 || g_World_hudUpdate + 1 != SeTickRate::g_slowUpdates)
+	if (world == 0 || world->m_pHUDManager == 0 || !g_World_hudClock.InFrame())
 	{
 		return;
 	}
 	const float dt = g_World_hudClock.Frame();
+	if (world->m_pTrackManager->m_pTrack != 0)
+	{
+		world->m_pTrackManager->m_pTrack->FramePositions();
+	}
+	SeWindowManager_UseFrameCameras(true);
 	RacerMarkers_FrameUpdate(dt);
 #ifdef SASRT_MOBILE
 	GameStatePlayGame_KnobFrameUpdate();
 #endif
-	const float step = g_World_hudClock.m_step;
-	// whole steps, to the nearest: a frame about a step long (its offset from the tick wobbles a little from frame to
-	// frame) is one update, a frame two steps long (30 fps) two
-	unsigned int steps = 1;
-	if (step > 0.0f)
+	world->m_pHUDManager->Update(dt);
 	{
-		steps = static_cast<unsigned int>(dt / step + 0.5f);
-		steps = steps < 1 ? 1 : (steps > 4 ? 4 : steps);
+		const SePtr<SeInstanceViewportOverlayNode> overlay(world->GetViewportOverlayNodeInstance().Get());
+		if (overlay.Get() != 0)
+		{
+			overlay->PlaceReticules(dt);
+		}
 	}
-	for (unsigned int i = 0; i < steps; ++i)
-	{
-		world->m_pHUDManager->Update(dt / static_cast<float>(steps));
-		++SeTickRate::g_statHudUpdates;
-	}
+	SeWindowManager_UseFrameCameras(false);
 	++SeTickRate::g_statHudFrames;
 }
 
@@ -103,69 +105,35 @@ static void World_FrameUpdate()
 // the tick's, in the original's order. The cars, the track after them, the drivers, the track side objects and
 // the animation update at each (the last four do nothing that counts ticks: they only point the frame at the track,
 // or are empty); so do the track's own update (the visibility fades), the cameras, the weapons, the effects and the
-// mini map (SeTickRate::kPart_World); the HUD's clock moves at the 60 Hz tick (SeTickRate::TickPart); the audio
-// manager needs a slower tick (60 Hz) and holds itself to it.
-void World::Update(float fastDt)
+// mini map and the audio; the HUD's clock moves on too.
+void World::Update(float dt)
 {
-	{
-		// the entities' visibility fades (SeTickRate::kPart_World): each update reads the previous one's alpha (the
-		// other buffer) and times its fade on the clock's frame time, then hands its buffer to the render thread, which
-		// moves the alpha on by the frame's offset from the newest tick (EntityVisibilityManager); a display frame
-		// after several updates draws the newest
-		SeTickRate::TickPart part(SeTickRate::kPart_World, fastDt);
-		if (part.m_runs != 0)
-		{
-			m_pTrackManager->Update(part.m_dt);
-		}
-	}
-	m_pCarManager->Update(fastDt);
-	m_pTrackManager->PostCarUpdate(fastDt);
-	m_pDriverManager->OnPreIntegrate(fastDt);
+	// the entities' visibility fades: each update reads the previous one's alpha (the other buffer) and times its fade
+	// on the clock's frame time, then hands its buffer to the render thread; a display frame draws the newest
+	m_pTrackManager->Update(dt);
+	m_pCarManager->Update(dt);
+	m_pTrackManager->PostCarUpdate(dt);
+	m_pDriverManager->OnPreIntegrate(dt);
 	// the cameras (racing, they update at each physics step: CameraManager::OnPostIntegrate; this only while the
-	// physics is paused), their components converted for any step (SeTickRate::NForDt); the weapons' timers and
+	// physics is paused), their eases by the time (SeTickRate); the weapons' timers and
 	// dropped coins, the effects' lifetimes and the particle systems they place, on dt with their per tick blends
 	// converted (the particles step at the display frames: SeParticleManager_Frame; the machine gun's tracer test is
 	// held: WeaponManager::Update); the mini map's camera, as the cameras
-	SeTickRate::TickPart world(SeTickRate::kPart_World, fastDt);
-	if (world.m_runs != 0)
-	{
-		m_pCameraManager->Update(world.m_dt);
-	}
-	m_pTrackSideObjectManager->Update(fastDt);
+	m_pCameraManager->Update(dt);
+	m_pTrackSideObjectManager->Update(dt);
 	m_pAnimationManager->Update();
-	if (world.m_runs != 0)
+	m_pWeaponManager->Update(dt);
+	m_pEffectsManager->Update(dt);
+	// (the HUD at the display frames: World_FrameUpdate)
+	if (g_World_frameWorld != this)
 	{
-		m_pWeaponManager->Update(world.m_dt);
-		m_pEffectsManager->Update(world.m_dt);
+		g_World_frameWorld = this;
+		g_World_hudClock.Reset();
 	}
-	{
-		SeTickRate::TickPart part(SeTickRate::kPart_Held, fastDt);
-		if (part.m_runs != 0)
-		{
-			const float dt = part.m_dt;
-			if (SeTickRate::g_hudPerFrame != 0)
-			{
-				// (the HUD at the display frames: World_FrameUpdate)
-				if (g_World_frameWorld != this)
-				{
-					g_World_frameWorld = this;
-					g_World_hudClock.Reset();
-				}
-				g_World_hudClock.Tick(dt);
-				g_World_hudUpdate = SeTickRate::g_slowUpdates;
-				SeApp_AddFrameUpdate(&World_FrameUpdate, 0);
-			}
-			else
-			{
-				m_pHUDManager->Update(dt);
-			}
-		}
-	}
-	m_pAudioManager->Update(fastDt);
-	if (world.m_runs != 0)
-	{
-		m_pMiniMapManager->Update(world.m_dt);
-	}
+	g_World_hudClock.Tick(dt);
+	SeApp_AddFrameUpdate(&World_FrameUpdate, 0);
+	m_pAudioManager->Update(dt);
+	m_pMiniMapManager->Update(dt);
 }
 
 void World::PostUpdate(float dt)
@@ -178,8 +146,6 @@ void World::SynchronisedUpdate()
 	m_pCarManager->SynchronisedUpdate();
 	m_pDriverManager->SynchronisedUpdate();
 }
-
-void RacerCollisionListener_RestoreTickHits();
 
 void World::OnPreIntegrate(float dt)
 {
@@ -210,11 +176,6 @@ void World::OnPostIntegrate(float dt)
 	if (m_pTrafficManager != 0)
 	{
 		m_pTrafficManager->OnPostIntegrate(dt);
-	}
-	if (SeTickRate::IsBaseTick())
-	{
-		// the racers' strongest hits of the 60 Hz tick's steps, for the 60 Hz readers (a no-op at 60 Hz)
-		RacerCollisionListener_RestoreTickHits();
 	}
 }
 

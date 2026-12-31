@@ -23,7 +23,6 @@
 #include "SeCore/Common/SeApp.h"
 #include "SeCore/Common/SeAttribute.h"
 #include "SeCore/Common/SeClockManager.h"
-#include "SeCore/Common/SeTickRate.h"
 #include "Libraries/MemoryCard/Common/SeMemoryCardManager.h"
 #include "SeCore/Common/SeMessageManager.h"
 #include "SePhysics/Common/SePhysicsManager.h"
@@ -373,8 +372,6 @@ int GameManager::OnOpen()
 	SeApp::ms_pSingleton->AddCallback(this, 1);
 	SeApp::ms_pSingleton->AddCallback(this, 4);
 	SeApp::ms_pSingleton->AddCallback(this, 5);
-	// not in the original: the game manager runs at every tick, what is still the 60 Hz tick's held to it
-	// (SeTickRate.h: the whole update at the tick rate)
 	SaveLoadBridge::Initialise();
 	SlInput::SetEventHandler(this);
 	return SeManagerBase::OnOpen();
@@ -417,13 +414,7 @@ void GameManager::OnRegisterAttributes(SeAttribute* attributes, SeMenu*)
 void GameManager::OnPreUpdate()
 {
 	// Not in the original: the game manager runs at every tick (SeTickRate.h: the whole update at the tick rate);
-	// the race's pre-update (the racers' services': their brake scale cleared) runs at each, with the race's part
-	// (SeTickRate::kPart_Race; held, at the 60 Hz tick's first tick, before its steps, in the 60 Hz view)
-	SeTickRate::TickPart race(SeTickRate::kPart_Race, SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime, true);
-	if (race.m_runs == 0)
-	{
-		return;
-	}
+	// the race's pre-update (the racers' services': their brake scale cleared) runs at each
 	if (m_state <= kState_Racing)
 	{
 		const float dt = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
@@ -753,13 +744,8 @@ void GameManager::ReturnToFrontEnd()
 
 void GameManager::OnPostUpdate()
 {
-	// (not in the original: the race's post-update (the racers' services', the game type's: Race_GameTypeConga) with
-	// the race's part, as OnPreUpdate; held, at the 60 Hz tick's last tick, after its steps)
-	SeTickRate::TickPart race(SeTickRate::kPart_Race, SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
-	if (race.m_runs == 0)
-	{
-		return;
-	}
+	// (not in the original: the race's post-update (the racers' services', the game type's: Race_GameTypeConga) at
+	// every tick, as OnPreUpdate)
 	if (m_state <= kState_Racing)
 	{
 		const float dt = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
@@ -1845,63 +1831,10 @@ void GameManager::TriggerNextRound()
 // while the manager is active and the game not paused (or networked) the messages and the race.
 void GameManager::OnUpdate()
 {
-	// Not in the original: at every tick (OnPreUpdate). The race's update runs at each (RaceHandler::Update holds
-	// its parts still the 60 Hz tick's), and so do the users (their tutorials' timers on the clock's frame time) and
-	// the messages (with the race's part, SeTickRate::kPart_Race: sent for the next update, a deferral, not a time, so
-	// they arrive sooner), and the pause handler (the press read in the tick's input view; its menus step with the
-	// front end's, cFrontEndManager, at every tick too), but in a network game, where a pause is part of what the
-	// peers are sent at a slower tick (60 Hz). The boot and loading steps and the debug switches need a slower tick too
-	// (HeldUpdate: they wait on files and the sound bank, no input, nothing the race shows).
-	{
-		SeTickRate::TickPart held(SeTickRate::kPart_Held);
-		if (held.m_runs != 0)
-		{
-			HeldUpdate();
-		}
-	}
 #ifdef SASRT_MOBILE
 	UserControlOptions::FollowControl(!m_pauseHandler.IsPaused() &&
 		(RaceHandler::m_eRaceSituation == eRaceSituation_Racing || RaceHandler::m_eRaceSituation == eRaceSituation_Countdown));
 #endif
-	if (m_state <= kState_Racing)
-	{
-		const float frameTime = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
-		if (!Network_IsNetworkGame())
-		{
-			m_pauseHandler.Update();
-		}
-		else
-		{
-			SeTickRate::TickPart held(SeTickRate::kPart_Held);
-			if (held.m_runs != 0)
-			{
-				m_pauseHandler.Update();
-			}
-		}
-		{
-			SeTickRate::TickPart race(SeTickRate::kPart_Race, frameTime);
-			if (race.m_runs != 0)
-			{
-				m_pUserManager->Update();
-			}
-		}
-		if ((!m_pauseHandler.IsPaused() || Network_IsNetworkGame()) && (m_nodeFlags & SeNodeBaseFlag_EnableUpdate) != 0)
-		{
-			{
-				SeTickRate::TickPart race(SeTickRate::kPart_Race, frameTime);
-				if (race.m_runs != 0)
-				{
-					::MessageManager::Update();
-				}
-			}
-			RaceHandler::Update(frameTime);
-		}
-	}
-}
-
-// the original's update before the race's (the loading states and the like), still the 60 Hz tick's (OnUpdate)
-void GameManager::HeldUpdate()
-{
 	if (g_bExitGameRequestReceived != 0 && Network_IsNetworkGame() && Network_AmIHost() &&
 		Network_GetNumPlayingPeers() > 1)
 	{
@@ -2245,7 +2178,17 @@ void GameManager::HeldUpdate()
 		}
 		break;
 	}
-
+	if (m_state <= kState_Racing)
+	{
+		const float frameTime = SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
+		m_pauseHandler.Update();
+		m_pUserManager->Update();
+		if ((!m_pauseHandler.IsPaused() || Network_IsNetworkGame()) && (m_nodeFlags & SeNodeBaseFlag_EnableUpdate) != 0)
+		{
+			::MessageManager::Update();
+			RaceHandler::Update(frameTime);
+		}
+	}
 }
 
 void ResourceManager_FlushGlobalResources()

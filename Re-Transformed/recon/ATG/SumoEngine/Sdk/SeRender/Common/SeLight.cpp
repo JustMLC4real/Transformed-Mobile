@@ -27,7 +27,6 @@
 #include <new>
 #include <math.h>
 #include <string.h>
-#include <unordered_map>
 
 // the argument block of the add and update tasks
 struct LightTaskData
@@ -399,164 +398,39 @@ SeLightManager::~SeLightManager()
 {
 }
 
-// Not in the original: uncapped frames blend the lights that changed (Plan A, as SeEntity.cpp blends entities). Each
-// light keeps its last two sends (world and light data) and the ticks they were made in; a display frame between them
-// is given the blend, so a moving spotlight or a pulsing light no longer steps at 60 Hz. Any thread (SeInterpolation::TableGuard).
+// Not in the original: each display frame draws the lights that moved where they are at its time, as SeEntity.cpp does
+// the entities. A frame sends the world blended and the light data as they are.
 namespace
 {
-	struct SeLightBlend
-	{
-		float m_prevWorld[16];
-		float m_currWorld[16];
-		SeLightData m_prev;
-		SeLightData m_curr;
-		unsigned int m_tick;      // g_simTick of the newest change
-		unsigned int m_span;      // ticks from the change before it (at most a 60 Hz tick)
-		unsigned int m_done;      // the renderer has m_curr
-		unsigned int m_snapTick;  // g_simTick of a snap (SeLight_SnapInterpolationKey)
-		unsigned int m_snapped;   // a snap is set: changes up to a 60 Hz tick after it are drawn at once
-	};
-	std::unordered_map<SeInstanceLightNode*, SeLightBlend> g_SeLight_Blends;
+	SeInterpolation::Set g_SeLight_Interpolation;
 
-	bool SeLight_SameData(const SeLightData& a, const SeLightData& b)
+	void SeLight_Send(void* key, const float* world, void*)
 	{
-		return a.m_lightFlags == b.m_lightFlags && a.m_intensity == b.m_intensity && a.m_range == b.m_range &&
-			a.m_falloff == b.m_falloff && memcmp(&a.m_colour, &b.m_colour, sizeof(a.m_colour)) == 0 &&
-			a.m_innerAngle == b.m_innerAngle && a.m_outerAngle == b.m_outerAngle && a.m_attenuation == b.m_attenuation;
-	}
-
-	void SeLight_Forget(SeInstanceLightNode* node)
-	{
-		const SeInterpolation::TableGuard guard;
-		g_SeLight_Blends.erase(node);
-	}
-
-	// the light sent its world and data to the renderer in this tick
-	void SeLight_Record(SeInstanceLightNode* node, const float* world, const SeLightData& data)
-	{
-		const SeInterpolation::TableGuard guard;
-		const unsigned int tick = SeTickRate::g_simTick;
-		std::unordered_map<SeInstanceLightNode*, SeLightBlend>::iterator it = g_SeLight_Blends.find(node);
-		if (it == g_SeLight_Blends.end())
-		{
-			SeLightBlend& blend = g_SeLight_Blends[node];
-			memcpy(blend.m_prevWorld, world, sizeof(blend.m_prevWorld));
-			memcpy(blend.m_currWorld, world, sizeof(blend.m_currWorld));
-			blend.m_prev = data;
-			blend.m_curr = data;
-			blend.m_tick = tick;
-			blend.m_span = 1;
-			blend.m_done = 1;
-			blend.m_snapTick = tick;
-			blend.m_snapped = 0;
-			return;
-		}
-		SeLightBlend& blend = it->second;
-		if (memcmp(blend.m_currWorld, world, sizeof(blend.m_currWorld)) == 0 && SeLight_SameData(blend.m_curr, data))
-		{
-			return;
-		}
-		const unsigned int perBase = SeTickRate::TicksPerBaseTick();
-		const unsigned int since = tick - blend.m_tick;
-		// the blend runs from the last send to this one, over the ticks between them (a light idle for longer than a
-		// 60 Hz tick starts moving over its last span: the gap says nothing of its writer's group); a second send in the
-		// same tick replaces the newest, keeping the earlier tick's as the start
-		if (since != 0)
-		{
-			memcpy(blend.m_prevWorld, blend.m_currWorld, sizeof(blend.m_prevWorld));
-			blend.m_prev = blend.m_curr;
-			blend.m_span = since <= perBase ? since : (blend.m_span < perBase ? blend.m_span : perBase);
-			blend.m_tick = tick;
-		}
-		memcpy(blend.m_currWorld, world, sizeof(blend.m_currWorld));
-		blend.m_curr = data;
-		blend.m_done = 0;
-		if (blend.m_snapped != 0)
-		{
-			if (tick - blend.m_snapTick <= perBase)
-			{
-				memcpy(blend.m_prevWorld, blend.m_currWorld, sizeof(blend.m_prevWorld));
-				blend.m_prev = blend.m_curr;
-			}
-			else
-			{
-				blend.m_snapped = 0;
-			}
-		}
-	}
-
-	float SeLight_Lerp(float a, float b, float f)
-	{
-		return a + (b - a) * f;
-	}
-}
-
-// any graph node: a no-op unless it is a light that changed; its blend ends, and its changes in this 60 Hz tick are
-// drawn at once (SeWindowManager_SnapTree: a respot or a model swap)
-void SeLight_SnapInterpolationKey(void* key)
-{
-	const SeInterpolation::TableGuard guard;
-	std::unordered_map<SeInstanceLightNode*, SeLightBlend>::iterator it = g_SeLight_Blends.find(static_cast<SeInstanceLightNode*>(key));
-	if (it == g_SeLight_Blends.end())
-	{
-		return;
-	}
-	SeLightBlend& blend = it->second;
-	memcpy(blend.m_prevWorld, blend.m_currWorld, sizeof(blend.m_prevWorld));
-	blend.m_prev = blend.m_curr;
-	blend.m_snapTick = SeTickRate::g_simTick;
-	blend.m_snapped = 1;
-}
-
-// every light still between two sends: its blend for this display frame (SeWindowManager_InterpolateRenderFrame)
-void SeLight_InterpolateRenderFrame(unsigned int tick, float alpha)
-{
-	const SeInterpolation::TableGuard guard;
-	for (std::unordered_map<SeInstanceLightNode*, SeLightBlend>::iterator it = g_SeLight_Blends.begin(); it != g_SeLight_Blends.end(); ++it)
-	{
-		SeInstanceLightNode* const node = it->first;
-		SeLightBlend& blend = it->second;
-		if (blend.m_done != 0 || (node->m_graphFlags & 1) == 0 || (node->m_lightFlags & 0x80) != 0)
-		{
-			continue;
-		}
-		float f = (static_cast<float>(static_cast<int>(tick - blend.m_tick)) + alpha) / static_cast<float>(blend.m_span);
-		f = f < 0.0f ? 0.0f : f;
+		SeInstanceLightNode* const node = static_cast<SeInstanceLightNode*>(key);
 		LightTaskData task;
 		task.m_4 = 0;
 		task.m_0 = 0;
-		// the world and the light data blend apart: a light that stays put still fades its colour and intensity
-		if (f >= 1.0f || SeInterpolation::BlendWorld(blend.m_prevWorld, blend.m_currWorld, f, task.m_world) == SeInterpolation::BlendResult_Snapped)
-		{
-			memcpy(task.m_world, blend.m_currWorld, sizeof(task.m_world));
-			task.m_data = blend.m_curr;
-			blend.m_done = 1;
-		}
-		else
-		{
-			task.m_data = blend.m_curr;
-			task.m_data.m_intensity = SeLight_Lerp(blend.m_prev.m_intensity, blend.m_curr.m_intensity, f);
-			task.m_data.m_range = SeLight_Lerp(blend.m_prev.m_range, blend.m_curr.m_range, f);
-			task.m_data.m_falloff = SeLight_Lerp(blend.m_prev.m_falloff, blend.m_curr.m_falloff, f);
-			float* const colour = reinterpret_cast<float*>(&task.m_data.m_colour);
-			const float* const from = reinterpret_cast<const float*>(&blend.m_prev.m_colour);
-			const float* const to = reinterpret_cast<const float*>(&blend.m_curr.m_colour);
-			for (int i = 0; i < 4; ++i)
-			{
-				colour[i] = SeLight_Lerp(from[i], to[i], f);
-			}
-			task.m_data.m_innerAngle = SeLight_Lerp(blend.m_prev.m_innerAngle, blend.m_curr.m_innerAngle, f);
-			task.m_data.m_outerAngle = SeLight_Lerp(blend.m_prev.m_outerAngle, blend.m_curr.m_outerAngle, f);
-			task.m_data.m_attenuation = SeLight_Lerp(blend.m_prev.m_attenuation, blend.m_curr.m_attenuation, f);
-		}
+		memcpy(task.m_world, world, sizeof(task.m_world));
+		task.m_data = *static_cast<SeLightData*>(node);
 		SlRenderer::AddRenderTask(node, &SeInstanceLightNode::UpdateTask, &task, sizeof(task));
 		++SeTickRate::g_statBlendSends;
 	}
 }
 
+// any graph node: a no-op unless it is a light that moved (SeWindowManager_SnapTree: a respot or a model swap)
+void SeLight_SnapInterpolationKey(void* key)
+{
+	g_SeLight_Interpolation.Snap(key, SeTickRate::g_simTick);
+}
+
+void SeLight_InterpolateRenderFrame(unsigned int tick, float alpha)
+{
+	g_SeLight_Interpolation.Emit(tick, alpha, &SeLight_Send, 0);
+}
+
 void SeInstanceLightNode::OnRemovedFromGraph()
 {
-	SeLight_Forget(this);
+	g_SeLight_Interpolation.Remove(this);
 	if ((m_graphFlags & SeInstanceNode::kGraphFlag_InGraph) != 0)
 	{
 		ClearGraphFlags(1);
@@ -801,6 +675,12 @@ void SeInstanceLightNode::OnUpdatedWorldMatrix()
 	}
 	if ((m_graphFlags & SeInstanceNode::kGraphFlag_InGraph) != 0)
 	{
+		if (SeTickRate::g_tickLoop != 0 && (m_lightFlags & 0x80) == 0)
+		{
+			// (not in the original: the display frames send it)
+			g_SeLight_Interpolation.Record(this, &m_world.row[0].X(), SeTickRate::g_simTick, 1);
+			return;
+		}
 		LightTaskData task;
 		task.m_4 = 0;
 		task.m_0 = 0;
@@ -810,16 +690,12 @@ void SeInstanceLightNode::OnUpdatedWorldMatrix()
 		SlSimdMath::SlVec(m_world.row[3]).Store(&task.m_world[12]);
 		task.m_data = *static_cast<SeLightData*>(this);
 		SlRenderer::AddRenderTask(this, &SeInstanceLightNode::UpdateTask, &task, sizeof(task));
-		if ((m_lightFlags & 0x80) == 0)
-		{
-			SeLight_Record(this, task.m_world, task.m_data);
-		}
 	}
 }
 
 // 0x0044C030 folded on PC with NavPathNodeInstanceNode::OnScheduledForDeletion
 int SeInstanceLightNode::OnScheduledForDeletion()
 {
-	SeLight_Forget(this);
+	g_SeLight_Interpolation.Remove(this);
 	return SeInstanceTransformNode::OnScheduledForDeletion();
 }

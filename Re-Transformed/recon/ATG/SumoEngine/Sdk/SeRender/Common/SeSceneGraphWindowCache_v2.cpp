@@ -16,7 +16,6 @@
 #include <string.h>
 #include "SeCore/Common/SeNodeBase.h"
 #include "SeCore/Common/SeRTTI.h"
-#include "SeCore/Common/SeTickRate.h"
 #include "SeCore/Common/SeClockManager.h"
 #include "SlAnimation/Common/SlAnimManager.h"
 #include "SeSceneGraph/Common/SeGraphNode.h"
@@ -1369,7 +1368,7 @@ void Cache::DebugDump(unsigned int section)
 // Not in the original: a measuring switch.
 namespace
 {
-	// SART_NODEPROFILE=<file>: each class's updates a 60 Hz tick and their time, written every 600 ticks
+	// SART_NODEPROFILE=<file>: each class's updates a tick and their time, written every 600 ticks
 	struct SceneNodes_ClassTime
 	{
 		unsigned long long m_count;
@@ -1411,7 +1410,7 @@ namespace
 		{
 			total += it->second.m_ms;
 		}
-		fprintf(file, "60 Hz ticks %u, %.4f ms a tick\n", g_SceneNodes_Passes, total / g_SceneNodes_Passes);
+		fprintf(file, "%u ticks, %.4f ms a tick\n", g_SceneNodes_Passes, total / g_SceneNodes_Passes);
 		for (std::map<std::string, SceneNodes_ClassTime>::const_iterator it = g_SceneNodes_Times.begin(); it != g_SceneNodes_Times.end(); ++it)
 		{
 			fprintf(file, "%-48s %10.2f a tick %8.4f ms a tick\n", it->first.c_str(),
@@ -1439,22 +1438,14 @@ void Cache::UpdateNodes()
 	SlTPodArray<SeNodeBase*>& nodes = Cache::ms_tActiveOnUpdateNodeCache;
 	SeNodeBase** const end = nodes.end();
 	// Not in the original: the window manager updates at every tick (SeWindowManager::OnUpdate), and so does every
-	// node, with the clock's tick view; one that needs a slower tick (60 Hz) holds itself, or its part that does, to it
-	// (SeTickRate::TickPart). The animation jobs the last pass queued are waited for and their scratch memory freed
+	// node. The animation jobs the last pass queued are waited for and their scratch memory freed
 	// first (once a display frame in the original, which evaluated once a 60 Hz tick).
 	SlAnimManager::EndSync();
 	for (SeNodeBase** node = nodes.begin(); node != end; ++node)
 	{
 		SceneNodes_Update(*node);
 	}
-	if (SeTickRate::IsBaseTick())
-	{
-		SceneNodes_ProfilePass();
-	}
-	else
-	{
-		SeTickRate::g_statFastTickNodes += nodes.m_uSize;
-	}
+	SceneNodes_ProfilePass();
 }
 
 void Cache::UpdateWorldTransforms()

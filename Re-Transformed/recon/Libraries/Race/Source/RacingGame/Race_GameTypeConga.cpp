@@ -154,7 +154,8 @@ namespace
 	const float kDancerSlack = 0.65f;
 	const float kMaxStretch = 1.1f;
 	const float kDancerOverlap = 1.9f;
-	const float kFollow = 0.4f;
+	const float kFollowShare = 0.4f;  // of the way to its place at each of the original's updates (SeTickRate)
+	const float kStretchRate = 96.5663f;  // a second (the original kept a fifth of the stretch an update)
 	const float kDanceLift = 0.33f;
 	const float kWaveStart = 0.1f;
 	const float kWaveStep = 0.1f;
@@ -861,10 +862,9 @@ int Race_GameTypeConga::EnableGameNodes(unsigned int enable)
 
 void Race_GameTypeConga::PostUpdate(float dt)
 {
-	// not in the original: at each of the race part's ticks (SeTickRate::kPart_Race, GameManager::OnPostUpdate), the
-	// chain's per update eases converted to the tick's length (n: SeTickRate::NForDt); the ground probe goes round the
+	// not in the original: at every tick (GameManager::OnPostUpdate), the
+	// chain's eases by the time (SeTickRate); the ground probe goes round the
 	// bots one an update (sooner at a higher tick rate)
-	const float n = SeTickRate::NForDt(dt);
 	if (++m_groundProbe >= static_cast<int>(kNumBots))
 	{
 		m_groundProbe = 0;
@@ -987,8 +987,7 @@ void Race_GameTypeConga::PostUpdate(float dt)
 				}
 				if (spacing < gap)
 				{
-					// (the stretch over the spacing kept a fifth an update: a fifth to the n a tick n long)
-					const double eased = spacing + (gap - spacing) * SeTickRate::Factor(0.2f, n);
+					const double eased = spacing + (gap - spacing) * SeTickRate::Kept(kStretchRate, dt);
 					const double most = spacing * kMaxStretch;
 					gap = static_cast<float>(eased < most ? eased : most);
 				}
@@ -1021,8 +1020,8 @@ void Race_GameTypeConga::PostUpdate(float dt)
 					}
 				}
 				float scale = 1.0f;
-				// (the part of its place a joining bot keeps an update, the timer's: to the n a tick n long)
-				const float blend = m_bots[entry].m_timer > 0.0f ? SeTickRate::Factor(m_bots[entry].m_timer, n) : m_bots[entry].m_timer;
+				// (the part of its place a joining bot kept an update in the original, the timer's, as a rate a second)
+				const float blend = m_bots[entry].m_timer > 0.0f ? SeTickRate::Kept(SeTickRate::RateOfShare(1.0f - m_bots[entry].m_timer), dt) : m_bots[entry].m_timer;
 				if (blend > 0.0f)
 				{
 					const SlSimdMath::SlVec from = SlSimdMath::SlVec(m_bots[entry].GetPosn()) * blend;
@@ -1037,11 +1036,14 @@ void Race_GameTypeConga::PostUpdate(float dt)
 					const SePtr<SeNodeBase> node = m_bots[entry].GetNode();
 					current = SlSimdMath::SlVec(static_cast<const SeInstanceTransformNode*>(node.Get())->m_world.row[3]);
 				}
-				// (the part of the way to its place a bot moves an update: converted to the tick's length)
-				placed = (SlSimdMath::SlVec(placed) - current) * SlSimdMath::SlVec::Splat(SeTickRate::Fraction(kFollow, n)) + current;
-				placed.Y() += kDanceLift;
+				const float follow = SeTickRate::FractionOfShare(kFollowShare, dt);
+				placed = (SlSimdMath::SlVec(placed) - current) * SlSimdMath::SlVec::Splat(follow) + current;
+				// (the lift and the dance are put on the place the next step starts from: scaled as the follow is, they settle
+				// where the original's did)
+				const float part = follow / kFollowShare;
+				placed.Y() += kDanceLift * part;
 				const float phase = bobTime * kTwoPi;
-				const double size = wave * kWaveSize;
+				const double size = wave * kWaveSize * part;
 				const float sway = static_cast<float>(cosf(phase) * size);
 				const float bob = static_cast<float>(sinf(phase) * size);
 				bobTime += kWaveStep;

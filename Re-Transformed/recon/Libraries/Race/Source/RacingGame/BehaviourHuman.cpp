@@ -18,7 +18,6 @@
 #include "Libraries/Race/Source/GameConfig.h"
 #include "Libraries/Race/Source/GameDatabase.h"
 #include "SeCore/Common/SeClockManager.h"
-#include "SeCore/Common/SeTickRate.h"
 #include "SeCore/Common/SeApp.h"
 #include "SlInput/Common/SlGamepad.h"
 #include "SlPhysics/Common/Shared/CarPhysics.h"
@@ -237,7 +236,6 @@ void BehaviourHuman::OnEnter()
 		m_tutorialHintTime = 3.0f;
 	}
 	m_stuntHeldTime = 0.0f;
-	m_weaponTransforming = 0;
 	Racer* const owner = m_pRacer;
 	owner->m_pGhostLine->Init(owner);
 	m_pRacer->m_replay = 1;
@@ -383,7 +381,6 @@ BehaviourHuman::BehaviourHuman()
 	m_filterState[1] = 0.0f;
 	m_filterState[2] = 0.0f;
 	m_filterState[3] = 0.0f;
-	m_weaponTransforming = 0;
 	m_stateMachine.SetName("AutoDrive");
 	m_stateMachine.Flush();
 }
@@ -571,33 +568,27 @@ int BehaviourHuman::ReadStuntButtons(const ControlScheme* scheme, SlInputDevice*
 	return stunt;
 }
 
-int BehaviourHuman::StepStuntInput()
+void BehaviourHuman::UpdateStuntInput()
 {
 	Racer* const racer = m_pRacer;
 	if (racer == 0 || racer->m_pUser == 0 || m_tiltSteering != 0 || m_freeCamAllowed != 0 ||
 		(racer->m_statusController.m_activeStatusMask & status_Eliminated) != 0)
 	{
-		return 0;
+		return;
 	}
 	const int control = racer->m_control;
 	if (control == EControlType_AI || control == EControlType_RemoteAI || control == EControlType_Remote ||
 		racer->IsUsingTiltControls() != 0 || racer->IsUsingTouchControls() != 0)
 	{
-		return 0;
+		return;
 	}
 	SlInputDevice* const device = racer->GetGamepad();
 	if (device == 0 || strcmp(device->GetClassName(), "SlGamepadVirtual_Platform") != 0)
 	{
-		return 0;
+		return;
 	}
 	SlGamepadVirtual_Platform* const pad = static_cast<SlGamepadVirtual_Platform*>(device);
-	const int read = pad->BeginSideRead();
-	int stunt = read != 0 ? ReadStuntButtons(racer->GetControlScheme(), pad, racer->m_pUser) : eStuntDirection_None;
-	pad->EndSideRead();
-	if (read == 0)
-	{
-		return 0;
-	}
+	int stunt = ReadStuntButtons(racer->GetControlScheme(), pad, racer->m_pUser);
 	if (g_GameConfig.m_mirrored != 0)
 	{
 		if (stunt == eStuntDirection_Left)
@@ -610,7 +601,6 @@ int BehaviourHuman::StepStuntInput()
 		}
 	}
 	racer->HandleInputStunt(stunt);
-	return 1;
 }
 
 // Not in the original: the weapon's fire, as UpdateControls did it (at the behaviour part's ticks there): the fire buttons
@@ -882,21 +872,10 @@ void BehaviourHuman::UpdateControls()
 				}
 			}
 			m_pRacer->m_stuntPressed = scheme->GetInputAmount(eControlFunction_LookBack, pad, eControlButtonType_Down, 0) > 0.5f ? 1 : 0;
-			// not in the original: the weapon's fire at each of the behaviour's ticks (SeTickRate::kPart_RacerBehaviour):
-			// the weapons manager updates at each tick too (World::Update, after the cars) and the weapons move at
-			// each physics step (WeaponManager::OnPostIntegrate), so a weapon launched now takes its first step from
-			// the car's place now. The fire buttons are read in the input's view of the part (each tick's presses
-			// and releases; held to the 60 Hz tick, the 60 Hz view's since the last one: SlInput_UseView), a
-			// transform pending at any tick of the part's blocking them.
-			m_weaponTransforming |= static_cast<unsigned int>(transforming);
-			{
-				SeTickRate::TickPart weaponPart(SeTickRate::kPart_RacerBehaviour, SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime);
-				if (weaponPart.m_runs != 0)
-				{
-					UpdateWeaponControls(scheme, pad, m_weaponTransforming);
-					m_weaponTransforming = 0;
-				}
-			}
+			// (not in the original: at every tick. The weapons manager updates at each tick too (World::Update, after the
+			// cars) and the weapons move at each physics step (WeaponManager::OnPostIntegrate), so a weapon launched now takes
+			// its first step from the car's place now)
+			UpdateWeaponControls(scheme, pad, static_cast<unsigned int>(transforming));
 			static_cast<CarPhysics*>(m_pRacer->m_models[eVehicleType_Car].m_pBody)->m_pControls->m_flags = 8;
 		}
 		if (g_GameConfig.m_mirrored != 0)
@@ -935,13 +914,7 @@ void BehaviourHuman::UpdateControls()
 		m_pRacer->HandleInputHandBrake(handbrake);
 		m_pRacer->HandleInputClutch(0.0f);
 		m_pRacer->HandleInputGear(gear);
-		// not in the original: the physics steps since the last update set the stunt from fresher reads of the pad
-		// (StepStuntInput), so this tick's older read is not put back over them
-		if (m_pRacer->m_stuntStepRead == 0)
-		{
-			m_pRacer->HandleInputStunt(stunt);
-		}
-		m_pRacer->m_stuntStepRead = 0;
+		m_pRacer->HandleInputStunt(stunt);
 		UpdateCameras(scheme, static_cast<SlGamepad*>(pad));
 		UpdateDebugControls(scheme, static_cast<SlGamepad*>(pad));
 		const GameManager* const game = GameManager::ms_pSE_RTTI_SINGLETON;
@@ -953,8 +926,9 @@ void BehaviourHuman::UpdateControls()
 		{
 			if (accel == 0.0f && brake == 0.0f && reverse == 0.0f && steer == 0.0f && handbrake == 0.0f && fireB == 0)
 			{
-				// (a 60 Hz tick's 0.016 s for each update: a tick's share of it, SeTickRate)
-				m_idleTime = m_idleTime + SeTickRate::PerTick(0.016f, SeTickRate::NForDt(SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime));
+				// (the original's 0.016 s an update, 60 a second)
+				const float kIdleSpeed = 0.96f;
+				m_idleTime = m_idleTime + kIdleSpeed * SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime;
 				if (m_idleTime > 5.0f || testRun)
 				{
 					m_pRacer->SwitchToAIControl();
@@ -1003,8 +977,9 @@ void BehaviourHuman::UpdateControls()
 	if (user != 0 && user->HasPassedTutorial(TUTORIAL_STUNTS_LAND) == 0 && 3 < m_pRacer->m_pUser->m_ratedGames)
 	{
 		const float left = m_pRacer->m_stuntTime - m_pRacer->GetStuntTimeRemaining();
-		// (the stunt's time so far summed at each update: a tick adds its share of a 60 Hz tick's, SeTickRate)
-		m_stuntHeldTime = left <= 0.0f ? 0.0f : SeTickRate::PerTick(left, SeTickRate::NForDt(SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime)) + m_stuntHeldTime;
+		// (the original summed the stunt's time so far at each update, 60 a second)
+		const float kUpdatesPerSecond = 60.0f;
+		m_stuntHeldTime = left <= 0.0f ? 0.0f : left * kUpdatesPerSecond * SeClockManager::ms_pSE_RTTI_SINGLETON->m_frameTime + m_stuntHeldTime;
 		user = m_pRacer->m_pUser;
 		const signed char step = static_cast<signed char>(user->m_tutorialShown);
 		if (step == -1)
