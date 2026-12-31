@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import nl.sasrt.common.Words;
-import nl.sasrt.game.Image;
 import nl.sasrt.sound.Sounds;
 
 /** Which files the port needs of the PC version, and how to find them in what the player chose. */
@@ -101,7 +100,7 @@ public final class PcVersion {
     }
     if (program != null) {
       byte[] data = program.readAll(LARGEST_PROGRAM);
-      if (!Image.fits(context, data)) {
+      if (!GameFiles.isRightProgram(context, data)) {
         return isOther(PROGRAM);
       }
       Packs.takeKey(new ByteArrayInputStream(data));
@@ -116,7 +115,7 @@ public final class PcVersion {
       }
     }
     for (String pack : PACKS) {
-      if (!isRightList(pack, Packs.readList(files, pack))) {
+      if (!isRightList(pack, Packs.readList(files, pack, folder))) {
         return isOther(pack + Packs.LIST);
       }
     }

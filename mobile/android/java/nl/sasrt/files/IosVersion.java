@@ -153,7 +153,7 @@ final class IosVersion {
 
   /** In the order in which they lie: a packed file can only be read from front to back. */
   private static List<Place> placesInOrder(Map<String, SuppliedFile> files) throws IOException {
-    byte[] list = Packs.readList(files, PACK);
+    byte[] list = Packs.readList(files, PACK, null);
     if (Packs.sizes(list) == null) {
       throw damaged();
     }

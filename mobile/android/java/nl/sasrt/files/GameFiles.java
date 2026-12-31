@@ -110,7 +110,11 @@ public final class GameFiles {
   }
 
   boolean isRightProgram(File program) throws IOException {
-    return Image.fits(context, Files.readAllBytes(program.toPath()));
+    return isRightProgram(context, Files.readAllBytes(program.toPath()));
+  }
+
+  static boolean isRightProgram(Context context, byte[] program) throws IOException {
+    return Image.fits(context, program) && Packs.areKeysIn(program);
   }
 
   // ---- what the player chose

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
 import java.util.zip.CRC32;
@@ -22,7 +23,7 @@ final class Packs {
 
   /** Takes the key out of the PC version's program, unless that is another one than the app needs. */
   static void takeKey(InputStream program) throws IOException {
-    long[] place = Art.keyPlace();
+    long[] place = Art.keyPlaces();
     long left = place[0];
     while (left > 0) {
       long skipped = program.skip(left);
@@ -45,6 +46,22 @@ final class Packs {
     }
   }
 
+  /** Whether both keys are in the PC version's program as they should be: without them the game wouldn't start. */
+  static boolean areKeysIn(byte[] program) {
+    long[] places = Art.keyPlaces();
+    for (int i = 0; i < places.length; i += 3) {
+      if (places[i] + places[i + 1] > program.length) {
+        return false;
+      }
+      CRC32 sum = new CRC32();
+      sum.update(program, (int) places[i], (int) places[i + 1]);
+      if (sum.getValue() != places[i + 2]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** Whether it can be told what is in a list; otherwise nothing is known to be wrong with one either. */
   static boolean canReadLists() {
     return key != null;
@@ -62,16 +79,20 @@ final class Packs {
     return String.format(Locale.ROOT, "%s.M%02d", pack, number);
   }
 
-  static byte[] readList(Map<String, SuppliedFile> files, String pack) throws IOException {
-    return files.get(pack + LIST).readAll(LARGEST_LIST);
+  /** One that isn't among the files was copied before: folder is where such copies are, or null. */
+  static byte[] readList(Map<String, SuppliedFile> files, String pack, File folder) throws IOException {
+    SuppliedFile list = files.get(pack + LIST);
+    return list == null && folder != null
+        ? Files.readAllBytes(new File(folder, pack + LIST).toPath())
+        : list.readAll(LARGEST_LIST);
   }
 
   /**
    * The first part of a pack that is not there or is too short, by what its list says; or null. A part that was copied
-   * before may be missing, as its original may have been deleted then; folder is where such copies are, or null.
+   * before may be missing, as its original may have been deleted then; for folder see readList.
    */
   static String lacking(Map<String, SuppliedFile> files, String pack, File folder) throws IOException {
-    long[] sizes = sizes(readList(files, pack));
+    long[] sizes = sizes(readList(files, pack, folder));
     if (sizes == null) {
       return pack + LIST;
     }

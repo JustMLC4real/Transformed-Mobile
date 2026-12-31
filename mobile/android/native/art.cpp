@@ -1,6 +1,7 @@
 // What android/java/nl/sasrt/files/Art.java calls.
 #include "art/art.h"
 #include "art/packs.h"
+#include "program_keys.h"
 #include <exception>
 #include <jni.h>
 #include <unistd.h>
@@ -72,10 +73,9 @@ extern "C"
 		return Try(env, [&] { art::MakeWindowsButtonPictures(TextOf(env, data), TextOf(env, out)); });
 	}
 
-	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_keyPlace(JNIEnv* env, jclass)
+	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_keyPlaces(JNIEnv* env, jclass)
 	{
-		const art::KeyPlace key = art::PlaceOfKey();
-		return ArrayOf(env, {key.offset, key.size, key.sum});
+		return ArrayOf(env, {kPackKey.start, kPackKey.size, kPackKey.sum, kDatabaseKey.start, kDatabaseKey.size, kDatabaseKey.sum});
 	}
 
 	JNIEXPORT jlongArray JNICALL Java_nl_sasrt_files_Art_sizes(JNIEnv* env, jclass, jbyteArray toc, jbyteArray key)

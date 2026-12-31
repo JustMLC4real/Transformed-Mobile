@@ -64,8 +64,8 @@ public final class Art {
   /** How large each part of a pack has to be, by its list; null when that is not one. */
   static native long[] sizes(byte[] toc, byte[] key);
 
-  /** Of the key in the PC version's program: its place, its size and its CRC-32. */
-  static native long[] keyPlace();
+  /** Of each key in the PC version's program its place, its size and its CRC-32: first that of the packs' lists. */
+  static native long[] keyPlaces();
 
   /** Unpacks Deflate64 from one open file to another, and closes both. */
   static native void unpack64(int from, long place, long size, int to);
