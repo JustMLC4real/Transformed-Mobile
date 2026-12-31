@@ -26,12 +26,6 @@ namespace
 	const char *const kPage = "Play_Small_Pane_On", *const kPageOff = "Play_Small_Pane_Off";
 	const char *const kQuestion = "Play_Blue_Box_Open", *const kQuestionOff = "Play_Blue_Box_Close";
 
-	void Click(const char* sound)
-	{
-		[[UISelectionFeedbackGenerator new] selectionChanged];
-		MakeMenuSound(sound);
-	}
-
 	// The music of the game's options where there is something to set, else that of its main menu.
 	const char* MusicOf(menu::Page page)
 	{
@@ -132,6 +126,7 @@ namespace
 	std::unique_ptr<menu::Parts> _parts;
 	std::unique_ptr<menu::Layout> _layout;
 	std::unique_ptr<menu::Pages> _pages;
+	const menu::Options* _options;
 
 	UIImageView *_background, *_clearBackground, *_logo;
 	DrawnView *_page, *_list, *_bar, *_asked;
@@ -167,6 +162,7 @@ namespace
 		return nil;
 	}
 	self.multipleTouchEnabled = YES;
+	_options = &options;
 	_parts = std::make_unique<menu::Parts>(pictures);
 	const CGSize size = self.bounds.size;
 	const UIEdgeInsets taken = view.safeAreaInsets;
@@ -665,10 +661,19 @@ static constexpr int kPieceLines = 12;
 	[self renew]; // (it may have been the button that ends it)
 }
 
+// The small tap of a press, unless the player has turned the device's vibration off.
+- (void)tapFinger
+{
+	if (_options->TouchShake())
+	{
+		[[UISelectionFeedbackGenerator new] selectionChanged];
+	}
+}
+
 - (void)press:(bool)isInList number:(int)number step:(int)step
 {
 	const bool isLevel = _pages->Current() == menu::Page::kSettings && !isInList && number <= menu::kLevels;
-	Click(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
+	MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
 	if (_pages->IsAsking())
 	{
 		const auto press = _pages->questionItems.all[size_t(number)].press; // (they are made anew by it)
@@ -678,6 +683,7 @@ static constexpr int kPieceLines = 12;
 	{
 		_pages->Press(isInList, number, step);
 	}
+	[self tapFinger]; // (after it, as it may be that setting)
 	[self renew];
 }
 
@@ -850,7 +856,8 @@ enum PadButton : uint32_t
 	}
 	else if (const Place* const next = Nearest(places, *now, across, down))
 	{
-		Click(kNavigate);
+		MakeMenuSound(kNavigate);
+		[self tapFinger];
 		[self aimAt:next->number inList:next->isInList];
 	}
 }
