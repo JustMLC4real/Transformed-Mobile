@@ -132,7 +132,9 @@ namespace files
 		for (const auto& [name, file] : m_files.m_pc)
 		{
 			unlink((m_folder + "/" + name + kUnfinished).c_str());
-			if (SizeOf(m_folder + "/" + name) != file->size)
+			// (another version's program can be as large)
+			const bool isWrong = name == kPlayerProgram && !m_files.Problem().empty();
+			if (SizeOf(m_folder + "/" + name) != file->size || isWrong)
 			{
 				m_left.push_back(name);
 				m_bytesInAll += file->size;

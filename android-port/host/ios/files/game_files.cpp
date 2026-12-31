@@ -73,18 +73,18 @@ namespace files
 				break;
 			}
 		}
+		m_problem.clear();
 		const std::string program = m_folder + "/" + kPlayerProgram;
-		m_isRightProgram = IsThere(program) && FitsGame(ReadWhole(program));
-		m_isComplete = m_isComplete && m_isRightProgram;
-	}
-
-	std::string GameFiles::Problem() const
-	{
-		if (IsThere(m_folder + "/" + kPlayerProgram) && !m_isRightProgram)
+		if (IsThere(program) && !FitsGame(ReadWhole(program)))
 		{
-			return IsOther(kPlayerProgram);
+			m_problem = IsOther(kPlayerProgram);
 		}
-		return "";
+		else if (m_isComplete)
+		{
+			const std::string cutOff = CutOffIn(m_folder);
+			m_problem = cutOff.empty() ? "" : IsCutOff(cutOff);
+		}
+		m_isComplete = m_isComplete && m_problem.empty();
 	}
 
 	bool GameFiles::IsReady() const
@@ -214,6 +214,6 @@ namespace files
 		m_isComplete = false;
 		FindFolder();
 		const std::string missing = MissingIn(m_folder);
-		return !problem.empty() || missing.empty() ? problem : IsCutOff(missing);
+		return !problem.empty() ? problem : missing.empty() ? m_problem : IsCutOff(missing);
 	}
 } // namespace files

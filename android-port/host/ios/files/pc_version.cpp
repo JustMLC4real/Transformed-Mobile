@@ -164,6 +164,30 @@ namespace files
 		return missing == std::end(kNeeded) ? "" : *missing;
 	}
 
+	std::string CutOffIn(const std::string& folder)
+	{
+		for (const char* const pack : kPcPacks)
+		{
+			std::vector<int64_t> sizes;
+			try
+			{
+				sizes = art::PartSizes(ReadPackList(folder + "/" + ListOf(pack)));
+			}
+			catch (const std::exception&)
+			{
+				return ListOf(pack);
+			}
+			for (size_t i = 0; i < sizes.size(); ++i)
+			{
+				if (sizes[i] > 0 && SizeOf(folder + "/" + PartOf(pack, i)) < sizes[i])
+				{
+					return PartOf(pack, i);
+				}
+			}
+		}
+		return "";
+	}
+
 	bool IsRightList(const std::string& pack, const std::string& path)
 	{
 		return IsRight(pack, ReadPackList(path));

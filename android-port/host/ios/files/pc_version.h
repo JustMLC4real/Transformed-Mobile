@@ -19,6 +19,10 @@ namespace files
 	// The first of the needed files that is not in the folder, or nothing.
 	std::string MissingIn(const std::string& folder);
 
+	// The first file in the folder that is shorter than the lists say, or nothing: somebody is still putting it there. (It needs the
+	// key out of the program: HasPackKey.)
+	std::string CutOffIn(const std::string& folder);
+
 	// Whether the list of a pack is of the version that the app needs, and not of an older or changed one.
 	bool IsRightList(const std::string& pack, const std::string& path);
 

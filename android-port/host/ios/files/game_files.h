@@ -35,7 +35,7 @@ namespace files
 		bool IsComplete() const { return m_isComplete; } // the player's files, though the app may want to make something of them again
 
 		bool IsReady() const;                    // the game can start
-		std::string Problem() const;             // of a PC version that the player put there: what is wrong with it, or nothing
+		const std::string& Problem() const { return m_problem; } // of a PC version that the player put there, or nothing
 		bool HasSpeech(int language) const;      // by the game's number of it; the game can do with the English
 
 		// ---- what the player chose
@@ -64,7 +64,8 @@ namespace files
 
 		const std::string m_documents, m_appFolder;
 		std::string m_folder;
-		bool m_isComplete = false, m_isRightProgram = false;
+		bool m_isComplete = false;
+		std::string m_problem;
 		FilesByName m_pc, m_ios; // what still has to be taken
 		std::vector<std::shared_ptr<void>> m_access;
 		std::string m_putThere; // the .ipa in the documents that is among the chosen now

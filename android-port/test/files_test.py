@@ -7,6 +7,7 @@ minutes the first time, and 1 GB in build_ios/files_test.
 usage: python3 test/files_test.py [which test ...]
 """
 import concurrent.futures
+import functools
 import os
 import pathlib
 import shutil
@@ -137,6 +138,75 @@ def test(name, chosen, game=GAME, is_good=True):
     return is_right, text
 
 
+def clone(source, to):
+    to.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['cp', '-Rc', source, to], check=True)
+    return to
+
+
+def cut_off(path):
+    with open(path, 'r+b') as file:
+        file.truncate(path.stat().st_size // 2)
+
+
+def make_another(program):
+    """As large, but something that the app takes out of it isn't the same."""
+    with open(program, 'r+b') as file:
+        file.seek(6659200)
+        file.write(b'another')
+
+
+def test_deleting():
+    """The player's own copy goes, but nothing else that is beside it."""
+    app, own = OUT / 'apps/deleting', OUT / 'own_copy'
+    for folder in (app, own):
+        shutil.rmtree(folder, ignore_errors=True)
+    clone(GAME, own / 'SASRT')
+    clone(paths.ipa(), own / 'sonic.ipa')
+    (own / 'SASRT/mine.txt').write_text('mine')
+    result = run(PROGRAM, app, own / 'SASRT', own / 'sonic.ipa', '--delete')
+    left = [path.name for path in own.rglob('*') if path.is_file()]
+    wrong = differences(app, GAME)
+    own_folder = run(PROGRAM, app, app / 'Documents/SASRT-PC', '--delete')  # (what the app itself uses stays)
+    wrong += differences(app, GAME)
+    is_right = not result.returncode and not own_folder.returncode and left == ['mine.txt'] and not wrong
+    shutil.rmtree(app)
+    shutil.rmtree(own)
+    return is_right, f'==== deleting: {is_right} left {left}, wrong {wrong}\n{result.stdout}{own_folder.stdout}'
+
+
+def test_broken_off():
+    """A copy that was broken off goes on; and a folder that somebody is still filling isn't taken for a whole one."""
+    app = OUT / 'apps/broken_off'
+    shutil.rmtree(app, ignore_errors=True)
+    there = clone(GAME, app / 'Documents/SASRT-PC')
+    cut_off(there / 'Data/GameData.M00')
+    unfinished = run(PROGRAM, app)
+    (there / 'Data/GameAssets.toc').unlink()
+    make_another(there / paths.PC_PROGRAM)
+    result = run(PROGRAM, app, GAME)
+    wrong = differences(app, GAME)
+    is_right = 'GameData.M00 is missing or cut off' in unfinished.stdout and not result.returncode and not wrong
+    shutil.rmtree(app)
+    return is_right, f'==== broken off: {is_right} {wrong}\n{unfinished.stdout}{result.stdout}'
+
+
+def test_damaged():
+    """A game that is cut off, and one with another program."""
+    texts, is_right = '', True
+    for name, says in (('Data/GameData.M00', 'missing or cut off'), (paths.PC_PROGRAM, 'another one than the app needs')):
+        game = clone(GAME, OUT / 'damaged/SASRT')
+        if says.startswith('another'):
+            make_another(game / name)
+        else:
+            cut_off(game / name)
+        result = run(PROGRAM, OUT / 'apps/damaged', game)
+        is_right &= result.returncode != 0 and says in result.stdout
+        texts += result.stdout
+        shutil.rmtree(game.parent)
+    return is_right, f'==== damaged: {is_right}\n{texts}'
+
+
 def tests():
     ipa = paths.ipa()
     return {
@@ -158,12 +228,13 @@ def main():
     build()
     make_game()
     make_packed()
-    wanted = {name: each for name, each in tests().items() if len(sys.argv) < 2 or name in sys.argv[1:]}
+    more = {'deleting': test_deleting, 'broken_off': test_broken_off, 'damaged': test_damaged}
+    every = {**{name: functools.partial(test, name, chosen, game, game is not None) for name, (chosen, game) in tests().items()}, **more}
+    wanted = {name: each for name, each in every.items() if len(sys.argv) < 2 or name in sys.argv[1:]}
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        running = [pool.submit(test, name, chosen, game, game is not None) for name, (chosen, game) in wanted.items()]
-        results = [each.result() for each in running]
+        results = [each.result() for each in [pool.submit(each) for each in wanted.values()]]
     for is_right, text in results:
-        if not is_right or len(wanted) < len(tests()):
+        if not is_right or len(wanted) < len(every):
             print(text)
     print(f'{sum(is_right for is_right, _ in results)} of {len(results)} right')
     sys.exit(0 if all(is_right for is_right, _ in results) else 1)
