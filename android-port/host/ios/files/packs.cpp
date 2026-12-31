@@ -1,5 +1,6 @@
 #include "files/packs.h"
 #include "files/disk.h"
+#include "player_program.h"
 #include <cstdio>
 #include <exception>
 
@@ -25,12 +26,12 @@ namespace files
 	art::Bytes ReadPackList(const FilesByName& files, const std::string& pack)
 	{
 		const std::string data = files.at(ListOf(pack))->ReadAll(kLargestList);
-		return art::ReadableList({data.begin(), data.end()});
+		return art::ReadableList({data.begin(), data.end()}, PackKey());
 	}
 
 	art::Bytes ReadPackList(const std::string& path)
 	{
-		return art::ReadableList(art::ReadFile(path));
+		return art::ReadableList(art::ReadFile(path), PackKey());
 	}
 
 	std::string LackingOf(const FilesByName& files, const std::string& pack, const std::string& folder)

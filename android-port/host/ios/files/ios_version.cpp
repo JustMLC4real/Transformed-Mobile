@@ -111,7 +111,7 @@ namespace files
 
 	std::string ProblemOfIosVersion(const FilesByName& files)
 	{
-		const std::string lacking = HasPackKey() ? LackingOf(files, kPack, "") : "";
+		const std::string lacking = PackKey().empty() ? "" : LackingOf(files, kPack, "");
 		return lacking.empty() ? "" : menu::Say("This iOS version is not complete: %s is missing or cut off.", {lacking});
 	}
 

@@ -19,7 +19,7 @@ import app_icon  # noqa: E402
 import licenses  # noqa: E402
 import take_out_ios  # noqa: E402
 from build_host_ios import APP_PROGRAM  # noqa: E402
-from common import BUILD, PORT, RE_TRANSFORMED, run, write_text, xcode  # noqa: E402
+from common import BUILD, PORT, run, write_text, xcode  # noqa: E402
 
 MOLTENVK_FOLDER = PORT / 'third_party/moltenvk/MoltenVK'
 MOLTENVK = MOLTENVK_FOLDER / 'MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
@@ -45,7 +45,6 @@ def gather():
     write_text(APP / 'licenses.txt', licenses.text('iOS', {
         'libarchive': PORT / 'host/libraries/libarchive/COPYING',
         'liblzma': PORT / 'host/libraries/liblzma/COPYING.0BSD',
-        'SMAA': RE_TRANSFORMED / 'recon/ExternalLibraries/smaa/LICENSE.txt',
         'MoltenVK, and SPIRV-Cross and SPIRV-Tools in it': MOLTENVK_FOLDER / 'LICENSE',
         'cereal, in MoltenVK': PORT / 'app_ios/cereal_license.txt',
     }))

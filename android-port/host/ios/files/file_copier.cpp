@@ -223,7 +223,7 @@ namespace files
 			unlink(path.c_str());
 			return IsOther(name);
 		}
-		if (!HasPackKey())
+		if (PackKey().empty())
 		{
 			return ""; // (in an archive the program may come later: then all is looked at)
 		}
@@ -289,7 +289,7 @@ namespace files
 			m_hasSound = true;
 			m_progress.hasSound();
 		}
-		if (!HasPackKey() || !IsHere(ListOf(kFrontend)) || !IsHere(PartOf(kFrontend, 0)))
+		if (PackKey().empty() || !IsHere(ListOf(kFrontend)) || !IsHere(PartOf(kFrontend, 0)))
 		{
 			return;
 		}

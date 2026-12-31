@@ -1,5 +1,5 @@
 #include "player_program.h"
-#include "art_names.h" // kPackKey
+#include "art/packs.h"
 #include "guest.h"
 #include "image/loader.h"
 #include "launcher/save_file.h"
@@ -10,8 +10,6 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <vector>
-
-unsigned char kPackKey[1024];
 
 namespace
 {
@@ -65,23 +63,24 @@ namespace
 		return !memcmp(found, holes.sum, sizeof found);
 	}
 
-	bool g_hasPackKey;
+	art::Bytes g_packKey;
 } // namespace
 
 bool FitsGame(const std::string& program)
 {
-	if (!Fits(ReadHoles(), program) || program.size() < kPackKeyInProgram + sizeof kPackKey)
+	const art::KeyPlace key = art::PlaceOfKey();
+	if (!Fits(ReadHoles(), program) || program.size() < size_t(key.offset) + key.size)
 	{
 		return false;
 	}
-	memcpy(kPackKey, &program[kPackKeyInProgram], sizeof kPackKey);
-	g_hasPackKey = true;
+	const auto from = program.begin() + key.offset;
+	g_packKey.assign(from, from + key.size);
 	return true;
 }
 
-bool HasPackKey()
+const art::Bytes& PackKey()
 {
-	return g_hasPackKey;
+	return g_packKey;
 }
 
 void PutStretchesBack(const std::string& folder)
