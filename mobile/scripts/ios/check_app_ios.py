@@ -15,6 +15,7 @@ os.environ['SASRT_PLATFORM'] = 'ios'
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
 from common import BUILD, run, write_text  # noqa: E402  (it tells where the rest is)
 import paths  # noqa: E402
+import program_keys  # noqa: E402
 from take_out_ios import finder  # noqa: E402
 
 BELONGS = re.compile(
@@ -88,7 +89,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=BUILD.parent) as folder:
         work = pathlib.Path(folder)
         app = given if given.is_dir() else next(unpack(given, work / 'app').glob('Payload/*.app'))
-        wrong = check_files(app) + find_originals(app, unpack(paths.ipa(), work / 'ios_version'), work)
+        inside = {str(path.relative_to(app)): path.read_bytes() for path in own_files(app)}
+        wrong = check_files(app) + program_keys.in_files(inside)  # (too small to stand out among what may be the same)
+        wrong += find_originals(app, unpack(paths.ipa(), work / 'ios_version'), work)
     if wrong:
         sys.exit('NOT FIT TO PASS ON:\n  ' + '\n  '.join(wrong))
     print('fit to pass on')
