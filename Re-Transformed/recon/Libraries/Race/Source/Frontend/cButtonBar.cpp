@@ -321,7 +321,7 @@ cButtonBar::cButtonBar()
 // are those for touch, unless a pad is connected.
 static const ButtonGlyph* GetFirstButtonTable()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (static_cast<SlGamepadMenu_Platform*>(g_InputDevicesByPad[0])->m_pSubPads[0] == 0)
 	{
 		return g_ButtonBar_TiltButtons;

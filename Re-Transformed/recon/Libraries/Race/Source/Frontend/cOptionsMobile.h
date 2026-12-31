@@ -10,7 +10,7 @@ public:
 	// otherwise the Windows version's (cOptions), which a game pad can use.
 	static void AddOptionsScene();
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	cOptionsMobile() : m_exit(MobileOptions::Exit_None) {}
 
 	virtual void PreUpdate() override;

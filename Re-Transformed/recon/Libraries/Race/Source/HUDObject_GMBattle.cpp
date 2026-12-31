@@ -12,7 +12,7 @@
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include "GenHashTable_TextHashes.h"
 #include <stdio.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #endif
 
@@ -62,7 +62,7 @@ namespace HUD
 		m_position = position;
 		m_positionDirty = 0;
 		sprintf_s(m_positionText.m_pBuffer, m_positionText.m_uSize, "%d", position);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: the iOS version's place is one text, "2ND" (HudOverlay.h)
 		if (HudOverlay::Has(g_HUDObjectNames[HUD::HUD_OBJ_BR_POS].m_hashes[m_viewColumn]))
 		{
@@ -130,7 +130,7 @@ namespace HUD
 		: HUDObject("GMArenaDroplet", index, HUD::HUD_OBJ_BATTLE_RACE,
 			HUDHash_ANIM_ON_START, HUDHash_ANIM_ON_END,
 			HUDHash_ANIM_ON_END, HUDHash_ANIM_ON_START),
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		m_positionText(16), m_lapText(16)  // (the iOS version's whole text)
 #else
 		m_positionText(4), m_lapText(16)

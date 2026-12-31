@@ -28,7 +28,7 @@ public:
 	unsigned int m_unknown6C; // +0x6C
 	int m_bUpdated; // +0x70
 	int m_bShown; // +0x74
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: the texts as the other version's screen has them
 	void ScreenChanged();
 	void SetLapText(unsigned int lap);

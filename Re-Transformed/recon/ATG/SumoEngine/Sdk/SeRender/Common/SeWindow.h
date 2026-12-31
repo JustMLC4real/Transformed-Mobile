@@ -163,7 +163,7 @@ public:
 	static SeWindowNode* Create(const SeWindowNodeCreationParams& params);  // 0x00541AB0
 	SlResPtr<SlTexture> GetTargetTexture(SlRenderContext&) const;  // 0x005319B0
 	SlSceneSize GetSceneSize(SlRenderContext&, const SlResPtr<SlTexture>&, unsigned int&, unsigned int&) const;  // not in the original
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	void PhoneSceneScale(const SlResPtr<SlTexture>& target);  // not in the original
 	void PhoneSettingsAgain(SlRenderContext&);  // not in the original
 #endif
@@ -323,7 +323,7 @@ public:
 	SlResPtr<SlTexture> m_texture290; // +0x290
 	SeWindowRenderSettings m_settings; // +0x294
 	SeWindowLetterboxWindowTask* m_pLetterbox; // +0x2B8
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: what PhoneSettingsAgain gave the steps last
 	unsigned int m_shadowSizeAsked;
 	unsigned int m_cascadesAsked;

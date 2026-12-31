@@ -114,13 +114,13 @@ void SlInput_Platform::Shutdown()
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 extern "C" int h_HasTilt();
 #endif
 
 int IsTiltSensorAvailable()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	return h_HasTilt();  // not in the original (SlTiltReader)
 #endif
 	return g_SlInput_Platform_tiltSensor != 0 && g_SlInput_Platform_tiltSensor->GetSensorCount(SlTiltSensorKind_Orientation) > 0;
@@ -277,7 +277,7 @@ void SlInput_Platform::Init()
 	CreateMenuGamepads();
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 void PcControllerSetup_AttachPad(SlInputDevice* device);
 #endif
 
@@ -290,7 +290,7 @@ void SlInput_Platform::EnumerateDevices()
 	}
 	g_SlInput_Platform_xinputCount = 0;
 	g_SlInput_Platform_directInput->EnumDevices(0, &EnumDevicesCallback, 0, 0);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	for (unsigned int i = 0; i < SlInput::m_Device->size(); ++i)
 	{
 		if (strcmp((*SlInput::m_Device)[i]->GetClassName(), "SlGamepadXbox_Platform") == 0)

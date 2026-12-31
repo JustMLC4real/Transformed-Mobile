@@ -6,7 +6,7 @@ class User;
 
 namespace MobileOptions
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	enum Exit
 	{
 		Exit_None, // still open

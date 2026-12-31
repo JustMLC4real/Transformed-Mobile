@@ -43,7 +43,7 @@ namespace HUD
 	{
 		HUDObject::Reset();
 		sprintf_s(m_text.m_pBuffer, m_text.m_uSize, "");
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// (not in the original: once used it stays on, so a race that is run again shows it at its first key frame. The Windows
 		// version's band has no width there, the iOS version's (HudOverlay.h) has all of it)
 		m_on = 0;

@@ -96,7 +96,7 @@ private:
 		{
 			m_timer = CreateWaitableTimerA(0, FALSE, 0);
 			m_margin = m_frequency * 3 / 2000;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			m_margin = m_frequency / 10000;  // the host's timers wake in time; 1.5 ms of spinning at every tick only made a phone warm
 #endif
 		}

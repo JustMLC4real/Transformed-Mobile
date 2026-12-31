@@ -1628,7 +1628,7 @@ void cFrontEndManager::HandleCursorMovement(unsigned int pad, bool held, unsigne
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 extern "C" int h_BackKey();  // whether the device's back key was pressed; told once
 #endif
 void cFrontEndManager::UpdateControllers(unsigned int channel, bool held)
@@ -1664,7 +1664,7 @@ void cFrontEndManager::UpdateControllers(unsigned int channel, bool held)
 	}
 	cFrontEndManager_GamePress(*this);  // not in the original: a test run's press (SART_MENUKEYS)
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (h_BackKey() != 0)
 	{
 		AddButtonPress(m_MasterPlayerDevice, Button_Cancel);

@@ -17,7 +17,7 @@
 #include "SlCore/Common/SlColourStatic.h"
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include <math.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudRequests.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffScreenFit.h"
@@ -47,7 +47,7 @@ namespace HUD
 		m_delta = new CSizedStringGen(kWT_TextSize);
 		m_text4 = new CSizedStringGen(kWT_TextSize);
 		m_messageTimer = 0.0f;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		m_medals = 0;
 #endif
 		ClearText();
@@ -62,7 +62,7 @@ namespace HUD
 		delete m_text4;
 	}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// Not in the original: the iOS version's panel, whose bars for the laps are its lights, all green, yellow in the
 	// second lap and red in the last (here the character's head stands for each lap)
 	static bool TimeAttack_HasLights(unsigned int view)
@@ -186,7 +186,7 @@ namespace HUD
 			ToolSceneManager()->ChangeTextObjectString(deltaObject, deltaText);
 			HUD_SetObjectColour(m_viewColumn, HUD::HUD_OBJ_TIME_CENTRAL_LAP_WT, SlColour<0, 1, 2, 3>(colour));
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (medal == 1 || medal == 2)
 		{
 			m_medals = static_cast<unsigned int>(medal);
@@ -197,7 +197,7 @@ namespace HUD
 			const unsigned int timeAttackMessageTextWt = g_HUDObjectNames[HUD::HUD_OBJ_TIME_ATTACK_MESSAGE_TEXT_WT].m_hashes[m_viewColumn];
 			SceneManager* const textScenes = ToolSceneManager();
 			textScenes->ChangeTextObjectString(timeAttackMessageTextWt, HASH_LAP_2);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (TimeAttack_HasLights(m_viewColumn))
 			{
 				SetLightColour(0xFF00FFFF);
@@ -209,7 +209,7 @@ namespace HUD
 			const unsigned int icon = g_HUDObjectNames[HUD::HUD_OBJ_TIME_ATTACK_WT_HEAD_2].m_hashes[m_viewColumn];
 			const unsigned int texture = m_targetIcon;
 			SceneManager* const textureScenes = ToolSceneManager();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (!TimeAttack_HasLights(m_viewColumn))
 #endif
 			textureScenes->SetNewTexture(icon, texture);
@@ -219,7 +219,7 @@ namespace HUD
 			const unsigned int timeAttackMessageTextWt = g_HUDObjectNames[HUD::HUD_OBJ_TIME_ATTACK_MESSAGE_TEXT_WT].m_hashes[m_viewColumn];
 			SceneManager* const textScenes = ToolSceneManager();
 			textScenes->ChangeTextObjectString(timeAttackMessageTextWt, HASH_LAP_FINAL);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (TimeAttack_HasLights(m_viewColumn))
 			{
 				SetLightColour(0xFF0000FF);
@@ -231,7 +231,7 @@ namespace HUD
 			const unsigned int icon = g_HUDObjectNames[HUD::HUD_OBJ_TIME_ATTACK_WT_HEAD_3].m_hashes[m_viewColumn];
 			const unsigned int texture = m_targetIcon;
 			SceneManager* const textureScenes = ToolSceneManager();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (!TimeAttack_HasLights(m_viewColumn))
 #endif
 			textureScenes->SetNewTexture(icon, texture);
@@ -244,7 +244,7 @@ namespace HUD
 		const unsigned int timeAttackMessageTextWt = g_HUDObjectNames[HUD::HUD_OBJ_TIME_ATTACK_MESSAGE_TEXT_WT].m_hashes[m_viewColumn];
 		SceneManager* const showScenes = ToolSceneManager();
 		showScenes->ShowObject(timeAttackMessageTextWt, true);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (TimeAttack_HasLights(m_viewColumn))  // (not in the original: the iOS version's slides in)
 		{
 			const HudRequests::Unnoted unnoted;
@@ -293,7 +293,7 @@ namespace HUD
 		ToolSceneManager()->HideObject(strike3, true);
 
 		m_targetIcon = target;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		m_medals = 0;
 		if (TimeAttack_HasLights(m_viewColumn))
 		{

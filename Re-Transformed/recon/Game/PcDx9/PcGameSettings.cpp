@@ -28,7 +28,7 @@
 #include "Libraries/Race/Source/Frontend/cStartup.h"
 #include "Libraries/Race/Source/GameDataLoader.h"
 #include "SeCore/Common/SeTickRate.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlSceneOnePass.h"
 #endif
 #include <shlobj.h>
@@ -64,7 +64,7 @@ void PcGameSettings::SetDefaults()
 	m_upscaler = kSlUpscaler_Off;
 	m_renderScale = SlUpscaling::kFullScale;
 	m_motionBlur = 0;  // not the original's 1
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// a phone: the original's levels, with the smooth shadows
 	m_waterLevel = 2;
 	m_modelLevel = 1;
@@ -79,16 +79,16 @@ void PcGameSettings::SetDefaults()
 	m_language = kLanguage_Platform;
 	// not in the original: the physics at 4 ticks to the 60 Hz update (240 Hz)
 	m_physicsRate = SeTickRate::kDefaultRate / SeTickRate::kBaseRate;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_physicsRate = 1;  // the original's 60 Hz
 #endif
 	// not the original's 60: no frame limit beyond vsync
 	m_maxFps = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_maxFps = 60;
 #endif
 	m_anisotropy = 4;  // at least 16x
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_anisotropy = 2;  // at least 4x
 #endif
 	m_frameCap = m_maxFps;
@@ -349,7 +349,7 @@ namespace
 		g_SlMaterialRegistration_Platform_anisotropySetting = Settings().m_anisotropy == 0 ? 0u : 1u << (Settings().m_anisotropy < 4 ? Settings().m_anisotropy : 4u);
 		SlScenePSSMTask::s_quality = Settings().m_shadowQuality < SlScenePSSMTask::kMostQuality ? Settings().m_shadowQuality : SlScenePSSMTask::kMostQuality;
 		SlScenePSSMTask::s_isOff = Settings().m_shadowLevel == PcGameSettings::kNone;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		unsigned int lightLevel = 1;
 		PcGameSettings_EnvUInt("SART_LIGHTLEVEL", lightLevel);
 		SlSceneOnePass_SetShine(lightLevel != 0);

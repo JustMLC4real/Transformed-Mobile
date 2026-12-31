@@ -47,7 +47,7 @@ void PcControllerSetup::FindPhysicalDevices()
 
 // The devices no virtual gamepad took get one with the default mapping, the gamepads first, and
 // the menu pads after those of the file listen to them. Four pads is the limit.
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 void SlGamepadVirtual_AddGamepadDefaults(SlGamepadVirtual_Platform* pad, SlInputDevice* device);
 
 // Not in the original: a game pad that is there at the start or comes later. The first is player 1's, beside touch and
@@ -92,7 +92,7 @@ void PcControllerSetup_AttachPad(SlInputDevice* device)
 
 void PcControllerSetup::MapRemainingDevices()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	std::vector<SlInputDevice*> pads;
 	for (unsigned int i = 0; i < m_unmappedDevices.size();)
 	{
@@ -172,7 +172,7 @@ void PcControllerSetup::MapRemainingDevices()
 			}
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	for (unsigned int i = 0; i < pads.size(); ++i)
 	{
 		PcControllerSetup_AttachPad(pads[i]);

@@ -58,7 +58,7 @@ extern unsigned int g_SlModel_skinMismatched;
 #include "SeInterpolation.h"
 #include "SlCore/Common/SlPreciseWait.h"
 #include "SlSceneManager/Common/SlAntiAliasing.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "HeldWorld.h"  // not in the original: tests of the port, which hold the world still
 #else
 inline void HeldWorld_AfterUpdate() {}
@@ -2834,7 +2834,7 @@ unsigned int SeApp::ExecuteTick()
 			SeSelfTest_Close();
 			SlDisplay_CaptureFinish();
 			SlDisplayWatch_Finish();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			ExitProcess(0);  // everything is closed; no need of the abort
 #endif
 			more = ExitPlatform();

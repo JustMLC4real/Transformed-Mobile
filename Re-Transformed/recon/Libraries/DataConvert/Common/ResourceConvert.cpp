@@ -5,7 +5,7 @@
 #include <mutex>
 #include <string.h>
 #include <vector>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -190,7 +190,7 @@ void* DataConvert::FindResources(void* data, unsigned int& size)
 	return it->second.m_pBlock;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 void DataConvert::EmptyFile(void* data, unsigned int size)
 {
 	unsigned int convertedSize;
@@ -203,7 +203,12 @@ void DataConvert::EmptyFile(void* data, unsigned int size)
 	const size_t end = (reinterpret_cast<size_t>(data) + size) / page * page;
 	if (start < end)
 	{
-		madvise(reinterpret_cast<void*>(start), end - start, MADV_DONTNEED);
+#ifdef __APPLE__
+		const int kGiveBack = MADV_FREE_REUSABLE;  // (there MADV_DONTNEED keeps the memory)
+#else
+		const int kGiveBack = MADV_DONTNEED;
+#endif
+		madvise(reinterpret_cast<void*>(start), end - start, kGiveBack);
 	}
 }
 #endif

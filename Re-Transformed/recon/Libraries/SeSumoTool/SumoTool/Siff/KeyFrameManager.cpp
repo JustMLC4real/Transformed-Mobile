@@ -1,5 +1,5 @@
 #include "KeyFrameManager.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "HudOverlay.h"
 #endif
 
@@ -17,7 +17,7 @@ KeyFrameManager::~KeyFrameManager()
 // returns the entry or 0.
 CKeyFrameEntry* KeyFrameManager::GetKeyFrameEntry(unsigned int hash) const
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	CKeyFrameEntry* const overlay = HudOverlay::FindKeyFrames(hash);  // not in the original
 	if (overlay != 0)
 	{

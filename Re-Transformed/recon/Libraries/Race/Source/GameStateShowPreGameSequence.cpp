@@ -39,7 +39,7 @@
 #include "GamePause.h"
 #include "SeCore/Common/SeMessageManagerTypes.h"
 #include "VehicleAudioTweaks.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/CStringGenerator.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/ObjectManager.h"
@@ -59,7 +59,7 @@ namespace
 	const float kMirrorEndTime = 2.0f;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the introduction as the iOS version has it (HudOverlay.h): a band with the track's logo and "TAP TO
 // CONTINUE" comes in from the left, and goes out to the right.
 static bool TrackIntro_IsIos()
@@ -120,7 +120,7 @@ void GameState_ShowPreGameSequence::ShowTrackLogo() const
 	cFrontEndScene::PlaySound(cFrontEndScene::kSound_TrackCharacterTitleOn, OutputRouting_Main);
 	EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("INLINE3_TRACK_INTRO\\TRACK_LOGO"), Hash("AMIN_ON_START"), Hash("ANIM_ON_END"),
 		PLAYBACK_LINEAR, true);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	TrackIntro_ShowIos();
 #endif
 }
@@ -412,7 +412,7 @@ void GameState_ShowPreGameSequence::OnUpdate()
 		{
 			cFrontEndScene::PlaySound(cFrontEndScene::kSound_Select, OutputRouting_Main);
 			m_confirmPlayed = true;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 			if (TrackIntro_IsIos())
 			{
 				TrackIntro_Play("INLINE3_TRACK_INTRO\\BUTTONS", "ANIM_OFF_START", "ANIM_OFF_END");
@@ -420,7 +420,7 @@ void GameState_ShowPreGameSequence::OnUpdate()
 			}
 #endif
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		if (!m_introKilled && TrackIntro_IsIos() && ToolSceneManager()->IsSceneCreated(Hash("INLINE3_TRACK_INTRO")) &&
 			!ToolSceneManager()->IsObjectAnimFinished(Hash("INLINE3_TRACK_INTRO\\TRACK_LOGO")))
 		{

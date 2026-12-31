@@ -8,7 +8,7 @@ namespace TouchMode
 {
 	inline bool IsMobile()
 	{
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		static const char* const s_mode = getenv("SART_TOUCHMODE");
 		static const bool s_mobile = s_mode == 0 || strcmp(s_mode, "windows") != 0;
 		return s_mobile;

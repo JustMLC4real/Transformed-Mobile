@@ -20,7 +20,7 @@
 #include <string.h>
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffScreenFit.h"
 #include <float.h>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "StuntSwipe.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/TouchMode.h"
 #include "SeCore/Common/SeClockManager.h"
@@ -209,7 +209,7 @@ void ControlSchemeList::SetDefaultMappings(unsigned int style)
 	second.m_entries[eControlFunction_FlyDown] = ControlMapping(1, eControlType_Analog, 0);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the buttons as the iOS version has them, for tilting and for touch: a stunt is a flick on the drift
 // button (StuntSwipe.h), the item button takes a tap or a swipe (TouchSwipe.h), and there is no look back button.
 static void ControlSchemeList_UseMobileButtons(ControlMappingTable& mappings)
@@ -234,7 +234,7 @@ void ControlSchemeList::SetAltControl1Mappings()
 	{
 		mappings.m_entries[g_ControlMappings_AltControl1[i].m_function] = g_ControlMappings_AltControl1[i].m_mappings[0];
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (TouchMode::IsMobile())
 	{
 		ControlSchemeList_UseMobileButtons(mappings);
@@ -254,7 +254,7 @@ void ControlSchemeList::SetAltControl2Mappings()
 	{
 		mappings.m_entries[g_ControlMappings_AltControl2[i].m_function] = g_ControlMappings_AltControl2[i].m_mappings[0];
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (TouchMode::IsMobile())
 	{
 		ControlSchemeList_UseMobileButtons(mappings);
@@ -354,7 +354,7 @@ static float ControlTouchButton_Read(const ControlTouchButton* button, const SlT
 	return result;
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // Not in the original: the touch in progress that began on a shown model, or 0. The original's dials follow the touch
 // that began furthest left, so a stunt could not be done while the other thumb steers.
 // (the wheel's area is never shown)
@@ -450,7 +450,7 @@ static void ControlTouch_UpdateStuntSwipe(const SlTouchPad* pad)
 static float ControlTouchDial_Read(const ControlTouchDial* control, const SlSingleTouchTracker* tracker, const SlTouchPad* pad)
 {
 	HUD::HUDInstance* const hud = RaceHandler::m_pWorld->m_pHUDManager->m_instances[0];
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (control->m_model == HUD::HUD_OBJ_ACCELERATION_POINTER)
 	{
 		return s_stuntSwipe.IsTowards(control->m_angle, control->m_angleRange) ? 1.0f : 0.0f;
@@ -468,7 +468,7 @@ static float ControlTouchDial_Read(const ControlTouchDial* control, const SlSing
 		}
 		return 0.0f;
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	float startX = own->m_startX;
 	float startY = own->m_startY;
 	float x = own->m_x;
@@ -913,7 +913,7 @@ void ControlScheme::UpdateTouchTrackers(SlGamepad* pad)
 			}
 		}
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// (the original's wheel follows the touch furthest left, but here the player can put another button there)
 	const SlTouch* const steering = ControlTouch_FindSteering(touchPad);
 	leftId = 0xFFFF;
@@ -946,7 +946,7 @@ void ControlScheme::UpdateTouchTrackers(SlGamepad* pad)
 	{
 		m_cameraTracker.Update(touchPad, rightId);
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	ControlTouch_UpdateStuntSwipe(touchPad);
 #endif
 }

@@ -85,7 +85,7 @@
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include "SlRender/Common/SlRendererStatics.h"
 #include "VehicleAudioTweaks.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudOverlay.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/HudRequests.h"
 #endif
@@ -1839,7 +1839,7 @@ void HUD::HUDInstance::HandleMessage(HUD::MsgID id, const HUD::MsgParam* params,
 				{
 					state->m_x = x;
 					state->m_y = position.x;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 					state->m_y -= HudOverlay::EdgeShift(-1, SiffScreenFit::Current().m_x);  // (its group hangs from the screen's left edge)
 #endif
 				}
@@ -1912,7 +1912,7 @@ void HUD::HUDInstance::HandleMessage(HUD::MsgID id, const HUD::MsgParam* params,
 			{
 				const float x = params[0].m_float;
 				const float y = params[1].m_float;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				// not in the original, which drags the other buttons along: only the wheel, when it comes to the thumb
 				*params[2].m_pResult = static_cast<HUD::TabletObject*>(m_elements[HUDElement_TabletSteering])->MoveTo(x, y);
 				break;
@@ -1981,7 +1981,7 @@ void HUD::HUDInstance::HandleMessage(HUD::MsgID id, const HUD::MsgParam* params,
 					*out[1] = (a[5] + a[1]) * 0.5f;
 					*out[2] = (b[3] - b[1]) * 0.5f;
 					*out[3] = (b[6] - b[2]) * 0.5f;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 					// (the original takes the wrong corners: the range across is 0, so the knob hardly leaves the middle)
 					*out[2] = (b[2] - b[0]) * 0.5f;
 					*out[3] = (b[5] - b[1]) * 0.5f;
@@ -2101,7 +2101,7 @@ void HUD::HUDInstance::Update(float dt)
 				scoring->Enable();
 				m_elements[HUDElement_ScoringMoveText]->Show(1);
 				const HUD::MsgParam progress(GameDatabase::m_HUDSetup->m_tablet.m_topOfScoringMove);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 				// (not in the original: the iOS version's has its place)
 				if (!HudOverlay::Has(g_HUDObjectNames[HUD::HUD_OBJ_SCORING_GROUP_MAIN].m_hashes[m_viewport]))
 #endif
@@ -2177,7 +2177,7 @@ void HUD::HUDInstance::Update(float dt)
 void HUD::HUDInstance::Create(unsigned int enabled, GenHashTable_HUDHashes scene)
 {
 	m_sceneHash = static_cast<unsigned int>(scene);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_enabled = enabled;
 	HudRequests::Clear();
 #endif
@@ -2254,7 +2254,7 @@ void HUD::HUDInstance::Create(unsigned int enabled, GenHashTable_HUDHashes scene
 	m_elements[HUDElement_SmallAirReticule]->Hide(1);
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 void HUD::HUDInstance::ChangeScreen(bool isMobile)
 {
 	if (HudOverlay::IsUsed() == isMobile)

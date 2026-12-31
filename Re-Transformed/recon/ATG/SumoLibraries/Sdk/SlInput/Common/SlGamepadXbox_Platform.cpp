@@ -134,7 +134,7 @@ int SlGamepadXbox_Platform::Init(const void* instanceIn, int user)
 	const DIDEVICEINSTANCEA* const instance = static_cast<const DIDEVICEINSTANCEA*>(instanceIn);
 	m_name = instance->tszProductName;
 	m_userIndex = static_cast<DWORD>(user);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	m_userIndex = instance->guidInstance.Data1 & 0xFF;  // (the count starts again at each enumeration, also with pads kept)
 #endif
 	m_instanceGuid = instance->guidInstance;

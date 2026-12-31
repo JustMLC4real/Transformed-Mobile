@@ -15,7 +15,7 @@ public:
 	SlTouchPad_Platform();  // 0x00612C00
 	static void SetScreenSize(unsigned int, unsigned int);  // 0x00612CC0
 	static void QueueTouchInput(unsigned int, void*);  // 0x00613720
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	void GetNewestPosition(unsigned int id, float* x, float* y);  // not in the original
 #endif
 

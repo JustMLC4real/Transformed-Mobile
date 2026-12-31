@@ -3,7 +3,7 @@
 #include "Libraries/Race/Source/RacingGame/cFrontEndManager.h"
 #include "SlCore/Common/MemAllocNew.h"
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "cMainMenuScene.h"
 #include "cOptionsCredits.h"
 #include "Libraries/MemoryCard/Common/SeMemoryCardManager.h"
@@ -83,7 +83,7 @@ void cOptionsMobile::Finish()
 
 void cOptionsMobile::AddOptionsScene()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (IsWanted())
 	{
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->AddScene("cOptionsMobile", new (kMemAlloc) cOptionsMobile(), 3);

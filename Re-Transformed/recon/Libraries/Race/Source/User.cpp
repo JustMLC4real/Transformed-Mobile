@@ -35,7 +35,7 @@
 #include <stdio.h>
 #include <vector>
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // the host's
 extern "C" void h_WantTilt();  // the sensor runs only while the player steers with it
 extern "C" int h_PadThere(unsigned int pad);
@@ -450,7 +450,7 @@ void User::UpdateTutorials()
 	}
 }
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 // The player chooses it in the app (SART_TILT). It leaves that out as long as it doesn't know: up to its version 1.14 it was
 // chosen here, and is in the player's progress.
 bool UserControlOptions::IsTiltChosen() const
@@ -463,7 +463,7 @@ bool UserControlOptions::IsTiltChosen() const
 
 int UserControlOptions::GetActiveAltControl()
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// Not in the original (there it is an option): the game pad when it is in use (FollowControl), else what is chosen in the
 	// app; with more players on the screen each has a pad.
 	if (s_isPadInUse || (RaceHandler::m_pWorld != 0 && RaceHandler::GetNumLocalHumanRacers() > 1))

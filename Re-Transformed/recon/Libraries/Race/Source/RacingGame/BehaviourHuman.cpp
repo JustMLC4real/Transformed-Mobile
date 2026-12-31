@@ -38,7 +38,7 @@
 #include "SlMaths/Common/SlMathsConstants.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
 #include "SlInput/Common/SlGamepadVirtual_Platform.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlInput/Common/SlTouchPad.h"
 #include "Libraries/Race/Source/TouchSwipe.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/TouchMode.h"
@@ -662,7 +662,7 @@ void BehaviourHuman::UpdateWeaponControls(const ControlScheme* scheme, SlInputDe
 			(scheme->GetInputAmount(eControlFunction_StuntUp, pad, eControlButtonType_Down, 0) > 0.5f) ||
 			(scheme->GetInputAmount(eControlFunction_StuntUp, pad, eControlButtonType_Released, 0) > 0.5f);
 	}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// Not in the original: with touch controls the item button takes a tap or a swipe (TouchSwipe) in place of the
 	// button's own press, and the swipe, not the steering stick, picks the way the item goes.
 	const bool touch = m_pRacer->IsUsingTouchControls() != 0 || m_pRacer->IsUsingTiltControls() != 0;
@@ -743,7 +743,7 @@ void BehaviourHuman::UpdateControls()
 		return;
 	}
 	SlInputDevice* const pad = m_pRacer->GetGamepad();
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	if (pad != 0 && pad->GetType() == SlInputDeviceType_Gamepad)
 	{
 		h_PadDrives(static_cast<const SlGamepad*>(pad)->m_advancedControls != 0 ? 1 : 0);

@@ -15,7 +15,7 @@
 #include "Libraries/Race/Source/RacingGame/WeaponType.h"
 #include "VehicleAudioTweaks.h"
 #include "GenHashTable_TextHashes.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "TouchLayout.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/OverrideType.h"
 #endif
@@ -30,7 +30,7 @@ namespace HUD
 		const unsigned int kTexture_Empty = HASH_HUD_Power_Up_blank_weapon_tga;
 		const unsigned int kTexture_Default = DESC_Power_Up_Red_Button;
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// Not in the original: with the touch layout the number of shots is the iOS version's badge, in its place (TouchLayout.h)
 		bool g_touchCount = false;
 		unsigned int g_count = 0;
@@ -50,7 +50,7 @@ namespace HUD
 		m_unknown38 = 12;
 		m_weapon = kNoWeapon;
 		m_count = 0;
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		g_touchCount = false;
 #endif
 	}
@@ -184,7 +184,7 @@ namespace HUD
 		return changed;
 	}
 
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	static void PowerUp_PlaceCount(unsigned int view, bool touch)
 	{
 		const unsigned int count = g_HUDObjectNames[HUD::HUD_OBJ_WEAPON_MULTIPLE].m_hashes[view];
@@ -234,7 +234,7 @@ namespace HUD
 			return;
 		}
 		}
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		g_count = multiplier;
 		texture = g_touchCount ? TouchLayout::kPicture_Count + multiplier : texture;
 #endif

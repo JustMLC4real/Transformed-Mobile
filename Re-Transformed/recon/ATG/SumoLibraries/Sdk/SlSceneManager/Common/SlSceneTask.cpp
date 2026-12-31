@@ -12,7 +12,7 @@
 #include "SlSceneSortList.h"
 #include "SlSceneSphereTree.h"
 #include "SlCore/Common/SlDebug.h"
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include "SlAlwaysDrawn.h"
 #endif
 
@@ -34,7 +34,7 @@ int SlSceneEntity::IsVisibleIn(SlRenderContext& context) const
 	if (volume != -1 && index != -1 && grid->m_visibilityOff == 0)
 	{
 		visible = grid->m_pVisibilityBits[grid->m_wordsPerVolume * volume + (index >> 5)] & (1 << (index & 0x1F));
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 		// not in the original: what the list hides wrongly
 		if (visible == 0 && SlAlwaysDrawn::IsObject(index))
 		{

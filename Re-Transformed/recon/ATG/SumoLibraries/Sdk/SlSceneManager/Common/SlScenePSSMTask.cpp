@@ -27,7 +27,7 @@
 #include <math.h>
 #include <string.h>
 #include <new>
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 #include <d3d9.h>
 #include "SlSceneShortcuts.h"
 #endif
@@ -379,7 +379,7 @@ void SlScenePSSMTask::RenderScene(SlRenderContext& context, SlSceneManager* mana
 	SlRenderer::SetRenderTarget(context, m_renderTarget, 0, 0);
 	SlRenderer::PushViewport(context, m_viewport);
 	SlRenderStateManager::PushState(context, m_renderState, 1);
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// not in the original: the whole texture cleared at once before the first split, so a tiled chip needn't load what was in it
 	static unsigned int s_cleared = 0;  // the splits this holds for
 	if (split == 0)

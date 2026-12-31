@@ -6,7 +6,7 @@ class PauseHandler;
 
 namespace MobilePauseMenu
 {
-#ifdef __ANDROID__
+#ifdef SASRT_MOBILE
 	// whether a racer's pause gets this menu: with touch or tilt controls in the mobile mode (TouchMode.h); a game pad has
 	// the Windows version's menu
 	bool IsWanted(int racerIndex);
