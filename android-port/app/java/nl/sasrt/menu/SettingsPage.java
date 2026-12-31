@@ -3,9 +3,7 @@ package nl.sasrt.menu;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
-import android.view.HapticFeedbackConstants;
 import java.util.Locale;
-import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.FrameRates;
@@ -74,11 +72,9 @@ final class SettingsPage extends MenuPage {
   private final RectF edged = new RectF();
   /** The row that is drawn, filled in anew for each. */
   private final Row row = new Row();
-  private final DeviceMotor motor;
 
   SettingsPage(MenuView menu) {
     super(menu);
-    motor = new DeviceMotor(menu.getContext());
   }
 
   void showGeneral(boolean on) {
@@ -421,7 +417,7 @@ final class SettingsPage extends MenuPage {
   }
 
   private void fillTouchShakeRow() {
-    boolean canShake = motor.isThere();
+    boolean canShake = menu.motor.isThere();
     row.name = say("Touch vibration");
     row.help = say(canShake ? "Your device vibrates when you are hit, land or get a boost. Controllers have their own, at Controller buttons."
                             : "This device has nothing to vibrate with.");
@@ -453,10 +449,10 @@ final class SettingsPage extends MenuPage {
 
   /** Lets the player feel it. */
   private boolean stepTouchShake(int way) {
-    if (!motor.isThere() || !options.stepTouchShake(way)) {
+    if (!menu.motor.isThere() || !options.stepTouchShake(way)) {
       return false;
     }
-    motor.tryOut(options.touchShake());
+    menu.motor.tryOut(options.touchShake());
     return true;
   }
 
@@ -499,7 +495,7 @@ final class SettingsPage extends MenuPage {
     item.step = way -> {
       if (step.by(way)) {
         Sound.make(Sound.NAVIGATE);
-        menu.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        menu.tick();
         menu.invalidate();
       }
     };

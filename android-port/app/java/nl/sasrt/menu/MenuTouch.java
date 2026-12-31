@@ -1,6 +1,5 @@
 package nl.sasrt.menu;
 
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import nl.sasrt.sound.Sound;
@@ -129,7 +128,7 @@ final class MenuTouch {
         Sound.make(Sound.NAVIGATE);
       }
     } else if (item.action != null) {
-      menu.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+      menu.tick();
       MenuView.Page before = menu.page();
       item.press();
       if (menu.page() != before) {

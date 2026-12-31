@@ -9,6 +9,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import java.io.IOException;
+import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.GameFiles;
 import nl.sasrt.settings.Options;
@@ -65,6 +66,7 @@ public final class MenuView extends View {
 
   final Host host;
   final Options options;
+  final DeviceMotor motor;
   final GameFiles files;
   public final MenuStatus status = new MenuStatus();
   final MenuLayout layout = new MenuLayout();
@@ -97,6 +99,7 @@ public final class MenuView extends View {
     super(context);
     this.host = host;
     this.options = options;
+    motor = new DeviceMotor(context);
     this.files = files;
     scroll = new MenuScroll(context);
     painter = new MenuPainter(layout, files.art, true);
@@ -316,6 +319,11 @@ public final class MenuView extends View {
   }
 
   // ---- drawing
+
+  /** Lets a press be felt, as strong as the player has chosen. */
+  void tick() {
+    motor.tick(options.touchShake());
+  }
 
   /** Whether the screen has to stay on. */
   void keepAwake(boolean on) {

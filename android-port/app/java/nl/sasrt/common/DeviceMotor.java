@@ -3,6 +3,7 @@ package nl.sasrt.common;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -11,11 +12,13 @@ import android.os.Vibrator;
 public final class DeviceMotor {
   private static final int TRIAL_STRENGTH = 160; // of 255
   private static final int TRIAL_TIME = 250; // milliseconds
+  private static final int TICK_TIME = 20;
   /** A motor that is only on or off is on from this strength: the game's lighter shakes would be far too strong. */
   private static final int ON_FROM = 90;
 
   private final Vibrator motor;
   private final boolean hasStrengths;
+  private long trialUntil; // (by the clock since the phone started)
 
   public DeviceMotor(Context context) {
     motor = context.getSystemService(Vibrator.class);
@@ -28,7 +31,19 @@ public final class DeviceMotor {
 
   /** For a moment, as strong as chosen (a percentage). */
   public void tryOut(int percent) {
-    shake(Math.min(255, TRIAL_STRENGTH * percent / 100), TRIAL_TIME);
+    trialUntil = SystemClock.uptimeMillis() + TRIAL_TIME;
+    shake(strengthOf(percent), TRIAL_TIME);
+  }
+
+  /** A tick for a press in the menus, as strong as chosen. Not while the strength is being tried out: it would end that. */
+  public void tick(int percent) {
+    if (SystemClock.uptimeMillis() >= trialUntil) {
+      shake(strengthOf(percent), TICK_TIME);
+    }
+  }
+
+  private static int strengthOf(int percent) {
+    return Math.min(255, TRIAL_STRENGTH * percent / 100);
   }
 
   /** From now on, for at most this many milliseconds; strength: 0 to 255. */

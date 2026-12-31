@@ -7,7 +7,6 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -260,7 +259,7 @@ final class PadPage extends MenuPage {
       return false;
     }
     menu.options.setShakeStrength(wanted);
-    menu.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    menu.tick();
     menu.invalidate();
     return true;
   }
