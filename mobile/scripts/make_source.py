@@ -1,7 +1,7 @@
 """Makes the port's source as it may be passed on with a release, without anything out of the game, and checks that:
 build/share, and the same packed as build/release/Transformed-Mobile-v<version>-source.zip.
 
-In it are the README and the licence, and in android-port the port's own files, with the changes to Re-Transformed and DXVK
+In it are the README and the licence, and in mobile the port's own files, with the changes to Re-Transformed and DXVK
 as patches; build.py fetches the originals.
 Whoever builds it needs an own .ipa and PC version (paths.py).
 
