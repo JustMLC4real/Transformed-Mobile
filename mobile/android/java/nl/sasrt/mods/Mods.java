@@ -75,13 +75,12 @@ public final class Mods {
 
   // ---- the list
 
-  /** Has the list fetched, unless it is there. */
+  /** Has the list fetched, unless it is there, or could not be had: then the player says when to try again. */
   public void look() {
-    if (found != null || isLooking) {
+    if (found != null || isLooking || problem != null) {
       return;
     }
     isLooking = true;
-    problem = null;
     pages.execute(() -> {
       try {
         List<Mod> list = ModShop.list();

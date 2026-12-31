@@ -71,14 +71,14 @@ final class ModsPage extends MenuPage {
 
   private void drawNothing(Canvas canvas, Mods mods) {
     String why;
-    if (!mods.search().isEmpty() && !mods.isLooking()) {
+    boolean isWrong = mods.problem != null && !mods.showsOwn;
+    if (!mods.search().isEmpty() && !mods.isLooking() && !isWrong) {
       why = say("There is no mod with that name.");
     } else if (mods.showsOwn) {
       why = say("There are no mods on this device yet.");
     } else {
-      why = mods.problem != null ? mods.problem : say("Getting the mods...");
+      why = isWrong ? mods.problem : say("Getting the mods...");
     }
-    boolean isWrong = mods.problem != null && !mods.showsOwn;
     float middle = layout.width / 2;
     painter.setTextColour(isWrong ? MenuPainter.GOLD : Color.WHITE);
     painter.wrap(canvas, why, middle, 340, 760, 18, 28, Letters.ROUND_X);
