@@ -1,0 +1,134 @@
+# name, place in the PC program, bytes, what they are, CRC-32 (program_tables.py)
+
+# recon/ATG/SumoEngine/Sdk/SeParticle/Common/SeParticleShaders.cpp
+g_SeParticleMaterial_Data 7268160 19328 u8 e484ffab
+g_SeParticleMaterial_Data2 7287488 71424 u8 6b9e10cd
+
+# recon/ATG/SumoEngine/Sdk/SeRender/Common/SeDecalShaders.cpp
+g_SeDecalMaterial_Data 7358960 1792 u8 389f7b15
+g_SeDecalMaterial_Data2 7360752 1024 u8 5f337e30
+
+# recon/ATG/SumoEngine/Sdk/SeRender/Common/SeMaterialShaders.cpp
+g_SeUserDefaultMaterial0_Data 7361952 3072 u8 d2de3081
+g_SeUserDefaultMaterial0_Data2 7365024 768 u8 3404cdf3
+g_SeUserDefaultMaterial1_Data 7365808 3200 u8 4ee1cd4d
+g_SeUserDefaultMaterial1_Data2 7369008 768 u8 193a747b
+g_SeUserDefaultMaterial2_Data 7369792 3200 u8 5170977c
+g_SeUserDefaultMaterial2_Data2 7372992 768 u8 6ca2871f
+g_SeUserDefaultMaterial3_Data 7373776 3584 u8 a38cf58f
+g_SeUserDefaultMaterial3_Data2 7377360 768 u8 93503af0
+
+# recon/ATG/SumoEngine/Sdk/SeRender/Common/SeTextureData.cpp
+g_SeDefaultColourGrade_Data 8084776 384 u8 c7f3cba8
+g_SeDefaultColourGrade_Data2 8085160 2304 u8 6b8cf009
+
+# recon/ATG/SumoLibraries/Sdk/SlInput/Common/SlInputShaders.cpp
+g_SlUserDefaultMaterial_data 7409072 3328 u8 97c081b1
+g_SlUserDefaultMaterial_data2 7412400 4864 u8 928e18b2
+
+# recon/ATG/SumoLibraries/Sdk/SlParticle/Common/SlParticleAffector_Platform.cpp
+g_SlParticle_NoiseTable1 6240264 1024 f32 ff9786b9
+g_SlParticle_NoiseTable2 6241288 1024 f32 67aae478
+g_SlParticle_NoiseTable3 6242312 1024 f32 94b2879b
+g_SlParticle_NoiseHashY 6243336 256 u8 00ad53ba
+g_SlParticle_NoiseHashZ 6243592 256 u8 d6de352f
+
+# recon/ATG/SumoLibraries/Sdk/SlParticle/Common/SlParticleEmitter_Platform.cpp
+g_SlParticle_RandomFloats 6222080 2048 f32 8a0fa7d5
+g_SlParticle_ColourPalette 7420656 1024 u32 5eacc597
+
+# recon/ATG/SumoLibraries/Sdk/SlParticle/PcDx9/SlParticle_Platform.cpp
+g_SlParticle_RandomTable 6224128 2048 u32 8cab420d
+
+# recon/ATG/SumoLibraries/Sdk/SlRender/Common/SlDefaultMaterials.cpp
+simple_material_cpu_data 7421696 1792 u8 fdeabad4
+simple_material_gpu_data 7423488 768 u8 cddad0be
+simpletex_material_cpu_data 7424272 2048 u8 59831678
+simpletex_material_gpu_data 7426320 1792 u8 1170a4c1
+clearfp_material_cpu_data 7428128 1280 u8 d6ec46fe
+clearfp_material_gpu_data 7429408 1280 u8 95224960
+simpletex2x_material_cpu_data 7430704 1536 u8 5a083e14
+simpletex2x_material_gpu_data 7432240 768 u8 b091e6bb
+
+# recon/ATG/SumoLibraries/Sdk/SlRender/PcDx9/SlRenderer_Platform.cpp
+missingtexture_texture_cpu_data 7433016 384 u8 a20f1362
+missingtexture_texture_gpu_data 7433400 3072 u8 54424f3e
+
+# recon/ATG/SumoLibraries/Sdk/SlSceneManager/Common/SlSceneManagerMaterials.cpp
+g_SlDefaultMaterial_EB0D0557 7436544 6016 u8 37f5c00c
+g_SlDefaultMaterial_EB0D0557_Shaders 7442560 15360 u8 065472f5
+g_SlDefaultMaterial_7054DDEE 7457936 1536 u8 1f914c55
+g_SlDefaultMaterial_7054DDEE_Shaders 7459472 512 u8 6a256a5c
+g_SlDefaultMaterial_9750C0DE 7460000 2816 u8 cbdc0ae7
+g_SlDefaultMaterial_9750C0DE_Shaders 7462816 4864 u8 a89d89e2
+g_SlDefaultMaterial_3717A506 7467696 6016 u8 8a57ede1
+g_SlDefaultMaterial_3717A506_Shaders 7473712 15360 u8 51e36b88
+g_SlDefaultMaterial_151DF33B 7489088 3840 u8 f72c77eb
+g_SlDefaultMaterial_151DF33B_Shaders 7492928 6144 u8 45e387df
+g_SlDefaultMaterial_6AF680CD 7499088 4224 u8 e53c1d93
+g_SlDefaultMaterial_6AF680CD_Shaders 7503312 4608 u8 063a2c6e
+g_SlDefaultMaterial_B6B50E15 7507936 3328 u8 c99bd5db
+g_SlDefaultMaterial_B6B50E15_Shaders 7511264 512 u8 32ca50f1
+g_SlDefaultMaterial_B3DF9A28 7511792 3328 u8 ff2baed0
+g_SlDefaultMaterial_B3DF9A28_Shaders 7515120 512 u8 2313d9f5
+g_SlDefaultMaterial_93C136F6 7515648 896 u8 e4e946ae
+g_SlDefaultMaterial_93C136F6_Shaders 7516544 512 u8 1f0a5f3d
+g_SlDefaultMaterial_2FF83D02 7517072 8320 u8 0483803f
+g_SlDefaultMaterial_2FF83D02_Shaders 7525392 32768 u8 071730d8
+g_SlDefaultMaterial_1E6107AA 7558176 1536 u8 5afeb941
+g_SlDefaultMaterial_1E6107AA_Shaders 7559712 512 u8 b8863d34
+g_SlDefaultMaterial_055F6F83 7560240 1536 u8 43bc601f
+g_SlDefaultMaterial_055F6F83_Shaders 7561776 768 u8 15ea34a8
+g_SlDefaultMaterial_54B01685 7562560 3840 u8 75071ef5
+g_SlDefaultMaterial_54B01685_Shaders 7566400 1792 u8 f0bd98a9
+g_SlDefaultMaterial_ACA826A2 7568208 3584 u8 9cbc4bc2
+g_SlDefaultMaterial_ACA826A2_Shaders 7571792 6144 u8 1d5314cb
+g_SlDefaultMaterial_F5D3E422 7577952 4736 u8 192dbb25
+g_SlDefaultMaterial_F5D3E422_Shaders 7582688 6656 u8 4a5b3075
+g_SlDefaultMaterial_7A6548FC 7589360 4736 u8 bd0a98a9
+g_SlDefaultMaterial_7A6548FC_Shaders 7594096 6400 u8 88f96aaa
+g_SlDefaultMaterial_A7B1581C 7600512 5888 u8 cecc4193
+g_SlDefaultMaterial_A7B1581C_Shaders 7606400 26112 u8 79eb037c
+g_SlDefaultMaterial_82403B7D 7632528 1536 u8 bf270ce0
+g_SlDefaultMaterial_82403B7D_Shaders 7634064 1792 u8 2333d985
+g_SlDefaultMaterial_64B8A1D8 7635872 1536 u8 4e021439
+g_SlDefaultMaterial_64B8A1D8_Shaders 7637408 1792 u8 36c7276b
+g_SlDefaultMaterial_15C3785E 7639216 7040 u8 a2b66c6b
+g_SlDefaultMaterial_15C3785E_Shaders 7646256 15360 u8 6af16866
+g_SlDefaultMaterial_D5D76330 7661632 2944 u8 5b553109
+g_SlDefaultMaterial_D5D76330_Shaders 7664576 4608 u8 cebc2eb3
+
+# recon/Libraries/Movie/Source/MoviePlayer2Shaders.cpp
+g_MoviePlayer2_MaterialData 8103776 3072 u8 f7521a64
+g_MoviePlayer2_MaterialData2 8106848 512 u8 80f4d15d
+
+# recon/Libraries/Race/Source/GameEffectScreenSplashShaders.cpp
+g_BoatShadowShaderMaterial_Data 7796944 3200 u8 6cf89068
+g_BoatShadowShaderMaterial_Data2 7800144 768 u8 c1108e3a
+g_MiniMapTrackShaderMaterial_Data 7789248 4352 u8 978c0534
+g_MiniMapTrackShaderMaterial_Data2 7793600 3328 u8 22056693
+g_ScreenSplashMaterial_Data 7777680 2560 u8 9a821471
+g_ScreenSplashMaterial_Data2 7780240 3328 u8 a508e688
+g_ScreenFadeMaterial_Data 7775616 1536 u8 7c601fd8
+g_ScreenFadeMaterial_Data2 7777152 512 u8 0a304cd7
+g_ScreenPortalMaterial_Data 7785904 1792 u8 61d4d840
+g_ScreenPortalMaterial_Data2 7787696 1536 u8 62c4d1b0
+g_JumboMapMaterial_Data 7783584 1536 u8 f344a751
+g_JumboMapMaterial_Data2 7785120 768 u8 18268c05
+
+# recon/Libraries/Water/Common/WaterShaderData.cpp
+g_WaterShader4_StaticData 7669456 5632 u8 6f0d944f
+g_WaterShader4_StaticData2 7675088 8704 u8 235cba19
+g_WaterTrail_StaticData 7683808 4480 u8 2ae089a8
+g_WaterTrail_StaticData2 7688288 3584 u8 9a2effa9
+g_AfterburnerWaterShader_StaticData 7691888 5504 u8 abc13125
+g_AfterburnerWaterShader_StaticData2 7697392 5376 u8 7c0468c9
+g_WaterShader2_StaticData 7702784 5248 u8 16a51111
+g_WaterShader2_StaticData2 7708032 4608 u8 670e1663
+g_WaterShader3_StaticData 7712656 5504 u8 c3e7f70c
+g_WaterShader3_StaticData2 7718160 5632 u8 8b373ea1
+g_LavaShader1_StaticData 7723808 4352 u8 7f9f2713
+g_LavaShader1_StaticData2 7728160 3328 u8 07d03c2c
+
+# recon/ATG/SumoLibraries/Sdk/SlParticle/Common/SlParticleAffector.cpp
+g_SlParticle_NoiseTable 6239240 1024 f32 8a9f9e21

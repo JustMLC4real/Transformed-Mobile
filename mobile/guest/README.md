@@ -12,6 +12,8 @@ Steam and x86, and a handful of source files.
 ## From a source file to code on the phone
 
 1. `scripts/build_guest.py` takes the list of files from Re-Transformed's Visual Studio projects and adds those in `src/`.
+   The larger tables of the original aren't in the source: `scripts/program_tables.py` makes them out of the builder's own PC
+   program first.
    A few files are left out (`LEFT_OUT` in the script, and the table below).
 2. Clang compiles each for 64-bit Android, with a few habits of Microsoft's compiler (`FLAGS` in the script). The game's data
    files are those of a 32-bit program: their classes have pointers of 4 bytes. Re-Transformed's own `DataConvert` turns

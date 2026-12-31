@@ -13,6 +13,7 @@ import sys
 import time
 import xml.etree.ElementTree as ElementTree
 
+import program_tables
 from common import (BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, RE_TRANSFORMED, TARGET, WORKERS, include, run,
                     write_if_changed)
 from hold_constructors import hold_constructors
@@ -30,7 +31,7 @@ LEFT_OUT = re.compile(r'SlRenderProbe\.cpp|SlCallStack\.cpp|CriSmpMvSoundPc|/dct
                       r'SlDisplayVrr\.cpp|SlFrameLatency\.cpp')
 WITH_EXCEPTIONS = '/DataConvert/'  # the one part of the game that uses them
 
-HEADERS = include(PORT / 'guest/include', RECON, RECON / 'ATG/SumoLibraries/Sdk', RECON / 'ATG/SumoEngine/Sdk')
+HEADERS = include(PORT / 'guest/include', BUILD / 'gen', RECON, RECON / 'ATG/SumoLibraries/Sdk', RECON / 'ATG/SumoEngine/Sdk')
 SYSTEM_HEADERS = include(PORT / 'third_party/dxvk/include/native/directx', option='-isystem')
 FLAGS = [
     TARGET, '-fPIC', '-fvisibility=hidden', '-ffunction-sections', '-fdata-sections',
@@ -173,6 +174,7 @@ def main():
     if found := longs():
         sys.exit('A long has 64 bits here, and 32 in the game: make it an int. ' + ' '.join(found[:40]))
     write_if_changed(FLAGS_USED, '\n'.join([*FLAGS, WITH_EXCEPTIONS]))
+    program_tables.main()
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         failed = {name: errors for name, errors in pool.map(compile_one, jobs) if errors is not None}
