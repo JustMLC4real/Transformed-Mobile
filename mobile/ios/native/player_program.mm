@@ -3,6 +3,7 @@
 #include "guest.h"
 #include "image/loader.h"
 #include "launcher/save_file.h"
+#include "program_keys.h"
 #define Handle AppleHandle // (as apple.h does; this file is also for the tests on a Mac)
 #import <Foundation/Foundation.h>
 #undef Handle
@@ -10,6 +11,7 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <vector>
+#include <zlib.h>
 
 namespace
 {
@@ -63,18 +65,25 @@ namespace
 		return !memcmp(found, holes.sum, sizeof found);
 	}
 
+	// (the keys of the game's files are in no hole: host/image/program_keys.cpp)
+	bool HasKey(const std::string& program, const ProgramKey& key)
+	{
+		const size_t start = size_t(key.start);
+		return program.size() >= start + key.size &&
+			   crc32(0, reinterpret_cast<const Bytef*>(&program[start]), key.size) == key.sum;
+	}
+
 	art::Bytes g_packKey;
 } // namespace
 
 bool FitsGame(const std::string& program)
 {
-	const art::KeyPlace key = art::PlaceOfKey();
-	if (!Fits(ReadHoles(), program) || program.size() < size_t(key.offset) + key.size)
+	if (!Fits(ReadHoles(), program) || !HasKey(program, kPackKey) || !HasKey(program, kDatabaseKey))
 	{
 		return false;
 	}
-	const auto from = program.begin() + key.offset;
-	g_packKey.assign(from, from + key.size);
+	const auto from = program.begin() + kPackKey.start;
+	g_packKey.assign(from, from + kPackKey.size);
 	return true;
 }
 
