@@ -105,7 +105,8 @@ void EndGame(int code)
 	pthread_exit(nullptr);
 }
 
-void StartGame(const char* imagePath, const std::vector<std::string>& arguments, std::function<void()> ended)
+void StartGame(const char* imagePath, const std::vector<std::string>& arguments, const std::function<void()>& loaded,
+	std::function<void()> ended)
 {
 	MakeFolders();
 	g_commandLine = "sasrt";
@@ -121,6 +122,10 @@ void StartGame(const char* imagePath, const std::vector<std::string>& arguments,
 	{
 		s_isLoaded = true;
 		LoadGame(imagePath, (std::string(imagePath) + ".map").c_str());
+		if (loaded)
+		{
+			loaded();
+		}
 		if (ended)
 		{
 			KeepGameMemory();

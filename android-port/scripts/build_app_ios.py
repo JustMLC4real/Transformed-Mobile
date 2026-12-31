@@ -1,8 +1,8 @@
 """Puts the iOS app together, for an iPhone or iPad: build_ios/TransformedMobile.ipa. It isn't signed: SideStore, AltStore
 and the like do that with the player's own Apple account. (xcode_project.py puts the same app on a device of the builder's.)
 
-THIS ONE IS NOT FOR SHARING YET: game.dylib still has the stretches in it that are also in the PC version's program
-(scripts/take_out.py takes them out of Android's).
+Nothing of the game is in it: take_out_ios.py takes out of game.dylib what is also in the PC version's program. Before it is
+shared, check_app_ios.py holds the app against both versions of the game.
 
 usage: python3 scripts/build_app_ios.py
 Made first, with SASRT_PLATFORM=ios: build_guest.py, link_guest_ios.py, build_justvk_ios.py, build_justmtl.py and
@@ -16,8 +16,9 @@ import sys
 os.environ['SASRT_PLATFORM'] = 'ios'
 
 import app_icon  # noqa: E402
+import take_out_ios  # noqa: E402
 from build_host_ios import APP_PROGRAM  # noqa: E402
-from common import BUILD, PORT, run, write_text  # noqa: E402
+from common import BUILD, PORT, run, write_text, xcode  # noqa: E402
 
 MOLTENVK = PORT / 'third_party/moltenvk/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework'
 SHADERS = PORT / 'build/shaders'
@@ -31,11 +32,12 @@ def gather():
     shutil.rmtree(PAYLOAD.parent, ignore_errors=True)
     frameworks = APP / 'Frameworks'
     frameworks.mkdir(parents=True)
-    shutil.copy2(APP_PROGRAM, APP)
+    run(xcode('-f', 'strip'), '-S', '-o', APP / APP_PROGRAM.name, APP_PROGRAM, check=True)  # (that has where it was built)
     properties = (PORT / 'app_ios/Info.plist').read_text(encoding='utf-8')
     write_text(APP / 'Info.plist', properties.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', IDENTIFIER))
-    for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib', BUILD / 'justmtl/libjustmtl.dylib'):
+    for library in (take_out_ios.OUT / 'game.dylib', BUILD / 'justvk/libjustvk.dylib', BUILD / 'justmtl/libjustmtl.dylib'):
         shutil.copy2(library, frameworks)
+    shutil.copy2(take_out_ios.OUT / 'holes.bin', APP)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
     shutil.copy2(PORT / 'app/assets/credits.txt', APP)
     app_icon.draw(APP)
@@ -43,6 +45,7 @@ def gather():
 
 
 def main():
+    take_out_ios.main()
     gather()
     PACKAGE.unlink(missing_ok=True)
     result = run('ditto', '-c', '-k', '--norsrc', '--keepParent', PAYLOAD, PACKAGE)

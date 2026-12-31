@@ -13,9 +13,10 @@ extern int g_gameThread; // the game's main thread, by the system's number
 double Seconds(); // since the start
 
 // g_gameFolder is set; the environment has SASRT_SAVE when the saved game is to be elsewhere than in it.
+// loaded: its library is in the memory, and nothing of it ran yet. That is only the first time.
 // ended: the game has ended, and it can be started anew. Without it the program ends with the game.
-void StartGame(
-	const char* imagePath, const std::vector<std::string>& arguments, std::function<void()> ended = nullptr);
+void StartGame(const char* imagePath, const std::vector<std::string>& arguments,
+	const std::function<void()>& loaded = nullptr, std::function<void()> ended = nullptr);
 
 // The game ends its program: on its main thread, and it doesn't come back.
 [[noreturn]] void EndGame(int code);

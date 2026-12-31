@@ -1,6 +1,7 @@
 #include "launcher/game_files.h"
 #include "guest.h"
 #include "menu/words.h"
+#include "player_program.h"
 #include <vector>
 
 namespace
@@ -60,8 +61,8 @@ namespace
 				missing.push_back({source, target, SizeOf(source)});
 			}
 		}
-		// (its program has the code books of the music in it, and the game's icon)
-		NSString* const program = @"ASN_App_PcDx9_Final.exe";
+		// (its program has a part of the game in it, the code books of the music, and the game's icon)
+		NSString* const program = @(kPlayerProgram);
 		NSString* const source = [from stringByAppendingPathComponent:program];
 		NSString* const target = [to stringByAppendingPathComponent:program];
 		if (SizeOf(source) != SizeOf(target) && SizeOf(source))
@@ -94,6 +95,11 @@ namespace
 			return menu::Say("This is not the PC version or the iOS version of Sonic & All-Stars Racing Transformed.");
 		}
 		NSString* const to = FindGame() ?: [Documents() stringByAppendingPathComponent:@"SASRT-PC"];
+		const std::string problem = GameProblem(from);
+		if (!problem.empty())
+		{
+			return problem;
+		}
 		const std::vector<Wanted> missing = FindMissing(from, to);
 		int64_t all = 0, done = 0;
 		for (const Wanted& file : missing)
@@ -117,6 +123,18 @@ namespace
 NSString* FindGame()
 {
 	return GameIn(Documents());
+}
+
+std::string GameProblem(NSString* game)
+{
+	if (!SizeOf([game stringByAppendingPathComponent:@(kPlayerProgram)]))
+	{
+		return menu::Say("This PC version is not complete: %s is missing or cut off.", {kPlayerProgram});
+	}
+	return FitsGame(game.fileSystemRepresentation)
+			   ? ""
+			   : menu::Say("%s is another one than the app needs. Let Steam verify the files of the game, and choose it again.",
+					 {kPlayerProgram});
 }
 
 void TakeGame(NSURL* from, std::function<void(int64_t, int64_t)> told, std::function<void(const std::string&)> done)

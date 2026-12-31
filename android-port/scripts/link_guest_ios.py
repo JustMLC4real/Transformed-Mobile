@@ -18,7 +18,10 @@ WITH_NAMES = BUILD / 'game_with_names.dylib'
 # iOS has these too, but the host's are wanted: they take the names of files that Windows would, and Visual C++'s clock.
 FROM_HOST_ANYWAY = ('fopen', 'remove', 'rename', 'clock')
 
-FLAGS = [TARGET, '-dynamiclib', '-Wl,-dead_strip', '-Wl,-install_name,@rpath/game.dylib', '-lz']
+# What take_out_ios.py empties has to be put back in the memory, and iOS lets nobody write where the program itself is.
+TO_VARIABLES = [f'-Wl,-rename_section,__TEXT,{section},__DATA,{renamed}'
+                for section, renamed in (('__const', '__tables'), ('__cstring', '__texts'), ('__ustring', '__wide_texts'))]
+FLAGS = [TARGET, '-dynamiclib', '-Wl,-dead_strip', '-Wl,-install_name,@rpath/game.dylib', *TO_VARIABLES, '-lz']
 
 
 def ends_of_list():

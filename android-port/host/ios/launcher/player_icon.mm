@@ -2,6 +2,7 @@
 #include "guest.h"
 #include "ios_version.h"
 #include "launcher/save_file.h"
+#include "player_program.h"
 #include <cstring>
 #include <optional>
 
@@ -121,6 +122,6 @@ PlayerIcon FindPlayerIcon(const std::string& files, const std::string& game)
 	{
 		return {icon, true};
 	}
-	const std::string program = game.empty() ? "" : ReadFile(game + "/ASN_App_PcDx9_Final.exe");
+	const std::string program = game.empty() ? "" : ReadFile(game + "/" + kPlayerProgram);
 	return {program.empty() ? nil : ImageOf(ProgramIcon(program).Read()), false};
 }

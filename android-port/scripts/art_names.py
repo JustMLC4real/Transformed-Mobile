@@ -1,11 +1,13 @@
 """Makes build/gen/art_names.h for host/art, out of Re-Transformed's source: the key of the game's packs, and the names
-of the race screen's parts.
+of the race screen's parts. The iOS app takes the key out of the player's own program (host/ios/player_program.mm), so there
+it is only told where that is.
 
 usage: python scripts/art_names.py
 """
 import re
 
-from common import BUILD, RE_TRANSFORMED, write_if_changed
+import paths
+from common import BUILD, IS_IOS, RE_TRANSFORMED, write_if_changed
 
 PACK_READER = RE_TRANSFORMED / 'recon/ATG/SumoLibraries/Sdk/SlFile/Common/SlFileSystemPackFile.cpp'
 HUD_NAMES = RE_TRANSFORMED / 'recon/Libraries/Race/Source/HUDHashMap.cpp'
@@ -28,11 +30,16 @@ def hud_names():
     return names
 
 
+def key_lines():
+    if IS_IOS:
+        place = paths.pc_program().read_bytes().index(bytes(map(int, pack_key())))
+        return f'extern unsigned char kPackKey[1024];\nconst unsigned kPackKeyInProgram = {place};\n'
+    return f'const unsigned char kPackKey[1024] = {{ {", ".join(pack_key())} }};\n'
+
+
 def main():
-    key = ', '.join(pack_key())
     names = ', '.join(f'"{name}"' for name in hud_names())
-    write_if_changed(OUT, '// made by art_names.py\n'
-                          f'const unsigned char kPackKey[1024] = {{ {key} }};\n'
+    write_if_changed(OUT, '// made by art_names.py\n' + key_lines() +
                           f'const char* const kHudNames[] = {{ {names} }};\n')
 
 

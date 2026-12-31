@@ -228,11 +228,18 @@ namespace
 		[self askForGame];
 		return;
 	}
+	const std::string files = Files();
+	const bool hasMenu = HasMenuPictures(files);
+	const std::string problem = GameProblem(game);
+	if (!problem.empty() && !hasMenu) // (the start screen tells it too)
+	{
+		[self askForGame];
+		[self say:@(problem.c_str())];
+		return;
+	}
 	_isStarted = true;
 	[_choose removeFromSuperview];
-	const std::string files = Files();
-	const std::string ipa = HasTouchScreens(files) ? "" : FindIosVersion(Documents(), files);
-	const bool hasMenu = HasMenuPictures(files);
+	const std::string ipa = HasTouchScreens(files) || !problem.empty() ? "" : FindIosVersion(Documents(), files);
 	if (ipa.empty() && hasMenu)
 	{
 		[self open];

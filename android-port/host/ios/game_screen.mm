@@ -5,6 +5,7 @@
 #include "chip/chip_test.h"
 #include "d3d9/scene_scale.h"
 #include "launcher/save_file.h"
+#include "player_program.h"
 #include "processor_speed.h"
 #include "run.h"
 #include "thread_times.h"
@@ -281,7 +282,7 @@ void StartGameScreen(const GameFolders& folders, const std::string& options, std
 		Log("no thread to tell the frames");
 	}
 	StartProcessorSpeed();
-	StartGame((folders.parts + "/game.dylib").c_str(), arguments,
+	StartGame((folders.parts + "/game.dylib").c_str(), arguments, [game = folders.game] { PutStretchesBack(game); },
 		[ended]
 		{
 			SetHasGame(false);

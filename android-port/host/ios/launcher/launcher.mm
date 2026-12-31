@@ -181,7 +181,8 @@ namespace
 					   {Say("CLOSE"), Say("BACK")}, {[] { _exit(0); }}}];
 		return false;
 	}
-	if (!FindGame())
+	[self lookAtFiles];
+	if (_menu.pages.GameFiles().game.empty())
 	{
 		_menu.pages.Show(menu::Page::kFiles);
 		return false;
@@ -593,7 +594,13 @@ namespace
 - (void)lookAtFiles
 {
 	menu::Files& files = _menu.pages.GameFiles();
-	files.game = TextOf(FindGame());
+	NSString* const game = FindGame();
+	const std::string problem = game ? GameProblem(game) : "";
+	files.game = problem.empty() ? TextOf(game) : "";
+	if (!problem.empty())
+	{
+		files.problem = problem;
+	}
 	files.hasIos = HasTouchScreens(_setup.files);
 	[_menu renew];
 }
@@ -678,7 +685,8 @@ namespace
 
 - (void)chooseIosVersion
 {
-	if (!_menu.pages.GameFiles().busy.empty())
+	const menu::Files& files = _menu.pages.GameFiles();
+	if (!files.busy.empty() || files.game.empty()) // (it can't be read without the PC version)
 	{
 		return;
 	}
