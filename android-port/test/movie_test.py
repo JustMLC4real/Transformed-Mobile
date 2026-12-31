@@ -31,8 +31,9 @@ def must(result):
 
 def build():
     WORK.mkdir(parents=True, exist_ok=True)
-    must(run(CLANGXX, TARGET, '-std=c++17', '-O2', '-Wall', '-static-libstdc++', *(PORT / 'host/movie').glob('*.cpp'),
-             PORT / 'test/movie_test.cpp', '-o', WORK / 'movie_test'))
+    decoders = [path for path in (PORT / 'host/movie').glob('*.cpp') if path.name != 'movie.cpp']  # (that one is the player)
+    must(run(CLANGXX, TARGET, '-std=c++17', '-O2', '-Wall', '-static-libstdc++', *decoders, PORT / 'test/movie_test.cpp',
+             '-o', WORK / 'movie_test'))
 
 
 def decode(movie, count):
