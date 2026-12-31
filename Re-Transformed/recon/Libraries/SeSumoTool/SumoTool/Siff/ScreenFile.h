@@ -1,6 +1,6 @@
 #pragma once
 // Not in the original: a file with screens of the iOS version, hud_ios.bin and intro_ios.bin (HudOverlay.h). The app makes
-// them on the device (android-port/host/art/race_screen.cpp), with the data in the layouts of the game's own files: the
+// them on the device (mobile/host/art/race_screen.cpp), with the data in the layouts of the game's own files: the
 // places of the addresses are listed, and an address is a place in the file. DataConvert::ConvertScreenFile gives it this
 // build's layouts.
 #include "SiffFont.h"

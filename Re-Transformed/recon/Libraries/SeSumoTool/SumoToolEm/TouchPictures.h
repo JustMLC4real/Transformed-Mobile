@@ -1,7 +1,7 @@
 #pragma once
 // Not in the original: the touch buttons' pictures of the iOS version, for the Android version. They are not part of the
 // game's files: the app makes touch_ios.tex on the device from the player's own copy of the iOS version
-// (android-port/host/art/touch_buttons.cpp), and it lies in the game's folder. It is one texture pack (TexturePack in
+// (mobile/host/art/touch_buttons.cpp), and it lies in the game's folder. It is one texture pack (TexturePack in
 // ST_EmTextureManager.cpp) after a mark and the place of its pictures, in the layout of the game's own files. Without the
 // file the buttons keep the Windows version's pictures.
 #include <windows.h>

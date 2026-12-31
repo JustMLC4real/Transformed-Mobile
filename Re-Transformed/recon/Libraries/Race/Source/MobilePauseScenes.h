@@ -1,7 +1,7 @@
 #pragma once
 // Not in the original: the screens of the mobile (iOS) version's pause menu, for the Android version. They are not part of
 // the game's files: the app makes pause_ios.bin on the device from the player's own copy of the iOS version
-// (android-port/host/art/pause_menu.cpp), and it lies in the game's folder. Without the file the game keeps the Windows version's pause menu.
+// (mobile/host/art/pause_menu.cpp), and it lies in the game's folder. Without the file the game keeps the Windows version's pause menu.
 class ITouchMenu;
 
 namespace MobilePauseScenes

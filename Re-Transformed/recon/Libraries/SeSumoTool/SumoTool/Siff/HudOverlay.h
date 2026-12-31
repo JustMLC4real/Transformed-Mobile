@@ -1,7 +1,7 @@
 #pragma once
 // Not in the original: the race HUD of the iOS version (position, lap counter, name tags, timers, messages), for the Android
 // version. It is not part of the game's files: the app makes hud_ios.bin on the device from the player's own copy of the iOS
-// version (android-port/host/art/race_screen.cpp), and it lies in the game's folder beside touch_ios.tex, which has its
+// version (mobile/host/art/race_screen.cpp), and it lies in the game's folder beside touch_ios.tex, which has its
 // pictures and letters (TouchPictures.h).
 // The objects of the two versions have the same names: those of the file go in front of the Windows version's in the HUD's load
 // set (SiffObjectDefManager looks in its newest library first), with key frames and fonts of their own names. Without the
