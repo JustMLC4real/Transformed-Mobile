@@ -590,6 +590,7 @@ Telefoon: `sensorLandscape`. Vanaf 600 dp breed (tablet, uitgeklapte vouwtelefoo
 - Van de 34 mods op GameBanana (31 december) hebben er 25 genoeg aan spelbestanden. Met een `.exe` of `.dll` erin werkt een mod hier niet. Films (`movies/`) en geluid (`sound/`) van een mod worden nog niet gebruikt: die leest de host zelf.
 - De lijst, foto's en teksten komen van `gamebanana.com/apiv11`; een korte zin per mod in een keer met `Mod/Multi`. Niet te veel verzoeken achter elkaar.
 - Halloween Themed hoort bijna zwart te zijn (vergeleken met de foto's van de maker en met de tekenmanier van het origineel).
+- **iOS** (`ios/native/mods`, `menu/mods_page`, `menu/mod_page`, `files/mod_places` en `files/mod_unpacker`): hetzelfde als de Java-kant, tot en met `mods/mods.json`. Verandert er daar iets, dan hier ook. De lijst wordt in stukken getekend, en die stukken buiten de hoofddraad om (`drawsAsynchronously`): op een iPhone 7 Plus stond het scrollen anders tot 180 ms stil, nu hooguit 38. Het scherm blijft aan zolang er een mod binnenkomt, want iOS zet een app stil als het scherm uitgaat. Proeven op de Mac: `test/ios/mods_test.py`, met eigen gemaakte mods en een eigen site.
 
 ## Geluid
 - De echo las zijn sterkte en vertraging vier bytes te ver in de instellingen van de bank (`reverb.cpp`). Daardoor klonk elke echo op volle sterkte, ook die de bank op -96 dB (uit) heeft staan. De bank van het spel heeft drie RoomVerbs (-20, -21,5 en -96 dB) en twee MatrixReverbs (-40 en -55 dB); die sterktes gelden nu. Nog niet naast een opname van de pc-versie gelegd.

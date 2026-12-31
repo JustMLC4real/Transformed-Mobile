@@ -33,8 +33,8 @@ namespace
 	const char* MusicOf(menu::Pages& pages)
 	{
 		const menu::Page page = pages.Current();
-		const bool isOptions = page == menu::Page::kSettings || page == menu::Page::kTest || page == menu::Page::kFiles ||
-							   !pages.GameFiles().isReady;
+		const bool isOptions = page == menu::Page::kSettings || page == menu::Page::kTest || page == menu::Page::kMods ||
+							   page == menu::Page::kMod || page == menu::Page::kFiles || !pages.GameFiles().isReady;
 		return pages.IsCopying() ? "Loading" : isOptions ? "Options" : "MainMenu";
 	}
 
@@ -123,6 +123,13 @@ namespace
 
 // ---- the start screen
 
+// A piece of a long list, and what there was to see when it was drawn (PageView::LookOf).
+struct ListPiece
+{
+	DrawnView* view;
+	std::string look;
+};
+
 @interface MenuView () <UIScrollViewDelegate>
 @end
 
@@ -140,6 +147,7 @@ namespace
 	UIView* _shade; // behind a question
 	UIScrollView *_scroll, *_credits;
 	std::map<int, DrawnView*> _creditPieces; // those that can be seen, by their number
+	std::map<int, ListPiece> _listPieces;    // the same, of a list that is drawn in pieces
 
 	menu::Page _shownPage;
 	int _shownList, _shownQuestion;
@@ -174,6 +182,8 @@ namespace
 	const CGSize size = self.bounds.size;
 	const UIEdgeInsets taken = view.safeAreaInsets;
 	_layout = std::make_unique<menu::Layout>(float(size.width), float(size.height), float(taken.left), float(taken.right));
+	__weak MenuView* const weakSelf = self;
+	host.showMod = [weakSelf](const mods::ModPointer& mod) { [weakSelf showMod:mod]; };
 	_pages = std::make_unique<menu::Pages>(*_parts, options, *_layout, std::move(host), MakeMenuSound);
 	[self addViews];
 	[self renew];
@@ -282,7 +292,7 @@ namespace
 							}
 							const float scale = pages->Current() == menu::Page::kCredits
 													? 1
-													: (pages->ListArea().Height() - 8) / 451;
+													: (pages->ListBar().Height() - 6) / 451;
 							parts->DrawScrollBar(canvas, 0, 0, scale, [weakSelf scrolledPart]);
 						}];
 
@@ -377,21 +387,119 @@ namespace
 	if (_scroll.hidden)
 	{
 		_pages->listItems.all.clear();
+		[self forgetListPieces];
 		return;
 	}
 	const menu::Box list = _pages->ListArea();
 	const CGFloat height = _pages->ListHeight() * _layout->unit;
 	_scroll.frame = [self rectOf:list];
+	const bool isInPieces = _pages->IsListInPieces();
 	_scroll.contentSize = CGSizeMake(_scroll.bounds.size.width, height);
-	_list.frame = CGRectMake(0, 0, _scroll.bounds.size.width, height);
-	_bar.frame = [self rectOf:{list.right - 32, list.top + 2, list.right, list.bottom}];
+	_bar.frame = [self rectOf:_pages->ListBar()];
 	if (_shownList != _pages->ListNumber())
 	{
-		_scroll.contentOffset = CGPointZero;
+		[self forgetListPieces];
+		const CGFloat lowest = std::max(height - _scroll.bounds.size.height, 0.);
+		_scroll.contentOffset = CGPointMake(0, std::min(CGFloat(_pages->ListStart() * _layout->unit), lowest));
 	}
 	_shownList = _pages->ListNumber();
-	[_list setNeedsDisplay];
+	_list.hidden = isInPieces;
+	if (isInPieces)
+	{
+		[self showListPieces];
+	}
+	else
+	{
+		_list.frame = CGRectMake(0, 0, _scroll.bounds.size.width, height);
+		[_list setNeedsDisplay];
+	}
 	[_bar setNeedsDisplay];
+}
+
+// ---- a long list, a piece at a time
+
+- (void)forgetListPieces
+{
+	for (const auto& [number, piece] : _listPieces)
+	{
+		[piece.view removeFromSuperview];
+	}
+	_listPieces.clear();
+}
+
+// Makes those that can be seen, and draws those anew in which something is different now.
+- (void)showListPieces
+{
+	constexpr float kHeight = 190;
+	const CGFloat unit = _layout->unit, scale = self.window.screen.scale ?: UIScreen.mainScreen.scale;
+	const CGFloat height = std::round(kHeight * unit * scale) / scale; // (whole pixels, or it would not be sharp)
+	const CGFloat top = _scroll.contentOffset.y, bottom = top + _scroll.bounds.size.height;
+	const int first = std::max(int(std::floor(top / height)), 0);
+	const int last = int(std::ceil(std::min(bottom, _scroll.contentSize.height) / height)) - 1;
+	for (auto piece = _listPieces.begin(); piece != _listPieces.end();)
+	{
+		const bool isSeen = piece->first >= first && piece->first <= last;
+		if (!isSeen)
+		{
+			[piece->second.view removeFromSuperview];
+		}
+		piece = isSeen ? std::next(piece) : _listPieces.erase(piece);
+	}
+	menu::Pages* const pages = _pages.get();
+	for (int number = first; number <= last; ++number)
+	{
+		const float from = float(number * height / unit);
+		const menu::Box part = {0, from, float(_scroll.bounds.size.width / unit), from + float(height / unit)};
+		ListPiece& piece = _listPieces[number];
+		const std::string look = pages->LookOf(part) + [self aimIn:part];
+		if (!piece.view)
+		{
+			piece.view = [self drawnOver:_scroll
+									  by:[=](menu::Canvas& canvas)
+									  {
+										  canvas.Move(0, -from);
+										  pages->DrawList(canvas);
+									  }];
+			piece.view.layer.drawsAsynchronously = YES; // (or the scrolling waits for it)
+			piece.view.frame = CGRectMake(0, number * height, _scroll.bounds.size.width, height);
+		}
+		else if (piece.look != look)
+		{
+			[piece.view setNeedsDisplay];
+		}
+		piece.look = look;
+	}
+}
+
+// The item of the list that a controller is at, when it is in this part.
+- (std::string)aimIn:(const menu::Box&)part
+{
+	constexpr float kEdge = 10;
+	const menu::Items& items = _pages->listItems;
+	const bool isAimed = items.aimed >= 0 && items.aimed < int(items.all.size());
+	const menu::Box area = isAimed ? items.all[size_t(items.aimed)].area : menu::Box{};
+	const bool isHere = isAimed && area.bottom + kEdge > part.top && area.top - kEdge < part.bottom;
+	return isHere ? "at " + std::to_string(items.aimed) : "";
+}
+
+- (void)redrawList
+{
+	_pages->IsListInPieces() ? [self showListPieces] : [_list setNeedsDisplay];
+}
+
+// Draws it now, which tells what can be pressed in it.
+- (void)drawListNow
+{
+	[_list.layer displayIfNeeded];
+	for (const auto& [number, piece] : _listPieces)
+	{
+		[piece.view.layer displayIfNeeded];
+	}
+}
+
+- (void)showMod:(const mods::ModPointer&)mod
+{
+	_pages->ShowMod(mod, float(_scroll.contentOffset.y / _layout->unit));
 }
 
 - (void)renewQuestion
@@ -566,6 +674,10 @@ static constexpr int kPieceLines = 12;
 	if (scroll == _scroll)
 	{
 		[_bar setNeedsDisplay];
+		if (_pages->IsListInPieces())
+		{
+			[self showListPieces];
+		}
 	}
 	else if (scroll.isTracking || scroll.isDecelerating) // (else it was placed)
 	{
@@ -750,7 +862,7 @@ static constexpr int kPieceLines = 12;
 - (void)tapList:(UITapGestureRecognizer*)tap
 {
 	[self leavePad];
-	const CGPoint at = [tap locationInView:_list];
+	const CGPoint at = [tap locationInView:_scroll];
 	const float x = float(at.x) / _layout->unit, y = float(at.y) / _layout->unit;
 	const int number = ItemAt(_pages->listItems, x, y);
 	if (number >= 0)
@@ -812,13 +924,13 @@ static constexpr int kPieceLines = 12;
 	_pages->listItems.aimed = isInList ? number : -1;
 	if (isInList)
 	{
-		[_list.layer displayIfNeeded]; // (tells its items)
+		[self drawListNow];
 		const menu::Box area = _pages->listItems.all[size_t(number)].area;
 		const CGFloat unit = _layout->unit, room = 8 * unit;
 		[_scroll scrollRectToVisible:CGRectMake(0, area.top * unit - room, 1, area.Height() * unit + 2 * room) animated:NO];
 	}
 	[_page setNeedsDisplay];
-	[_list setNeedsDisplay];
+	[self redrawList];
 	[_asked setNeedsDisplay];
 }
 
@@ -826,7 +938,7 @@ static constexpr int kPieceLines = 12;
 {
 	[self setUsesPad:false];
 	[_page setNeedsDisplay];
-	[_list setNeedsDisplay];
+	[self redrawList];
 }
 
 // By the numbers of menu::PadChoice.
@@ -967,7 +1079,7 @@ enum PadButton : uint32_t
 		return;
 	}
 	// where that page was opened
-	constexpr int kSettingsTab = 1, kFilesTab = 2, kCreditsButton = 4, kButtonsRow = 3, kPadsRow = 5;
+	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 5, kButtonsRow = 3, kPadsRow = 5;
 	[_page.layer displayIfNeeded];
 	switch (from)
 	{
@@ -978,6 +1090,12 @@ enum PadButton : uint32_t
 	case menu::Page::kTest:
 		[self aimAtPageMain];
 		break;
+	case menu::Page::kMod:
+		[self aimAt:_pages->BeginsInList() ? _pages->mods.Opened() : 0 inList:_pages->BeginsInList()];
+		break;
+	case menu::Page::kMods:
+		[self aimAt:kModsTab inList:false];
+		break;
 	default:
 		[self aimAt:from == menu::Page::kCredits ? kCreditsButton : from == menu::Page::kFiles ? kFilesTab : kSettingsTab
 			 inList:false];
@@ -985,7 +1103,7 @@ enum PadButton : uint32_t
 }
 
 // ---- for testing: SASRT_MENUTAPS=x,y;x,y;... taps there by itself, in the menu's units, one after another; x,y>x,y drags a touch
-// button
+// button, or the list
 
 - (void)playTaps
 {
@@ -1000,13 +1118,20 @@ enum PadButton : uint32_t
 		{
 			to = count == 4 ? to : from;
 			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(second * NSEC_PER_SEC)), dispatch_get_main_queue(),
-				^{ !self.superview ? (void)0 : [self isMovingButtons] ? [self drag:from to:to] : [self tapAt:from.x y:from.y]; });
+				^{ !self.superview ? (void)0 : [self isMovingButtons] || count == 4 ? [self drag:from to:to] : [self tapAt:from.x y:from.y]; });
 		}
 	}
 }
 
 - (void)drag:(menu::Finger)from to:(menu::Finger)to
 {
+	if (![self isMovingButtons])
+	{
+		const CGFloat lowest = _scroll.contentSize.height - _scroll.bounds.size.height;
+		const CGFloat down = _scroll.contentOffset.y + (from.y - to.y) * _layout->unit;
+		_scroll.contentOffset = CGPointMake(0, std::clamp(down, CGFloat(0), std::max(lowest, CGFloat(0))));
+		return;
+	}
 	_pages->buttons.FingersDown({from});
 	_pages->buttons.FingersMoved({to});
 	_pages->buttons.FingersUp({}, false);

@@ -1,6 +1,7 @@
 // What every page of the start screen is made with: where things are, what can be pressed, and what is asked of the
 // app.
 #pragma once
+#include "mods/mods.h"
 #include "options.h"
 #include <functional>
 
@@ -26,6 +27,8 @@ namespace menu
 		kButtons,
 		kPads,
 		kTest,
+		kMods,
+		kMod,
 		kFiles,
 		kCredits
 	};
@@ -107,10 +110,15 @@ namespace menu
 		std::string credits; // the text of android/assets/credits.txt
 
 		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder, copyFiles,
-			makeShortcut;
+			makeShortcut, searchMods;
 		std::function<void(bool)> setDeletesCopies;
 		std::function<void(const Question&)> ask;
 		std::function<void(Page)> show;
+
+		std::shared_ptr<mods::Mods> mods;
+		std::function<void(const mods::Mod&)> tellRival; // when another mod that is on has the same files as this one
+		std::function<void(const std::string&)> openPage; // in the player's browser
+		std::function<void(const mods::ModPointer&)> showMod;
 
 		std::function<Pad()> pad;
 		std::function<void(int)> tryPadShake, tryDeviceShake; // as strong as this percentage
@@ -146,6 +154,22 @@ namespace menu
 		virtual float ListHeight() const { return 0; }
 
 		virtual void DrawList(Canvas&, Items&) {}
+
+		// How far down it is at first.
+		virtual float ListStart() const { return 0; }
+
+		// Where its scroll bar is, which is as wide as its picture.
+		virtual Box ListBar() const
+		{
+			const Box list = ListArea();
+			return {list.right - 32, list.top + 2, list.right, list.bottom};
+		}
+
+		// A long list is drawn a piece at a time, as the player gets there. Then it tells what there is to see in a part of it: as long
+		// as that stays the same, the piece doesn't have to be drawn anew.
+		virtual bool IsInPieces() const { return false; }
+
+		virtual std::string LookOf(const Box&) const { return ""; }
 
 		// The item whose help is shown when nothing is pressed, and that a controller begins at.
 		virtual int MainItem() const { return 0; }

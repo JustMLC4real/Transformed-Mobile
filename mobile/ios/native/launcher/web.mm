@@ -1,21 +1,12 @@
 #include "launcher/web.h"
 #include "guest.h"
+#include "json.h"
 #include <algorithm>
 #include <cstring>
 #include <sstream>
 
 namespace
 {
-	template<class Kind> Kind* As(id value)
-	{
-		return [value isKindOfClass:[Kind class]] ? value : nil;
-	}
-
-	std::string Text(id value)
-	{
-		return As<NSString>(value).UTF8String ?: "";
-	}
-
 	// Such as 1.10 against 1.9.
 	bool IsNewer(const std::string& version, const std::string& other)
 	{

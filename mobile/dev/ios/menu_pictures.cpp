@@ -1,12 +1,15 @@
 // Draws the pages of the iOS app's start screen to pictures, on a Mac: menu_pictures.py builds it and tells how to
 // use it.
+#include "files/mod_unpacker.h"
 #include "menu/pages.h"
 #include "menu/words.h"
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -53,7 +56,7 @@ namespace
 			menu::Canvas canvas(context);
 			canvas.Move(0, -layout.screen.top);
 			const menu::Page page = pages.Current();
-			page == menu::Page::kButtons ? parts.DrawClearBackground(canvas, layout.screen)
+			pages.HasWholeScreen() ? parts.DrawClearBackground(canvas, layout.screen)
 										 : parts.DrawBackground(canvas, layout.screen);
 			pages.Draw(canvas);
 			if (page == menu::Page::kHome)
@@ -100,14 +103,16 @@ namespace
 			const float end = pages.ListHeight() - list.Height();
 			if (end > 0)
 			{
-				parts.DrawScrollBar(canvas, list.right - 32, list.top + 2, (list.Height() - 8) / 451, scrolled / end);
+				const menu::Box bar = pages.ListBar();
+				parts.DrawScrollBar(canvas, bar.left, bar.top, (bar.Height() - 6) / 451, scrolled / end);
 			}
 		}
 	};
 
-	menu::Host MakeHost(const std::string& pictures, const std::string& credits)
+	menu::Host MakeHost(const std::string& pictures, const std::string& credits, const std::string& gameFolder)
 	{
 		menu::Host host;
+		host.mods = std::make_shared<mods::Mods>(gameFolder);
 		host.version = "2.0";
 		host.credits = ReadText(credits);
 		host.pad = []
@@ -127,6 +132,50 @@ namespace
 		host.files.hasSpeech = [](int) { return true; };
 		return host;
 	}
+
+	// What GameBanana has at the moment.
+	void DrawMods(const Drawing& drawing, mods::Mods& mods)
+	{
+		constexpr double kForPictures = 6;
+		const auto wait = [](double seconds) { CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false); };
+		menu::Pages& pages = drawing.pages;
+		pages.Show(menu::Page::kMods);
+		drawing.Draw("mods_looking");
+		while (mods.IsLooking())
+		{
+			wait(.1);
+		}
+		for (const float down : {0.f, 160.f})
+		{
+			const std::string name = down ? "mods_down" : "mods";
+			drawing.Draw(name, down); // (it asks for the pictures)
+			wait(kForPictures);
+			drawing.Draw(name, down);
+		}
+		mods.SetSearch("miku");
+		drawing.Draw("mods_search");
+		if (pages.HasList())
+		{
+			const mods::ModPointer mod = mods.Shown()[0];
+			pages.ShowMod(mod, 0);
+			drawing.Draw("mod");
+			wait(kForPictures);
+			drawing.Draw("mod");
+			pages.Press(false, 1, 0);
+			drawing.Draw("mod_large");
+			pages.GoBack();
+			std::filesystem::create_directories(mods.library.FolderOf(*mod));
+			mods.library.Add(mod);
+			drawing.Draw("mod_on");
+			pages.GoBack();
+			mods.showsOwn = true;
+			drawing.Draw("mods_own");
+			mods.library.Delete(*mod);
+		}
+		mods.showsOwn = false;
+		mods.SetSearch("");
+	}
+
 	// What the page with the files goes through when the player chooses them.
 	void DrawChoosing(const Drawing& drawing, const std::string& name)
 	{
@@ -153,6 +202,22 @@ namespace
 	}
 } // namespace
 
+// What the app has elsewhere.
+
+void Log(const char* format, ...)
+{
+	va_list arguments;
+	va_start(arguments, format);
+	vprintf(format, arguments);
+	va_end(arguments);
+	printf("\n");
+}
+
+void files::UnpackMod(
+	const std::string&, const std::string&, const std::string&, const std::function<void(int64_t, int64_t)>&)
+{
+}
+
 int main(int count, char** words)
 {
 	if (count != 8)
@@ -167,11 +232,12 @@ int main(int count, char** words)
 		menu::Parts parts(folder);
 		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120});
 		const menu::Layout layout(float(width), float(height), taken, taken);
-		menu::Pages pages(parts, options, layout, MakeHost(folder, words[7]), [](const char*) {});
+		const menu::Host host = MakeHost(folder, words[7], out + "game");
+		menu::Pages pages(parts, options, layout, host, [](const char*) {});
 		const Drawing drawing = {parts, pages, layout, width, height, out};
 		{
 			menu::Parts plain;
-			menu::Pages plainPages(plain, options, layout, MakeHost(folder, words[7]), [](const char*) {});
+			menu::Pages plainPages(plain, options, layout, host, [](const char*) {});
 			plainPages.GameFiles().isReady = plainPages.GameFiles().hasPc = plainPages.GameFiles().hasIos = false;
 			const Drawing plainDrawing = {plain, plainPages, layout, width, height, out};
 			plainDrawing.Draw("plain");
@@ -179,6 +245,7 @@ int main(int count, char** words)
 		}
 		pages.Now().hasUpdate = true;
 		drawing.Draw("home");
+		DrawMods(drawing, *host.mods);
 		pages.Show(menu::Page::kTest);
 		drawing.Draw("test_first");
 		pages.Show(menu::Page::kSettings);

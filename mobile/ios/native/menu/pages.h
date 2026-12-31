@@ -6,6 +6,8 @@
 #include "credits_page.h"
 #include "files_page.h"
 #include "home_page.h"
+#include "mod_page.h"
+#include "mods_page.h"
 #include "pad_page.h"
 #include "settings_page.h"
 #include "test_page.h"
@@ -23,6 +25,8 @@ namespace menu
 		Page Current() const { return m_page; }
 
 		void Show(Page page);
+		// down: how far the list of mods is scrolled now, for when the player comes back.
+		void ShowMod(const mods::ModPointer& mod, float down);
 		// Where that leads: false when this is the main page, with nothing asked.
 		bool GoBack();
 
@@ -38,8 +42,19 @@ namespace menu
 
 		float ListHeight() const { return Shown().ListHeight(); }
 
-		// Goes up when another list is shown, which has to begin at its top.
+		// Goes up when another list is shown, which has to begin at its start.
 		int ListNumber() const { return m_listNumber; }
+
+		float ListStart() const { return Shown().ListStart(); }
+
+		Box ListBar() const { return Shown().ListBar(); }
+
+		bool IsListInPieces() const { return Shown().IsInPieces(); }
+
+		std::string LookOf(const Box& part) const { return Shown().LookOf(part); }
+
+		// Whether the page has all of the screen, without the line at the bottom.
+		bool HasWholeScreen() const { return m_page == Page::kButtons || (m_page == Page::kMod && mod.HasWholeScreen()); }
 
 		// Presses an item, which can be gone afterwards; with a step (-1 or 1) for a setting.
 		void Press(bool isInList, int number, int step);
@@ -65,6 +80,8 @@ namespace menu
 
 		bool IsCopying() const { return !m_kit.host.status.copying.empty(); }
 
+		const Letters& TextLetters() const { return m_kit.parts.din; }
+
 		Pad PadNow() const { return m_kit.host.pad(); }
 
 		int MainItem() const { return Shown().MainItem(); }
@@ -77,6 +94,8 @@ namespace menu
 		CreditsPage credits;
 		ButtonPage buttons;
 		PadPage pads;
+		ModsPage mods;
+		ModPage mod;
 
 	private:
 		PageView& Shown();

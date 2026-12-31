@@ -47,7 +47,7 @@ The result is `build_ios/TransformedMobile.ipa`, not signed: SideStore, AltStore
 | Any of the above | `python3 scripts/ios/build_app_ios.py`: it leaves out what is literally in the PC version's program, and puts the app together |
 | Before sharing | `python3 scripts/ios/check_app_ios.py` |
 
-To put it on a device of your own by cable: `python3 scripts/ios/xcode_project.py --team <its number>` once, and then `python3 dev/ios/install_ios.py <the device's number>`. `python3 test/ios/files_test.py` checks on the Mac how the app takes the player's files, and `python3 dev/ios/menu_pictures.py` draws the start screen's pages.
+To put it on a device of your own by cable: `python3 scripts/ios/xcode_project.py --team <its number>` once, and then `python3 dev/ios/install_ios.py <the device's number>`. `python3 test/ios/files_test.py` checks on the Mac how the app takes the player's files, `python3 test/ios/mods_test.py` what it does with mods, and `python3 dev/ios/menu_pictures.py` draws the start screen's pages.
 
 ## Signing
 

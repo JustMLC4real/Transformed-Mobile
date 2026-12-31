@@ -74,6 +74,7 @@ namespace menu
 		void ClipTo(const Box& box) { CGContextClipToRect(m_context, RectOf(box)); }
 
 		void ClipOut(const Box& box);
+		bool Shows(const Box& box) const; // whether something of it is within what is drawn now
 		void ClipToRound(const Box& box, float radius);
 
 		// isSmooth: with soft edges. The pieces of one part have to join, so those are without.

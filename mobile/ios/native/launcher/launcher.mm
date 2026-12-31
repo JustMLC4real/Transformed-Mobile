@@ -14,6 +14,7 @@
 #include "menu/device_test.h"
 #include "menu/words.h"
 #include "menu_view.h"
+#include "mods/mods.h"
 #include "pads.h"
 #include "sound/menu_sound.h"
 #include <cmath>
@@ -81,6 +82,7 @@ namespace
 	MenuView* _menu;
 	bool _isAfterTest;
 	bool _hasUpdate; // there is a newer version of the app
+	std::shared_ptr<mods::Mods> _mods;
 }
 
 - (instancetype)initOver:(UIViewController*)controller setup:(const LauncherSetup&)setup
@@ -116,6 +118,7 @@ namespace
 - (bool)makeMenu
 {
 	const std::string pictures = HasMenuPictures(_setup.files) ? MenuPictures(_setup.files) : "";
+	[self findMods];
 	auto options = std::make_unique<menu::Options>(_setup.files, DeviceOf(_controller.view, _setup.files));
 	MenuView* fresh;
 	try
@@ -163,6 +166,8 @@ namespace
 {
 	ForgetMenuSound();
 	WatchPads([] {});
+	_mods->Tell([] {}, [](mods::ModPointer) {});
+	_mods->ForgetPictures(); // (the game wants that memory)
 	[_menu removeFromSuperview];
 	_menu = nil;
 }
@@ -190,6 +195,10 @@ namespace
 		return game && game->HasSpeech(language);
 	};
 	host.makeShortcut = [me] { [me offerShortcut]; };
+	host.mods = _mods;
+	host.searchMods = [me] { [me searchMods]; };
+	host.tellRival = [me](const mods::Mod& mod) { [me tellRival:mod]; };
+	host.openPage = OpenPage;
 	host.pad = [] { return PadNow(); };
 	host.tryPadShake = TryPadShake;
 	host.tryDeviceShake = TryDeviceShake;
@@ -212,7 +221,7 @@ namespace
 		return;
 	}
 	unsetenv("SASRT_TEST");
-	const std::string settings = _options->Environment();
+	const std::string settings = _options->Environment() + _mods->library.Environment();
 	const auto begin = _setup.begin;
 	dispatch_async(dispatch_get_main_queue(), ^{ begin(settings, false); }); // (the start screen goes away by it)
 }
@@ -581,6 +590,72 @@ namespace
 							 Say("Get it on the page that opens. Your files, progress and settings stay when it is put over this one.");
 	const std::string page = release.page;
 	[_menu ask:{Say("NEW VERSION %s", {release.version}), text, {Say("UPDATE"), Say("LATER")}, {[page] { OpenPage(page); }}}];
+}
+
+// ---- the mods
+
+// Those of the game's folder. They stay when the start screen goes, as one can still be coming in then.
+- (void)findMods
+{
+	static std::shared_ptr<mods::Mods> s_mods;
+	if (!s_mods || s_mods->gameFolder != _files->Folder())
+	{
+		s_mods = std::make_shared<mods::Mods>(_files->Folder());
+	}
+	_mods = s_mods;
+	__weak Launcher* const me = self;
+	_mods->Tell([me] { [me modsChanged]; }, [me](mods::ModPointer mod) { [me tellRival:*mod]; });
+}
+
+- (void)modsChanged
+{
+	const menu::Page page = _menu.pages.Current();
+	if (page == menu::Page::kMods || page == menu::Page::kMod)
+	{
+		[_menu renew];
+	}
+	[self keepScreenOn:_mods->Fetching() || [self isBusyWithFiles]]; // (iOS would stop it with the screen)
+}
+
+- (void)searchMods
+{
+	__weak Launcher* const me = self;
+	UIAlertController* const asked =
+		[UIAlertController alertControllerWithTitle:@(Say("SEARCH").c_str()) message:nil preferredStyle:UIAlertControllerStyleAlert];
+	__weak UIAlertController* const its = asked;
+	const std::string before = _mods->Search();
+	[asked addTextFieldWithConfigurationHandler:^(UITextField* field) {
+		field.text = @(before.c_str());
+		field.returnKeyType = UIReturnKeySearch;
+		field.clearButtonMode = UITextFieldViewModeAlways;
+	}];
+	UIAlertAction* const all = [UIAlertAction actionWithTitle:@(Say("ALL MODS").c_str()) style:UIAlertActionStyleCancel
+													  handler:^(UIAlertAction*) { [me search:""]; }];
+	UIAlertAction* const search =
+		[UIAlertAction actionWithTitle:@(Say("SEARCH").c_str()) style:UIAlertActionStyleDefault
+							   handler:^(UIAlertAction*) { [me search:TextOf(its.textFields.firstObject.text)]; }];
+	[asked addAction:all];
+	[asked addAction:search];
+	asked.preferredAction = search; // (what the keyboard's own button does)
+	[_controller presentViewController:asked animated:YES completion:nil];
+}
+
+- (void)search:(const std::string&)text
+{
+	_menu.pages.Show(menu::Page::kMods);
+	_mods->SetSearch(text);
+}
+
+- (void)tellRival:(const mods::Mod&)mod
+{
+	const mods::ModPointer rival = _mods->library.IsOn(mod) ? _mods->library.RivalOf(mod) : nullptr;
+	if (rival)
+	{
+		const menu::Letters& letters = _menu.pages.TextLetters();
+		[self tell:Say("THE SAME FILES")
+			  text:Say("%s changes some of the same files as %s. The one that you turned on last counts.",
+					   {letters.Known(mod.name), letters.Known(rival->name)})];
+	}
 }
 
 // ---- the player's progress

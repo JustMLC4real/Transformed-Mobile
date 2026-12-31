@@ -124,6 +124,11 @@ namespace menu
 		CGContextEOClip(m_context);
 	}
 
+	bool Canvas::Shows(const Box& box) const
+	{
+		return CGRectIntersectsRect(CGContextGetClipBoundingBox(m_context), RectOf(box));
+	}
+
 	CGRect Canvas::OnPixels(const Box& box) const
 	{
 		const CGRect pixels = CGContextConvertRectToDeviceSpace(m_context, RectOf(box));

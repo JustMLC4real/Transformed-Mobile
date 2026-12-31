@@ -23,7 +23,7 @@ OUT = BUILD / 'host'
 DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 
 SHARED = [HOST / name for name in ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')]
-ONLY_IN_THE_APP = [NATIVE, NATIVE / 'files', NATIVE / 'launcher', NATIVE / 'menu', HOST / 'art', HOST / 'app']
+ONLY_IN_THE_APP = [NATIVE, *(NATIVE / name for name in ('files', 'launcher', 'menu', 'mods')), HOST / 'art', HOST / 'app']
 ONLY_IN_THE_PROGRAM = [HOST / 'shell']
 APP_PROGRAM = OUT / 'TransformedMobile'
 NOT_FOR_IOS = re.compile(r'_android$')  # by the name of the file; for iOS it is _ios, or it needs none
@@ -36,7 +36,7 @@ FLAGS = [TARGET, '-std=c++17', '-O2', '-g1', f'-ffile-prefix-map={PORT}=.', '-fn
 if IS_SIMULATOR:
     FLAGS += ['-msse4.2']
 FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreHaptics', 'CoreMotion', 'CoreText', 'Foundation',
-                                   'GameController', 'Metal', 'QuartzCore', 'UIKit', 'UniformTypeIdentifiers')
+                                   'GameController', 'ImageIO', 'Metal', 'QuartzCore', 'UIKit', 'UniformTypeIdentifiers')
               for part in ('-framework', name)]
 LIBRARY_FLAGS = [TARGET, '-O2', '-w', f'-ffile-prefix-map={PORT}=.']
 

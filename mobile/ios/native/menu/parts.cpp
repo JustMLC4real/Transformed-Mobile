@@ -21,9 +21,10 @@ namespace menu
 		constexpr Colour kWindow = 0x9900A8FF, kWindowEdge = 0x8500001E;
 		constexpr float kStripesShown = 92 / 255.f;
 		constexpr float kCorner = 36; // the size of the pictures of its corners and edges, and how large they are drawn
-		constexpr float kBand = 8;    // how wide the dark band along the edge is
 		constexpr float kTitleBottom = 46; // how far down the place for the title goes
 
+		// From this height on what is chosen gets a line round it: the edge of the game's buttons is as wide as they are high.
+		constexpr float kNoButton = 100;
 		constexpr float kHighButton = 56;   // from this height on a button is made of the higher kind of picture
 		constexpr float kButtonBorder = 13; // what the pictures of buttons have around them for the glowing edge
 
@@ -111,9 +112,10 @@ namespace menu
 		Whole(canvas, "back", {x - 8 * scale, y - 4.5f * scale, x + 8 * scale, y + 4.5f * scale});
 	}
 
-	void Parts::DrawHeading(Canvas& canvas, float left, const std::string& title, const std::string& about) const
+	void Parts::DrawHeading(
+		Canvas& canvas, float left, const std::string& title, const std::string& about, float room) const
 	{
-		bold.Draw(canvas, title, left + 6, 72, 34, Align::kFrom, kWhite);
+		bold.DrawFitted(canvas, title, left + 6, 72, 34, room, Align::kFrom, kWhite);
 		din.Draw(canvas, about, left + 8, 100, 15.5f, Align::kFrom, kSoft);
 	}
 
@@ -170,7 +172,7 @@ namespace menu
 	// Its picture is dark inside, which belongs behind the button: that is left out.
 	void Parts::DrawEdge(Canvas& canvas, const Box& area) const
 	{
-		if (isPlain)
+		if (isPlain || area.Height() >= kNoButton)
 		{
 			DrawPlainEdge(canvas, area);
 			return;
@@ -297,22 +299,57 @@ namespace menu
 			bold.DrawFitted(canvas, title, area.MiddleX(), area.top + 34, 19, area.Width() - 40, Align::kRound, kWhite);
 			return;
 		}
+		DrawWindowFilling(canvas, area);
+		const Box inside = {
+			area.left + kWindowBand, area.top + kTitleBottom + 2, area.right - kWindowBand, area.bottom - kWindowBand};
+		canvas.Fill({inside.left, area.top + kWindowBand, inside.right, area.top + kTitleBottom}, kWindowEdge);
+		DrawStripes(canvas, inside);
+		bold.DrawFitted(canvas, title, area.MiddleX(), area.top + 34, 19, area.Width() - 40, Align::kRound, kWhite);
+	}
+
+	void Parts::DrawWindow(Canvas& canvas, const Box& area) const
+	{
+		DrawWindowFilling(canvas, area);
+		DrawStripes(canvas,
+			{area.left + kWindowBand, area.top + kWindowBand, area.right - kWindowBand, area.bottom - kWindowBand});
+	}
+
+	void Parts::DrawWindowFilling(Canvas& canvas, const Box& area) const
+	{
 		canvas.Fill({area.left, area.top, area.right, area.bottom - kCorner}, kWindow);
 		canvas.Fill({area.left + kCorner, area.bottom - kCorner, area.right - kCorner, area.bottom}, kWindow);
 		DrawCorners(canvas, "fill_round", area.left, area.bottom - kCorner, area.right, kWindow);
 		DrawWindowEdge(canvas, area);
-		const Box inside = {area.left + kBand, area.top + kTitleBottom + 2, area.right - kBand, area.bottom - kBand};
-		canvas.Fill({inside.left, area.top + kBand, inside.right, area.top + kTitleBottom}, kWindowEdge);
-		const float step = Find("stripes").Width();
+	}
+
+	void Parts::DrawStripes(Canvas& canvas, const Box& area) const
+	{
+		const Picture& stripes = Find("stripes");
 		canvas.Save();
-		canvas.ClipTo(inside);
-		for (float x = inside.left; x < inside.right; x += step)
+		canvas.ClipTo(area);
+		for (float x = area.left; x < area.right; x += stripes.Width())
 		{
-			canvas.Draw(Find("stripes"), Find("stripes").Whole(), {x, inside.top, x + step, inside.bottom},
-				WithAlpha(kStripesShown));
+			canvas.Draw(stripes, stripes.Whole(), {x, area.top, x + stripes.Width(), area.bottom}, WithAlpha(kStripesShown));
 		}
 		canvas.Restore();
-		bold.DrawFitted(canvas, title, area.MiddleX(), area.top + 34, 19, area.Width() - 40, Align::kRound, kWhite);
+	}
+
+	void Parts::DrawFilling(Canvas& canvas, const Picture* picture, const Box& place) const
+	{
+		canvas.Fill(place, 0xFF0A1C52);
+		if (picture)
+		{
+			const float scale = std::max(place.Width() / picture->Width(), place.Height() / picture->Height());
+			const float left = (picture->Width() - place.Width() / scale) / 2, top = (picture->Height() - place.Height() / scale) / 2;
+			canvas.Draw(*picture, {left, top, left + place.Width() / scale, top + place.Height() / scale}, place);
+		}
+	}
+
+	void Parts::DrawPlate(Canvas& canvas, const std::string& text, float x, float y, float high, Colour colour) const
+	{
+		const float half = din.Width(text, high) / 2 + 12;
+		canvas.FillRound({x - half, y - high - 7, x + half, y + 8}, 9, 0xC8061238);
+		din.Draw(canvas, text, x, y, high, Align::kRound, colour);
 	}
 
 	// ---- settings

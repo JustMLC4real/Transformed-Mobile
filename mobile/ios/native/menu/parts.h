@@ -12,6 +12,7 @@ namespace menu
 	constexpr Colour kSoft = 0xFFB9DCF5, kGreen = 0xFF8DFFB0, kGold = 0xFFFFC42E, kCyan = 0xFF19D3FF;
 
 	constexpr int kLevels = 5;
+	constexpr float kWindowBand = 8; // how wide the dark band along a window's edge is
 
 	class Parts
 	{
@@ -25,7 +26,9 @@ namespace menu
 
 		void DrawBackground(Canvas& canvas, const Box& screen) const;
 		void DrawClearBackground(Canvas& canvas, const Box& screen) const; // without the haze over it
-		void DrawHeading(Canvas& canvas, float left, const std::string& title, const std::string& about) const;
+		// room: a wider title is made smaller.
+		void DrawHeading(
+			Canvas& canvas, float left, const std::string& title, const std::string& about, float room = 1e9f) const;
 
 		// A picture round x and y.
 		void DrawPicture(Canvas& canvas, const std::string& name, float x, float y, float high, float shown = 1) const;
@@ -45,6 +48,10 @@ namespace menu
 			bool isNew = false) const;
 
 		void DrawWindow(Canvas& canvas, const Box& area, const std::string& title) const;
+		void DrawWindow(Canvas& canvas, const Box& area) const; // without a title; not in the plain look
+		// A picture that fills a place, with what does not fit left off; nullptr: it is not here yet.
+		void DrawFilling(Canvas& canvas, const Picture* picture, const Box& place) const;
+		void DrawPlate(Canvas& canvas, const std::string& text, float x, float y, float high, Colour colour) const; // over a picture
 		void DrawValue(Canvas& canvas, const Box& area, const std::string& text) const;
 		// To the left (way below 0) or to the right; faint when it goes no further.
 		void DrawArrow(Canvas& canvas, float x, float y, int way, bool isPossible) const;
@@ -58,6 +65,8 @@ namespace menu
 	private:
 		void DrawPlainButton(Canvas& canvas, const Box& area, bool isLit, bool isDown) const;
 		void DrawPlainEdge(Canvas& canvas, const Box& area) const;
+		void DrawWindowFilling(Canvas& canvas, const Box& area) const;
+		void DrawStripes(Canvas& canvas, const Box& area) const;
 		void DrawPlainWindow(Canvas& canvas, const Box& area) const;
 		void Whole(Canvas& canvas, const std::string& name, const Box& to, float shown = 1) const;
 		void Stretch(Canvas& canvas, const std::string& name, float left, float top, float right, float scale,

@@ -22,14 +22,18 @@ namespace menu
 			{
 				to += {char(0xC0 | letter >> 6), char(0x80 | (letter & 63))};
 			}
-			else
+			else if (letter < 0x10000)
 			{
 				to += {char(0xE0 | letter >> 12), char(0x80 | (letter >> 6 & 63)), char(0x80 | (letter & 63))};
+			}
+			else
+			{
+				to += {char(0xF0 | letter >> 18), char(0x80 | (letter >> 12 & 63)), char(0x80 | (letter >> 6 & 63)),
+					char(0x80 | (letter & 63))};
 			}
 		}
 	} // namespace
 
-	// (the texts have no letters past U+FFFF)
 	std::u32string LettersOf(const std::string& utf8)
 	{
 		std::u32string letters;
@@ -48,10 +52,15 @@ namespace menu
 			{
 				letters += (first & 31) << 6 | next();
 			}
-			else
+			else if (first < 0xF0)
 			{
 				const char32_t second = next();
 				letters += (first & 15) << 12 | second << 6 | next();
+			}
+			else
+			{
+				const char32_t second = next(), third = next();
+				letters += (first & 7) << 18 | second << 12 | third << 6 | next();
 			}
 		}
 		return letters;
@@ -247,5 +256,64 @@ namespace menu
 	float Letters::HeightWrapped(const std::string& text, float room, float high, float lineHeight) const
 	{
 		return float(Lines(text, room, high).size()) * lineHeight;
+	}
+
+	std::vector<std::string> Letters::FirstLines(const std::string& text, float room, float high, size_t most) const
+	{
+		std::vector<std::string> lines = Lines(text, room, high);
+		if (lines.size() <= most)
+		{
+			return lines;
+		}
+		lines.resize(most);
+		std::string& last = lines.back();
+		for (size_t space; Width(last + "...", high) > room && (space = last.rfind(' ')) != std::string::npos;)
+		{
+			last.resize(space);
+		}
+		last += "...";
+		return lines;
+	}
+
+	namespace
+	{
+		// The same letter without its signs, such as an e for one with an accent; or itself.
+		char32_t PlainOf(char32_t letter)
+		{
+			std::string text;
+			AddUtf8(text, letter);
+			const CFMutableStringRef parts = CFStringCreateMutable(nullptr, 0);
+			CFStringAppendCString(parts, text.c_str(), kCFStringEncodingUTF8);
+			CFStringNormalize(parts, kCFStringNormalizationFormKD);
+			const char32_t first = CFStringGetLength(parts) ? CFStringGetCharacterAtIndex(parts, 0) : letter;
+			CFRelease(parts);
+			return first;
+		}
+	} // namespace
+
+	std::string Letters::Known(const std::string& text) const
+	{
+		if (m_font)
+		{
+			return text;
+		}
+		static const std::map<char32_t, std::string> s_alike = {{0x2018, "'"}, {0x2019, "'"}, {0x201C, "\""}, {0x201D, "\""},
+			{0x2013, "-"}, {0x2014, "-"}, {0x2022, "-"}, {0x2026, "..."}, {'\r', ""}};
+		std::string known;
+		for (const char32_t letter : LettersOf(text))
+		{
+			const auto alike = s_alike.find(letter);
+			const char32_t plain = alike != s_alike.end() || m_glyphs.count(letter) ? letter : PlainOf(letter);
+			if (alike != s_alike.end())
+			{
+				known += alike->second;
+			}
+			else if (letter == '\n' || m_glyphs.count(plain))
+			{
+				AddUtf8(known, letter == '\n' ? letter : plain);
+			}
+		}
+		const size_t first = known.find_first_not_of(" \n"), last = known.find_last_not_of(" \n");
+		return first == std::string::npos ? "" : known.substr(first, last - first + 1);
 	}
 } // namespace menu

@@ -7,7 +7,7 @@ namespace menu
 	Pages::Pages(
 		const Parts& parts, Options& options, const Layout& layout, Host host, std::function<void(const char*)> makeSound)
 		: m_kit{parts, options, layout, std::move(host)}, slotMachine(std::move(makeSound)),
-		  copying(m_kit, slotMachine), home(m_kit), credits(m_kit), buttons(m_kit), pads(m_kit),
+		  copying(m_kit, slotMachine), home(m_kit), credits(m_kit), buttons(m_kit), pads(m_kit), mods(m_kit), mod(m_kit),
 		  m_settings(m_kit), m_test(m_kit), m_files(m_kit),
 		  m_page(parts.isPlain ? Page::kFiles : Page::kHome)
 	{
@@ -35,6 +35,10 @@ namespace menu
 			return pads;
 		case Page::kTest:
 			return m_test;
+		case Page::kMods:
+			return mods;
+		case Page::kMod:
+			return mod;
 		case Page::kFiles:
 			return IsCopying() ? static_cast<PageView&>(copying) : m_files;
 		case Page::kCredits:
@@ -46,6 +50,10 @@ namespace menu
 	{
 		const Page from = m_page;
 		page = IsPlain() ? Page::kFiles : page;
+		if (page == Page::kMods && from != Page::kMod)
+		{
+			mods.BeginAt(0);
+		}
 		m_page = page;
 		m_keptHelp.clear();
 		++m_listNumber;
@@ -54,6 +62,13 @@ namespace menu
 		{
 			m_settings.ShowGeneral(); // (where these two were opened)
 		}
+	}
+
+	void Pages::ShowMod(const mods::ModPointer& shown, float down)
+	{
+		mods.BeginAt(down);
+		mod.Show(shown);
+		Show(Page::kMod);
 	}
 
 	bool Pages::GoBack()
@@ -70,7 +85,7 @@ namespace menu
 		if (!Shown().GoBack())
 		{
 			const bool isUnderSettings = m_page == Page::kButtons || m_page == Page::kPads || m_page == Page::kTest;
-			Show(isUnderSettings ? Page::kSettings : Page::kHome);
+			Show(isUnderSettings ? Page::kSettings : m_page == Page::kMod ? Page::kMods : Page::kHome);
 		}
 		return true;
 	}
@@ -79,7 +94,7 @@ namespace menu
 	{
 		items.all.clear();
 		Shown().Draw(canvas, items);
-		if (m_page != Page::kButtons) // (it has the whole screen)
+		if (!HasWholeScreen())
 		{
 			DrawBottom(canvas);
 		}

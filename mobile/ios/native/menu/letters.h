@@ -34,6 +34,10 @@ namespace menu
 		void DrawWrapped(Canvas& canvas, const std::string& text, float x, float y, float room, float high,
 			float lineHeight, Align align, Colour colour) const;
 		float HeightWrapped(const std::string& text, float room, float high, float lineHeight) const;
+		// The first lines of a text that is so wide; when there is more, the last one ends in dots.
+		std::vector<std::string> FirstLines(const std::string& text, float room, float high, size_t most) const;
+		// A text of somebody else with only letters that are there: others as the nearest one, or left out.
+		std::string Known(const std::string& text) const;
 
 	private:
 		std::vector<std::string> Lines(const std::string& text, float room, float high) const;

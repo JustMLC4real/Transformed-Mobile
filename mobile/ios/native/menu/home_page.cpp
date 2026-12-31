@@ -6,7 +6,7 @@ namespace menu
 {
 	namespace
 	{
-		constexpr int kTabs = 4;
+		constexpr int kTabs = 5;
 		constexpr float kTabTop = 520, kTabHeight = 66;
 	} // namespace
 
@@ -26,9 +26,11 @@ namespace menu
 			host.play);
 		AddTab(canvas, items, 1, Say("SETTINGS"), "gear", Say("Picture quality, language and device test"),
 			[&host] { host.show(Page::kSettings); });
-		AddTab(canvas, items, 2, Say("FILES"), "card", Say("Your own copies of the game"),
+		AddTab(canvas, items, 2, Say("MODS"), "ribbon", Say("Other characters and tracks, made by players"),
+			[&host] { host.show(Page::kMods); });
+		AddTab(canvas, items, 3, Say("FILES"), "card", Say("Your own copies of the game"),
 			[&host] { host.show(Page::kFiles); });
-		AddTab(canvas, items, 3, Say("UPDATES"), "globe", Say("Looks whether there is a new version of this app"),
+		AddTab(canvas, items, 4, Say("UPDATES"), "globe", Say("Looks whether there is a new version of this app"),
 			host.lookForUpdate);
 		AddButton(canvas, items, {m_layout.right - 220, 46, m_layout.right, 98}, Say("CREDITS"),
 			Say("Who made this app and the game"), [&host] { host.show(Page::kCredits); });
