@@ -13,7 +13,7 @@ import struct
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, CLANG, run  # noqa: E402  (it tells where the rest is)
 import bare_game  # noqa: E402
 from device import shell  # noqa: E402

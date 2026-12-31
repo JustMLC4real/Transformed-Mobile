@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, CLANGXX, run  # noqa: E402  (it tells where the rest is)
 from device import SERIAL, ADB, adb  # noqa: E402
 

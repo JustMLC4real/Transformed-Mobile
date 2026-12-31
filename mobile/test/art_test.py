@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, CLANG, CLANGXX, run  # noqa: E402  (it tells where the rest is)
 from check_apk import png_pixels  # noqa: E402
 from device import GAME_FOLDER, adb, shell  # noqa: E402

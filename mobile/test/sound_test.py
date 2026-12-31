@@ -20,7 +20,7 @@ import subprocess
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import ADB, BUILD, CLANGXX, TOOLCHAIN, WORKERS, run  # noqa: E402  (it tells where the rest is)
 from device import GAME_FOLDER, SERIAL, adb, shell  # noqa: E402
 from paths import PC_PROGRAM, pc  # noqa: E402

@@ -10,7 +10,7 @@ import re
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, CLANGXX, run  # noqa: E402  (it tells where the rest is)
 import paths  # noqa: E402
 from device import GAME_FOLDER, adb, shell  # noqa: E402

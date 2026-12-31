@@ -14,7 +14,7 @@ import shutil
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, CLANGXX, NDK, WORKERS, include, run  # noqa: E402  (it tells where the rest is)
 from device import GAME_FOLDER, adb, shell  # noqa: E402
 

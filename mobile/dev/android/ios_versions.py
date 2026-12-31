@@ -10,7 +10,7 @@ import shutil
 import sys
 
 PORT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 import common  # noqa: E402,F401  (it tells where the rest is)
 import art_test  # noqa: E402
 import run_game  # noqa: E402
