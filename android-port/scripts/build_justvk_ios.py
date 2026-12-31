@@ -7,8 +7,7 @@ import concurrent.futures
 import re
 import sys
 
-from build_dxvk import is_up_to_date
-from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run
+from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run
 
 HOST = PORT / 'host'
 OUT = BUILD / 'justvk'

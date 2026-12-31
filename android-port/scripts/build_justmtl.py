@@ -9,8 +9,7 @@ usage: SASRT_PLATFORM=ios python3 scripts/build_justmtl.py
 import concurrent.futures
 import sys
 
-from build_dxvk import is_up_to_date
-from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run
+from common import BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run
 
 HOST = PORT / 'host'
 OUT = BUILD / 'justmtl'

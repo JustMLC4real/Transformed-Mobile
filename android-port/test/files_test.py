@@ -18,11 +18,11 @@ PORT = pathlib.Path(__file__).resolve().parent.parent
 os.environ['SASRT_PLATFORM'] = 'ios'
 sys.path.insert(0, str(PORT / 'scripts'))
 import art_names  # noqa: E402  (in scripts/)
-import build_host_ios  # noqa: E402
 import menu_words  # noqa: E402
 import paths  # noqa: E402
 import take_out_ios  # noqa: E402
 from common import BUILD, WORKERS, include, run  # noqa: E402
+from libraries import ART_FLAGS, LIBARCHIVE, library_flags, library_sources  # noqa: E402
 
 HOST = PORT / 'host'
 OUT = PORT / 'build_ios/files_test'
@@ -30,14 +30,14 @@ PROGRAM = OUT / 'files_test'
 GAME, PACKED = OUT / 'game/SASRT', OUT / 'packed'
 COMPILER = ['xcrun', '--sdk', 'macosx', 'clang++']
 OWN_FLAGS = ['-std=c++17', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter',
-             *include(HOST, HOST / 'ios', BUILD / 'gen', build_host_ios.LIBARCHIVE)]
+             *include(HOST, HOST / 'ios', BUILD / 'gen', LIBARCHIVE)]
 
 
 def flags_of(source):
     if HOST / 'libraries' in source.parents:
-        return ['-x', 'c', '-O2', '-w', *build_host_ios.library_flags(source)]
+        return ['-x', 'c', '-O2', '-w', *library_flags(source)]
     if source.parent.name == 'art':
-        return [*OWN_FLAGS, *build_host_ios.ART_FLAGS]
+        return [*OWN_FLAGS, *ART_FLAGS]
     return [*OWN_FLAGS, *(['-fobjc-arc'] if source.suffix == '.mm' else [])]
 
 
@@ -59,7 +59,7 @@ def build():
     art_names.main()
     own = [source for source in (*(HOST / 'art').glob('*.cpp'), *(HOST / 'ios/files').glob('*.*')) if source.suffix in ('.cpp', '.mm')]
     sources = [source for source in own if source.stem != 'jni'] + [
-        HOST / 'ios/player_program.mm', HOST / 'ios/menu/words.cpp', PORT / 'test/files_test.cpp', *build_host_ios.library_sources()]
+        HOST / 'ios/player_program.mm', HOST / 'ios/menu/words.cpp', PORT / 'test/files_test.cpp', *library_sources()]
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         objects = list(pool.map(compile_source, sources))
     result = run(*COMPILER, *objects, '-framework', 'Foundation', '-lz', '-o', PROGRAM)

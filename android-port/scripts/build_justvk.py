@@ -8,8 +8,7 @@ import re
 import sys
 import time
 
-from build_dxvk import is_up_to_date
-from common import ANDROID_TARGET, BUILD, CLANGXX, PORT, WORKERS, include, run
+from common import ANDROID_TARGET, BUILD, CLANGXX, PORT, WORKERS, include, is_up_to_date, run
 
 SOURCE = PORT / 'host/justvk'
 OUT = BUILD / 'justvk'

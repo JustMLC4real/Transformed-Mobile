@@ -17,10 +17,10 @@ import zipfile
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(PORT / 'scripts'), str(PORT / 'dev')]
-from build_host import ART_FLAGS, jxrlib_sources  # noqa: E402
 from check_apk import png_pixels  # noqa: E402
 from common import BUILD, CLANG, CLANGXX, run  # noqa: E402
 from device import GAME_FOLDER, adb, shell  # noqa: E402
+from libraries import ART_FLAGS, jxrlib_sources  # noqa: E402
 from packs import Pack  # noqa: E402
 
 WORK = BUILD / 'art_test'

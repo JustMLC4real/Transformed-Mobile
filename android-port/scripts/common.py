@@ -5,6 +5,7 @@ a Mac with Xcode, and have a folder of their own in build_ios.
 """
 import os
 import pathlib
+import re
 import subprocess
 
 PORT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,6 +49,20 @@ else:
 def include(*folders, option='-I'):
     """The compiler's options for these folders: -I a -I b ..."""
     return [part for folder in folders for part in (option, str(folder))]
+
+
+def is_up_to_date(target):
+    """Whether the object is newer than everything it was made from, headers too (the compiler listed them in a .d file)."""
+    listing = target.with_suffix('.d')
+    if not target.exists() or not listing.exists():
+        return False
+    names = listing.read_text().split(': ', 1)[1].replace('\\\n', ' ')
+    made = target.stat().st_mtime
+    for name in re.findall(r'(?:\\ |[^\s\\]|\\(?=[^\s]))+', names):
+        path = pathlib.Path(name.replace('\\ ', ' '))
+        if not path.exists() or path.stat().st_mtime > made:
+            return False
+    return True
 
 
 def write_if_changed(path, text):

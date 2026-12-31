@@ -11,9 +11,8 @@ import sys
 import art_names
 import gen_d3d9
 import menu_words
-from build_dxvk import is_up_to_date
-from build_host import JXRLIB, LIBARCHIVE, LIBLZMA, jxrlib_sources, library_flags
-from common import BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run, write_text
+from common import BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run, write_text
+from libraries import ART_FLAGS, LIBARCHIVE, library_flags, library_sources
 
 HOST = PORT / 'host'
 OUT = BUILD / 'host'
@@ -38,11 +37,6 @@ if IS_SIMULATOR:
 FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreHaptics', 'CoreMotion', 'CoreText', 'Foundation',
                                    'GameController', 'Metal', 'QuartzCore', 'UIKit', 'UniformTypeIdentifiers')
               for part in ('-framework', name)]
-
-
-# As in build_host.py, so that the pictures become the same on every device.
-JXR_FLAGS = ['-D__ANSI__', '-DDISABLE_PERF_MEASUREMENT', *include(JXRLIB / 'image/sys', JXRLIB / 'common/include')]
-ART_FLAGS = [*JXR_FLAGS, '-ffp-contract=off']
 LIBRARY_FLAGS = [TARGET, '-O2', '-w', f'-ffile-prefix-map={PORT}=.']
 
 
@@ -54,10 +48,6 @@ def object_file(source):
 def sources_in(folders):
     found = [source for folder in folders for source in sorted((HOST / folder).iterdir()) if source.suffix in ('.cpp', '.mm')]
     return [source for source in found if not NOT_FOR_IOS.search(source.stem)]
-
-
-def library_sources():
-    return [*jxrlib_sources(), *sorted(LIBARCHIVE.glob('*.c')), *sorted(LIBLZMA.rglob('*.c'))]
 
 
 def own_flags(source):
