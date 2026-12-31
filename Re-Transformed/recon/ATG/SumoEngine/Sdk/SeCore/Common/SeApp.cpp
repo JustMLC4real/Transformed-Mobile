@@ -60,6 +60,7 @@ extern unsigned int g_SlModel_skinMismatched;
 #include "SlSceneManager/Common/SlAntiAliasing.h"
 #ifdef SASRT_MOBILE
 #include "HeldWorld.h"  // not in the original: tests of the port, which hold the world still
+#include "Mods.h"  // not in the original: the player's mods
 #else
 inline void HeldWorld_AfterUpdate() {}
 inline bool HeldWorld_IsHeld() { return false; }
@@ -2844,12 +2845,16 @@ int SeApp::OpenManagers()
 	SeMemoryManager::Report();
 	SlFile::Init(g_SeSceneGraphCacheHeapAllocator);
 	SlFileDevice device = SlFileDevice_Disk;
-	SlFile_AddFileSystem(1, new SlFileSystemDefault(device));
+	SlFileSystemDefault* const loose = new SlFileSystemDefault(device);
+	SlFile_AddFileSystem(1, loose);
 	while (!SlFile_IsReady() && g_bExitGameRequestReceived == 0)
 	{
 		Sleep(10);
 	}
 	SlFile_SetFileSystemEnabledByName(1, "Default", true);
+#ifdef SASRT_MOBILE
+	AddMods(loose);
+#endif
 	SlRuntimeProjectConfigLoader::LoadProjectConfig();
 	InitialiseRTTIObjects(1);
 	InitialiseRTTIObjects(-1);

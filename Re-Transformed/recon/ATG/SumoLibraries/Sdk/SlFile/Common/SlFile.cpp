@@ -19,6 +19,9 @@
 #include <algorithm>
 #include <vector>
 #include <list>
+#ifdef SASRT_MOBILE
+#include "Mods.h"
+#endif
 
 // The file library: file systems are kept per device bank (five banks; up to 25 each as {file system,
 // enabled}), searched newest first; bank 1 holds the directory file systems. Everything runs under the class
@@ -122,8 +125,17 @@ void SlFile_AddFileSystem(int bank, SlFileSystem* fileSystem)
 	}
 	if (count < 25)
 	{
-		SlFile::ms_aaFileSystems[bank][count].m_pFileSystem = fileSystem;
-		SlFile::ms_aaFileSystems[bank][count].m_enabled = false;
+		unsigned int place = count;
+#ifdef SASRT_MOBILE
+		// the player's mods stay the newest: a file of theirs goes before that of a pack
+		if (count > 0 && IsMods(SlFile::ms_aaFileSystems[bank][count - 1].m_pFileSystem))
+		{
+			SlFile::ms_aaFileSystems[bank][count] = SlFile::ms_aaFileSystems[bank][count - 1];
+			place = count - 1;
+		}
+#endif
+		SlFile::ms_aaFileSystems[bank][place].m_pFileSystem = fileSystem;
+		SlFile::ms_aaFileSystems[bank][place].m_enabled = false;
 		SlFile::ms_auiNumFileSystems[bank] = count + 1;
 		fileSystem->OnAddFileSystem();
 	}
