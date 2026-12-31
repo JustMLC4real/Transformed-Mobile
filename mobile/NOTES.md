@@ -3,7 +3,7 @@
 Wat gemeten is, waarom dingen zijn zoals ze zijn, en wat al geprobeerd is. Hoe de onderdelen samenhangen staat in de `README.md` van `host`, `guest`, `android` en `ios`; bouwen, uitgeven en testgereedschap in `BUILDING.md`.
 
 ## Vaste regels
-- **Basis: [Re-Transformed](https://github.com/Tyaap/Re-Transformed) van Tyaap**, tak `enhanced`, nu commit `3923bdc9a69991a54e052bf9871dbf154c0fea7d` (31 december 2026). Komt er een update van Re-Transformed mee, dan noemt de commit altijd: Tyaap, de link, en de commit waar we dan op zitten. Hetzelfde geldt voor de momentopname op GitHub.
+- **Basis: [Re-Transformed](https://github.com/Tyaap/Re-Transformed) van Tyaap**, tak `enhanced`, nu commit `e9e3576e6c3825ba5e03a2282705f6bcc0f76a11` (31 december 2026). Komt er een update van Re-Transformed mee, dan noemt de commit altijd: Tyaap, de link, en de commit waar we dan op zitten. Hetzelfde geldt voor de momentopname op GitHub.
 - Uit Re-Transformed gaat **niets van derden** mee: geen FSR, DLSS, XeSS, Reflex of Anti-Lag 2 (daarop is de toestemming gegeven).
 - Spelbestanden, en wat de app er op het apparaat van maakt, komen nooit in git, in de app of in het bronpakket. `check_apk.py` en `make_source.py` bewaken dat.
 - Zo dicht mogelijk bij het origineel: meten in het spel of het iOS-programma en dat overnemen, niets zelf erbij verzinnen.
@@ -97,6 +97,9 @@ Alles in het spel gaat nu door de verstreken tijd en niet meer door een stap van
 - `SART_MOTIONBLUR` heeft standen 0 tot 4; 3 is de lengte van het origineel. "Aan" in de launcher is dus 3, en een bewaarde 1 van voor die tijd telt ook zo (`Options.get`).
 - **Belichte vlakken gaven zichzelf schaduw**, meer in een deel van de schaduw met grotere punten, en dat was te zien als een naad. Tyaap vergelijkt elk punt van de schaduw met de diepte die het vlak daar zelf heeft. Ons eigen licht (`SlSceneLightShaders.h`) doet dat nu ook, met de helling uit de punten ernaast (`Slope`) in plaats van vier extra keer de diepte lezen. Op een Mali gemeten met `dev/android/parity.py`, baan 0,2: 17% van het beeld verschilde meer dan 2 van 255 van de originele manier zonder dit, 1% met. De tijd per beeld bleef gelijk (6,2 ms op Hoog).
 - `dev/android/parity.py` werkt ook zonder app op een telefoon: `ANDROID_SERIAL` zetten, en in `/data/local/tmp/game` verwijzingen naar `Data` en het pc-programma in de map van de app.
+
+### Later op 31 december (tot en met e9e3576e)
+Spiegelend water (`WaterReflections.cpp`, alleen op Ultra aan): een straal die achter een rand langs ging gaf een gat, en zoekt nu door, in 32 stappen in plaats van 24. De gegevens voor de netwerken van PlayStation en Wii U heeft Tyaap zelf leeggemaakt; die stukken zijn nu weer precies van Tyaap. De sleutels en de grote tabellen staan nog wel in Tyaaps bron en bij ons niet: bij elke samenvoeging nakijken (`program_keys.in_files` en `program_tables.txt`).
 
 ## Valkuilen
 - **Oude processors** (Cortex-A53 en A73: Snapdragon 680 en 685, melding #38) kennen de opdrachten voor threads van ARMv8.1 niet (`ldadd`, `swp`, `cas`). De compiler van Android vraagt zulke bewerkingen aan een functie die tijdens het draaien kiest (`__aarch64_ldadd4_acq_rel` en dergelijke), dus daar is niets voor nodig. Geef daarom nooit `-mcpu` of `+lse` mee. Zo'n toestel heeft wel een eigen driver nodig, want Vulkan 1.3 ontbreekt er. `test/android/old_processor_test.py` rijdt een race met kopieën waarin elke nieuwe opdracht het spel stopt: goed op de Motorola (1206 beelden, 30 december 2026), en met de keuze ongemoeid stopt het meteen.
