@@ -16,6 +16,10 @@ namespace menu
 		const std::vector<std::string> kGameLanguages = {"en", "fr", "de", "it", "es"};
 		const std::vector<std::string> kMenuLanguages(kLanguageCodes, kLanguageCodes + kLanguages);
 
+		constexpr int kMotionBlur = 12; // its place in the list
+		// Of the game's levels, 0 to 4, the one that blurs as far as the original.
+		constexpr int kFullBlur = 3;
+
 		// What is chosen while a race is loaded; the test has these of the lowest level all the time.
 		const std::vector<std::string> kLoaded = {"SART_TEXTURELEVEL", "SART_TEXTUREFILTER", "SART_MODELLEVEL"};
 
@@ -189,7 +193,8 @@ namespace menu
 				{Say("Low"), Say("Medium"), Say("High"), Say("Very high")}, {}},
 			{"reflections", "SART_REFLECTIONS", Say("Water reflections"),
 				Say("The scenery and the cars show in the water."), {0, 1}, offOn, Milliseconds({0, .75})},
-			{"blur", "SART_MOTIONBLUR", Say("Motion blur"), Say("Blurs the picture at high speed."), {0, 1}, offOn, {}},
+			{"blur", "SART_MOTIONBLUR", Say("Motion blur"), Say("Blurs the picture at high speed."),
+				{0, kFullBlur}, offOn, {}},
 		};
 	}
 
@@ -218,7 +223,9 @@ namespace menu
 
 	int Options::ValueOf(int level, int setting) const
 	{
-		return Kept(KeyOf(level, setting), kUsual[level][setting]);
+		const int value = Kept(KeyOf(level, setting), kUsual[level][setting]);
+		// (it was kept as 1 before the game had more levels of it)
+		return setting == kMotionBlur && value != 0 ? kFullBlur : value;
 	}
 
 	int Options::IndexOf(int level, int setting) const
