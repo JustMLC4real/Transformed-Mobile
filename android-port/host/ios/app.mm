@@ -1,14 +1,12 @@
 // The app on iOS: a window that the game draws on, the player's fingers, and the app going away and coming back.
 //
-// The player puts the folder of the PC version in the app's documents, with Finder or the Files app, and the iOS version (an
-// .ipa) as well for its touch buttons and race screen. The first time it makes what it needs out of those (ios_version.h), and
-// from then on it opens with the start screen (launcher/launcher.h). Beside them it keeps its logs in the documents. For testing it starts
-// the game at once when there are words in options.txt there, or it was given settings as dev/race_ios.py does.
+// It opens with the start screen (launcher/launcher.h), where the player chooses the two versions of the game (files/game_files.h) the
+// first time. In the documents, which the player sees with Finder and the Files app, are the game and the app's logs. For testing it
+// starts the game at once when there are words in options.txt there, or it was given settings as dev/race_ios.py does.
 #include "apple.h"
+#include "files/game_files.h"
+#include "files/made_art.h"
 #include "game_screen.h"
-#include "ios_version.h"
-#include "launcher/file_picker.h"
-#include "launcher/game_files.h"
 #include "launcher/launcher.h"
 #include "launcher/run_logs.h"
 #include "launcher/trouble.h"
@@ -83,12 +81,12 @@ namespace
 		return [kUsualOptions stringByAppendingString:isMobile ? @" SART_TOUCHMODE=mobile" : @" SART_TOUCHMODE=windows"];
 	}
 
-	void Start(NSString* game, NSString* options, std::function<void()> ended)
+	void Start(const std::string& game, NSString* options, std::function<void()> ended)
 	{
 		NSString* const documents = FolderOf(NSDocumentDirectory);
 		NSString* const files = FolderOf(NSApplicationSupportDirectory);
 		PutShaders(files);
-		StartGameScreen({game.fileSystemRepresentation, files.fileSystemRepresentation,
+		StartGameScreen({game, files.fileSystemRepresentation,
 							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation,
 							documents.fileSystemRepresentation},
 			options.UTF8String, std::move(ended));
@@ -173,8 +171,6 @@ namespace
 @implementation GameController
 {
 	bool _isStarted;
-	UILabel* _message;
-	UIButton* _choose;
 	Launcher* _launcher; // until the game starts
 	TestOverlay* _test;
 	UIView* _readout;
@@ -215,63 +211,19 @@ namespace
 	const bool isLying = size.width > size.height; // (at first it may still stand upright)
 	if (isLying && !_isStarted)
 	{
-		[self startIfThere];
+		[self open];
 	}
 	SetPictureTurned(self.view.window.windowScene.interfaceOrientation == UIInterfaceOrientationLandscapeLeft);
 }
 
-- (void)startIfThere
-{
-	NSString* const game = FindGame();
-	if (!game)
-	{
-		[self askForGame];
-		return;
-	}
-	const std::string files = Files();
-	const bool hasMenu = HasMenuPictures(files);
-	const std::string problem = GameProblem(game);
-	if (!problem.empty() && !hasMenu) // (the start screen tells it too)
-	{
-		[self askForGame];
-		[self say:@(problem.c_str())];
-		return;
-	}
-	_isStarted = true;
-	[_choose removeFromSuperview];
-	const std::string ipa = HasTouchScreens(files) || !problem.empty() ? "" : FindIosVersion(Documents(), files);
-	if (ipa.empty() && hasMenu)
-	{
-		[self open];
-		return;
-	}
-	[self say:@"Making the start screen and the touch buttons out of your copies of the game. This is only done once."];
-	const std::string data = [game stringByAppendingPathComponent:@"Data"].fileSystemRepresentation;
-	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		if (!hasMenu)
-		{
-			MakeMenuPictures(data, files);
-		}
-		if (!ipa.empty())
-		{
-			MakeTouchScreens(ipa, data, files);
-		}
-		dispatch_async(dispatch_get_main_queue(), ^{ [self open]; });
-	});
-}
-
-// The start screen, or the game when a test wants that, or when there is no start screen.
+// The start screen, or the game when a test wants that.
 - (void)open
 {
-	[_message removeFromSuperview];
-	if (NSString* const words = TestOptions())
+	_isStarted = true;
+	NSString* const words = files::GameFiles(Documents(), Files()).IsReady() ? TestOptions() : nil;
+	if (words || ![self openMenu])
 	{
-		[self start:[NSString stringWithFormat:@"%@ %@", UsualOptions(), words] isTest:false];
-		return;
-	}
-	if (!HasMenuPictures(Files()) || ![self openMenu])
-	{
-		[self start:UsualOptions() isTest:false];
+		[self start:[NSString stringWithFormat:@"%@ %@", UsualOptions(), words ?: @""] isTest:false];
 	}
 }
 
@@ -317,7 +269,7 @@ namespace
 	}
 	_hasPlayed = true;
 	__weak GameController* const weakSelf = self;
-	Start(FindGame(), options, [weakSelf] { dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf endGame]; }); });
+	Start(files::GameFiles(Documents(), Files()).Folder(), options, [weakSelf] { dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf endGame]; }); });
 	const char* const numbers = getenv("SASRT_SHOWFPS");
 	if (isTest)
 	{
@@ -377,67 +329,6 @@ namespace
 		Watch().SetPlaying(isInFront);
 	}
 	[self.view setNeedsLayout]; // (the game may have been put there meanwhile)
-}
-
-- (void)askForGame
-{
-	[self say:@"Choose the folder of the PC version, if it is on this device. Or in Finder or iTunes on a computer: choose this "
-			   "device, then Files, and drag the folder onto Sonic Transformed. The .ipa of the iOS version can go there too, for "
-			   "its touch buttons."];
-	if (_choose)
-	{
-		return;
-	}
-	_choose = [UIButton buttonWithType:UIButtonTypeSystem];
-	[_choose setTitle:@"Choose folder" forState:UIControlStateNormal];
-	_choose.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-	const CGSize size = self.view.bounds.size;
-	_choose.frame = CGRectMake(size.width / 2 - 110, size.height - 90, 220, 50);
-	[_choose addTarget:self action:@selector(chooseGame) forControlEvents:UIControlEventTouchUpInside];
-	[self.view addSubview:_choose];
-}
-
-- (void)chooseGame
-{
-	__weak GameController* const weakSelf = self;
-	PickFolder(self, [weakSelf](NSURL* chosen) { [weakSelf takeGame:chosen]; });
-}
-
-- (void)takeGame:(NSURL*)chosen
-{
-	_choose.enabled = NO;
-	__weak GameController* const weakSelf = self;
-	TakeGame(chosen,
-		[weakSelf](int64_t done, int64_t of)
-		{ [weakSelf say:[NSString stringWithFormat:@"Copying the game: %lld of %lld MB", done >> 20, of >> 20]]; },
-		[weakSelf](const std::string& problem) { [weakSelf finishTaking:problem]; });
-}
-
-- (void)finishTaking:(const std::string&)problem
-{
-	_choose.enabled = YES;
-	if (problem.empty())
-	{
-		[self startIfThere];
-	}
-	else
-	{
-		[self say:@(problem.c_str())];
-	}
-}
-
-- (void)say:(NSString*)text
-{
-	if (!_message)
-	{
-		_message = [[UILabel alloc] initWithFrame:CGRectInset(self.view.bounds, 40, 20)];
-		_message.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-		_message.numberOfLines = 0;
-		_message.textAlignment = NSTextAlignmentCenter;
-		_message.textColor = UIColor.whiteColor;
-		[self.view addSubview:_message];
-	}
-	_message.text = text;
 }
 
 @end

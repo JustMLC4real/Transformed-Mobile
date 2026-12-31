@@ -12,16 +12,15 @@ import art_names
 import gen_d3d9
 import menu_words
 from build_dxvk import is_up_to_date
-from build_host import jxrlib_sources
+from build_host import JXRLIB, LIBARCHIVE, LIBLZMA, jxrlib_sources, library_flags
 from common import BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, run, write_text
 
 HOST = PORT / 'host'
 OUT = BUILD / 'host'
 DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 
-JXRLIB = HOST / 'libraries/jxr'
 SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/
-ONLY_IN_THE_APP = ('ios', 'ios/launcher', 'ios/menu', 'art')
+ONLY_IN_THE_APP = ('ios', 'ios/files', 'ios/launcher', 'ios/menu', 'art')
 # Of the Android app's own part (host/app) those that iOS has as well.
 OF_ANDROIDS_APP = [HOST / 'app' / f'{name}.cpp' for name in ('device_test', 'picture_check', 'play_watch')]
 ONLY_IN_THE_PROGRAM = ('shell',)
@@ -36,16 +35,15 @@ FLAGS = [TARGET, '-std=c++17', '-O2', '-g1', f'-ffile-prefix-map={PORT}=.', '-fn
          *include(HOST, HOST / 'ios', BUILD / 'gen'), *include(DXVK_HEADERS / 'directx', DXVK_HEADERS / 'windows', option='-isystem')]
 if IS_SIMULATOR:
     FLAGS += ['-msse4.2']
-FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreHaptics', 'CoreMotion', 'Foundation', 'GameController',
-                                   'Metal', 'QuartzCore', 'UIKit', 'UniformTypeIdentifiers')
+FRAMEWORKS = [part for name in ('AVFoundation', 'AudioToolbox', 'CoreGraphics', 'CoreHaptics', 'CoreMotion', 'CoreText', 'Foundation',
+                                   'GameController', 'Metal', 'QuartzCore', 'UIKit', 'UniformTypeIdentifiers')
               for part in ('-framework', name)]
 
 
 # As in build_host.py, so that the pictures become the same on every device.
 JXR_FLAGS = ['-D__ANSI__', '-DDISABLE_PERF_MEASUREMENT', *include(JXRLIB / 'image/sys', JXRLIB / 'common/include')]
 ART_FLAGS = [*JXR_FLAGS, '-ffp-contract=off']
-LIBRARY_FLAGS = [TARGET, '-O2', '-w', f'-ffile-prefix-map={PORT}=.', *JXR_FLAGS, '-Wno-error=implicit-function-declaration',
-                 *include(JXRLIB / 'image/decode')]
+LIBRARY_FLAGS = [TARGET, '-O2', '-w', f'-ffile-prefix-map={PORT}=.']
 
 
 def object_file(source):
@@ -58,15 +56,24 @@ def sources_in(folders):
     return [source for source in found if not NOT_FOR_IOS.search(source.stem)]
 
 
+def library_sources():
+    return [*jxrlib_sources(), *sorted(LIBARCHIVE.glob('*.c')), *sorted(LIBLZMA.rglob('*.c'))]
+
+
+def own_flags(source):
+    if source.parent.name == 'art':
+        return ART_FLAGS
+    return [*(['-fobjc-arc'] if source.suffix == '.mm' else []), *(include(LIBARCHIVE) if source.stem == 'archive_reader' else [])]
+
+
 def compile_source(source):
     target = object_file(source)
     if is_up_to_date(target):
         return source, 0, ''
     if source.suffix == '.c':
-        result = run(CLANG, *LIBRARY_FLAGS, '-MD', '-c', source, '-o', target)
+        result = run(CLANG, *LIBRARY_FLAGS, *library_flags(source), '-MD', '-c', source, '-o', target)
     else:
-        more = ['-fobjc-arc'] if source.suffix == '.mm' else ART_FLAGS if source.parent.name == 'art' else []
-        result = run(CLANGXX, *FLAGS, *more, '-MD', '-c', source, '-o', target)
+        result = run(CLANGXX, *FLAGS, *own_flags(source), '-MD', '-c', source, '-o', target)
     if result.returncode:
         target.unlink(missing_ok=True)
     return source, result.returncode, result.stderr
@@ -98,7 +105,7 @@ def main():
     write_text(BUILD / 'gen/github.inl', f'const char* const kGitHub = "{release["github"]}";\n')
     OUT.mkdir(parents=True, exist_ok=True)
     shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
-    only_app += [*OF_ANDROIDS_APP, *jxrlib_sources()]
+    only_app += [*OF_ANDROIDS_APP, *library_sources()]
     sources = [*shared, *only_app, *only_program]
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(compile_source, sources))

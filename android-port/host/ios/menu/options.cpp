@@ -150,6 +150,12 @@ namespace menu
 					: std::to_string(percent) + "%  " + PartOf(m_device.width, percent) + "x" +
 						  PartOf(m_device.height, percent));
 		}
+		const std::vector<int> rates = FrameRates();
+		std::vector<std::string> rateNames;
+		for (const int rate : rates)
+		{
+			rateNames.push_back(std::to_string(rate));
+		}
 		const std::vector<std::string> offOn = {Say("Off"), Say("On")};
 		return {
 			{"scene", "SASRT_SCENE", Say("Resolution"),
@@ -158,7 +164,7 @@ namespace menu
 			{"rate", "SART_FRAMECAP", Say("Frames a second"),
 				Say("30 is steadier on a slow device and saves battery. More than 60 is smoother, but takes far more "
 					"of it."),
-				{30, 60}, {"30", "60"}, {}},
+				rates, rateNames, {}},
 			{"shadow", "SART_SHADOWLEVEL", Say("Shadows"),
 				Say("How sharp the shadows are drawn. Track only: none of the cars."), {-1, 0, 1, 2, 3},
 				{Say("Track only"), Say("Low"), Say("Medium"), Say("High"), Say("Very high")},
@@ -185,6 +191,24 @@ namespace menu
 				Say("The scenery and the cars show in the water."), {0, 1}, offOn, Milliseconds({0, .75})},
 			{"blur", "SART_MOTIONBLUR", Say("Motion blur"), Say("Blurs the picture at high speed."), {0, 1}, offOn, {}},
 		};
+	}
+
+	// 30, 60, the fastest of the screen, and the usual ones that go evenly into that.
+	std::vector<int> Options::FrameRates() const
+	{
+		std::vector<int> rates = {30, 60};
+		for (const int rate : {90, 120, 144})
+		{
+			if (rate < m_device.fastestScreen && m_device.fastestScreen % rate == 0)
+			{
+				rates.push_back(rate);
+			}
+		}
+		if (m_device.fastestScreen > rates.back())
+		{
+			rates.push_back(m_device.fastestScreen);
+		}
+		return rates;
 	}
 
 	std::string Options::KeyOf(int level, int setting) const
@@ -269,6 +293,11 @@ namespace menu
 	{
 		const int chosen = std::clamp(Kept(LanguageKey(isOfGame), 0), 0, int(CodesOf(isOfGame).size()));
 		return chosen ? chosen - 1 : std::max(PlaceIn(CodesOf(isOfGame), m_device.language), 0);
+	}
+
+	std::string Options::NameOfGameLanguage() const
+	{
+		return NameOfLanguage(PlaceIn(kMenuLanguages, kGameLanguages[size_t(GameLanguage())]));
 	}
 
 	std::string Options::LanguageLabel(bool isOfGame) const
@@ -494,9 +523,14 @@ namespace menu
 				}
 			}
 		}
+		std::string fastRates;
+		for (const int rate : FrameRates())
+		{
+			fastRates += rate > 60 ? (fastRates.empty() ? " SASRT_TESTRATES=" : ",") + std::to_string(rate) : "";
+		}
 		// (the app has a bar of its own; and room for the finest waves is made once)
 		return text + "SART_HIDEHUD=1 SART_WATERLEVEL=3 SART_TOUCHMODE=windows SART_LANGUAGE=" +
 			   std::to_string(LanguageOf(true)) + " SASRT_TESTSTOP=" + std::to_string(DeviceTest::SlowestInTest()) +
-			   " SASRT_TESTLEVELS=" + levels;
+			   fastRates + " SASRT_TESTLEVELS=" + levels;
 	}
 } // namespace menu

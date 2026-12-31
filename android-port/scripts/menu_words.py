@@ -120,7 +120,7 @@ def asked():
     found = set()
     for file in sorted([*ASKING.rglob('*.cpp'), *ASKING.rglob('*.mm')]):
         source = re.sub(r'"\s*\n\s*"', '', file.read_text(encoding='utf-8'))
-        for call in re.finditer(r'(?<![:\w])(?:menu::)?(?:Say|LanguageRow|SwitchRow)\(', source):
+        for call in re.finditer(r'(?<![:\w])(?:menu::|files::)?(?:Say|Fail|LanguageRow|SwitchRow)\(', source):
             found.update(texts_in_call(source, call.end()))
     return found
 

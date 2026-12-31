@@ -11,7 +11,10 @@ namespace menu
 			"left", "right", "value", "value_gloss", "scroll", "scroll_pill", "bar", "bar_lit", "bar_gloss",
 			"bar_frame", "box", "box_lit", "box_gloss", "box_frame", "edge_square", "edge_round", "edge_side",
 			"edge_low", "fill_round", "stripes", "line", "line_lit", "knob", "mark", "mark_in", "ribbon", "card",
-			"globe", "pad_front", "pad_top", "pad_a", "pad_b", "pad_x", "pad_y", "pad_start", "pad_back", "pad_lb",
+			"globe",
+			"slot", "slot_title", "slot_bar", "slot_slit", "coin", "fruit1", "fruit2", "fruit3", "fruit4", "fruit5",
+			"fruit6", "fruit7", "fruit8", "save_back", "save_ring", "save_star", "save_disk", "pad_front", "pad_top",
+			"pad_a", "pad_b", "pad_x", "pad_y", "pad_start", "pad_back", "pad_lb",
 			"pad_rb", "pad_lt", "pad_rt"};
 
 		// The window's look, as measured in the game.
@@ -30,7 +33,9 @@ namespace menu
 		}
 	} // namespace
 
-	Parts::Parts(const std::string& folder) : bold(folder, "bold"), din(folder, "din")
+	Parts::Parts() : isPlain(true), bold(true), din(false) {}
+
+	Parts::Parts(const std::string& folder) : isPlain(false), bold(folder, "bold"), din(folder, "din")
 	{
 		for (const char* const name : kPictures)
 		{
@@ -89,6 +94,11 @@ namespace menu
 
 	void Parts::DrawBackground(Canvas& canvas, const Box& screen) const
 	{
+		if (isPlain)
+		{
+			canvas.FillGradient(screen, {0xFF0B2F8A, 0xFF1560C8, 0xFF061440});
+			return;
+		}
 		DrawClearBackground(canvas, screen);
 		canvas.FillGradient(screen, {0xCC061C5E, 0x66103F9A, 0xE6051038});
 	}
@@ -117,15 +127,54 @@ namespace menu
 			button.right + border, scale, end, end);
 	}
 
-	void Parts::DrawButton(Canvas& canvas, const Box& area, bool isLit) const
+	// Steel, or deep blue and lit in the middle when it is the one to press.
+	void Parts::DrawPlainButton(Canvas& canvas, const Box& area, bool isLit, bool isDown) const
 	{
-		DrawButtonPart(canvas, area, isLit ? "_lit" : "");
+		constexpr float kRound = 7;
+		if (isLit)
+		{
+			canvas.FillGlow(area, kRound, isDown ? 0xFF5C7CF0 : 0xFF3A55C8, 0xFF070D38);
+		}
+		else
+		{
+			canvas.FillRoundGradient(
+				area, kRound, {isDown ? 0xE66F86C4 : 0xD9566A9E, isDown ? 0xE64A62A6 : 0xD92B3D74, 0xE6141F4C}, {0, .3f, 1});
+		}
+		const Box shine = {area.left + 3, area.top + 2.5f, area.right - 3, area.top + area.Height() * .42f};
+		canvas.FillRoundGradient(shine, 5, {0x66FFFFFF, 0x0AFFFFFF}, {0, 1});
+		canvas.DrawRoundEdge(area, kRound, 1.6f, isLit ? 0xFF7FB4FF : 0x80A9C3EE);
+	}
+
+	void Parts::DrawPlainEdge(Canvas& canvas, const Box& area) const
+	{
+		constexpr float kRound = 10;
+		const Box around = {area.left - 3, area.top - 3, area.right + 3, area.bottom + 3};
+		for (int i = 4; i > 0; --i) // from wide and faint to narrow
+		{
+			canvas.DrawRoundEdge(around, kRound, 3 + float(i) * 3.4f, Colour(26 + (4 - i) * 14) << 24 | (kCyan & 0xFFFFFF));
+		}
+		canvas.DrawRoundEdge(around, kRound, 3, kCyan);
+	}
+
+	void Parts::DrawButton(Canvas& canvas, const Box& area, bool isLit, bool isDown) const
+	{
+		if (isPlain)
+		{
+			DrawPlainButton(canvas, area, isLit, isDown);
+			return;
+		}
+		DrawButtonPart(canvas, area, isLit || isDown ? "_lit" : "");
 		DrawButtonPart(canvas, area, "_gloss");
 	}
 
 	// Its picture is dark inside, which belongs behind the button: that is left out.
 	void Parts::DrawEdge(Canvas& canvas, const Box& area) const
 	{
+		if (isPlain)
+		{
+			DrawPlainEdge(canvas, area);
+			return;
+		}
 		canvas.Save();
 		canvas.ClipOut({area.left + 1.5f, area.top + 1.5f, area.right - 1.5f, area.bottom - 1.5f});
 		DrawButtonPart(canvas, area, "_frame");
@@ -217,10 +266,33 @@ namespace menu
 		canvas.Restore();
 	}
 
+	void Parts::DrawPlainWindow(Canvas& canvas, const Box& area) const
+	{
+		constexpr float kRound = 12, kTitle = 50, kStripe = 1.6f, kStripeStep = 7;
+		canvas.FillRoundGradient(area, kRound, {0xD90B4F8C, 0xD90A74B8}, {0, 1});
+		canvas.Save();
+		canvas.ClipToRound(area, kRound);
+		for (float x = area.left - area.Height(); x < area.right; x += kStripeStep)
+		{
+			canvas.DrawSlant(x, area.bottom, x + area.Height(), area.top, kStripe, 0x12FFFFFF);
+		}
+		canvas.FillGradient({area.left, area.top, area.right, area.top + kTitle}, {0xE60A2A5C, 0xE6124A86});
+		canvas.DrawLine(area.left, area.right, area.top + kTitle, kStripe, 0x9948C4F2);
+		canvas.Restore();
+		canvas.DrawRoundEdge(area, kRound, 7, 0xFF0A3E74);
+		canvas.DrawRoundEdge(area, kRound, 2.4f, 0xFF37B7EA);
+	}
+
 	// The window of the game's warnings: see-through blue with fine stripes, square above and round below, a dark band
 	// along its edge, and a dark place for the title.
 	void Parts::DrawWindow(Canvas& canvas, const Box& area, const std::string& title) const
 	{
+		if (isPlain)
+		{
+			DrawPlainWindow(canvas, area);
+			bold.DrawFitted(canvas, title, area.MiddleX(), area.top + 34, 19, area.Width() - 40, Align::kRound, kWhite);
+			return;
+		}
 		canvas.Fill({area.left, area.top, area.right, area.bottom - kCorner}, kWindow);
 		canvas.Fill({area.left + kCorner, area.bottom - kCorner, area.right - kCorner, area.bottom}, kWindow);
 		DrawCorners(canvas, "fill_round", area.left, area.bottom - kCorner, area.right, kWindow);
@@ -243,9 +315,16 @@ namespace menu
 
 	void Parts::DrawValue(Canvas& canvas, const Box& area, const std::string& text) const
 	{
-		const float scale = area.Height() / 32;
-		Stretch(canvas, "value", area.left, area.top, area.right, scale, 8, 8);
-		Stretch(canvas, "value_gloss", area.left, area.top, area.right, scale, 8, 8);
+		if (isPlain)
+		{
+			canvas.FillRound(area, 4, 0xFF123A9C);
+		}
+		else
+		{
+			const float scale = area.Height() / 32;
+			Stretch(canvas, "value", area.left, area.top, area.right, scale, 8, 8);
+			Stretch(canvas, "value_gloss", area.left, area.top, area.right, scale, 8, 8);
+		}
 		din.DrawFitted(canvas, text, area.MiddleX(), area.MiddleY() + 6, 17, area.Width() - 28, Align::kRound, kWhite);
 	}
 

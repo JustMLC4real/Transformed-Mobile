@@ -1,13 +1,15 @@
 // The windows, buttons, tabs and arrows of the game's own menus, put together out of their pieces (MakeStartScreen in
 // host/art) as the game does it: a filling, the gloss over it, and the glowing edge of what is chosen. The Android app
 // has the same in Parts.java and MenuPainter.java. Everything is in units of a 720th of the screen's height.
+//
+// Before those pieces are made of the player's files there is a plain look that is like it, for the page with the files.
 #pragma once
 #include "letters.h"
 #include <array>
 
 namespace menu
 {
-	constexpr Colour kSoft = 0xFFB9DCF5, kGreen = 0xFF8DFFB0, kGold = 0xFFFFC42E;
+	constexpr Colour kSoft = 0xFFB9DCF5, kGreen = 0xFF8DFFB0, kGold = 0xFFFFC42E, kCyan = 0xFF19D3FF;
 
 	constexpr int kLevels = 5;
 
@@ -16,7 +18,9 @@ namespace menu
 	public:
 		// folder: with what MakeStartScreen made. Throws std::runtime_error when something isn't there.
 		explicit Parts(const std::string& folder);
+		Parts(); // the plain look
 
+		const bool isPlain;
 		const Letters bold, din;
 
 		void DrawBackground(Canvas& canvas, const Box& screen) const;
@@ -30,7 +34,7 @@ namespace menu
 		void DrawBall(Canvas& canvas, float x, float y, float radius, bool isLit) const;
 		void DrawGear(Canvas& canvas, float x, float y, float radius, bool isLit) const; // on a ball
 
-		void DrawButton(Canvas& canvas, const Box& area, bool isLit) const;
+		void DrawButton(Canvas& canvas, const Box& area, bool isLit, bool isDown = false) const;
 		void DrawEdge(Canvas& canvas, const Box& area) const; // the glowing one, of what is chosen
 		void DrawButtonWithText(Canvas& canvas, const Box& area, const std::string& text, float high, bool isLit) const;
 		void DrawBackButton(Canvas& canvas, float x, float y, float radius, bool isLit) const;
@@ -51,6 +55,9 @@ namespace menu
 		void DrawScrollBar(Canvas& canvas, float left, float top, float scale, float position) const;
 
 	private:
+		void DrawPlainButton(Canvas& canvas, const Box& area, bool isLit, bool isDown) const;
+		void DrawPlainEdge(Canvas& canvas, const Box& area) const;
+		void DrawPlainWindow(Canvas& canvas, const Box& area) const;
 		void Whole(Canvas& canvas, const std::string& name, const Box& to, float shown = 1) const;
 		void Stretch(Canvas& canvas, const std::string& name, float left, float top, float right, float scale,
 			float leftEnd, float rightEnd, Colour colour = kWhite) const;

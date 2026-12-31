@@ -10,5 +10,5 @@ struct PlayerIcon
 	bool isOfIos;
 };
 
-// files: the app's own folder; game: the PC version's, or nothing.
-PlayerIcon FindPlayerIcon(const std::string& files, const std::string& game);
+// appFolder: the app's own folder; game: the PC version's, or nothing.
+PlayerIcon FindPlayerIcon(const std::string& appFolder, const std::string& game);

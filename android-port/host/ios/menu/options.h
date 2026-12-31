@@ -37,8 +37,9 @@ namespace menu
 	{
 		int width, height;    // pixels
 		std::string language; // its code, such as nl
-		bool hasTouchScreens; // those of the iOS version were made (ios_version.h)
+		bool hasTouchScreens; // those of the iOS version were made (files/made_art.h)
 		bool canShake;
+		int fastestScreen;    // the most frames a second that it can show
 	};
 
 	class Options
@@ -59,6 +60,7 @@ namespace menu
 
 		// (in the language of now)
 		std::vector<Setting> Settings() const;
+		std::vector<int> FrameRates() const; // that the screen can show
 		int IndexOf(int level, int setting) const; // which of the setting's values it has
 		std::string LabelOf(int level, int setting) const;
 		bool IsChanged(int level, int setting) const;
@@ -80,6 +82,10 @@ namespace menu
 		std::string ControlsLabel() const;
 		bool CanStepControls(int way) const;
 		bool StepControls(int way);
+
+		int GameLanguage() const { return LanguageOf(true); } // the game's number of it
+
+		std::string NameOfGameLanguage() const;
 
 		bool HasTouchScreens() const { return m_device.hasTouchScreens; }
 

@@ -123,9 +123,33 @@ namespace
 		{
 			done(pictures + (isWindows ? "/../buttons_windows" : "/../buttons_ios"));
 		};
-		host.files.game = "there";
-		host.files.hasIos = true;
+		host.files.isReady = host.files.hasPc = host.files.hasIos = true;
+		host.files.hasSpeech = [](int) { return true; };
 		return host;
+	}
+	// What the page with the files goes through when the player chooses them.
+	void DrawChoosing(const Drawing& drawing, const std::string& name)
+	{
+		menu::Files& files = drawing.pages.GameFiles();
+		menu::Status& status = drawing.pages.Now();
+		const menu::Files before = files;
+		status.looking = menu::Say("Looking at what you chose...");
+		drawing.Draw(name + "_looking");
+		status.looking.clear();
+		status.problem = menu::Say("This is not the PC version or the iOS version of Sonic & All-Stars Racing Transformed.");
+		drawing.Draw(name + "_wrong");
+		files.isPcChosen = files.isIosChosen = files.canCopy = true;
+		drawing.Draw(name + "_found_wrong");
+		status.problem.clear();
+		drawing.Draw(name + "_found");
+		drawing.pages.Press(false, 0, 0);
+		drawing.Draw(name + "_delete");
+		drawing.pages.Close(drawing.pages.QuestionNumber());
+		status.copying = "Data/GameAssets.M00   2310 of 7120 MB";
+		status.copied = .32f;
+		drawing.Draw(name + "_copying");
+		status.copying.clear();
+		files = before;
 	}
 } // namespace
 
@@ -141,10 +165,18 @@ int main(int count, char** words)
 		const int width = atoi(words[3]), height = atoi(words[4]);
 		const float taken = float(atof(words[6]));
 		menu::Parts parts(folder);
-		menu::Options options(out, {width * 3, height * 3, words[5], true, true});
+		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120});
 		const menu::Layout layout(float(width), float(height), taken, taken);
-		menu::Pages pages(parts, options, layout, MakeHost(folder, words[7]));
+		menu::Pages pages(parts, options, layout, MakeHost(folder, words[7]), [](const char*) {});
 		const Drawing drawing = {parts, pages, layout, width, height, out};
+		{
+			menu::Parts plain;
+			menu::Pages plainPages(plain, options, layout, MakeHost(folder, words[7]), [](const char*) {});
+			plainPages.GameFiles().isReady = plainPages.GameFiles().hasPc = plainPages.GameFiles().hasIos = false;
+			const Drawing plainDrawing = {plain, plainPages, layout, width, height, out};
+			plainDrawing.Draw("plain");
+			DrawChoosing(plainDrawing, "plain");
+		}
 		drawing.Draw("home");
 		pages.Show(menu::Page::kTest);
 		drawing.Draw("test_first");
@@ -161,6 +193,7 @@ int main(int count, char** words)
 		drawing.Draw("pads");
 		pages.Show(menu::Page::kFiles);
 		drawing.Draw("files");
+		DrawChoosing(drawing, "files");
 		pages.Show(menu::Page::kCredits);
 		drawing.Draw("credits", 1200);
 		pages.Ask({menu::Say("SAVE LOG"), menu::Say("The log is saved. Add that file to your report on GitHub."),
@@ -168,7 +201,8 @@ int main(int count, char** words)
 		drawing.Draw("question");
 		pages.Close(pages.QuestionNumber());
 		// (what the test finds on an iPhone 7 Plus, about)
-		std::ofstream(options.TestResult()) << "verylow=6.1,12.2\nlow=9.4,12.9\nmedium=13.2,13.4\nhigh=19.8,13.6\n";
+		std::ofstream(options.TestResult()) << "verylow=6.1,12.2\nlow=9.4,12.9\nmedium=13.2,13.4\nhigh=19.8,13.6\n"
+												 "steady=60,medium\nsteady=120,low\n";
 		pages.Show(menu::Page::kTest);
 		drawing.Draw("test");
 		pages.Show(menu::Page::kSettings);

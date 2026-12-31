@@ -1,5 +1,9 @@
-/* The reading part of libarchive for this port, with its own settings for Android. */
+/* The reading part of libarchive for this port, with its own settings for Android and iOS. */
+#ifdef __APPLE__
+#include "config_apple.h"
+#else
 #include "android.h"
+#endif
 #undef HAVE_LIBLZMA
 #undef HAVE_LZMA_H
 #define HAVE_LIBLZMA 1

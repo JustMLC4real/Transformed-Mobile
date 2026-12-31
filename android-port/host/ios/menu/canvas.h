@@ -2,6 +2,7 @@
 // the top left. It runs on a Mac as well (dev/menu_pictures.py).
 #pragma once
 #include <CoreGraphics/CoreGraphics.h>
+#include <CoreText/CoreText.h>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -73,6 +74,7 @@ namespace menu
 		void ClipTo(const Box& box) { CGContextClipToRect(m_context, RectOf(box)); }
 
 		void ClipOut(const Box& box);
+		void ClipToRound(const Box& box, float radius);
 
 		// isSmooth: with soft edges. The pieces of one part have to join, so those are without.
 		void Draw(const Picture& picture, const Box& from, const Box& to, Colour colour = kWhite, bool isSmooth = false);
@@ -83,10 +85,20 @@ namespace menu
 		void DrawRing(float x, float y, float radius, float width, Colour colour);
 		void FillCircle(float x, float y, float radius, Colour colour);
 		void FillRound(const Box& box, float radius, Colour colour);
+		// From above to below; places: of each colour, 0 to 1.
+		void FillRoundGradient(
+			const Box& box, float radius, const std::vector<Colour>& colours, const std::vector<float>& places);
+		void FillGlow(const Box& box, float radius, Colour middle, Colour around);
+		void DrawRoundEdge(const Box& box, float radius, float width, Colour colour);
+		void DrawSlant(float fromX, float fromY, float toX, float toY, float width, Colour colour);
+		// A line in letters of the device itself, that stands on y; each of its units becomes so many of the menu's.
+		void DrawText(CTLineRef line, float x, float y, float scale, Colour colour);
 		void DrawTick(float x, float y, float radius); // the green mark of what is chosen
 
 	private:
 		void SetFill(Colour colour);
+		void SetLine(Colour colour, float width);
+		void AddRound(const Box& box, float radius);
 		static CGRect RectOf(const Box& box) { return CGRectMake(box.left, box.top, box.Width(), box.Height()); }
 
 		// Its edges moved to whole pixels: pieces that join leave no line between them then.

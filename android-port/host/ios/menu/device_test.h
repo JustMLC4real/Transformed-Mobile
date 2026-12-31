@@ -3,6 +3,7 @@
 // same in DeviceTest.java and FrameRates.java.
 #pragma once
 #include "options.h"
+#include <map>
 #include <optional>
 
 namespace menu
@@ -21,6 +22,9 @@ namespace menu
 		int BestResolution(const Options& options, int level) const;
 		// Whether the processor holds the device back at every level, so that a lower one would not be faster.
 		bool IsProcessorBound(const Options& options) const;
+
+		// The most frames a second that this level or a higher one kept to while driving; 0: none, or that was not tried.
+		int SteadyRate(int level) const;
 
 		// The level at which the game ended, or -1.
 		int Failed() const { return m_failed < kLevels ? m_failed : -1; }
@@ -41,6 +45,7 @@ namespace menu
 
 		// Milliseconds; 0: this level was not measured.
 		double m_videoChip[kLevels] = {}, m_processor[kLevels] = {};
+		std::map<int, int> m_steady; // for each number of frames a second the highest level that kept to it
 		int m_failed = kLevels; // the game ended while this level was drawn, so it is too much for the device
 	};
 } // namespace menu

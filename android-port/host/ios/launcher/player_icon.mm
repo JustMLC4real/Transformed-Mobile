@@ -1,6 +1,6 @@
 #include "launcher/player_icon.h"
+#include "files/ios_version.h"
 #include "guest.h"
-#include "ios_version.h"
 #include "launcher/save_file.h"
 #include "player_program.h"
 #include <cstring>
@@ -116,9 +116,9 @@ namespace
 	}
 } // namespace
 
-PlayerIcon FindPlayerIcon(const std::string& files, const std::string& game)
+PlayerIcon FindPlayerIcon(const std::string& appFolder, const std::string& game)
 {
-	if (UIImage* const icon = ImageOf(ReadFile(IosIcon(files))))
+	if (UIImage* const icon = ImageOf(ReadFile(files::IosIcon(appFolder))))
 	{
 		return {icon, true};
 	}

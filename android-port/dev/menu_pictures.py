@@ -27,7 +27,7 @@ def main():
     folder, language, size, taken, *_ = [*sys.argv[1:], *['', 'nl', '736x414', '0'][len(sys.argv) - 1:]]
     menu_words.main()
     build = ['xcrun', '--sdk', 'macosx', 'clang++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-I', PORT / 'host', '-I', PORT / 'host/ios', '-I', BUILD / 'gen',
-             PORT / 'dev/menu_pictures.cpp', *(PORT / 'host/ios/menu').glob('*.cpp'), '-framework', 'CoreGraphics',
+             PORT / 'dev/menu_pictures.cpp', *(PORT / 'host/ios/menu').glob('*.cpp'), '-framework', 'CoreGraphics', '-framework', 'CoreText',
              '-framework', 'ImageIO', '-framework', 'CoreFoundation', '-o', PROGRAM]
     if subprocess.run([str(part) for part in build]).returncode:
         sys.exit('not built')

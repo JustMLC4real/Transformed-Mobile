@@ -4,9 +4,12 @@
 
 namespace menu
 {
-	Pages::Pages(const Parts& parts, Options& options, const Layout& layout, Host host)
-		: m_kit{parts, options, layout, std::move(host)}, home(m_kit), credits(m_kit), buttons(m_kit), pads(m_kit),
-		  m_settings(m_kit), m_test(m_kit), m_files(m_kit)
+	Pages::Pages(
+		const Parts& parts, Options& options, const Layout& layout, Host host, std::function<void(const char*)> makeSound)
+		: m_kit{parts, options, layout, std::move(host)}, slotMachine(std::move(makeSound)),
+		  copying(m_kit, slotMachine), home(m_kit), credits(m_kit), buttons(m_kit), pads(m_kit),
+		  m_settings(m_kit), m_test(m_kit), m_files(m_kit),
+		  m_page(parts.isPlain ? Page::kFiles : Page::kHome)
 	{
 		m_kit.host.show = [this](Page page)
 		{
@@ -33,7 +36,7 @@ namespace menu
 		case Page::kTest:
 			return m_test;
 		case Page::kFiles:
-			return m_files;
+			return IsCopying() ? static_cast<PageView&>(copying) : m_files;
 		case Page::kCredits:
 			return credits;
 		}
@@ -42,6 +45,7 @@ namespace menu
 	void Pages::Show(Page page)
 	{
 		const Page from = m_page;
+		page = IsPlain() ? Page::kFiles : page;
 		m_page = page;
 		m_keptHelp.clear();
 		++m_listNumber;
@@ -59,7 +63,7 @@ namespace menu
 			questionItems.all.back().press();
 			return true;
 		}
-		if (m_page == Page::kHome)
+		if (m_page == Page::kHome || IsPlain() || IsCopying())
 		{
 			return false;
 		}
@@ -172,7 +176,7 @@ namespace menu
 		{
 			help = items.all[size_t(Shown().MainItem())].help;
 		}
-		if (m_page != Page::kHome)
+		if (m_page != Page::kHome && !IsPlain() && !IsCopying())
 		{
 			parts.DrawBackButton(canvas, layout.left + 26, 673, 35, items.IsNextDown() || items.IsNextAimed());
 			items.Add({layout.left - 14, 634, layout.left + 66, 714}, Say("Back"), [this] { GoBack(); });

@@ -35,6 +35,7 @@ namespace menu
 		Box area;
 		std::string help;                     // for the line at the bottom
 		std::function<void()> press;          // nothing for a setting
+		bool isSilent = false;                // (it makes its own sound)
 		std::function<void(int)> step;        // of a setting: one value back (-1) or further (1)
 		float lowerUntil = 0, higherFrom = 0; // where its arrows are
 		std::function<void(float)> slide;     // of a slider: to a part (0 to 1) of it
@@ -78,12 +79,24 @@ namespace menu
 		uint32_t pressed = 0; // a bit for each button of PadChoice
 	};
 
+	// The player's own copies of the game: what is there, and what was chosen and still has to be taken (files/game_files.h).
 	struct Files
 	{
-		std::string game;    // the PC version's folder, or nothing
-		bool hasIos = false; // what was made of an iOS version is there
-		std::string busy;    // what the app does now, or nothing
-		std::string problem; // what went wrong, or nothing
+		bool isReady = false; // the game can start
+		bool hasPc = false, hasIos = false;
+		bool isPcChosen = false, isIosChosen = false;
+		bool canCopy = false, deletesCopies = false;
+		bool lacksTouch = false; // the buttons can't be made of this iOS version
+		std::function<bool(int)> hasSpeech; // in a language, by the game's number of it
+	};
+
+	// What goes on behind the start screen.
+	struct Status
+	{
+		std::string copying; // a file, and after three spaces how far it is; nothing when nothing is copied
+		float copied = 0;    // how far all of it is, from 0 to 1
+		std::string looking; // what to say while the app looks at what the player chose
+		std::string problem; // what went wrong
 	};
 
 	// What the pages can't do themselves.
@@ -92,8 +105,9 @@ namespace menu
 		std::string version;
 		std::string credits; // the text of app/assets/credits.txt
 
-		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder,
+		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder, copyFiles,
 			makeShortcut;
+		std::function<void(bool)> setDeletesCopies;
 		std::function<void(const Question&)> ask;
 		std::function<void(Page)> show;
 
@@ -102,6 +116,7 @@ namespace menu
 		// The folder with the pictures of the touch buttons, when they are ready; or nothing when they can't be made.
 		std::function<void(bool isWindows, std::function<void(const std::string&)>)> buttonPictures;
 		Files files;
+		Status status;
 	};
 
 	struct Kit

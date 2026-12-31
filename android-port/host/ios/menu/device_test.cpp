@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 
 namespace menu
@@ -66,8 +67,22 @@ namespace menu
 			{
 				test.m_failed = Options::LevelOfKey(value);
 			}
+			else if (name == "steady" && value.find(',') != std::string::npos)
+			{
+				test.m_steady[atoi(value.c_str())] = Options::LevelOfKey(value.substr(value.find(',') + 1));
+			}
 		}
 		return test.Nearest(0) < 0 ? std::nullopt : std::optional(test);
+	}
+
+	int DeviceTest::SteadyRate(int level) const
+	{
+		int most = 0;
+		for (const auto& [rate, highest] : m_steady)
+		{
+			most = highest >= level ? rate : most; // (they go up)
+		}
+		return most;
 	}
 
 	double DeviceTest::SlowestInTest()

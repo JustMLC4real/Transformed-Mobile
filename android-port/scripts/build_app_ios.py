@@ -43,6 +43,8 @@ def gather():
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
     shutil.copy2(PORT / 'app/assets/credits.txt', APP)
     write_text(APP / 'licenses.txt', licenses.text('iOS', {
+        'libarchive': PORT / 'host/libraries/libarchive/COPYING',
+        'liblzma': PORT / 'host/libraries/liblzma/COPYING.0BSD',
         'SMAA': RE_TRANSFORMED / 'recon/ExternalLibraries/smaa/LICENSE.txt',
         'MoltenVK, and SPIRV-Cross and SPIRV-Tools in it': MOLTENVK_FOLDER / 'LICENSE',
         'cereal, in MoltenVK': PORT / 'app_ios/cereal_license.txt',

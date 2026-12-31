@@ -1,8 +1,10 @@
 #include "launcher/launcher.h"
+#include "files/disk.h"
+#include "files/game_files.h"
+#include "files/ios_version.h"
+#include "files/made_art.h"
 #include "guest.h"
-#include "ios_version.h"
 #include "launcher/file_picker.h"
-#include "launcher/game_files.h"
 #include "launcher/home_shortcut.h"
 #include "launcher/player_icon.h"
 #include "launcher/run_logs.h"
@@ -61,7 +63,7 @@ namespace
 		const CGSize size = view.bounds.size;
 		const double scale = (view.window.screen ?: UIScreen.mainScreen).nativeScale;
 		return {int(std::lround(size.width * scale)), int(std::lround(size.height * scale)), LanguageOfDevice(),
-			HasTouchScreens(files), CanDeviceShake()};
+			HasTouchScreens(files), CanDeviceShake(), int((view.window.screen ?: UIScreen.mainScreen).maximumFramesPerSecond)};
 	}
 
 	void After(double seconds, dispatch_block_t then)
@@ -75,6 +77,7 @@ namespace
 	__weak UIViewController* _controller;
 	LauncherSetup _setup;
 	std::unique_ptr<menu::Options> _options;
+	std::shared_ptr<files::GameFiles> _files; // (the copying has it as well)
 	MenuView* _menu;
 	bool _isAfterTest;
 }
@@ -87,39 +90,69 @@ namespace
 	}
 	_controller = controller;
 	_setup = setup;
-	_options = std::make_unique<menu::Options>(setup.files, DeviceOf(controller.view, setup.files));
+	_files = std::make_shared<files::GameFiles>(setup.documents, setup.files);
+	_files->LookForPutThere();
+	if (![self makeMenu])
+	{
+		return nil;
+	}
+	__weak Launcher* const weakSelf = self;
+	WatchPads([weakSelf] { [weakSelf padChanged]; });
+	[self setInFront:true];
+	if (_files->IsReady() && !_files->IsIosChosen())
+	{
+		After(1.5, ^{ [weakSelf offerNewShortcut]; }); // (when the logo has come in)
+	}
+	else
+	{
+		[self beginWithFiles];
+	}
+	return self;
+}
+
+// The start screen for what there is of the game now. False: its pictures can't be read.
+- (bool)makeMenu
+{
+	const std::string pictures = HasMenuPictures(_setup.files) ? MenuPictures(_setup.files) : "";
+	auto options = std::make_unique<menu::Options>(_setup.files, DeviceOf(_controller.view, _setup.files));
+	MenuView* fresh;
 	try
 	{
-		_menu = [[MenuView alloc] initOver:controller.view
-								  pictures:MenuPictures(setup.files)
-								   options:*_options
-									  host:[self host]];
+		fresh = [[MenuView alloc] initOver:_controller.view pictures:pictures options:*options host:[self host]];
 	}
 	catch (const std::exception& error)
 	{
 		Log("no start screen: %s", error.what());
-		return nil;
+		return false;
 	}
-	[controller.view addSubview:_menu];
-	[self lookAtFiles];
-	__weak MenuView* const menu = _menu;
-	WatchPads([menu] { [menu padChanged]; });
-	__weak Launcher* const weakSelf = self;
-	After(1.5, ^{ [weakSelf offerAtStart]; }); // (when the logo has come in)
-	[self setInFront:true];
-	return self;
+	[_menu removeFromSuperview];
+	_menu = fresh;
+	_options = std::move(options); // (the one before belonged to the screen before)
+	[_controller.view addSubview:_menu];
+	[self renewFiles];
+	return true;
+}
+
+- (void)padChanged
+{
+	[_menu padChanged];
 }
 
 - (void)setInFront:(bool)isInFront
 {
-	NSString* const game = FindGame();
-	if (isInFront && game)
+	const std::string folder = _files->Folder();
+	if (!isInFront || !files::IsThere(folder + "/Data/sound/SoundBanks.pck") ||
+		!files::IsThere(folder + "/Data/sound/StreamsMulti.pck") || (!_files->IsComplete() && !_menu.pages.IsCopying()))
 	{
-		StartMenuSound(TextOf(game), _setup.documents);
+		StopMenuSound();
 	}
 	else
 	{
-		StopMenuSound();
+		StartMenuSound(folder, _setup.documents);
+	}
+	if (isInFront)
+	{
+		[self lookForPutThere];
 	}
 }
 
@@ -134,6 +167,7 @@ namespace
 - (menu::Host)host
 {
 	__weak Launcher* const me = self;
+	const std::weak_ptr<files::GameFiles> gameFiles = _files;
 	menu::Host host;
 	host.version = Version();
 	host.credits = Credits();
@@ -143,8 +177,15 @@ namespace
 	host.lookForUpdate = [me] { [me lookForUpdate]; };
 	host.exportSave = [me] { [me exportSave]; };
 	host.importSave = [me] { [me importSave]; };
-	host.chooseFile = [me] { [me chooseIosVersion]; };
-	host.chooseFolder = [me] { [me choosePcVersion]; };
+	host.chooseFile = [me] { [me choose:false]; };
+	host.chooseFolder = [me] { [me choose:true]; };
+	host.copyFiles = [me] { [me copyFiles]; };
+	host.setDeletesCopies = [me](bool deletes) { [me setDeletesCopies:deletes]; };
+	host.files.hasSpeech = [gameFiles](int language)
+	{
+		const auto game = gameFiles.lock();
+		return game && game->HasSpeech(language);
+	};
 	host.makeShortcut = [me] { [me offerShortcut]; };
 	host.pad = [] { return PadNow(); };
 	host.tryPadShake = TryPadShake;
@@ -181,8 +222,7 @@ namespace
 					   {Say("CLOSE"), Say("BACK")}, {[] { _exit(0); }}}];
 		return false;
 	}
-	[self lookAtFiles];
-	if (_menu.pages.GameFiles().game.empty())
+	if (!_files->IsReady())
 	{
 		_menu.pages.Show(menu::Page::kFiles);
 		return false;
@@ -301,6 +341,11 @@ namespace
 	text += rate < kSmooth
 				? Say("%s fits this device best, but expect only about %s frames a second when it is hot.", {name, std::to_string(rate)})
 				: Say("%s fits this device best. You can still change every level afterwards.", {name});
+	if (test.SteadyRate(best) > 60)
+	{
+		text += "\n\n" + Say("It also keeps to %s frames a second there. You choose that at Settings.",
+							 {std::to_string(test.SteadyRate(best))});
+	}
 	menu::Options* const options = _options.get();
 	[_menu ask:{title, text, {Say("CHOOSE %s", {name}), Say("SEE RESULT")}, {[options, best] { options->ChooseLevel(best); }}}];
 }
@@ -589,43 +634,215 @@ namespace
 					  : Say("That did not work: %s", {SaveFile::kName})];
 }
 
-// ---- the game's files
+// ---- the game's files: looked at and copied on a thread of their own, while the start screen shows how it goes
 
-- (void)lookAtFiles
+- (void)renewFiles
 {
-	menu::Files& files = _menu.pages.GameFiles();
-	NSString* const game = FindGame();
-	const std::string problem = game ? GameProblem(game) : "";
-	files.game = problem.empty() ? TextOf(game) : "";
-	if (!problem.empty())
-	{
-		files.problem = problem;
-	}
-	files.hasIos = HasTouchScreens(_setup.files);
+	menu::Files& shown = _menu.pages.GameFiles();
+	shown.isReady = _files->IsReady();
+	shown.hasPc = _files->IsComplete();
+	shown.hasIos = files::HasIosVersion(_setup.files);
+	shown.lacksTouch = LacksTouchScreens(_setup.files);
+	shown.isPcChosen = _files->IsPcChosen();
+	shown.isIosChosen = _files->IsIosChosen();
+	shown.canCopy = _files->CanCopy();
+	shown.deletesCopies = _files->deletesCopies;
 	[_menu renew];
 }
 
-- (void)finishFiles:(const std::string&)problem
+- (bool)isBusyWithFiles
 {
-	menu::Files& files = _menu.pages.GameFiles();
-	files.busy.clear();
-	files.problem = problem;
-	[self lookAtFiles];
-	if (problem.empty())
+	return _menu.pages.IsCopying() || !_menu.pages.Now().looking.empty();
+}
+
+// When they aren't ready at the start: with all that is needed there, the app makes of it what it wants by itself.
+- (void)beginWithFiles
+{
+	_menu.pages.Show(menu::Page::kFiles);
+	_menu.pages.Now().problem = _files->Problem();
+	[_menu renew];
+	if (_files->IsComplete())
 	{
-		[self offerNewShortcut];
+		[self copyFiles];
 	}
+}
+
+// What the player put in the app's documents while it was away.
+- (void)lookForPutThere
+{
+	if (_files->IsReady() || [self isBusyWithFiles] || _files->IsPcChosen() || _files->IsIosChosen())
+	{
+		return;
+	}
+	const auto fresh = std::make_shared<files::GameFiles>(_setup.documents, _setup.files);
+	if (fresh->IsComplete())
+	{
+		_files = fresh;
+		_files->LookForPutThere();
+		[self makeMenu];
+		[self beginWithFiles];
+	}
+}
+
+- (void)choose:(bool)folder
+{
+	if ([self isBusyWithFiles])
+	{
+		return;
+	}
+	__weak Launcher* const me = self;
+	const auto look = [me, folder](NSURL* chosen) { [me lookAt:chosen isFolder:folder]; };
+	folder ? PickFolder(_controller, look) : PickFile(_controller, look);
+}
+
+// Sees whether this is one of the two versions of the game.
+- (void)lookAt:(NSURL*)chosen isFolder:(bool)isFolder
+{
+	if ([self isBusyWithFiles])
+	{
+		return;
+	}
+	menu::Status& status = _menu.pages.Now();
+	status.problem.clear();
+	status.looking = Say("Looking at what you chose...");
+	_menu.pages.Show(menu::Page::kFiles);
+	[_menu renew];
+	[self keepScreenOn:true];
+	const bool isGuarded = [chosen startAccessingSecurityScopedResource];
+	const std::shared_ptr<void> access(nullptr,
+		[chosen, isGuarded](void*)
+		{
+			if (isGuarded)
+			{
+				[chosen stopAccessingSecurityScopedResource];
+			}
+		});
+	const std::shared_ptr<files::GameFiles> game = _files;
+	const std::string path = TextOf(chosen.path);
+	__weak Launcher* const me = self;
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		const std::string problem = game->Look(path, isFolder, access);
+		dispatch_async(dispatch_get_main_queue(), ^{ [me finishLooking:problem]; });
+	});
+}
+
+- (void)finishLooking:(const std::string&)problem
+{
+	[self keepScreenOn:false];
+	_menu.pages.Now().looking.clear();
+	_menu.pages.Now().problem = problem;
+	[self renewFiles];
+}
+
+- (void)setDeletesCopies:(bool)deletes
+{
+	_files->deletesCopies = deletes;
+	[self renewFiles];
+}
+
+- (void)keepScreenOn:(bool)on
+{
+	UIApplication.sharedApplication.idleTimerDisabled = on || getenv("SASRT_MENUTAPS");
+}
+
+- (void)copyFiles
+{
+	if ([self isBusyWithFiles])
+	{
+		return;
+	}
+	menu::Status& status = _menu.pages.Now();
+	status.problem.clear();
+	status.copied = 0;
+	status.copying = Say("Getting ready...");
+	_menu.pages.Show(menu::Page::kFiles);
+	[_menu renew];
+	[self keepScreenOn:true];
+	const std::shared_ptr<files::GameFiles> game = _files;
+	__weak Launcher* const me = self;
+	const auto onScreen = [](dispatch_block_t then) { dispatch_async(dispatch_get_main_queue(), then); };
+	const files::Progress progress = {
+		[me, onScreen](const std::string& what, int64_t bytes, int64_t of)
+		{
+			const std::string kept = what; // (a block would only keep the reference)
+			onScreen(^{ [me show:kept bytes:bytes of:of]; });
+		},
+		[me, onScreen] { onScreen(^{ [me takeOnLook]; }); }, [me, onScreen] { onScreen(^{ [me setInFront:true]; }); }};
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		const std::string problem = game->Take(progress);
+		onScreen(^{ [me finishCopying:problem]; });
+	});
+}
+
+- (void)show:(const std::string&)what bytes:(int64_t)bytes of:(int64_t)of
+{
+	menu::Status& status = _menu.pages.Now();
+	status.copying = of > 0 ? Say("%s   %s of %s MB", {what, std::to_string(bytes >> 20), std::to_string(of >> 20)}) : what;
+	status.copied = of > 0 ? float(double(bytes) / double(of)) : 1;
+	[_menu renewProgress];
+}
+
+// The game's own pictures and letters are there: the same screen again, now with those.
+- (void)takeOnLook
+{
+	if (!_menu.pages.IsPlain())
+	{
+		return;
+	}
+	const menu::Status status = _menu.pages.Now();
+	if ([self makeMenu])
+	{
+		_menu.pages.Now() = status;
+		_menu.pages.Show(menu::Page::kFiles);
+		[_menu renew];
+	}
+}
+
+- (void)finishCopying:(const std::string&)problem
+{
+	menu::SlotMachine& slotMachine = _menu.pages.slotMachine;
+	if (slotMachine.CloseAndIsBusy())
+	{
+		__weak Launcher* const me = self;
+		const std::string kept = problem;
+		After(.05, ^{ [me finishCopying:kept]; }); // (the last coin gets its turn)
+		return;
+	}
+	[self keepScreenOn:false];
+	slotMachine.Leave();
+	_menu.pages.Now().copying.clear();
+	if (!problem.empty())
+	{
+		_menu.pages.Now().problem = problem;
+		[self renewFiles];
+		[_menu rest];
+		return;
+	}
+	[self makeMenu]; // (with all that was made of the files)
+	if (LacksTouchScreens(_setup.files)) // (that page says so)
+	{
+		_menu.pages.Show(menu::Page::kFiles);
+		[_menu renew];
+	}
+	[_menu rest];
+	__weak Launcher* const me = self;
+	After(1.5, ^{ [me offerNewShortcut]; });
 }
 
 // ---- the game's icon, on a shortcut
 
 - (PlayerIcon)icon
 {
-	KeepIosIcon(_setup.documents, _setup.files);
-	return FindPlayerIcon(_setup.files, TextOf(FindGame()));
+	return FindPlayerIcon(_setup.files, _files->IsComplete() ? _files->Folder() : "");
 }
 
 - (void)offerShortcut
+{
+	[self offerShortcutThen:nil];
+}
+
+// then: when the player has answered.
+- (void)offerShortcutThen:(dispatch_block_t)then
 {
 	const PlayerIcon icon = [self icon];
 	if (!icon.image)
@@ -635,106 +852,51 @@ namespace
 	}
 	const std::string about = Say("Puts a shortcut on your home screen, with the icon of your own version of the game");
 	__weak Launcher* const me = self;
+	const auto goOn = [then]
+	{
+		if (then)
+		{
+			then();
+		}
+	};
 	[_menu ask:{Say("HOME SCREEN ICON"),
 				   Say("A shortcut with the game's own icon comes on your home screen. Allow the download in Safari. Then open "
 					   "Settings, tap Profile Downloaded, and Install."),
 				   {Say("MAKE SHORTCUT"), Say("LATER")},
-				   {[me, icon, about]
+				   {[me, icon, about, goOn]
 					   {
 						   if (!OfferShortcut(icon.image, about))
 						   {
 							   [me tell:Say("HOME SCREEN ICON") text:Say("That did not work: %s", {""})];
+							   return;
 						   }
-					   }}}];
+						   goOn();
+					   },
+					   goOn}}];
 }
 
-// Once for each of the two that the player's copies can have: when an iOS version comes later, its icon is another one.
+// Once for each of the two that the player's copies can have: when an iOS version comes later, its icon is another one. After it
+// comes what the app says by itself at its start.
 - (void)offerNewShortcut
 {
+	__weak Launcher* const me = self;
 	const PlayerIcon icon = [self icon];
 	const std::string offered = _setup.files + (icon.isOfIos ? "/shortcut_ios" : "/shortcut_pc");
-	if (icon.image && access(offered.c_str(), F_OK))
+	if (!_menu || _isAfterTest || _menu.pages.IsAsking() || !icon.image || files::IsThere(offered))
 	{
-		WriteFile(offered, "yes");
-		[self offerShortcut];
-	}
-}
-
-- (void)choosePcVersion
-{
-	if (!_menu.pages.GameFiles().busy.empty())
-	{
+		[self offerAtStart];
 		return;
 	}
-	__weak Launcher* const me = self;
-	PickFolder(_controller,
-		[me](NSURL* chosen)
-		{
-			TakeGame(chosen, [me](int64_t done, int64_t of) { [me tellCopied:done of:of]; },
-				[me](const std::string& problem) { [me finishFiles:problem]; });
-		});
-}
-
-- (void)tellCopied:(int64_t)done of:(int64_t)of
-{
-	_menu.pages.GameFiles().problem.clear();
-	_menu.pages.GameFiles().busy =
-		Say("%s   %s of %s MB", {Say("PC VERSION"), std::to_string(done >> 20), std::to_string(of >> 20)});
-	[_menu renew];
-}
-
-- (void)chooseIosVersion
-{
-	const menu::Files& files = _menu.pages.GameFiles();
-	if (!files.busy.empty() || files.game.empty()) // (it can't be read without the PC version)
-	{
-		return;
-	}
-	__weak Launcher* const me = self;
-	PickFile(_controller, [me](NSURL* chosen) { [me takeIosVersion:chosen]; });
-}
-
-- (void)takeIosVersion:(NSURL*)chosen
-{
-	_menu.pages.GameFiles().problem.clear();
-	_menu.pages.GameFiles().busy = Say("Reading the iOS version");
-	[_menu renew];
-	const bool isGuarded = [chosen startAccessingSecurityScopedResource];
-	const std::string files = _setup.files, data = TextOf([FindGame() stringByAppendingPathComponent:@"Data"]);
-	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		const Taken taken = MakeTouchScreens(TextOf(chosen.path), data, files);
-		if (isGuarded)
-		{
-			[chosen stopAccessingSecurityScopedResource];
-		}
-		dispatch_async(dispatch_get_main_queue(), ^{ [self finishIosVersion:taken]; });
-	});
-}
-
-- (void)finishIosVersion:(Taken)taken
-{
-	_options->SetHasTouchScreens(HasTouchScreens(_setup.files));
-	switch (taken)
-	{
-	case Taken::kYes:
-		[self finishFiles:""];
-		break;
-	case Taken::kNoButtons:
-		[self finishFiles:Say("This iOS version does not have the buttons that the app knows, so you get the Windows ones. "
-							  "Choose iOS version 2.0 for the iOS buttons.")];
-		break;
-	case Taken::kNotIt:
-		[self finishFiles:Say("This is not the PC version or the iOS version of Sonic & All-Stars Racing Transformed.")];
-		break;
-	}
+	WriteFile(offered, "yes");
+	[self offerShortcutThen:^{ After(.3, ^{ [me offerAtStart]; }); }];
 }
 
 - (void)findButtonPictures:(bool)isWindows then:(std::function<void(const std::string&)>)done
 {
-	const std::string files = _setup.files, data = TextOf([FindGame() stringByAppendingPathComponent:@"Data"]);
+	const std::string appFolder = _setup.files, data = _files->Data();
 	__weak MenuView* const menu = _menu;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		const std::string folder = ButtonPictures(data, files, isWindows);
+		const std::string folder = ButtonPictures(data, appFolder, isWindows);
 		dispatch_async(dispatch_get_main_queue(), ^{
 			if (menu)
 			{

@@ -75,7 +75,42 @@ namespace menu
 		return result;
 	}
 
-	Letters::Letters(const std::string& folder, const std::string& name) : m_page(folder + "/" + name + ".png")
+	namespace
+	{
+		constexpr CGFloat kFontSize = 100;
+	}
+
+	Letters::Letters(bool isBold)
+		: m_font(CTFontCreateWithName(isBold ? CFSTR("HelveticaNeue-CondensedBold") : CFSTR("HelveticaNeue"), kFontSize, nullptr))
+	{
+		m_capital = float(CTFontGetCapHeight(m_font));
+	}
+
+	Letters::~Letters()
+	{
+		if (m_font)
+		{
+			CFRelease(m_font);
+		}
+	}
+
+	CTLineRef Letters::LineOf(const std::string& text) const
+	{
+		const CFStringRef string = CFStringCreateWithCString(nullptr, text.c_str(), kCFStringEncodingUTF8);
+		const void* names[] = {kCTFontAttributeName, kCTForegroundColorFromContextAttributeName};
+		const void* values[] = {m_font, kCFBooleanTrue};
+		const CFDictionaryRef look = CFDictionaryCreate(
+			nullptr, names, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+		const CFAttributedStringRef drawn = CFAttributedStringCreate(nullptr, string, look);
+		const CTLineRef line = CTLineCreateWithAttributedString(drawn);
+		CFRelease(drawn);
+		CFRelease(look);
+		CFRelease(string);
+		return line;
+	}
+
+	Letters::Letters(const std::string& folder, const std::string& name)
+		: m_page(std::make_unique<Picture>(folder + "/" + name + ".png"))
 	{
 		std::ifstream list(folder + "/" + name + ".txt");
 		for (std::string line; std::getline(list, line);)
@@ -119,6 +154,13 @@ namespace menu
 
 	float Letters::Width(const std::string& text, float high) const
 	{
+		if (m_font)
+		{
+			const CTLineRef line = LineOf(text);
+			const double wide = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
+			CFRelease(line);
+			return float(wide) * high / m_capital;
+		}
 		int width = 0;
 		char32_t before = 0;
 		for (const char32_t letter : LettersOf(text))
@@ -134,6 +176,13 @@ namespace menu
 	{
 		const float scale = high / m_capital;
 		x -= align == Align::kFrom ? 0 : Width(text, high) * (align == Align::kRound ? .5f : 1);
+		if (m_font)
+		{
+			const CTLineRef line = LineOf(text);
+			canvas.DrawText(line, x, y, scale, colour);
+			CFRelease(line);
+			return;
+		}
 		char32_t before = 0;
 		for (const char32_t letter : LettersOf(text))
 		{
@@ -146,7 +195,7 @@ namespace menu
 					float(glyph.x), float(glyph.y), float(glyph.x + glyph.width), float(glyph.y + glyph.height)};
 				const float left = x + float(glyph.left) * scale, top = y - float(glyph.up) * scale;
 				canvas.Draw(
-					m_page, from, {left, top, left + from.Width() * scale, top + from.Height() * scale}, colour, true);
+					*m_page, from, {left, top, left + from.Width() * scale, top + from.Height() * scale}, colour, true);
 			}
 			x += float(glyph.step) * scale;
 		}

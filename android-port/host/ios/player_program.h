@@ -5,9 +5,10 @@
 
 constexpr char kPlayerProgram[] = "ASN_App_PcDx9_Final.exe";
 
-// Whether the program in the PC version's folder is the one that the app needs. Then the key of the game's packs is taken out
-// of it, which host/art reads them with.
-bool FitsGame(const std::string& folder);
+// Whether this is the program that the app needs. Then the key of the game's packs is taken out of it, which host/art reads them
+// with.
+bool FitsGame(const std::string& program);
+bool HasPackKey();
 
-// When the game's library is in the memory, before its first line runs.
+// When the game's library is in the memory, before its first line runs. folder: that of the PC version.
 void PutStretchesBack(const std::string& folder);

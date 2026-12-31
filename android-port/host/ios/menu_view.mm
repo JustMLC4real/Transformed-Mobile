@@ -1,4 +1,5 @@
 #include "menu_view.h"
+#include "copying_views.h"
 #include "pads.h"
 #include "sound/menu_sound.h"
 #include <cmath>
@@ -27,11 +28,14 @@ namespace
 	const char *const kPage = "Play_Small_Pane_On", *const kPageOff = "Play_Small_Pane_Off";
 	const char *const kQuestion = "Play_Blue_Box_Open", *const kQuestionOff = "Play_Blue_Box_Close";
 
-	// The music of the game's options where there is something to set, else that of its main menu.
-	const char* MusicOf(menu::Page page)
+	// The game's whole loading music while the files are copied, the music of its options where there is something to set and as long
+	// as the files are not there, else that of its main menu.
+	const char* MusicOf(menu::Pages& pages)
 	{
-		const bool isOptions = page == menu::Page::kSettings || page == menu::Page::kTest || page == menu::Page::kFiles;
-		return isOptions ? "Options" : "MainMenu";
+		const menu::Page page = pages.Current();
+		const bool isOptions = page == menu::Page::kSettings || page == menu::Page::kTest || page == menu::Page::kFiles ||
+							   !pages.GameFiles().isReady;
+		return pages.IsCopying() ? "Loading" : isOptions ? "Options" : "MainMenu";
 	}
 
 	// The logo's entrance as the game's title screen has it, taken from there picture by picture: second, turned by (degrees),
@@ -131,6 +135,8 @@ namespace
 
 	UIImageView *_background, *_clearBackground, *_logo;
 	DrawnView *_page, *_list, *_bar, *_asked;
+	UIView *_slotMachine, *_savingIcon; // while the files are copied
+	CFTimeInterval _restsUntil;
 	UIView* _shade; // behind a question
 	UIScrollView *_scroll, *_credits;
 	std::map<int, DrawnView*> _creditPieces; // those that can be seen, by their number
@@ -164,12 +170,11 @@ namespace
 	}
 	self.multipleTouchEnabled = YES;
 	_options = &options;
-	_parts = std::make_unique<menu::Parts>(pictures);
+	_parts = pictures.empty() ? std::make_unique<menu::Parts>() : std::make_unique<menu::Parts>(pictures);
 	const CGSize size = self.bounds.size;
 	const UIEdgeInsets taken = view.safeAreaInsets;
 	_layout = std::make_unique<menu::Layout>(float(size.width), float(size.height), float(taken.left), float(taken.right));
-	_pages = std::make_unique<menu::Pages>(*_parts, options, *_layout, std::move(host));
-	TurnMenuMusic(MusicOf(_pages->Current()));
+	_pages = std::make_unique<menu::Pages>(*_parts, options, *_layout, std::move(host), MakeMenuSound);
 	[self addViews];
 	[self renew];
 	[self bringLogo];
@@ -213,6 +218,19 @@ namespace
 	return view;
 }
 
+- (void)addLogo
+{
+	const menu::Box screen = _layout->screen;
+	const menu::Parts* const parts = _parts.get();
+	const float high = _pages->home.LogoHeight();
+	const menu::Box logo = {screen.MiddleX() - high, menu::HomePage::kLogoY - high / 2, screen.MiddleX() + high,
+		menu::HomePage::kLogoY + high / 2};
+	_logo = [self pictureOf:logo
+					  drawn:[=](menu::Canvas& canvas)
+					  { parts->DrawPicture(canvas, "logo", logo.MiddleX(), logo.MiddleY(), high); }];
+	[self addSubview:_logo];
+}
+
 - (void)addViews
 {
 	const menu::Box screen = _layout->screen;
@@ -222,14 +240,10 @@ namespace
 	_background = [self pictureOf:screen drawn:[=](menu::Canvas& canvas) { parts->DrawBackground(canvas, screen); }];
 	[self addSubview:_background];
 
-	const float high = pages->home.LogoHeight();
-	const menu::Box logo = {screen.MiddleX() - high, menu::HomePage::kLogoY - high / 2, screen.MiddleX() + high,
-		menu::HomePage::kLogoY + high / 2};
-	_logo = [self pictureOf:logo
-					  drawn:[=](menu::Canvas& canvas)
-					  { parts->DrawPicture(canvas, "logo", logo.MiddleX(), logo.MiddleY(), high); }];
-	[self addSubview:_logo];
-
+	if (!parts->isPlain)
+	{
+		[self addLogo];
+	}
 	_page = [self drawnOver:self
 						 by:[=](menu::Canvas& canvas)
 						 {
@@ -262,6 +276,10 @@ namespace
 	_bar = [self drawnOver:self
 						by:[=](menu::Canvas& canvas)
 						{
+							if (parts->isPlain) // (also what is hidden is drawn)
+							{
+								return;
+							}
 							const float scale = pages->Current() == menu::Page::kCredits
 													? 1
 													: (pages->ListArea().Height() - 8) / 451;
@@ -290,6 +308,38 @@ namespace
 	return float(_scroll.contentOffset.y / std::max(_scroll.contentSize.height - _scroll.bounds.size.height, 1.));
 }
 
+- (void)rest
+{
+	_restsUntil = CACurrentMediaTime() + .8;
+	[self setPressed:-1];
+}
+
+- (void)renewProgress
+{
+	[_page setNeedsDisplay];
+}
+
+// The slot machine and the icon that turns, as long as the files are copied.
+- (void)renewCopying
+{
+	const bool isShown = _pages->IsCopying() && !_pages->IsPlain();
+	if (isShown && !_slotMachine)
+	{
+		_slotMachine = [[SlotMachineView alloc] initWithFrame:[self rectOf:_pages->copying.SlotMachineArea()]
+														parts:_parts.get()
+													  machine:&_pages->slotMachine];
+		_savingIcon = [[SavingIconView alloc] initWithFrame:[self rectOf:_pages->copying.IconArea()] parts:_parts.get()];
+		[self insertSubview:_slotMachine aboveSubview:_page];
+		[self insertSubview:_savingIcon aboveSubview:_page];
+	}
+	else if (!isShown)
+	{
+		[_slotMachine removeFromSuperview];
+		[_savingIcon removeFromSuperview];
+		_slotMachine = _savingIcon = nil;
+	}
+}
+
 - (void)renew
 {
 	const menu::Page page = _pages->Current();
@@ -307,11 +357,12 @@ namespace
 	}
 	_clearBackground.hidden = !isClear;
 	[self renewList];
+	[self renewCopying];
 	[_page setNeedsDisplay];
+	TurnMenuMusic(MusicOf(*_pages));
 	if (isNewPage)
 	{
 		MakeMenuSound(page == menu::Page::kHome ? kPageOff : kPage);
-		TurnMenuMusic(MusicOf(page));
 		[self showCredits:page == menu::Page::kCredits];
 		[self slideIn];
 	}
@@ -412,7 +463,11 @@ namespace
 - (void)slideIn
 {
 	const CGFloat shift = 46 * _layout->unit;
-	NSArray<UIView*>* const views = @[ _logo, _page, _scroll, _credits, _bar ];
+	NSMutableArray<UIView*>* const views = [NSMutableArray arrayWithObjects:_page, _scroll, _credits, _bar, nil];
+	if (_logo)
+	{
+		[views addObject:_logo];
+	}
 	for (UIView* const view in views)
 	{
 		view.transform = CGAffineTransformMakeTranslation(shift, 0);
@@ -577,6 +632,10 @@ static constexpr int kPieceLines = 12;
 	}
 	const menu::Finger finger = [self placeOf:touches.anyObject];
 	_fingerFrom = finger.x;
+	if (CACurrentMediaTime() < _restsUntil)
+	{
+		return;
+	}
 	[self setPressed:ItemAt([self itemsNow], finger.x, finger.y)];
 }
 
@@ -667,7 +726,11 @@ static constexpr int kPieceLines = 12;
 {
 	const int shakeBefore = _options->TouchShake();
 	const bool isLevel = _pages->Current() == menu::Page::kSettings && !isInList && number <= menu::kLevels;
-	MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
+	const menu::Items& items = _pages->IsAsking() ? _pages->questionItems : isInList ? _pages->listItems : _pages->items;
+	if (!items.all[size_t(number)].isSilent)
+	{
+		MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
+	}
 	if (_pages->IsAsking())
 	{
 		const auto press = _pages->questionItems.all[size_t(number)].press; // (they are made anew by it)
@@ -812,6 +875,10 @@ enum PadButton : uint32_t
 
 - (void)padPressed:(uint32_t)buttons
 {
+	if (CACurrentMediaTime() < _restsUntil)
+	{
+		return;
+	}
 	if (buttons & kBack)
 	{
 		[self padBack];

@@ -1,9 +1,11 @@
 #include "player_program.h"
-#include "apple.h"
 #include "art_names.h" // kPackKey
 #include "guest.h"
 #include "image/loader.h"
 #include "launcher/save_file.h"
+#define Handle AppleHandle // (as apple.h does; this file is also for the tests on a Mac)
+#import <Foundation/Foundation.h>
+#undef Handle
 #include <CommonCrypto/CommonDigest.h>
 #include <cstring>
 #include <dlfcn.h>
@@ -63,27 +65,29 @@ namespace
 		return !memcmp(found, holes.sum, sizeof found);
 	}
 
-	std::string ReadProgram(const std::string& folder)
-	{
-		return ReadFile(folder + "/" + kPlayerProgram);
-	}
+	bool g_hasPackKey;
 } // namespace
 
-bool FitsGame(const std::string& folder)
+bool FitsGame(const std::string& program)
 {
-	const std::string program = ReadProgram(folder);
 	if (!Fits(ReadHoles(), program) || program.size() < kPackKeyInProgram + sizeof kPackKey)
 	{
 		return false;
 	}
 	memcpy(kPackKey, &program[kPackKeyInProgram], sizeof kPackKey);
+	g_hasPackKey = true;
 	return true;
+}
+
+bool HasPackKey()
+{
+	return g_hasPackKey;
 }
 
 void PutStretchesBack(const std::string& folder)
 {
 	const Holes holes = ReadHoles();
-	const std::string program = ReadProgram(folder);
+	const std::string program = ReadFile(folder + "/" + kPlayerProgram);
 	if (!Fits(holes, program))
 	{
 		Fatal("%s is missing, or another one than the app needs", kPlayerProgram);

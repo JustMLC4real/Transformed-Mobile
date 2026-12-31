@@ -51,7 +51,7 @@ namespace menu
 		for (int level = 0; level < kLevels; ++level)
 		{
 			const float top = kFirstRow + float(level) * kStep;
-			DrawLevel(canvas, level, left, top, right, coolX, level == best);
+			DrawLevel(canvas, level, left, top, right, coolX, level == best, test.SteadyRate(level));
 			if (test.CanHave(level))
 			{
 				for (const bool isHot : {false, true})
@@ -75,21 +75,25 @@ namespace menu
 	}
 
 	void TestPage::DrawLevel(
-		Canvas& canvas, int level, float left, float top, float right, float numbersX, bool isBest) const
+		Canvas& canvas, int level, float left, float top, float right, float numbersX, bool isBest,
+		int steadyRate) const
 	{
+		// (only told when it is more than the usual 60)
+		const std::string more = steadyRate > 60 ? Say("STEADY UP TO %s", {std::to_string(steadyRate)}) : "";
 		if (isBest)
 		{
 			m_parts.DrawThinEdge(canvas, {left + 18, top + 2, right - 18, top + kHeight - 2}, kGreen);
 		}
 		m_parts.DrawMedal(canvas, level, left + 58, top + 40, 66);
-		m_parts.bold.DrawFitted(canvas, Options::NameOf(level), left + 104, top + (isBest ? 37 : 49), 19,
+		m_parts.bold.DrawFitted(canvas, Options::NameOf(level), left + 104, top + (isBest || !more.empty() ? 37 : 49), 19,
 			numbersX - left - 160, Align::kFrom, kWhite);
 		if (isBest)
 		{
 			m_parts.DrawPicture(canvas, "ribbon", left + 115, top + 57, 24);
-			m_parts.bold.DrawFitted(
-				canvas, Say("BEST FIT"), left + 130, top + 62.5f, 11.5f, numbersX - left - 176, Align::kFrom, kWhite);
 		}
+		const std::string below = !isBest ? more : Say("BEST FIT") + (more.empty() ? "" : " · " + more);
+		m_parts.bold.DrawFitted(canvas, below, left + (isBest ? 130 : 104), top + 62.5f, 11.5f, numbersX - left - 176,
+			Align::kFrom, kWhite);
 	}
 
 	// The button to choose a level; the chosen one looks as what is chosen does in the game's menus.

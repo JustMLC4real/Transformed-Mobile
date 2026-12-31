@@ -20,6 +20,18 @@ namespace menu
 			return s_space;
 		}
 
+		// places: of each colour, 0 to 1; without them they are as far from each other.
+		CGGradientRef GradientOf(const std::vector<Colour>& colours, const std::vector<float>& places)
+		{
+			std::vector<CGFloat> parts;
+			for (const Colour colour : colours)
+			{
+				parts.insert(parts.end(), {PartOf(colour, 16), PartOf(colour, 8), PartOf(colour, 0), PartOf(colour, 24)});
+			}
+			const std::vector<CGFloat> at(places.begin(), places.end());
+			return CGGradientCreateWithColorComponents(Rgb(), parts.data(), at.empty() ? nullptr : at.data(), colours.size());
+		}
+
 		// A copy whose pixels (red, green, blue, alpha, multiplied by it) were changed.
 		template <class Change>
 		CGImageRef Changed(CGImageRef image, Change change)
@@ -146,11 +158,16 @@ namespace menu
 			m_context, PartOf(colour, 16), PartOf(colour, 8), PartOf(colour, 0), PartOf(colour, 24));
 	}
 
-	void Canvas::DrawRing(float x, float y, float radius, float width, Colour colour)
+	void Canvas::SetLine(Colour colour, float width)
 	{
 		CGContextSetRGBStrokeColor(
 			m_context, PartOf(colour, 16), PartOf(colour, 8), PartOf(colour, 0), PartOf(colour, 24));
 		CGContextSetLineWidth(m_context, width);
+	}
+
+	void Canvas::DrawRing(float x, float y, float radius, float width, Colour colour)
+	{
+		SetLine(colour, width);
 		CGContextStrokeEllipseInRect(m_context, CGRectMake(x - radius, y - radius, 2 * radius, 2 * radius));
 	}
 
@@ -160,13 +177,80 @@ namespace menu
 		CGContextFillEllipseInRect(m_context, CGRectMake(x - radius, y - radius, 2 * radius, 2 * radius));
 	}
 
+	void Canvas::AddRound(const Box& box, float radius)
+	{
+		if (box.Width() <= 0 || box.Height() <= 0)
+		{
+			return;
+		}
+		radius = std::min(radius, std::min(box.Width(), box.Height()) / 2);
+		const CGPathRef path = CGPathCreateWithRoundedRect(RectOf(box), radius, radius, nullptr);
+		CGContextAddPath(m_context, path);
+		CGPathRelease(path);
+	}
+
+	void Canvas::ClipToRound(const Box& box, float radius)
+	{
+		AddRound(box, radius);
+		CGContextClip(m_context);
+	}
+
 	void Canvas::FillRound(const Box& box, float radius, Colour colour)
 	{
 		SetFill(colour);
-		const CGPathRef path = CGPathCreateWithRoundedRect(RectOf(box), radius, radius, nullptr);
-		CGContextAddPath(m_context, path);
+		AddRound(box, radius);
 		CGContextFillPath(m_context);
-		CGPathRelease(path);
+	}
+
+	void Canvas::FillRoundGradient(
+		const Box& box, float radius, const std::vector<Colour>& colours, const std::vector<float>& places)
+	{
+		const CGGradientRef gradient = GradientOf(colours, places);
+		Save();
+		ClipToRound(box, radius);
+		CGContextDrawLinearGradient(
+			m_context, gradient, CGPointMake(box.left, box.top), CGPointMake(box.left, box.bottom), 0);
+		Restore();
+		CGGradientRelease(gradient);
+	}
+
+	void Canvas::FillGlow(const Box& box, float radius, Colour middle, Colour around)
+	{
+		const CGGradientRef gradient = GradientOf({middle, around}, {0, 1});
+		const CGPoint centre = CGPointMake(box.MiddleX(), box.MiddleY());
+		Save();
+		ClipToRound(box, radius);
+		CGContextDrawRadialGradient(
+			m_context, gradient, centre, 0, centre, box.Width() * .55f, kCGGradientDrawsAfterEndLocation);
+		Restore();
+		CGGradientRelease(gradient);
+	}
+
+	void Canvas::DrawRoundEdge(const Box& box, float radius, float width, Colour colour)
+	{
+		SetLine(colour, width);
+		AddRound(box, radius);
+		CGContextStrokePath(m_context);
+	}
+
+	void Canvas::DrawSlant(float fromX, float fromY, float toX, float toY, float width, Colour colour)
+	{
+		SetLine(colour, width);
+		CGContextMoveToPoint(m_context, fromX, fromY);
+		CGContextAddLineToPoint(m_context, toX, toY);
+		CGContextStrokePath(m_context);
+	}
+
+	void Canvas::DrawText(CTLineRef line, float x, float y, float scale, Colour colour)
+	{
+		Save();
+		SetFill(colour);
+		CGContextTranslateCTM(m_context, x, y);
+		CGContextScaleCTM(m_context, scale, -scale); // (letters stand upside down where y goes down)
+		CGContextSetTextMatrix(m_context, CGAffineTransformIdentity);
+		CGContextSetTextPosition(m_context, 0, 0);
+		CTLineDraw(line, m_context);
+		Restore();
 	}
 
 	void Canvas::Fill(const Box& box, Colour colour)
@@ -177,13 +261,7 @@ namespace menu
 
 	void Canvas::FillGradient(const Box& box, const std::vector<Colour>& colours, bool isAcross)
 	{
-		std::vector<CGFloat> parts;
-		for (const Colour colour : colours)
-		{
-			parts.insert(parts.end(), {PartOf(colour, 16), PartOf(colour, 8), PartOf(colour, 0), PartOf(colour, 24)});
-		}
-		const CGGradientRef gradient =
-			CGGradientCreateWithColorComponents(Rgb(), parts.data(), nullptr, colours.size());
+		const CGGradientRef gradient = GradientOf(colours, {});
 		Save();
 		ClipTo(box);
 		const CGPoint end = isAcross ? CGPointMake(box.right, box.top) : CGPointMake(box.left, box.bottom);

@@ -28,8 +28,28 @@ namespace
 		[over presentViewController:picker animated:YES completion:nil];
 	}
 
+	// For testing: SASRT_CHOOSE=name;name;... are files and folders in the app's documents, one for each time that something is to be
+	// chosen, as nothing can press the buttons of iOS's own screen. nil: there is none.
+	NSURL* NextOfTest()
+	{
+		static int s_count;
+		const char* const names = getenv("SASRT_CHOOSE");
+		NSArray<NSString*>* const all = names ? [@(names) componentsSeparatedByString:@";"] : @[];
+		if (s_count >= int(all.count))
+		{
+			return nil;
+		}
+		NSString* const documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+		return [NSURL fileURLWithPath:[documents stringByAppendingPathComponent:all[NSUInteger(s_count++)]]];
+	}
+
 	void Pick(UIViewController* over, UTType* kind, std::function<void(NSURL*)> chosen)
 	{
+		if (NSURL* const named = NextOfTest())
+		{
+			chosen(named);
+			return;
+		}
 		Show([[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ kind ]], over, std::move(chosen));
 	}
 } // namespace

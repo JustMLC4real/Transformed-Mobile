@@ -203,7 +203,11 @@ namespace menu
 	SettingsPage::Row SettingsPage::LanguageRow(
 		bool isOfGame, const std::string& name, const std::string& help, const std::string& helpWithout) const
 	{
-		return {Say(name), Say(m_options.HasDeviceLanguage(isOfGame) ? help : helpWithout),
+		const std::string about = isOfGame && !m_kit.host.files.hasSpeech(m_options.GameLanguage())
+									  ? Say("The speech in this language is not on the device yet and stays English. You can get it at "
+											"Files.")
+									  : Say(m_options.HasDeviceLanguage(isOfGame) ? help : helpWithout);
+		return {Say(name), about,
 			m_options.LanguageLabel(isOfGame), m_options.CanStepLanguage(isOfGame, -1),
 			m_options.CanStepLanguage(isOfGame, 1), false,
 			[this, isOfGame](int way) { m_options.StepLanguage(isOfGame, way); }, {}};

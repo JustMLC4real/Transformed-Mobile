@@ -131,7 +131,7 @@ final class FilesPage extends MenuPage {
     if (isGood) {
       painter.drawTick(canvas, left + 38, 348, 13);
     }
-    String state = isChosen ? say("Found") : isThere ? say("On the device") : say(isNeeded ? "Still needed" : "Not needed");
+    String state = isChosen ? say("Found") : isThere ? say("On the device") : say(isNeeded ? "Still needed" : "Optional");
     painter.drawText(canvas, state, left + (isGood ? 62 : 26), 354, 18, Letters.FROM_X,
         isGood ? MenuPainter.GREEN : isNeeded ? MenuPainter.GOLD : Color.WHITE);
     float middle = (left + right) / 2;

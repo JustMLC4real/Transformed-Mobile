@@ -2,6 +2,7 @@
 // all of it on the screen.
 #pragma once
 #include "button_page.h"
+#include "copying_page.h"
 #include "credits_page.h"
 #include "files_page.h"
 #include "home_page.h"
@@ -16,7 +17,7 @@ namespace menu
 		Kit m_kit; // (first, as the pages are made with it)
 
 	public:
-		Pages(const Parts& parts, Options& options, const Layout& layout, Host host);
+		Pages(const Parts& parts, Options& options, const Layout& layout, Host host, std::function<void(const char*)> makeSound);
 		Pages(const Pages&) = delete;
 
 		Page Current() const { return m_page; }
@@ -57,12 +58,21 @@ namespace menu
 
 		Files& GameFiles() { return m_kit.host.files; }
 
+		Status& Now() { return m_kit.host.status; }
+
+		// Only the files can be shown then, as the game's own pictures aren't there yet.
+		bool IsPlain() const { return m_kit.parts.isPlain; }
+
+		bool IsCopying() const { return !m_kit.host.status.copying.empty(); }
+
 		Pad PadNow() const { return m_kit.host.pad(); }
 
 		int MainItem() const { return Shown().MainItem(); }
 
 		bool BeginsInList() const { return Shown().BeginsInList(); }
 
+		SlotMachine slotMachine; // (first, as the page has it)
+		CopyingPage copying;
 		HomePage home;
 		CreditsPage credits;
 		ButtonPage buttons;
@@ -78,7 +88,7 @@ namespace menu
 		SettingsPage m_settings;
 		TestPage m_test;
 		FilesPage m_files;
-		Page m_page = Page::kHome;
+		Page m_page;
 		int m_listNumber = 0;
 		std::string m_keptHelp;
 		Question m_question;

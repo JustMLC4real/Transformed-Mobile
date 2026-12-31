@@ -14,12 +14,13 @@ namespace menu
 	private:
 		struct Version
 		{
-			std::string name, about, button, help;
-			bool isThere, isNeeded;
-			std::function<void()> choose;
+			std::string name, about;
+			bool isChosen, isThere, isNeeded;
 		};
 
 		void DrawVersion(Canvas& canvas, Items& items, float left, float right, const Version& version) const;
+		void DrawDeletesCopies(Canvas& canvas, Items& items, float middle, float half) const;
+		void AskToDelete() const;
 		std::string Message() const;
 	};
 } // namespace menu
