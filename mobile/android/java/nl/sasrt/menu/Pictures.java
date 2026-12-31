@@ -21,7 +21,6 @@ final class Pictures {
   final Bitmap card;
   final Bitmap flag;
   final Bitmap star;
-  final Bitmap globe;
   final Bitmap ribbon;
   /** One for each level. The game has four: the lowest level has the one of Low, in dark grey. */
   final Bitmap[] medals = new Bitmap[Options.LEVELS.length];
@@ -41,7 +40,6 @@ final class Pictures {
     card = load(folder, "card");
     flag = load(folder, "flag");
     star = load(folder, "star");
-    globe = load(folder, "globe");
     ribbon = load(folder, "ribbon");
     for (int i = Options.LOW; i < medals.length; i++) {
       medals[i] = load(folder, "medal" + (i - Options.LOW));

@@ -2,7 +2,6 @@ package nl.sasrt.menu;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import nl.sasrt.install.Updater;
 import nl.sasrt.settings.Options;
 import nl.sasrt.settings.SettingList;
@@ -20,14 +19,21 @@ public final class HomePage extends MenuPage {
   /** Android is still opening the app at first. */
   private static final float WAIT = .35f;
 
-  private static final int TAB_COUNT = 5;
+  private static final int TAB_COUNT = 4;
   private static final float TAB_TOP = 520;
+  private static final float MOST_OUTSIDE = 44;
   private static final float TAB_HEIGHT = 66;
+  private static final float HIGHEST_NAME = 20;
+  /** The slant, the ball with what is around it (Parts.tab), and the space between two tabs. */
+  private static final float BESIDE_NAME = 30 + 53 + 56 * TAB_HEIGHT / 54 + 6;
 
   /** When the logo came in, also for a menu that is made anew; 0: it still has to. */
   private static long entranceBegan;
 
   private final Parts.Ball ball = new Parts.Ball();
+  private float firstTab;
+  private float tabWidth;
+  private float nameHeight;
 
   HomePage(MenuView menu) {
     super(menu);
@@ -45,6 +51,7 @@ public final class HomePage extends MenuPage {
     String playHelp = say("Start the game at this level") + ": " + Options.levelName(level) + ", "
         + options.label(level, SettingList.RESOLUTION) + ", "
         + say("up to %s frames a second", options.label(level, SettingList.FRAME_RATE));
+    placeTabs(say("PLAY"), say("SETTINGS"), say("MODS"), say("FILES"));
     drawTab(canvas, 0, say("PLAY"), painter.pictures.flag, playHelp, menu.host::play);
     drawTab(canvas, 1, say("SETTINGS"), painter.pictures.gear, say("Picture quality, language and device test"),
         () -> menu.show(MenuView.Page.SETTINGS));
@@ -52,13 +59,13 @@ public final class HomePage extends MenuPage {
         () -> menu.show(MenuView.Page.MODS));
     drawTab(canvas, 3, say("FILES"), painter.pictures.card, say("Your own copies of the game"),
         () -> menu.show(MenuView.Page.FILES));
-    drawTab(canvas, 4, say("UPDATES"), painter.pictures.globe, say("Looks whether there is a new version of this app"),
-        menu.host::lookForUpdate);
-    if (status.update != null) { // there is a new one: a star by the last tab
-      painter.drawPicture(canvas, painter.pictures.star, ball.x + 26, ball.y - 26, 34, 255);
-    }
     button(canvas, layout.right - 220, 46, layout.right, 98, say("CREDITS"), false,
         say("Who made this app and the game"), () -> menu.show(MenuView.Page.CREDITS));
+    button(canvas, layout.right - 220, 110, layout.right, 162, say("UPDATES"), false,
+        say("Looks whether there is a new version of this app"), menu.host::lookForUpdate);
+    if (status.update != null) { // there is a new one: a star on its corner
+      painter.drawPicture(canvas, painter.pictures.star, layout.right - 218, 114, 38, 255);
+    }
     button(canvas, layout.left, 46, layout.left + 220, 98, say("SAVE LOG"), false,
         say("Puts what happened at the last start in a file, for when something goes wrong"), menu.host::saveLog);
     painter.drawText(canvas, say("Version %s", Updater.version(menu.getContext())), layout.right, 700, 13,
@@ -99,17 +106,29 @@ public final class HomePage extends MenuPage {
     canvas.restore();
   }
 
+  /** All names are as high as the longest can be. Where that is too low, the tabs go on a bit beyond the line under them. */
+  private void placeTabs(String... names) {
+    float longest = 0;
+    for (String name : names) {
+      longest = Math.max(longest, painter.bold.width(name, HIGHEST_NAME));
+    }
+    float wide = layout.right - layout.left;
+    float wanted = TAB_COUNT * (longest + BESIDE_NAME);
+    float outside = Math.max(0, Math.min(MOST_OUTSIDE, (wanted - wide) / 2));
+    firstTab = layout.left - outside;
+    tabWidth = (wide + 2 * outside) / TAB_COUNT;
+    nameHeight = Math.min(HIGHEST_NAME, HIGHEST_NAME * (tabWidth - BESIDE_NAME) / longest);
+  }
+
   /** A tab: slanted on the left, round where its picture is, cut off on the right. The first is the main one. */
   private void drawTab(Canvas canvas, int number, String name, Bitmap icon, String help, Runnable action) {
-    float step = (layout.right - layout.left) / TAB_COUNT;
-    float left = layout.left + step * number;
-    float right = left + (step - 6);
+    float left = firstTab + tabWidth * number;
+    float right = left + tabWidth - 6;
     MenuItem item = items.add(left, TAB_TOP - 14, right, TAB_TOP + 78, help, action);
     boolean isLit = items.usesPad ? items.isAimed(item) : number == 0 || items.isDown(item);
     painter.parts.tab(canvas, left, TAB_TOP, right, TAB_HEIGHT, isLit, ball);
     painter.drawPicture(canvas, icon, ball.x, ball.y, 45 * ball.scale, 255);
     painter.parts.ballShine(canvas, ball.x, ball.y, 31 * ball.scale);
-    painter.drawFitted(
-        canvas, painter.bold, name, left + 38, TAB_TOP + 43, 20, ball.x - 44 - left - 38, Letters.FROM_X, Color.WHITE);
+    painter.drawBold(canvas, name, left + 30, TAB_TOP + 43, nameHeight, Letters.FROM_X);
   }
 }
