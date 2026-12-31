@@ -12,6 +12,9 @@ Unofficial Android port of *Sonic & All-Stars Racing Transformed* by JustMLC, ba
 
 </div>
 
+> [!NOTE]
+> This page is about version 2.0, which is not out yet. The newest version to download is 1.15: that one needs Android 11, Vulkan 1.3 and also your own copy of the iOS version.
+
 ## What you need
 
 - A 64-bit phone or tablet with Android 9 or newer and Vulkan 1.1, and about 8 GB of free space
