@@ -8,7 +8,7 @@ Unofficial Android port of *Sonic & All-Stars Racing Transformed* by JustMLC, ba
 
 [![Newest version](https://img.shields.io/github/v/release/JustMLC4real/Transformed-Mobile?label=version&color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases/latest) [![Downloads](https://img.shields.io/github/downloads/JustMLC4real/Transformed-Mobile/total?color=1a73e8)](https://github.com/JustMLC4real/Transformed-Mobile/releases) ![Android 9 or newer, Vulkan 1.1](https://img.shields.io/badge/Android%209%2B-Vulkan%201.1-3ddc84?logo=android&logoColor=white) [![GPL 3](https://img.shields.io/badge/license-GPL%203-555)](LICENSE.txt)
 
-![Sonic's car, about to leave the start line on Ocean View](android-port/docs/race.jpg)
+![Sonic's car, about to leave the start line on Ocean View](mobile/docs/race.jpg)
 
 </div>
 
@@ -120,16 +120,19 @@ What makes the difference is mostly lighting in one pass instead of four, shadow
 <details>
 <summary><b>Building it yourself</b></summary>
 
-See [BUILDING.md](android-port/BUILDING.md). It builds on Windows, and also asks for your own copies of both versions.
+See [BUILDING.md](mobile/BUILDING.md). It builds on Windows, and also asks for your own copies of both versions.
 
 | Path | What |
 |---|---|
 | `Re-Transformed\` | The game's source, by Tyaap, with this port's changes |
-| `android-port\guest\` | What that source needs to compile for Android: headers, runtime, additions to its drawing, and a few replaced files |
-| `android-port\host\` | The Android side: loader, Windows calls, sound, movies, graphics, and what is made out of your files |
-| `android-port\app\` | The start screen, installer and updater (Java) |
-| `android-port\scripts\`, `build.py` | The build |
-| `android-port\dev\`, `test\` | Tools to try things out with, and tests |
+| `mobile\guest\` | What that source needs to compile for a phone: headers, runtime, additions to its drawing, and a few replaced files |
+| `mobile\host\` | What takes the place of Windows, for Android and iOS alike: loader, Windows calls, sound, movies, graphics, and what is made out of your files |
+| `mobile\android\` | Only for Android: the start screen, installer and updater (Java), and what the app does with the phone |
+| `mobile\ios\` | Only for iOS: the app, and the renderer for Metal |
+| `mobile\scripts\`, `build.py` | The build |
+| `mobile\dev\`, `test\` | Tools to try things out with, and tests |
+
+In the last three, what is only for one system is in a folder `android` or `ios`.
 
 </details>
 

@@ -1,0 +1,3350 @@
+diff --git a/include/native/wsi/native_wsi.h b/include/native/wsi/native_wsi.h
+index fb69151..59d6af1 100644
+--- a/include/native/wsi/native_wsi.h
++++ b/include/native/wsi/native_wsi.h
+@@ -2,6 +2,8 @@
+ 
+ #ifdef DXVK_WSI_WIN32
+ #error You shouldnt be using this code path.
++#elif DXVK_WSI_ANDROID
++#include <windows.h>
+ #elif DXVK_WSI_SDL3
+ #include "wsi/native_sdl3.h"
+ #elif DXVK_WSI_SDL2
+diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
+index bbfaee0..ea1dbc6 100644
+--- a/src/d3d9/d3d9.sym
++++ b/src/d3d9/d3d9.sym
+@@ -1,5 +1,12 @@
+ {
+   global:
++    SasrtFramesShown;
++    SasrtGpuIdle;
++    SasrtUseVulkan;
++    SasrtMeasurePasses;
++    SasrtShowEvery;
++    SasrtBlendsTwo;
++    SasrtHangsOnMarks;
+     Direct3DCreate9;
+     Direct3DCreate9Ex;
+     D3DPERF_BeginEvent;
+diff --git a/src/d3d9/d3d9_common_texture.cpp b/src/d3d9/d3d9_common_texture.cpp
+index bfaaa22..8ac7cce 100644
+--- a/src/d3d9/d3d9_common_texture.cpp
++++ b/src/d3d9/d3d9_common_texture.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "d3d9_common_texture.h"
+ 
+ #include "d3d9_util.h"
+@@ -8,6 +9,10 @@
+ 
+ #include <algorithm>
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk {
+ 
+   D3D9CommonTexture::D3D9CommonTexture(
+@@ -101,6 +106,10 @@ namespace dxvk {
+       m_data = MemoryFileRegion(*m_device->GetAllocator(), GetTotalSize());
+     else if (m_mapMode != D3D9_COMMON_TEXTURE_MAP_MODE_NONE && m_desc.Pool != D3DPOOL_DEFAULT)
+       EnsureBufferExists(false); // No need to initialize here, D3D9Initializer takes care of that.
++
++#ifdef DXVK_WSI_ANDROID
++    m_lacksSrgb = m_image && IsSrgbCompatible() && !(m_image->info().flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT);
++#endif
+   }
+ 
+ 
+@@ -437,6 +446,12 @@ namespace dxvk {
+                               | m_desc.ImageUsage;
+     imageInfo.stages          = VK_PIPELINE_STAGE_TRANSFER_BIT
+                               | m_device->GetEnabledShaderStages();
++#ifdef DXVK_WSI_ANDROID
++    // The game reads no pictures in its vertex shaders. Without this the next pass' vertex work waits for
++    // all pixels of the pass before, where a phone's chip is made to do the two at the same time.
++    if (!vkcompat::g_missing.overlap)
++      imageInfo.stages &= ~VkPipelineStageFlags(VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
++#endif
+     imageInfo.access          = VK_ACCESS_TRANSFER_READ_BIT
+                               | VK_ACCESS_TRANSFER_WRITE_BIT
+                               | VK_ACCESS_SHADER_READ_BIT;
+@@ -472,10 +487,16 @@ namespace dxvk {
+     bool isColorFormat = (formatProperties->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT) != 0;
+ 
+     if (isMutable && isColorFormat) {
+-      imageInfo.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
++#ifdef DXVK_WSI_ANDROID
++      // The game uses the second format only to smooth edges (D3D9DeviceEx::GiveSrgb). Shared ones can't be remade.
++      if (!vkcompat::g_missing.lateFormats || imageInfo.shared)
++#endif
++      {
++        imageInfo.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+ 
+-      imageInfo.viewFormatCount = 2;
+-      imageInfo.viewFormats     = m_mapping.Formats;
++        imageInfo.viewFormatCount = 2;
++        imageInfo.viewFormats     = m_mapping.Formats;
++      }
+     }
+ 
+     const bool isRT = m_desc.Usage & D3DUSAGE_RENDERTARGET;
+diff --git a/src/d3d9/d3d9_common_texture.h b/src/d3d9/d3d9_common_texture.h
+index 6f6b592..f27de38 100644
+--- a/src/d3d9/d3d9_common_texture.h
++++ b/src/d3d9/d3d9_common_texture.h
+@@ -367,6 +367,11 @@ namespace dxvk {
+       return m_transitionedToHazardLayout;
+     }
+ 
++    // Android port: whether the image has to get its sRGB format first; true once
++    bool TakeLacksSrgb() {
++      return std::exchange(m_lacksSrgb, false);
++    }
++
+     D3DRESOURCETYPE GetType() const {
+       return m_type;
+     }
+@@ -554,6 +559,7 @@ namespace dxvk {
+     int64_t                       m_size = 0;
+ 
+     bool                          m_transitionedToHazardLayout = false;
++    bool                          m_lacksSrgb = false;
+ 
+     D3D9ColorView                 m_sampleView;
+ 
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 6de0072..c9642e2 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -1,4 +1,9 @@
++#include <vector>
++#include <string>
++#include <map>
++#include <stdlib.h>
+ #include "d3d9_device.h"
++#include "../dxvk/dxvk_passtimes.h"
+ 
+ #include "d3d9_annotation.h"
+ #include "d3d9_common_texture.h"
+@@ -989,6 +994,7 @@ namespace dxvk {
+ 
+     D3D9Surface* src = static_cast<D3D9Surface*>(pSourceSurface);
+     D3D9Surface* dst = static_cast<D3D9Surface*>(pDestinationSurface);
++    D3D9SwapChainEx::NoDirectFor(dst);
+ 
+     if (unlikely(src == nullptr || dst == nullptr))
+       return D3DERR_INVALIDCALL;
+@@ -1158,6 +1164,7 @@ namespace dxvk {
+           IDirect3DSurface9* pRenderTarget,
+           IDirect3DSurface9* pDestSurface) {
+     D3D9DeviceLock lock = LockDevice();
++    D3D9SwapChainEx::NoDirectFor(static_cast<D3D9Surface*>(pRenderTarget));
+ 
+     if (unlikely(IsDeviceLost())) {
+       return D3DERR_DEVICELOST;
+@@ -1261,6 +1268,8 @@ namespace dxvk {
+     const RECT*                pDestRect,
+           D3DTEXTUREFILTERTYPE Filter) {
+     D3D9DeviceLock lock = LockDevice();
++    D3D9SwapChainEx::NoDirectFor(static_cast<D3D9Surface*>(pSourceSurface));
++    D3D9SwapChainEx::NoDirectFor(static_cast<D3D9Surface*>(pDestSurface));
+ 
+     D3D9Surface* dst = static_cast<D3D9Surface*>(pDestSurface);
+     D3D9Surface* src = static_cast<D3D9Surface*>(pSourceSurface);
+@@ -1528,6 +1537,7 @@ namespace dxvk {
+     const RECT*              pRect,
+           D3DCOLOR           Color) {
+     D3D9DeviceLock lock = LockDevice();
++    D3D9SwapChainEx::NoDirectFor(static_cast<D3D9Surface*>(pSurface));
+ 
+     D3D9Surface* dst = static_cast<D3D9Surface*>(pSurface);
+ 
+@@ -2065,7 +2075,11 @@ namespace dxvk {
+           if (!HasRenderTargetBound(rt))
+             continue;
+           const auto& rts = m_state.renderTargets[rt];
+-          const auto& rtv = rts->GetRenderTargetView(srgb);
++#ifdef DXVK_WSI_ANDROID
++          if (srgb)
++            GiveSrgb(rts->GetCommonTexture());
++#endif
++          const auto& rtv = D3D9SwapChainEx::DirectViewOf(rts.ptr(), srgb);
+ 
+           if (likely(rtv != nullptr)) {
+             ClearImageView(alignment, offset, extent, rtv, VK_IMAGE_ASPECT_COLOR_BIT, clearValueColor);
+@@ -3138,6 +3152,38 @@ namespace dxvk {
+ 
+     PrepareDraw(PrimitiveType, !dynamicSysmemVBOs, !dynamicSysmemIBO);
+ 
++    // Android port, for looking: how many triangles and corners each pass and vertex program gets (SASRT_COUNTS=1)
++    static const bool counts = getenv("SASRT_COUNTS") != nullptr;
++    if (unlikely(counts) && m_state.vertexShader != nullptr) {
++      struct Count { uint64_t draws = 0, instances = 0, tris = 0, corners = 0, stride = 0; };
++      static std::map<std::string, Count> passes, programs, meshes; static uint64_t calls;
++      auto* rt = m_state.renderTargets[0] != nullptr ? m_state.renderTargets[0]->GetCommonTexture() : nullptr;
++      std::string pass = str::format(rt ? rt->Desc()->Width : 0u, m_state.renderTargets[1] != nullptr ? "x3" : "");
++      std::string vs = pass + " " + GetCommonShader(m_state.vertexShader)->GetName().substr(0, 11) + (m_state.pixelShader != nullptr ? "/" + GetCommonShader(m_state.pixelShader)->GetName().substr(0, 11) : std::string());
++      std::string mesh = vs + str::format(" tris ", PrimitiveCount, " corners ", NumVertices, " stride ", m_state.vertexBuffers[0].stride, " cull ", m_state.renderStates[D3DRS_CULLMODE], " fmt ", uint32_t(m_state.indices != nullptr ? GetCommonBuffer(m_state.indices)->Desc()->Format : D3D9Format::Unknown));
++      uint32_t n = GetInstanceCount();
++      for (Count* c : { &passes[pass], &programs[vs], &meshes[mesh] }) { c->draws++; c->instances += n; c->tris += uint64_t(PrimitiveCount) * n; c->corners += uint64_t(NumVertices) * n; }
++      if (++calls % 300000 == 0) {
++        for (auto* m : { &passes, &programs, &meshes }) {
++          std::vector<std::pair<uint64_t, std::string>> order; for (auto& e : *m) order.push_back({ e.second.tris, e.first });
++          std::sort(order.rbegin(), order.rend()); if (order.size() > 24) order.resize(24);
++          for (auto& o : order) { auto& c = (*m)[o.second]; Logger::warn(str::format("COUNT ", c.tris / 1000, "k tris ", c.corners / 1000, "k corners ", c.draws, " draws ", c.instances, " instances: ", o.second)); }
++          m->clear();
++        }
++      }
++    }
++
++    // Android port, for looking: every 300th frame's alpha thresholds (SASRT_KILLS=1)
++    static const bool kills = getenv("SASRT_KILLS") != nullptr;
++    if (unlikely(kills) && m_state.pixelShader != nullptr) {
++      static uint32_t frame, draws; static void* first; void* rt = m_state.renderTargets[0].ptr(); (void) first;
++      if (m_state.renderTargets[1] != nullptr && ++draws % 40000 < 1200) {
++        auto* t = GetCommonTexture(m_state.textures[0]);
++        Logger::warn(str::format("KILL ", GetCommonShader(m_state.pixelShader)->GetShader()->debugName().substr(0, 11), " ref ", m_state.psConsts->fConsts[2].x, " ", t ? str::format(t->Desc()->Format) : std::string("-"), " tris ", PrimitiveCount, " atest ", m_state.renderStates[D3DRS_ALPHATESTENABLE]));
++      }
++      (void) rt; (void) frame;
++    }
++
+     VkDrawIndexedIndirectCommand draw = {};
+     draw.indexCount = indexCount;
+     draw.instanceCount = GetInstanceCount();
+@@ -4608,6 +4654,36 @@ namespace dxvk {
+     if (unlikely(ShouldRecord()))
+       return m_recorder->SetStateSamplerState(StateSampler, Type, Value);
+ 
++    // Android port, for measuring: the frame's way of drawing, for the times of the passes (dxvk_passtimes.h)
++    if (unlikely(Type == D3DSAMP_MIPMAPLODBIAS && (Value & 0xffffff) == (MAKEFOURCC('T', 'A', 'G', 0)))) {
++      if (PassTimes::Wanted())
++        EmitCs([cTag = char(Value >> 24)] (DxvkContext*) { PassTimes::Get().tag = cTag; });
++      return D3D_OK;
++    }
++
++    // Android port: the scene's picture read back in stage 6 (SlSceneLazyCopy.cpp): from here on seen
++    // (W) or, at the first draw that reads it, made (L); E: was it read?
++    if (unlikely(Type == D3DSAMP_MIPMAPLODBIAS && (Value & 0xffffff) == (MAKEFOURCC('S', 'C', 'N', 0)))) {
++      if (char(Value >> 24) == 'E') { m_sceneWatch = 0; return m_sceneRead ? S_FALSE : D3D_OK; }
++      m_sceneWatch = char(Value >> 24); m_sceneRead = false;
++      return D3D_OK;
++    }
++
++    // Android port: the water's depth is written next (WaterNodes.cpp). E: something read that depth beside its own pixel, wait for it
++    if (unlikely(Type == D3DSAMP_MIPMAPLODBIAS && (Value & 0xffffff) == (MAKEFOURCC('W', 'T', 'R', 0)))) {
++      static const bool s_off = []() { const char* e = getenv("SASRT_WATERWAIT"); return e && e[0] == '0'; }();
++      if (s_off)
++        return D3D_OK;
++      if (char(Value >> 24) == 'E') {
++        EmitCs([] (DxvkContext* ctx) {
++          ctx->emitGraphicsBarrier(VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT,
++            VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
++        });
++      }
++      m_waterDepth = true;
++      return D3D_OK;
++    }
++
+     auto& state = m_state.samplerStates;
+ 
+     if (state[StateSampler][Type] == Value)
+@@ -4784,7 +4860,8 @@ namespace dxvk {
+ 
+ 
+   bool D3D9DeviceEx::SupportsSWVP() {
+-    return m_dxvkDevice->features().core.features.vertexPipelineStoresAndAtomics;
++    return m_dxvkDevice->features().core.features.vertexPipelineStoresAndAtomics
++        && m_dxvkDevice->features().core.features.geometryShader; // (Android port: a PowerVR Rogue has none)
+   }
+ 
+ 
+@@ -5921,6 +5998,19 @@ namespace dxvk {
+ 
+ 
+   void D3D9DeviceEx::ConsiderFlush(GpuFlushType FlushType) {
++    // Android port: a hint waits for the next change of the picture drawn to (BindFramebuffer). In the middle of a pass it
++    // would split it, for which a tiler stores and loads the whole screen.
++    static const bool s_wait = !getenv("SASRT_FLUSHANYWHERE");
++    if (s_wait && (FlushType == GpuFlushType::ImplicitWeakHint || FlushType == GpuFlushType::ImplicitStrongHint)) {
++      m_flushHint = std::min(m_flushHint, FlushType);
++      return;
++    }
++
++    ConsiderFlushNow(FlushType);
++  }
++
++
++  void D3D9DeviceEx::ConsiderFlushNow(GpuFlushType FlushType) {
+     uint64_t chunkId = GetCurrentSequenceNumber();
+     uint64_t submissionId = m_submissionFence->value();
+ 
+@@ -6394,6 +6484,9 @@ namespace dxvk {
+       m_textureSlotTracking.unresolvableHazardDS |= 1 << samplerIdx;
+     }
+ 
++    if (unlikely(depthWrite && m_dsReadOnlyBound))
++      m_dirty.set(D3D9DeviceDirtyFlag::Framebuffer);
++
+     // Only dirty the framebuffer if we need to make changes for a new hazard
+     if (unlikely(m_textureSlotTracking.hazardDS != oldHazardMask
+       || m_textureSlotTracking.unresolvableHazardDS != oldUnresolvableHazardMask)) {
+@@ -6751,7 +6844,12 @@ namespace dxvk {
+         // If the DS is also bound as a texture for sampling
+         // and it's either unused as DS or not written to,
+         // use the readonly layout.
+-        bool readOnly = m_textureSlotTracking.hazardDS != 0;
++        // Android port: and it stays so until depth is written again. Going back in between
++        // splits the render pass, for which a tiler loads and stores the whole screen.
++        D3D9CommonTexture* dsTexture = m_state.depthStencil->GetCommonTexture();
++        m_dsReadOnlyBound &= m_dsReadOnlyOf == dsTexture;
++        m_dsReadOnlyOf = dsTexture;
++        bool readOnly = m_textureSlotTracking.hazardDS != 0 || m_dsReadOnlyBound;
+         readOnly &= !m_state.renderStates[D3DRS_ZENABLE]
+           || !m_state.renderStates[D3DRS_ZWRITEENABLE];
+ 
+@@ -6759,6 +6857,7 @@ namespace dxvk {
+         // if it has been transitioned to the feedback loop layout.
+         readOnly &= !m_state.depthStencil->GetCommonTexture()->HasBeenTransitionedToHazardLayout();
+ 
++        m_dsReadOnlyBound = readOnly;
+         attachments.depth.view = m_state.depthStencil->GetDepthStencilView(!readOnly);
+       }
+     }
+@@ -6798,7 +6897,12 @@ namespace dxvk {
+       if (hasHazard && !writtenTo)
+         continue;
+ 
+-      attachments.color[i].view = m_state.renderTargets[i]->GetRenderTargetView(srgb);
++#ifdef DXVK_WSI_ANDROID
++      if (srgb)
++        GiveSrgb(m_state.renderTargets[i]->GetCommonTexture());
++#endif
++
++      attachments.color[i].view = D3D9SwapChainEx::DirectViewOf(m_state.renderTargets[i].ptr(), srgb);
+     }
+ 
+     // Work out feedback loop layouts based on bound render targets
+@@ -6811,6 +6915,16 @@ namespace dxvk {
+         feedbackLoopAspects |= VK_IMAGE_ASPECT_DEPTH_BIT;
+     }
+ 
++    // Android port: another picture from here on, the moment to send off what there is (ConsiderFlush)
++    const void* drawnTo[2] = { attachments.color[0].view != nullptr ? attachments.color[0].view->image() : nullptr,
++      attachments.depth.view != nullptr ? attachments.depth.view->image() : nullptr };
++    if (drawnTo[0] != m_drawnTo[0] || drawnTo[1] != m_drawnTo[1]) {
++      m_drawnTo[0] = drawnTo[0];
++      m_drawnTo[1] = drawnTo[1];
++      if (m_flushHint != GpuFlushType::None)
++        ConsiderFlushNow(std::exchange(m_flushHint, GpuFlushType::None));
++    }
++
+     // Create and bind the framebuffer object to the context
+     EmitCs([
+       cAttachments         = std::move(attachments),
+@@ -7266,10 +7380,33 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  void D3D9DeviceEx::GiveSrgb(D3D9CommonTexture* texture) {
++    if (likely(!texture->TakeLacksSrgb()))
++      return;
++
++    EmitCs([
++      cImage   = texture->GetImage(),
++      cFormats = std::array<VkFormat, 2u> { texture->GetMapping().Formats[0], texture->GetMapping().Formats[1] }
++    ] (DxvkContext* ctx) {
++      DxvkImageUsageInfo usage = { };
++      usage.viewFormatCount = cFormats.size();
++      usage.viewFormats = cFormats.data();
++      ctx->ensureImageCompatibility(cImage, usage);
++    });
++  }
++#endif
++
++
+   void D3D9DeviceEx::BindTexture(DWORD StateSampler) {
+     bool srgb = m_state.samplerStates[StateSampler][D3DSAMP_SRGBTEXTURE] & 0x1;
+     D3D9CommonTexture* commonTex = GetCommonTexture(m_state.textures[StateSampler]);
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (srgb)
++      GiveSrgb(commonTex);
++#endif
++
+     EmitCs([
+       cSlot       = StateSampler,
+       cImageView  = commonTex->GetSampleView(srgb)
+@@ -7356,6 +7493,35 @@ namespace dxvk {
+     if (unlikely(!UseProgrammablePS()) && m_dirty.test(D3D9DeviceDirtyFlag::FFPixelShader))
+       UpdateFixedFunctionPS();
+ 
++    // Android port: see SetStateSamplerState (the water's own depth draws have it bound, but write no colour)
++    if (unlikely(m_waterDepth) && (m_textureSlotTracking.hazardDS & PSShaderMasks().samplerMask) && m_state.renderStates[D3DRS_COLORWRITEENABLE]) {
++      m_waterDepth = false;
++      EmitCs([] (DxvkContext* ctx) {
++        ctx->emitGraphicsBarrier(VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
++          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
++      });
++    }
++
++    // Android port: see SetStateSamplerState
++    // (stage 6 for glass and heat, 0 or 4 for water: whichever holds a picture as the one drawn into, but not that one)
++    if (unlikely(m_sceneWatch) && !m_sceneRead && m_state.renderTargets[0] != nullptr) {
++      D3D9CommonTexture* into = m_state.renderTargets[0]->GetCommonTexture();
++      for (uint32_t stage : bit::BitMask(m_textureSlotTracking.bound & PSShaderMasks().samplerMask & 0xffffu)) {
++        D3D9CommonTexture* from = GetCommonTexture(m_state.textures[stage]);
++        if (from == nullptr || from == into || from->GetType() != D3DRTYPE_TEXTURE || !from->IsRenderTarget()
++         || from->Desc()->Format != into->Desc()->Format || from->Desc()->Width != into->Desc()->Width || from->Desc()->Height != into->Desc()->Height)
++          continue;
++        m_sceneRead = true;
++        if (m_sceneWatch == 'L') {
++          Com<IDirect3DSurface9> level;
++          static_cast<IDirect3DTexture9*>(m_state.textures[stage])->GetSurfaceLevel(0, &level);
++          if (level != nullptr)
++            StretchRect(m_state.renderTargets[0].ptr(), nullptr, level.ptr(), nullptr, D3DTEXF_NONE);
++        }
++        break;
++      }
++    }
++
+     if (unlikely(m_textureSlotTracking.unresolvableHazardRT != 0 || m_textureSlotTracking.unresolvableHazardDS != 0))
+       EmitFeedbackLoopBarriers();
+ 
+diff --git a/src/d3d9/d3d9_device.h b/src/d3d9/d3d9_device.h
+index ce62183..5ee1f2e 100644
+--- a/src/d3d9/d3d9_device.h
++++ b/src/d3d9/d3d9_device.h
+@@ -1003,6 +1003,11 @@ namespace dxvk {
+ 
+     void BindTexture(DWORD SamplerSampler);
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: remakes a picture that was made without its sRGB format, now that it is used (vk_compat.h)
++    void GiveSrgb(D3D9CommonTexture* texture);
++#endif
++
+     void UnbindTextures(uint32_t mask);
+ 
+     void UndirtySamplers(uint32_t mask);
+@@ -1071,6 +1076,7 @@ namespace dxvk {
+     void SetPixelBoolBitfield (uint32_t idx, uint32_t mask, uint32_t bits);
+ 
+     void ConsiderFlush(GpuFlushType FlushType);
++    void ConsiderFlushNow(GpuFlushType FlushType);
+ 
+     bool ChangeReportedMemory(int64_t delta) {
+       if (m_d3dCompatibility.test(D3DCompatibility::D3D9Ex))
+@@ -1620,6 +1626,13 @@ namespace dxvk {
+     D3D9DeviceDirtyFlags            m_dirty;
+ 
+     D3D9TextureSlotTracking         m_textureSlotTracking;
++    GpuFlushType                    m_flushHint = GpuFlushType::None;  // Android port: ConsiderFlush
++    const void*                     m_drawnTo[2] = { };
++    char                            m_sceneWatch = 0;       // Android port: SetStateSamplerState
++    bool                            m_sceneRead = false;
++    bool                            m_waterDepth = false;
++    D3D9CommonTexture*              m_dsReadOnlyOf = nullptr;
++    bool                            m_dsReadOnlyBound = false;  // Android port: see BindFramebuffer
+ 
+     D3D9RTSlotTracking              m_rtSlotTracking;
+ 
+diff --git a/src/d3d9/d3d9_format.cpp b/src/d3d9/d3d9_format.cpp
+index 11fb4ac..d19b793 100644
+--- a/src/d3d9/d3d9_format.cpp
++++ b/src/d3d9/d3d9_format.cpp
+@@ -1,6 +1,9 @@
+ #include "d3d9_format.h"
+ #include "d3d9_adapter.h"
+ #include "d3d9_names.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ namespace dxvk {
+ 
+@@ -485,6 +488,9 @@ namespace dxvk {
+     const bool     isAmd    = vendorId == uint32_t(DxvkGpuVendor::Amd);
+     const bool     isIntel  = vendorId == uint32_t(DxvkGpuVendor::Intel);
+ 
++    m_dxtAsAstc = !CheckImageFormatSupport(adapter, VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT)
++      && CheckImageFormatSupport(adapter, VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT);
++
+     // NVIDIA does not natively support any DF formats
+     m_dfSupport = !isNvidia ? options.supportDFFormats : false;
+     m_x4r4g4b4Support = options.supportX4R4G4B4;
+@@ -499,6 +505,9 @@ namespace dxvk {
+                      CheckImageFormatSupport(adapter, VK_FORMAT_D24_UNORM_S8_UINT,
+       VK_FORMAT_FEATURE_2_DEPTH_STENCIL_ATTACHMENT_BIT |
+       VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT);
++#ifdef DXVK_WSI_ANDROID
++    m_d24s8Support &= !vkcompat::g_missing.careful;
++#endif
+ 
+     // NVIDIA do not support 16-bit depth buffers with stencil on Vulkan,
+     // so we have to fall back to a 32-bit depth format.
+@@ -547,6 +556,11 @@ namespace dxvk {
+     if (Format == D3D9Format::D24FS8 && !m_d24fs8Support)
+       return D3D9_VK_FORMAT_MAPPING();
+ 
++    if (m_dxtAsAstc && Format == D3D9Format::DXT5) {
++      mapping.Format     = VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
++      mapping.FormatSrgb = VK_FORMAT_ASTC_4x4_SRGB_BLOCK;
++    }
++
+     if (!m_d24s8Support && mapping.Format == VK_FORMAT_D24_UNORM_S8_UINT)
+       mapping.Format = (mapping.Aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D32_SFLOAT;
+ 
+diff --git a/src/d3d9/d3d9_format.h b/src/d3d9/d3d9_format.h
+index 5a92d4f..dbf9c48 100644
+--- a/src/d3d9/d3d9_format.h
++++ b/src/d3d9/d3d9_format.h
+@@ -234,6 +234,8 @@ namespace dxvk {
+ 
+     bool m_isExtended;
+ 
++    bool m_dxtAsAstc;  // Android port: phone chips have ASTC in place of DXT; host/d3d9/astc.cpp makes the blocks
++
+     bool m_d24s8Support;
+     bool m_d16s8Support;
+ 
+diff --git a/src/d3d9/d3d9_shader.cpp b/src/d3d9/d3d9_shader.cpp
+index e0f77eb..29b675d 100644
+--- a/src/d3d9/d3d9_shader.cpp
++++ b/src/d3d9/d3d9_shader.cpp
+@@ -1094,6 +1094,91 @@ namespace dxvk {
+ 
+   public:
+ 
++    // Android port: a half ends at 65504, so the square of what is longer than 255 doesn't fit: a direction made out of
++    // two places was 0 then (the ice and the Race of Ages island of the menu, all glow). The length of what isn't
++    // a half itself is worked out in full. Shader model 2 and 3.
++    template<typename Code>
++    static void KeepLengthsPrecise(Code& code) {
++      const uint32_t cHalf = 1u << 21, cRcp = 6, cRsq = 7, cDp3 = 8, cNrm = 36;
++      uint32_t* w = reinterpret_cast<uint32_t*>(code.data());
++      const size_t size = code.size() / 4;
++      if (size < 2 || ((w[0] >> 8) & 0xff) < 2)
++        return;
++
++      std::array<uint8_t, 64> halves = { };  // for each temporary register, the parts that a half was written to last
++      auto isTemp = [&] (uint32_t token) { return !((token >> 28) & 7) && !((token >> 11) & 3) && (token & 0x7ff) < halves.size(); };
++      auto isHalf = [&] (uint32_t token) { return isTemp(token) && (halves[token & 0x7ff] >> ((token >> 16) & 3) & 1); };
++
++      for (size_t i = 1; i < size && (w[i] & 0xffff) != 0xffff; ) {
++        const uint32_t op = w[i] & 0xffff;
++        if (op == 0xfffe) { i += 1 + ((w[i] >> 16) & 0x7fff); continue; }  // a comment
++        const size_t end = std::min(size, i + 1 + ((w[i] >> 24) & 0xf));
++        const size_t first = i + 2 + ((w[i] >> 28) & 1);  // the first source, after a predicate
++        if ((op == cRcp || op == cRsq || op == cNrm || (op == cDp3 && first + 1 < end && w[first] == w[first + 1]))
++         && first < end && !isHalf(w[first]))
++          w[i + 1] &= ~cHalf;
++        const bool writes = op != 0 && op != 31 && op != 81 && op != 47 && op != 48 && op != 65 && !(op >= 25 && op <= 30) && !(op >= 38 && op <= 45);
++        if (writes && i + 1 < end && isTemp(w[i + 1])) {
++          uint8_t& parts = halves[w[i + 1] & 0x7ff];
++          const uint8_t mask = (w[i + 1] >> 16) & 15;
++          parts = (w[i + 1] & cHalf) ? parts | mask : parts & ~mask;
++        }
++        i = end;
++      }
++    }
++
++    // Android port: takes the half precision mark off all that a texture coordinate or a derivative is made from (reflections come
++    // out as noise otherwise); colours and light keep it. Shader model 2 and 3, from the last instruction back to the first.
++    template<typename Code>
++    static void KeepCoordinatesPrecise(Code& code, bool all = false) {
++      uint32_t* w = reinterpret_cast<uint32_t*>(code.data());
++      const size_t size = code.size() / 4;
++      if (size < 2 || ((w[0] >> 8) & 0xff) < 2)
++        return;
++
++      std::vector<size_t> list;
++      bool loops = false;
++      for (size_t i = 1; i < size && (w[i] & 0xffff) != 0xffff; ) {
++        const uint32_t op = w[i] & 0xffff;
++        if (op == 0xfffe) { i += 1 + ((w[i] >> 16) & 0x7fff); continue; }
++        list.push_back(i);
++        loops |= op == 27 || op == 38 || op == 25 || op == 26;  // loop, rep, call, callnz
++        i += 1 + ((w[i] >> 24) & 0xf);
++      }
++
++      uint8_t need[4096 / 8] = { };  // for each temporary register, the parts that must be precise
++      auto isTemp = [] (uint32_t token) { return ((token >> 28) & 7) == 0 && ((token >> 11) & 3) == 0 && (token & 0x7ff) < sizeof(need); };
++      auto want = [&] (uint32_t token) {
++        if (isTemp(token))
++          for (uint32_t c = 0; c < 4; c++) need[token & 0x7ff] |= 1u << ((token >> (16 + 2 * c)) & 3);
++      };
++
++      for (uint32_t round = 0; round < (loops ? 3 : 1); round++) {
++        int depth = 0;
++        for (size_t n = list.size(); n--; ) {
++          const size_t i = list[n], end = std::min(size, i + 1 + ((w[i] >> 24) & 0xf));
++          const uint32_t op = w[i] & 0xffff;
++          if (op == 43 || op == 29 || op == 39 || op == 28) depth++;                              // endif, endloop, endrep, ret
++          if (op == 40 || op == 41 || op == 27 || op == 38 || op == 30) depth--;                  // if, ifc, loop, rep, label
++          if (op == 31) { if (i + 2 < end) w[i + 2] &= ~(1u << 21); continue; }                    // dcl
++          if (op == 81 || op == 48 || op == 47 || (op >= 25 && op <= 30) || (op >= 38 && op <= 45) || op == 65 || op == 0 || i + 1 >= end)
++            continue;
++          uint32_t& dst = w[i + 1];
++          const uint32_t mask = (dst >> 16) & 15;
++          const bool predicated = (w[i] >> 28) & 1;
++          const bool samples = op == 66 || op == 93 || op == 95 || op == 91 || op == 92;           // texld, texldd, texldl, dsx, dsy
++          const bool precise = isTemp(dst) && (need[dst & 0x7ff] & mask);
++          if (all) dst &= ~(1u << 21);
++          if (precise) {
++            dst &= ~(1u << 21);
++            if (!predicated && !depth && !loops) need[dst & 0x7ff] &= ~mask;
++          }
++          if (precise || samples)
++            for (size_t s = i + 2 + predicated; s < end; s++) want(w[s]);
++        }
++      }
++    }
++
+     D3D9ShaderConverter(
+       const DxvkShaderHash&           ShaderKey,
+       const D3D9ShaderOptions&        Options,
+@@ -1102,6 +1187,17 @@ namespace dxvk {
+     : m_key(ShaderKey), m_options(Options), m_analysis(ShaderAnalysis) {
+       m_dxbc.resize(m_analysis.GetLength());
+       std::memcpy(m_dxbc.data(), pShaderBytecode, m_dxbc.size());
++      if (m_key.stage() == VK_SHADER_STAGE_FRAGMENT_BIT) {
++        KeepLengthsPrecise(m_dxbc);
++        KeepCoordinatesPrecise(m_dxbc);
++      }
++      // for testing: SASRT_HALFBIT=<n>, half precision only in the programs whose name has bit n of its first two digits set; SASRT_HALFNOT=<start of a name>, not in that one
++      static const char* const s_bit = getenv("SASRT_HALFBIT"); static const char* const s_not = getenv("SASRT_HALFNOT");
++      if (s_bit || s_not) {
++        const std::string name = m_key.toString(); const std::string digits = name.substr(name.find('.') + 1);
++        if ((s_bit && !((strtoul(digits.substr(0, 2).c_str(), nullptr, 16) >> atoi(s_bit)) & 1)) || (s_not && !digits.compare(0, strlen(s_not), s_not)))
++          KeepCoordinatesPrecise(m_dxbc, true);
++      }
+     }
+ 
+     ~D3D9ShaderConverter() { }
+diff --git a/src/d3d9/d3d9_surface.h b/src/d3d9/d3d9_surface.h
+index 5ccc30b..d840ac5 100644
+--- a/src/d3d9/d3d9_surface.h
++++ b/src/d3d9/d3d9_surface.h
+@@ -15,6 +15,9 @@ namespace dxvk {
+ 
+   public:
+ 
++    // Android port: the swap chain this is a back buffer of (D3D9SwapChainEx::DirectView)
++    class D3D9SwapChainEx* m_shownBy = nullptr;
++
+     D3D9Surface(
+             D3D9DeviceEx*             pDevice,
+       const D3D9_COMMON_TEXTURE_DESC* pDesc,
+diff --git a/src/d3d9/d3d9_swapchain.cpp b/src/d3d9/d3d9_swapchain.cpp
+index eee5a6d..1af5cc5 100644
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -1,10 +1,27 @@
+ #include "d3d9_swapchain.h"
++#include "../dxvk/dxvk_passtimes.h"
+ #include "d3d9_surface.h"
+ #include "d3d9_monitor.h"
+ 
+ #include "d3d9_hud.h"
+ #include "d3d9_window.h"
+ 
++// Android port, the start screen's test: how long each render pass takes, the mean of so many frames, to the log. With 0:
++// whether that is still going on.
++extern "C" __attribute__((visibility("default"))) uint32_t SasrtMeasurePasses(uint32_t frames) {
++  if (frames)
++    dxvk::PassTimes::s_frames = frames;
++  return dxvk::PassTimes::s_frames;
++}
++
++// Android port, the start screen's test: a frame is shown only so many milliseconds after the one shown before it, and the
++// others are only drawn, so that nothing waits for the screen. 0: all are shown.
++static std::atomic<uint32_t> s_showEvery = { 0 };
++
++extern "C" __attribute__((visibility("default"))) void SasrtShowEvery(uint32_t milliseconds) {
++  s_showEvery = milliseconds;
++}
++
+ namespace dxvk {
+ 
+   static uint16_t MapGammaControlPoint(float x) {
+@@ -766,6 +783,8 @@ namespace dxvk {
+                  && cp[i].b == identity;
+     }
+ 
++    m_gamma = !isIdentity && !m_presentParams.Windowed;
++
+     if (!isIdentity && !m_presentParams.Windowed)
+       m_blitter->setGammaRamp(NumControlPoints, cp.data());
+     else
+@@ -869,6 +888,82 @@ namespace dxvk {
+   }
+ 
+ 
++  const Rc<DxvkImageView>& D3D9SwapChainEx::DirectView(D3D9Surface* surface, bool srgb) {
++    static const bool s_wanted = env::getEnvVar("SASRT_DIRECT") != "0";
++    const Rc<DxvkImageView>& own = surface->GetRenderTargetView(srgb);
++
++    if (likely(m_backBuffers.empty() || surface != m_backBuffers[0].ptr()) || !s_wanted)
++      return own;
++
++    if (m_directView != nullptr)
++      return m_directView;
++
++    const auto& info = surface->GetCommonTexture()->GetImage()->info();
++
++    if (m_directOff || m_isHidden || !m_wctx || srgb || (m_hud && !m_hud->empty()) || m_gamma || m_directSpare != nullptr || info.sampleCount != VK_SAMPLE_COUNT_1_BIT) {
++      m_ownDrawn = true;
++      return own;
++    }
++
++    // what was drawn before does not have to wait for the window's image
++    m_parent->Flush();
++
++    PresenterSync sync = { };
++    Rc<DxvkImage> image;
++    VkResult status = m_wctx->presenter->acquireNextImage(sync, image);
++
++    if (status < 0 || status == VK_NOT_READY) {
++      m_ownDrawn = true;
++      return own;
++    }
++
++    if (image->info().extent.width != info.extent.width || image->info().extent.height != info.extent.height) {
++      m_directSync = sync;
++      m_directSpare = std::move(image);
++      m_ownDrawn = true;
++      return own;
++    }
++
++    DxvkImageViewKey key;
++    key.viewType   = VK_IMAGE_VIEW_TYPE_2D;
++    key.usage      = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
++    key.format     = image->info().format == VK_FORMAT_R8G8B8A8_SRGB ? VK_FORMAT_R8G8B8A8_UNORM
++                   : image->info().format == VK_FORMAT_B8G8R8A8_SRGB ? VK_FORMAT_B8G8R8A8_UNORM : image->info().format;  // (the values as they are)
++    key.aspects    = VK_IMAGE_ASPECT_COLOR_BIT;
++    key.mipIndex   = 0u;
++    key.mipCount   = 1u;
++    key.layerIndex = 0u;
++    key.layerCount = 1u;
++
++    PresenterSync wait = { };
++    wait.acquire = sync.acquire;
++
++    m_parent->EmitCs([
++      cImage = image,
++      cSync  = wait
++    ] (DxvkContext* ctx) {
++      ctx->synchronizeWsi(cSync);
++      cImage->trackLayout(cImage->getAvailableSubresources(), VK_IMAGE_LAYOUT_UNDEFINED);
++    });
++
++    if (!std::exchange(m_directUsed, true))
++      Logger::info("Drawing straight into the window's images");
++
++    m_directSync = sync;
++    m_directView = image->createView(key);
++    return m_directView;
++  }
++
++
++  void D3D9SwapChainEx::NoDirect(D3D9Surface* surface) {
++    if (likely(surface == nullptr || m_directOff || m_backBuffers.empty() || surface != m_backBuffers[0].ptr()))
++      return;
++
++    Logger::info("The back buffer is used otherwise, no longer drawing straight into the window's images");
++    m_directOff = true;
++  }
++
++
+   void D3D9SwapChainEx::PresentImage(UINT SyncInterval) {
+     m_parent->Flush();
+ 
+@@ -882,7 +977,51 @@ namespace dxvk {
+     PresenterSync sync = { };
+     Rc<DxvkImage> backBuffer;
+ 
+-    status = m_wctx->presenter->acquireNextImage(sync, backBuffer);
++    // Android port: drawn to directly, only to be shown (DirectView)
++    if (m_directView != nullptr) {
++      m_wctx->frameId += 1;
++
++      PresenterSync shown = { };
++      shown.present = m_directSync.present;
++
++      m_parent->EmitCs([
++        cDevice         = m_device,
++        cPresenter      = m_wctx->presenter,
++        cView           = std::move(m_directView),
++        cSync           = shown,
++        cFrameId        = m_wctx->frameId
++      ] (DxvkContext* ctx) {
++        ctx->endFrame();
++        ctx->synchronizeWsi(cSync);
++        ctx->flushCommandList(nullptr, 0u);
++
++        cDevice->presentImage(cPresenter, cFrameId, 0, 0, nullptr);
++      });
++
++      m_directView = nullptr;
++      m_parent->FlushCsChunk();
++      status = VK_NOT_READY;
++    } else if (m_isHidden) {
++      m_parent->EmitCs([
++        cSignal = m_hiddenSignal,
++        cId     = ++m_hiddenId
++      ] (DxvkContext* ctx) {
++        ctx->endFrame();
++        ctx->signal(cSignal, cId);
++        ctx->flushCommandList(nullptr, 0u);
++      });
++
++      m_parent->FlushCsChunk();
++      status = VK_NOT_READY;
++    } else if (m_directSpare != nullptr) {
++      sync = m_directSync;
++      backBuffer = std::move(m_directSpare);
++      m_directSpare = nullptr;
++    } else if (m_directUsed && !m_ownDrawn) {
++      status = VK_NOT_READY;  // (nothing drawn this frame: the last picture stays)
++    } else {
++      status = m_wctx->presenter->acquireNextImage(sync, backBuffer);
++    }
+ 
+     if (status >= 0 && status != VK_NOT_READY) {
+       VkRect2D srcRect = {
+@@ -938,6 +1077,10 @@ namespace dxvk {
+         cBlitter->present(contextObjects, cHud, VkClearColorValue(),
+           cDstView, cDstRect, cSrcView, cSrcRect);
+ 
++        // Android port, for measuring (dxvk_passtimes.h)
++        if (PassTimes::Wanted())
++          PassTimes::Get().Pass(cDevice.ptr(), contextObjects.ptr(), "COPY TO THE SCREEN");
++
+         // Submit command list and present
+         ctx->endFrame();
+         ctx->synchronizeWsi(cSync);
+@@ -949,7 +1092,17 @@ namespace dxvk {
+       m_parent->FlushCsChunk();
+     }
+ 
+-    SyncFrameLatency();
++    m_ownDrawn = false;
++
++    if (m_isHidden)
++      m_hiddenSignal->wait(m_hiddenId - std::min<uint64_t>(m_hiddenId, GetActualFrameLatency()));
++    else
++      SyncFrameLatency();
++
++    const auto now = high_resolution_clock::now();
++    if (!m_isHidden)
++      m_lastShown = now;
++    m_isHidden = s_showEvery && now - m_lastShown < std::chrono::milliseconds(s_showEvery);
+ 
+     // Rotate swap chain buffers so that the back
+     // buffer at index 0 becomes the front buffer.
+@@ -998,7 +1151,10 @@ namespace dxvk {
+ 
+   void D3D9SwapChainEx::DestroyBackBuffers() {
+     for (auto& backBuffer : m_backBuffers)
++    {
+       backBuffer->ClearContainer();
++      backBuffer->m_shownBy = nullptr;
++    }
+ 
+     m_backBuffers.clear();
+   }
+@@ -1061,6 +1217,7 @@ namespace dxvk {
+       D3D9Surface* surface;
+       try {
+         surface = new D3D9Surface(m_parent, &desc, isExtended, this, nullptr, nullptr);
++        surface->m_shownBy = this;
+         m_parent->IncrementLosableCounter();
+       } catch (const DxvkError& e) {
+         DestroyBackBuffers();
+@@ -1149,6 +1306,9 @@ namespace dxvk {
+     if (m_frameLatencyCap)
+       maxFrameLatency = std::min(maxFrameLatency, m_frameLatencyCap);
+ 
++    // Android port: with two under way the graphics chip runs dry between frames (SASRT_AHEAD, for measuring)
++    static const uint32_t s_ahead = std::getenv("SASRT_AHEAD") ? atoi(std::getenv("SASRT_AHEAD")) : 0;
++    if (s_ahead) return s_ahead;
+     maxFrameLatency = std::min(maxFrameLatency, m_presentParams.BackBufferCount + 1);
+     return maxFrameLatency;
+   }
+diff --git a/src/d3d9/d3d9_swapchain.h b/src/d3d9/d3d9_swapchain.h
+index e31e737..e3213ba 100644
+--- a/src/d3d9/d3d9_swapchain.h
++++ b/src/d3d9/d3d9_swapchain.h
+@@ -89,6 +89,21 @@ namespace dxvk {
+ 
+     HRESULT STDMETHODCALLTYPE GetFrontBufferData(IDirect3DSurface9* pDestSurface);
+ 
++    // Android port: what to draw to for this surface. For the back buffer that is the window's next image itself, so
++    // that nothing is copied to it at the end of the frame (a whole pass over the screen on the phone's graphics chip)
++    const Rc<DxvkImageView>& DirectView(D3D9Surface* surface, bool srgb);
++
++    // the back buffer read or filled by other means than drawing: a picture of its own again from the next frame on
++    void NoDirect(D3D9Surface* surface);
++
++    static const Rc<DxvkImageView>& DirectViewOf(D3D9Surface* surface, bool srgb) {
++      return surface->m_shownBy ? surface->m_shownBy->DirectView(surface, srgb) : surface->GetRenderTargetView(srgb);
++    }
++
++    static void NoDirectFor(D3D9Surface* surface) {
++      if (surface != nullptr && surface->m_shownBy) surface->m_shownBy->NoDirect(surface);
++    }
++
+     HRESULT STDMETHODCALLTYPE GetBackBuffer(
+             UINT                iBackBuffer,
+             D3DBACKBUFFER_TYPE  Type,
+@@ -194,6 +209,21 @@ namespace dxvk {
+ 
+     void PresentImage(UINT PresentInterval);
+ 
++    // Android port: the window's own image while the back buffer is drawn to directly (DirectView)
++    Rc<DxvkImageView>         m_directView;
++    PresenterSync             m_directSync = { };
++    Rc<DxvkImage>             m_directSpare;         // got, but of another size: copied to as ever
++    bool                      m_gamma = false;
++    bool                      m_ownDrawn = false;    // this frame is in the back buffer's own picture
++    bool                      m_directOff = false;   // something else than drawing is done with the back buffer
++    bool                      m_directUsed = false;  // the back buffer's own picture is an old one
++
++    // Android port: frames that are drawn, but not shown (SasrtShowEvery)
++    bool                      m_isHidden = false;
++    high_resolution_clock::time_point m_lastShown = { };
++    Rc<sync::Fence>           m_hiddenSignal = new sync::Fence();
++    uint64_t                  m_hiddenId = 0;
++
+     Rc<Presenter> CreatePresenter(
+             HWND                Window,
+             Rc<sync::Signal>    Signal);
+diff --git a/src/d3d9/shaders/d3d9_fixed_function_vert.vert b/src/d3d9/shaders/d3d9_fixed_function_vert.vert
+index d28b967..147bbe5 100644
+--- a/src/d3d9/shaders/d3d9_fixed_function_vert.vert
++++ b/src/d3d9/shaders/d3d9_fixed_function_vert.vert
+@@ -26,7 +26,7 @@ invariant gl_Position;
+ 
+ // The locations need to match with RegisterLinkerSlot in dxso_util.cpp
+ const uint MaxClipPlaneCount = 6;
+-out float gl_ClipDistance[MaxClipPlaneCount];
++// Android port: no clip distances (the game uses no clip planes)
+ 
+ layout(location = 0) out vec4 out_Normal;
+ layout(location = 1) out vec4 out_Texcoord0;
+@@ -376,7 +376,7 @@ void emitVsClipping(vec4 vtx) {
+ 
+     // Compute clip distances
+     for (uint i = 0u; i < MaxClipPlaneCount; i++)
+-        gl_ClipDistance[i] = i < clipPlaneCount ? dp4(worldPos, clipPlanes[i]) : 0.0;
++        ;
+ }
+ 
+ 
+diff --git a/src/dxvk/dxvk_adapter.cpp b/src/dxvk/dxvk_adapter.cpp
+index 96dfa5d..54e1c86 100644
+--- a/src/dxvk/dxvk_adapter.cpp
++++ b/src/dxvk/dxvk_adapter.cpp
+@@ -147,6 +147,9 @@ namespace dxvk {
+     result.optimal = properties3.optimalTilingFeatures;
+     result.linear  = properties3.linearTilingFeatures;
+     result.buffer  = properties3.bufferFeatures;
++#ifdef DXVK_WSI_ANDROID
++    result = DxvkDeviceCapabilities::formatFeaturesOfPhone(format, result);
++#endif
+     return result;
+   }
+ 
+diff --git a/src/dxvk/dxvk_barrier.cpp b/src/dxvk/dxvk_barrier.cpp
+index 7d5b073..85afba5 100644
+--- a/src/dxvk/dxvk_barrier.cpp
++++ b/src/dxvk/dxvk_barrier.cpp
+@@ -1,5 +1,9 @@
++#include <cstdlib>
+ #include "dxvk_barrier.h"
+ #include "dxvk_device.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ namespace dxvk {
+   
+@@ -441,8 +445,20 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  // Android port: a read after a read needs no wait
++  static bool onlyReads(VkAccessFlags2 src, VkAccessFlags2 dst) {
++    return !vkcompat::g_missing.overlap && src && dst && !((src | dst) & vk::AccessWriteMask);
++  }
++#endif
++
++
+   void DxvkBarrierBatch::addMemoryBarrier(
+     const VkMemoryBarrier2&           barrier) {
++#ifdef DXVK_WSI_ANDROID
++    if (onlyReads(barrier.srcAccessMask, barrier.dstAccessMask))
++      return;
++#endif
+     if (unlikely(barrier.dstAccessMask & vk::AccessHostMask)) {
+       m_hostSrcStages |= barrier.srcStageMask & vk::StageDeviceMask;
+       m_hostDstAccess |= barrier.dstAccessMask & vk::AccessHostMask;
+@@ -457,6 +473,11 @@ namespace dxvk {
+ 
+   void DxvkBarrierBatch::addImageBarrier(
+     const VkImageMemoryBarrier2&      barrier) {
++#ifdef DXVK_WSI_ANDROID
++    if (barrier.oldLayout == barrier.newLayout && barrier.srcQueueFamilyIndex == barrier.dstQueueFamilyIndex
++     && onlyReads(barrier.srcAccessMask, barrier.dstAccessMask))
++      return;
++#endif
+     if (unlikely(barrier.dstAccessMask & vk::AccessHostMask)) {
+       m_hostSrcStages |= barrier.srcStageMask & vk::StageDeviceMask;
+       m_hostDstAccess |= barrier.dstAccessMask & vk::AccessHostMask;
+diff --git a/src/dxvk/dxvk_cmdlist.cpp b/src/dxvk/dxvk_cmdlist.cpp
+index 1a5b3ad..f49aa09 100644
+--- a/src/dxvk/dxvk_cmdlist.cpp
++++ b/src/dxvk/dxvk_cmdlist.cpp
+@@ -3,6 +3,10 @@
+ #include "dxvk_cmdlist.h"
+ #include "dxvk_device.h"
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk {
+ 
+   DxvkDeviceQueue getQueueForCommandBuffer(DxvkDevice* device, DxvkCmdBuffer cmdBuffer) {
+@@ -575,6 +579,11 @@ namespace dxvk {
+       if (layout->usesSamplerHeap())
+         sets.push_back(m_device->getSamplerDescriptorSet().set);
+ 
++#ifdef DXVK_WSI_ANDROID
++      if (vkcompat::g_missing.samplerTable && layout->usesSamplerHeap())
++        sets.back() = m_device->getSamplerDescriptorSet(layout->getPipelineLayout(), pushData, pushDataSize);
++#endif
++
+       sets.push_back(set);
+ 
+       VkBindDescriptorSetsInfo bindInfo = { VK_STRUCTURE_TYPE_BIND_DESCRIPTOR_SETS_INFO };
+@@ -1065,10 +1074,38 @@ namespace dxvk {
+       m_checkpointIds.at(cmdIndex) = m_checkpoints->addCheckpoint(
+         getQueueForCommandBuffer(m_device, cmdBuffer), getCmdBuffer(cmdBuffer),
+         m_checkpointIds.at(cmdIndex), text);
++
++      // Android port: outside of drawing the chip notes each step, where the queue can
++      if (cmdBuffer != DxvkCmdBuffer::ExecBuffer
++       && getQueueForCommandBuffer(m_device, cmdBuffer).queueFamily == m_device->queues().graphics.queueFamily)
++        m_checkpoints->stamp(getCmdBuffer(cmdBuffer), cmdIndex, m_checkpointIds.at(cmdIndex));
+     }
+   }
+ 
+ 
++  void DxvkCommandList::debugStamp(
++          DxvkCmdBuffer                 cmdBuffer,
++    const char*                         text) {
++    debugMarker(cmdBuffer, text);
++
++    if (cmdBuffer == DxvkCmdBuffer::ExecBuffer) // (debugMarker does the others)
++      m_checkpoints->stamp(getCmdBuffer(cmdBuffer), uint32_t(cmdBuffer), m_checkpointIds.at(uint32_t(cmdBuffer)));
++  }
++
++
++  void DxvkCommandList::debugNewImage(
++          DxvkCmdBuffer                 cmdBuffer,
++    const DxvkImage&                    image) {
++    if (likely(!m_checkpoints))
++      return;
++
++    const auto& info = image.info();
++    debugMarker(cmdBuffer, str::format("New image ", info.format, " ", info.extent.width, "x", info.extent.height, "x", info.extent.depth,
++      " levels ", info.mipLevels, " layers ", info.numLayers, " usage ", std::hex, info.usage, " flags ", info.flags,
++      info.tiling == VK_IMAGE_TILING_LINEAR ? " linear" : "").c_str());
++  }
++
++
+   void DxvkCommandList::debugDispatch(
+           DxvkCmdBuffer                 cmdBuffer,
+     const char*                         text,
+diff --git a/src/dxvk/dxvk_cmdlist.h b/src/dxvk/dxvk_cmdlist.h
+index 585d1c1..6ce0ef8 100644
+--- a/src/dxvk/dxvk_cmdlist.h
++++ b/src/dxvk/dxvk_cmdlist.h
+@@ -18,6 +18,9 @@
+ #include "dxvk_signal.h"
+ #include "dxvk_sparse.h"
+ #include "dxvk_stats.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ namespace dxvk {
+ 
+@@ -420,7 +423,9 @@ namespace dxvk {
+      * \param [in] wsiSemaphores Pair of WSI semaphores
+      */
+     void setWsiSemaphores(const PresenterSync& wsiSemaphores) {
+-      m_wsiSemaphores = wsiSemaphores;
++      // Android port: the two may come apart (D3D9SwapChainEx::DirectView)
++      if (wsiSemaphores.acquire) m_wsiSemaphores.acquire = wsiSemaphores.acquire;
++      if (wsiSemaphores.present) m_wsiSemaphores.present = wsiSemaphores.present;
+     }
+ 
+     /**
+@@ -590,11 +595,39 @@ namespace dxvk {
+     }
+ 
+ 
++    // Android port: nothing of what follows starts before all until here is done
++    void waitForAll(
++            VkCommandBuffer           cmdBuffer) {
++      VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
++      barrier.srcStageMask = barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
++      barrier.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
++      barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
++
++      VkDependencyInfo info = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
++      info.memoryBarrierCount = 1u;
++      info.pMemoryBarriers = &barrier;
++
++      m_vkd->vkCmdPipelineBarrier2(cmdBuffer, &info);
++    }
++
++
++    // Android port: tells which image the next steps get ready, for when the chip hangs there
++    void debugNewImage(
++            DxvkCmdBuffer             cmdBuffer,
++      const DxvkImage&                image);
++
++
+     void cmdBeginRendering(
+             DxvkCmdBuffer             cmdBuffer,
+       const VkRenderingInfo*          pRenderingInfo) {
++#ifdef DXVK_WSI_ANDROID
++      if (unlikely(vkcompat::g_missing.careful))
++        waitForAll(getCmdBuffer(cmdBuffer));
++#endif
++
+       if (unlikely(m_checkpoints))
+-        debugMarker(cmdBuffer, "BeginRendering");
++        debugStamp(cmdBuffer, str::format("BeginRendering (", pRenderingInfo->renderArea.extent.width, "x",
++          pRenderingInfo->renderArea.extent.height, ")").c_str());
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+ 
+@@ -754,7 +787,9 @@ namespace dxvk {
+             DxvkCmdBuffer           cmdBuffer,
+       const VkCopyBufferToImageInfo2* copyInfo) {
+       if (unlikely(m_checkpoints))
+-        debugMarker(cmdBuffer, "CopyBufferToImage");
++        debugMarker(cmdBuffer, str::format("CopyBufferToImage (", copyInfo->pRegions[0].imageExtent.width, "x",
++          copyInfo->pRegions[0].imageExtent.height, "x", copyInfo->pRegions[0].imageExtent.depth, ", mip ",
++          copyInfo->pRegions[0].imageSubresource.mipLevel, ")").c_str());
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+       m_vkd->vkCmdCopyBufferToImage2(getCmdBuffer(cmdBuffer), copyInfo);
+@@ -975,6 +1010,9 @@ namespace dxvk {
+         debugMarker(cmdBuffer, "EndRendering");
+ 
+       m_vkd->vkCmdEndRendering(getCmdBuffer(cmdBuffer));
++
++      if (unlikely(m_checkpoints))
++        debugStamp(cmdBuffer, "(done)");
+     }
+ 
+ 
+@@ -1007,6 +1045,22 @@ namespace dxvk {
+     }
+     
+     
++    // Android port (SASRT_PASSTIMES): the waits of one frame go to the log, with the passes
++    static inline bool s_listBarriers = false;
++    static void listBarrier(DxvkCmdBuffer cmdBuffer, const VkDependencyInfo* info) {
++      std::string text = str::format("LIST   wait in buffer ", uint32_t(cmdBuffer), ":");
++      auto one = [&](const char* what, VkPipelineStageFlags2 src, VkPipelineStageFlags2 dst) {
++        const bool pixels = src & (VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
++          | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT);
++        const bool vertices = dst & (VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT
++          | VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT);
++        text += str::format("  ", what, " ", std::hex, src, ">", dst, std::dec, pixels && vertices ? " VERTICES WAIT" : "");
++      };
++      for (uint32_t i = 0; i < info->memoryBarrierCount; i++) one("memory", info->pMemoryBarriers[i].srcStageMask, info->pMemoryBarriers[i].dstStageMask);
++      for (uint32_t i = 0; i < info->imageMemoryBarrierCount; i++) one("image", info->pImageMemoryBarriers[i].srcStageMask, info->pImageMemoryBarriers[i].dstStageMask);
++      Logger::warn(text);
++    }
++
+     void cmdPipelineBarrier(
+             DxvkCmdBuffer           cmdBuffer,
+       const VkDependencyInfo*       dependencyInfo) {
+@@ -1015,6 +1069,8 @@ namespace dxvk {
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+       m_statCounters.addCtr(DxvkStatCounter::CmdBarrierCount, 1);
++      if (unlikely(s_listBarriers))
++        listBarrier(cmdBuffer, dependencyInfo);
+ 
+       m_vkd->vkCmdPipelineBarrier2(getCmdBuffer(cmdBuffer), dependencyInfo);
+     }
+@@ -1259,14 +1315,16 @@ namespace dxvk {
+         debugMarker(cmdBuffer, labelInfo.pLabelName);
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+-      m_vki->vkCmdBeginDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer), &labelInfo);
++      if (m_vki->vkCmdBeginDebugUtilsLabelEXT) // Android port: not there while looking for a hang without the extension
++        m_vki->vkCmdBeginDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer), &labelInfo);
+     }
+ 
+ 
+     void cmdEndDebugUtilsLabel(
+             DxvkCmdBuffer           cmdBuffer) {
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+-      m_vki->vkCmdEndDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer));
++      if (m_vki->vkCmdEndDebugUtilsLabelEXT)
++        m_vki->vkCmdEndDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer));
+     }
+ 
+ 
+@@ -1277,7 +1335,8 @@ namespace dxvk {
+         debugMarker(cmdBuffer, labelInfo.pLabelName);
+ 
+       m_cmd.execCommands |= cmdBuffer == DxvkCmdBuffer::ExecBuffer;
+-      m_vki->vkCmdInsertDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer), &labelInfo);
++      if (m_vki->vkCmdInsertDebugUtilsLabelEXT)
++        m_vki->vkCmdInsertDebugUtilsLabelEXT(getCmdBuffer(cmdBuffer), &labelInfo);
+     }
+ 
+ 
+@@ -1465,6 +1524,10 @@ namespace dxvk {
+ 
+     void resetCheckpoints();
+ 
++    void debugStamp( // Android port: a marker that the chip notes too (DxvkCheckpointBuffer::stamp)
++            DxvkCmdBuffer                 cmdBuffer,
++      const char*                         text);
++
+     void debugMarker(
+             DxvkCmdBuffer                 cmdBuffer,
+       const char*                         text);
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index 28741ea..59a5c52 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -6,7 +6,11 @@
+ #include <utility>
+ 
+ #include "dxvk_device.h"
++#include "dxvk_passtimes.h"
+ #include "dxvk_context.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ namespace dxvk {
+   
+@@ -34,7 +38,7 @@ namespace dxvk {
+     } else {
+       m_descriptorPool = new DxvkDescriptorPool(device.ptr());
+ 
+-      if (m_device->config().enableDescriptorUpdateTemplates)
++      if (m_device->config().enableDescriptorUpdateTemplates && m_device->features().extRobustness2.nullDescriptor)
+         m_features.set(DxvkContextFeature::DescriptorTemplates);
+     }
+ 
+@@ -72,7 +76,7 @@ namespace dxvk {
+       m_features.set(DxvkContextFeature::DirectMultiDraw);
+ 
+     // Add a fast path to query debug utils support
+-    if (m_device->debugFlags().test(DxvkDebugFlag::Capture))
++    if (m_device->debugFlags().any(DxvkDebugFlag::Capture, DxvkDebugFlag::Hang))
+       m_features.set(DxvkContextFeature::DebugUtils);
+ 
+     // Create timeline semaphore for resource tracking IDs
+@@ -130,6 +134,9 @@ namespace dxvk {
+   void DxvkContext::endFrame() {
+     this->endRenderPass(true);
+ 
++    if (unlikely(PassTimes::Wanted()))
++      PassTimes::Get().Frame(m_device.ptr());
++
+     m_renderPassIndex = 0u;
+     m_frameCount += 1u;
+ 
+@@ -1005,6 +1012,7 @@ namespace dxvk {
+         // Clear commands can only happen on the graphics queue
+         VkImageLayout clearLayout = image->pickLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+ 
++        m_cmd->debugNewImage(DxvkCmdBuffer::InitBuffer, *image);
+         addImageInitTransition(*image, subresources, clearLayout,
+           VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+         flushImageLayoutTransitions(DxvkCmdBuffer::InitBuffer);
+@@ -1028,6 +1036,7 @@ namespace dxvk {
+         // to zero. There is no strict guarantee that the image contents read zero, but
+         // in practice this should be good enough and avoids having to create a very
+         // large zero buffer in some cases.
++        m_cmd->debugNewImage(DxvkCmdBuffer::SdmaBuffer, *image);
+         m_cmd->cmdFillBuffer(DxvkCmdBuffer::SdmaBuffer,
+           bufferInfo.buffer, bufferInfo.offset, bufferInfo.size, 0u);
+ 
+@@ -1039,6 +1048,7 @@ namespace dxvk {
+           VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_NONE, DxvkAccessOp::None);
+       } else {
+         // We're copying from a buffer, use the transfer queue
++        m_cmd->debugNewImage(DxvkCmdBuffer::SdmaBuffer, *image);
+         addImageInitTransition(*image, subresources, VK_IMAGE_LAYOUT_GENERAL,
+           VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+         flushImageLayoutTransitions(DxvkCmdBuffer::SdmaBuffer);
+@@ -1574,6 +1584,13 @@ namespace dxvk {
+           uint32_t                  count,
+     const T*                        draws) {
+     if (this->commitGraphicsState<Indexed, false>()) {
++      if (unlikely(PassTimes::Wanted())) PassTimes::Get().shader = m_state.gp.shaders.fs != nullptr ? m_state.gp.shaders.fs->debugName() : "none";
++      if (unlikely(DxvkCommandList::s_listBarriers)) {  // Android port: the draws of a listed frame (dxvk_passtimes.h)
++        const auto& ds = m_state.dyn.depthStencilState; uint32_t n = 0; for (uint32_t i = 0; i < count; i++) { if constexpr (Indexed) n += draws[i].indexCount * draws[i].instanceCount; else n += draws[i].vertexCount * draws[i].instanceCount; }
++        const auto& b = m_state.gp.state.omBlend[0];
++        Logger::warn(str::format("DRAW ", n, ds.depthTest() ? str::format(" z", uint32_t(ds.depthCompareOp())) : " --", ds.depthWrite() ? "w" : "-", ds.stencilTest() ? str::format(" st", uint32_t(ds.stencilOpFront().compareOp()), "/", m_state.dyn.stencilReference & 255) : " ----",
++          b.colorWriteMask() ? b.blendEnable() ? " blend" : " solid" : " nocol", " ", m_state.gp.shaders.fs != nullptr ? m_state.gp.shaders.fs->debugName().substr(0, 11) : "none", " ", m_state.gp.shaders.vs != nullptr ? m_state.gp.shaders.vs->debugName().substr(0, 11) : "none"));
++      }
+       if (count == 1u) {
+         // Most common case, just emit a single draw
+         if constexpr (Indexed) {
+@@ -6116,11 +6133,49 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  void DxvkContext::readDepthPixel() {
++    const auto& depth = m_state.om.framebufferInfo.getDepthTarget().view;
++
++    if (!depth || m_state.om.renderPassOps.depthOps.loadOpD != VK_ATTACHMENT_LOAD_OP_LOAD
++     || !(depth->info().aspects & VK_IMAGE_ASPECT_DEPTH_BIT)
++     || !(depth->image()->info().usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
++     || depth->image()->info().sampleCount != VK_SAMPLE_COUNT_1_BIT
++     || depth->image()->queryLayout(depth->imageSubresources()) == VK_IMAGE_LAYOUT_UNDEFINED)
++      return;
++
++    if (!m_depthPixel) {
++      DxvkBufferCreateInfo info;
++      info.size = 256u;
++      info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
++      info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT;
++      info.access = VK_ACCESS_TRANSFER_WRITE_BIT;
++      info.debugName = "A pixel of the depth";
++      m_depthPixel = m_device->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++    }
++
++    VkImageSubresourceLayers layer = { };
++    layer.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
++    layer.mipLevel = depth->info().mipIndex;
++    layer.baseArrayLayer = depth->info().layerIndex;
++    layer.layerCount = 1u;
++
++    copyImageToBufferHw(m_depthPixel, 0u, 0u, 0u, depth->image(),
++      layer, VkOffset3D { 0, 0, 0 }, VkExtent3D { 1u, 1u, 1u });
++  }
++#endif
++
++
+   void DxvkContext::beginRenderPass() {
+     if (!m_flags.test(DxvkContextFlag::GpRenderPassActive)) {
+       if (unlikely(m_features.test(DxvkContextFeature::DebugUtils)))
+         popDebugRegion(util::DxvkDebugLabelType::InternalBarrierControl);
+ 
++#ifdef DXVK_WSI_ANDROID
++      if (vkcompat::g_missing.roughDepth)
++        readDepthPixel();
++#endif
++
+       acquireShadowAttachments();
+       prepareShaderReadableImages(true);
+ 
+@@ -6203,9 +6258,17 @@ namespace dxvk {
+       // with resources that were not tracked due to perf reasons.
+       if (!unsynchronized) {
+         if (m_renderPassBarrierSrc.stages) {
++          VkPipelineStageFlags2 dstStages = m_renderPassBarrierDst.stages;
++#ifdef DXVK_WSI_ANDROID
++          // Android port: draws that only read need nothing but later copies and compute work to wait for them; a
++          // picture they read that is drawn to next has its own barrier. Else the vertex work of every pass waits
++          // for all pixels of the pass before, where a phone's chip is made to do the two at the same time.
++          if (!(m_renderPassBarrierSrc.access & vk::AccessWriteMask) && !vkcompat::g_missing.overlap)
++            dstStages = VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
++#endif
+           accessMemory(DxvkCmdBuffer::ExecBuffer,
+             m_renderPassBarrierSrc.stages, m_renderPassBarrierSrc.access,
+-            m_renderPassBarrierDst.stages, m_renderPassBarrierDst.access);
++            dstStages, m_renderPassBarrierDst.access);
+ 
+           m_renderPassBarrierSrc = DxvkGlobalPipelineBarrier();
+         }
+@@ -6234,6 +6297,8 @@ namespace dxvk {
+ 
+ 
+   void DxvkContext::endCurrentPass(bool suspend) {
++    if (unlikely(DxvkCommandList::s_listBarriers) && m_flags.test(DxvkContextFlag::GpRenderPassActive))
++      Logger::warn(str::format("LIST   pass ended from ", std::hex, reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - reinterpret_cast<uintptr_t>(&PassTimes::Get), " suspend ", suspend));
+     endRenderPass(suspend);
+     endComputePass();
+   }
+@@ -6266,6 +6331,10 @@ namespace dxvk {
+ 
+       if (layout != VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL) {
+         depthStages |= m_device->getShaderPipelineStages();
++#ifdef DXVK_WSI_ANDROID
++        if (!vkcompat::g_missing.overlap)
++          depthStages &= ~VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
++#endif
+         depthAccess |= VK_ACCESS_2_SHADER_READ_BIT;
+       }
+ 
+@@ -6586,6 +6655,23 @@ namespace dxvk {
+     // End actual rendering command
+     m_cmd->cmdEndRendering(DxvkCmdBuffer::ExecBuffer);
+ 
++    if (unlikely(PassTimes::Wanted())) {
++      auto& r = m_state.om.renderingInfo; std::string name;
++      auto ops = [] (const VkRenderingAttachmentInfo& i) { return str::format(i.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD ? "L" : i.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR ? "C" : "-", i.storeOp == VK_ATTACHMENT_STORE_OP_STORE ? "S" : "-"); };
++      name = str::format(r.rendering.renderArea.extent.width, "x", r.rendering.renderArea.extent.height);
++      for (uint32_t i = 0; i < MaxNumRenderTargets; i++) { const auto& t = m_state.om.framebufferInfo.getColorTarget(i); if (t.view) name += str::format(" ", t.view->info().format, ":", ops(r.color[i])); }
++      const auto& d = m_state.om.framebufferInfo.getDepthTarget(); if (d.view) name += str::format(" ", d.view->info().format, ":", ops(r.depth));
++      if (PassTimes::s_always || !m_state.om.framebufferInfo.getColorTarget(1).view) name += " " + PassTimes::Get().shader;  // (the scene's own pass ends with another each frame)
++      if (PassTimes::Get().tag) name += str::format(" [", PassTimes::Get().tag, "]"); PassTimes::Get().shader.clear();
++      DxvkCommandList::s_listBarriers = PassTimes::Get().ListThis();
++      if (PassTimes::Get().ListThis()) { if (PassTimes::Get().First()) Logger::warn("LISTFRAME");
++        std::string list; for (uint32_t i = 0; i < MaxNumRenderTargets; i++) { const auto& t = m_state.om.framebufferInfo.getColorTarget(i); if (t.view) list += str::format(" ", reinterpret_cast<uintptr_t>(t.view->image()) >> 6 & 0xffff); }
++        if (d.view) list += str::format(" depth ", reinterpret_cast<uintptr_t>(d.view->image()) >> 6 & 0xffff);
++        Logger::warn(str::format("LIST ", name, " |", list, " | draws ", m_cmd->statCounters().getCtr(DxvkStatCounter::CmdDrawCalls)));
++      }
++      PassTimes::Get().Pass(m_device.ptr(), m_cmd.ptr(), name);
++    }
++
+     // Emit render target barriers
+     releaseRenderTargets();
+   }
+@@ -6901,6 +6987,19 @@ namespace dxvk {
+                   DxvkContextFlag::GpDirtyViewport);
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.forgetsStates) {
++      m_flags.set(DxvkContextFlag::GpDirtyBlendConstants,
++                  DxvkContextFlag::GpDirtyDepthBias,
++                  DxvkContextFlag::GpDirtyDepthBounds,
++                  DxvkContextFlag::GpDirtyDepthTest,
++                  DxvkContextFlag::GpDirtyRasterizerState,
++                  DxvkContextFlag::GpDirtyStencilTest,
++                  DxvkContextFlag::GpDirtyStencilRef,
++                  DxvkContextFlag::GpDirtyViewport);
++    }
++#endif
++
+     // Update attachment usage info based on the pipeline state
+     m_state.om.attachmentMask.merge(pipelineInfo.attachments);
+ 
+@@ -7016,6 +7115,13 @@ namespace dxvk {
+ 
+   template<VkPipelineBindPoint BindPoint>
+   void DxvkContext::updateSamplerSet(const DxvkPipelineLayout* layout) {
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerTable) {
++      m_samplerSets[BindPoint] = VK_NULL_HANDLE; // (updateSamplerSlots binds it, along with the push data)
++      return;
++    }
++#endif
++
+     if (m_features.test(DxvkContextFeature::DescriptorBuffer)) {
+       const uint32_t     bufferIndex = 0u;
+       const VkDeviceSize bufferOffset = 0u;
+@@ -7043,6 +7149,28 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  template<VkPipelineBindPoint BindPoint>
++  void DxvkContext::updateSamplerSlots(const DxvkPipelineLayout* layout, const void* pushData) {
++    auto block = layout->getPushData();
++    VkDescriptorSet set = m_device->getSamplerDescriptorSet(
++      layout->getPipelineLayout(), pushData, block.getOffset() + block.getSize());
++
++    if (!set || set == m_samplerSets[BindPoint])
++      return;
++
++    VkBindDescriptorSetsInfo bindInfo = { VK_STRUCTURE_TYPE_BIND_DESCRIPTOR_SETS_INFO };
++    bindInfo.stageFlags = layout->getShaderStageMask();
++    bindInfo.layout = layout->getPipelineLayout();
++    bindInfo.descriptorSetCount = 1u;
++    bindInfo.pDescriptorSets = &set;
++
++    m_cmd->cmdBindDescriptorSets(DxvkCmdBuffer::ExecBuffer, &bindInfo);
++    m_samplerSets[BindPoint] = set;
++  }
++#endif
++
++
+   template<VkPipelineBindPoint BindPoint, bool AlwaysTrack>
+   bool DxvkContext::updateResourceBindings(const DxvkPipelineBindings* layout) {
+     if (m_features.test(DxvkContextFeature::DescriptorHeap)) {
+@@ -7137,11 +7265,17 @@ namespace dxvk {
+                     descriptorInfo.image.sampler = VK_NULL_HANDLE;
+                     descriptorInfo.image.imageView = VK_NULL_HANDLE;
+                     descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++#ifdef DXVK_WSI_ANDROID
++                    descriptorInfo.image = vkcompat::nullImage(binding.getViewType());
++#endif
+                   }
+                 } else {
+                   descriptorInfo.image.sampler = VK_NULL_HANDLE;
+                   descriptorInfo.image.imageView = VK_NULL_HANDLE;
+                   descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++#ifdef DXVK_WSI_ANDROID
++                    descriptorInfo.image = vkcompat::nullImage(binding.getViewType());
++#endif
+                 }
+               } break;
+ 
+@@ -7819,7 +7953,11 @@ namespace dxvk {
+     std::array<VkDeviceSize, MaxNumVertexBindings> strides;
+     
+     bool oldDynamicStrides = m_flags.test(DxvkContextFlag::GpDynamicVertexStrides);
++#ifdef DXVK_WSI_ANDROID
++    bool newDynamicStrides = !vkcompat::g_missing.strideAtDraw;
++#else
+     bool newDynamicStrides = true;
++#endif
+ 
+     // Set buffer handles and offsets for active bindings
+     for (uint32_t i = 0; i < m_state.gp.state.il.bindingCount(); i++) {
+@@ -8025,6 +8163,22 @@ namespace dxvk {
+       m_cmd->cmdSetBlendConstants(&m_state.dyn.blendConstants.r);
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: seen with Arm's driver 38 (dev/android/driver_states.py): if one of these changes, the stencil test falls back
++    // to that of the pipeline, also without another pipeline.
++    if (vkcompat::g_missing.forgetsStates
++     && (m_flags.all(DxvkContextFlag::GpDirtyRasterizerState, DxvkContextFlag::GpDynamicRasterizerState)
++      || m_flags.all(DxvkContextFlag::GpDirtyDepthTest, DxvkContextFlag::GpDynamicDepthTest)
++      || m_flags.all(DxvkContextFlag::GpDirtyDepthBias, DxvkContextFlag::GpDynamicDepthBias)
++      || m_flags.all(DxvkContextFlag::GpDirtyStencilTest, DxvkContextFlag::GpDynamicStencilTest))) {
++      m_flags.set(DxvkContextFlag::GpDirtyRasterizerState,
++                  DxvkContextFlag::GpDirtyDepthBias,
++                  DxvkContextFlag::GpDirtyDepthTest,
++                  DxvkContextFlag::GpDirtyStencilTest,
++                  DxvkContextFlag::GpDirtyStencilRef);
++    }
++#endif
++
+     if (unlikely(m_flags.all(DxvkContextFlag::GpDirtyRasterizerState,
+                              DxvkContextFlag::GpDynamicRasterizerState))) {
+       m_flags.clr(DxvkContextFlag::GpDirtyRasterizerState);
+@@ -8179,6 +8333,14 @@ namespace dxvk {
+         m_state.pc.resourceData.data());
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerTable && layout->usesSamplerHeap()) {
++      updateSamplerSlots<BindPoint>(layout, layout->needsPushDataGather()
++        ? localData.data()
++        : m_state.pc.resourceData.data());
++    }
++#endif
++
+     if (m_features.test(DxvkContextFeature::DescriptorHeap)) {
+       m_cmd->cmdPushData(DxvkCmdBuffer::ExecBuffer, &pushInfo);
+     } else {
+diff --git a/src/dxvk/dxvk_context.h b/src/dxvk/dxvk_context.h
+index df247b9..3691b2f 100644
+--- a/src/dxvk/dxvk_context.h
++++ b/src/dxvk/dxvk_context.h
+@@ -1327,6 +1327,9 @@ namespace dxvk {
+ 
+     Rc<DxvkCommandList>     m_cmd;
+     Rc<DxvkBuffer>          m_zeroBuffer;
++#ifdef DXVK_WSI_ANDROID
++    Rc<DxvkBuffer>          m_depthPixel; // Android port: see readDepthPixel
++#endif
+     Rc<DxvkBuffer>          m_specBuffer;
+ 
+     Rc<DxvkBuffer>          m_scratchBuffer;
+@@ -1341,6 +1344,11 @@ namespace dxvk {
+ 
+     Rc<DxvkResourceDescriptorHeap> m_descriptorHeap;
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: the sampler set in use: one for each combination of samplers (vk_sampler_table.h)
++    std::array<VkDescriptorSet, 2u> m_samplerSets = { };
++#endif
++
+     DxvkBarrierBatch        m_sdmaAcquires;
+     DxvkBarrierBatch        m_sdmaBarriers;
+     DxvkBarrierBatch        m_initAcquires;
+@@ -1706,6 +1714,15 @@ namespace dxvk {
+     template<VkPipelineBindPoint BindPoint>
+     void updateSamplerSet(const DxvkPipelineLayout* layout);
+ 
++#ifdef DXVK_WSI_ANDROID
++    template<VkPipelineBindPoint BindPoint>
++    void updateSamplerSlots(const DxvkPipelineLayout* layout, const void* pushData);
++
++    // Android port: reads one pixel of the depth that the next step goes on with, which makes the chip's rough copy of
++    // that depth right again (vk_compat.h)
++    void readDepthPixel();
++#endif
++
+     template<VkPipelineBindPoint BindPoint, bool AlwaysTrack>
+     bool updateResourceBindings(const DxvkPipelineBindings* layout);
+ 
+diff --git a/src/dxvk/dxvk_device.cpp b/src/dxvk/dxvk_device.cpp
+index 0ac710c..0fdb081 100644
+--- a/src/dxvk/dxvk_device.cpp
++++ b/src/dxvk/dxvk_device.cpp
+@@ -1,7 +1,11 @@
++#include <cstdlib>
+ #include "dxvk_device.h"
+ #include "dxvk_instance.h"
+ #include "dxvk_shader_cache.h"
+ #include "dxvk_shader_ir.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ namespace dxvk {
+   
+@@ -173,6 +177,14 @@ namespace dxvk {
+                                 | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT
+                                 | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+     
++#ifdef DXVK_WSI_ANDROID
++    // Android port: Direct3D 9 has no other programs, and waits that name them hold up a phone chip's vertex work
++    // (SASRT_GEOMETRYWAIT=1: named all the same, for comparisons)
++    static const bool others = getenv("SASRT_GEOMETRYWAIT") != nullptr;
++    if (!others)
++      return result;
++#endif
++
+     if (m_features.core.features.geometryShader)
+       result |= VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT;
+     
+@@ -394,6 +406,10 @@ namespace dxvk {
+     rsState.frontFace         = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+     rsState.polygonMode       = VK_POLYGON_MODE_FILL;
+     rsState.depthClampEnable  = state.depthFormat != VK_FORMAT_UNDEFINED;
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.depthClamp) // Android port: depth between 0 and 1 doesn't need it
++      rsState.depthClampEnable = VK_FALSE;
++#endif
+     rsState.lineWidth         = 1.0f;
+ 
+     // Multisample state. Enables rendering to all samples at once.
+@@ -708,7 +724,11 @@ namespace dxvk {
+                   || m_adapter->matchesDriver(VK_DRIVER_ID_MESA_KOSMICKRISP);
+ 
+     applyTristate(tilerMode, m_options.tilerMode);
++#ifdef DXVK_WSI_ANDROID
++    hints.preferRenderPassOps = tilerMode && !vkcompat::drawsPlainly();
++#else
+     hints.preferRenderPassOps = tilerMode;
++#endif
+     hints.preferCachedMemory = tilerMode;
+ 
+     // Compute-based mip generation has some potential for performance
+@@ -744,6 +764,12 @@ namespace dxvk {
+     if (m_features.vk11.storagePushConstant16 && m_features.vk12.storagePushConstant8)
+       m_shaderOptions.flags.set(DxvkShaderCompileFlag::SupportsSubDwordPushData);
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: no numbers of 8 and 16 bits in there either, as a Mali-G52 may be what refuses them
++    if (vkcompat::g_missing.samplerTable)
++      m_shaderOptions.flags.clr(DxvkShaderCompileFlag::SupportsSubDwordPushData);
++#endif
++
+     // Need to tag typed storage image loads with the format on some devices
+     auto r32Features = getFormatFeatures(VK_FORMAT_R32_SFLOAT).optimal
+                      & getFormatFeatures(VK_FORMAT_R32_UINT).optimal
+@@ -834,7 +860,9 @@ namespace dxvk {
+ 
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat16)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush16);
+-    if (m_properties.vk12.shaderDenormFlushToZeroFloat32)
++    // Android port: Arm's compiler of driver 56 fails on many of the game's programs with it; that of 49 doesn't
++    const bool isNewMali = m_properties.vk12.driverID == VK_DRIVER_ID_ARM_PROPRIETARY && m_properties.driverVersion.major() >= 50;
++    if (m_properties.vk12.shaderDenormFlushToZeroFloat32 && !isNewMali)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush32);
+     if (m_properties.vk12.shaderDenormFlushToZeroFloat64)
+       m_shaderOptions.spirv.set(DxvkShaderSpirvFlag::SupportsDenormFlush64);
+diff --git a/src/dxvk/dxvk_device.h b/src/dxvk/dxvk_device.h
+index a394c83..68b311f 100644
+--- a/src/dxvk/dxvk_device.h
++++ b/src/dxvk/dxvk_device.h
+@@ -596,6 +596,18 @@ namespace dxvk {
+       return m_objects.samplerPool().getDescriptorSetInfo();
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    /**
++     * \brief Android port: the set for the samplers that this push data names (vk_sampler_table.h)
++     */
++    VkDescriptorSet getSamplerDescriptorSet(
++            VkPipelineLayout          layout,
++      const void*                     pushData,
++            size_t                    pushDataSize) {
++      return m_objects.samplerPool().getDescriptorSet(layout, pushData, pushDataSize);
++    }
++#endif
++
+     /**
+      * \brief Queries sampler descriptor set
+      * \returns Global sampler set and layout
+diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
+index 0720e78..aa893cd 100644
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -1,10 +1,21 @@
++#include <cstdlib>
+ #include <algorithm>
++#include <fstream>
+ #include <iomanip>
+ #include <set>
+ #include <sstream>
+ #include <type_traits>
++#include <unordered_map>
++#include <unordered_set>
+ 
+ #include "dxvk_device_info.h"
++
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#define ANDROID_OPTIONAL false  // not used by the game, or done in another way when missing (android/dxvk/vk_compat.h)
++#else
++#define ANDROID_OPTIONAL true
++#endif
+ #include "dxvk_instance.h"
+ #include "dxvk_limits.h"
+ 
+@@ -32,6 +43,7 @@ namespace dxvk {
+     HANDLE_EXT(extHdrMetadata);                    \
+     HANDLE_EXT(extLineRasterization);              \
+     HANDLE_EXT(extMemoryBudget);                   \
++    HANDLE_EXT(extAstcDecodeMode);                 \
+     HANDLE_EXT(extMemoryPriority);                 \
+     HANDLE_EXT(extMultiDraw);                      \
+     HANDLE_EXT(extNonSeamlessCubeMap);             \
+@@ -121,6 +133,13 @@ namespace dxvk {
+     initQueueProperties(instance, adapter, deviceInfo);
+     initMemoryProperties(instance, adapter);
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (const char* phone = std::getenv("SASRT_PHONE"))
++      imitatePhone(phone);
++
++    vkcompat::chooseWays(m_properties.core.properties, m_properties.vk12.driverID);
++#endif
++
+     disableUnusedFeatures(instance, safeMode);
+ 
+     enableFeaturesAndExtensions();
+@@ -498,6 +517,92 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  static std::unordered_map<VkFormat, DxvkFormatFeatures> s_phoneFormats;
++
++  DxvkFormatFeatures DxvkDeviceCapabilities::formatFeaturesOfPhone(VkFormat format, DxvkFormatFeatures own) {
++    if (!s_phoneFormats.empty()) {
++      const auto entry = s_phoneFormats.find(format);
++      const DxvkFormatFeatures phone = entry != s_phoneFormats.end() ? entry->second : DxvkFormatFeatures();
++      // (a report of an older kind knows nothing of the features with a high number)
++      const VkFormatFeatureFlags2 unknown = ~VkFormatFeatureFlags2(0) << 23;
++      own.optimal &= phone.optimal | (phone.optimal ? unknown : 0);
++      own.linear  &= phone.linear | (phone.linear ? unknown : 0);
++      own.buffer  &= phone.buffer | (phone.buffer ? unknown : 0);
++    }
++    return own;
++  }
++
++
++  // For testing: as if this were another phone, one that has less. The file has the phone's own name and driver, so that
++  // the same ways are taken for it, and what DXVK found there (dev/android/phones.py makes it from a player's log).
++  void DxvkDeviceCapabilities::imitatePhone(const char* path) {
++    std::ifstream file(path);
++    std::unordered_set<std::string> extensions;
++    std::unordered_set<std::string> features;
++    auto& core = m_properties.core.properties;
++
++    for (std::string line; std::getline(file, line); ) {
++      const size_t space = line.find(' ');
++      const std::string what = line.substr(0, space);
++      const std::string value = space == std::string::npos ? "" : line.substr(space + 1);
++
++      if (what == "name")
++        std::snprintf(core.deviceName, sizeof(core.deviceName), "%s", value.c_str());
++      else if (what == "vendor")
++        core.vendorID = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "driver")
++        m_properties.vk12.driverID = VkDriverId(std::strtoul(value.c_str(), nullptr, 0));
++      else if (what == "version")
++        core.driverVersion = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "pushdata")
++        core.limits.maxPushConstantsSize = std::strtoul(value.c_str(), nullptr, 0);
++      else if (what == "has")
++        extensions.insert(value);
++      else if (what == "lacks")
++        features.insert(value);
++      else if (what == "format") {
++        uint32_t format, linear, optimal, buffer;
++        if (std::sscanf(value.c_str(), "%u %x %x %x", &format, &linear, &optimal, &buffer) == 4)
++          s_phoneFormats[VkFormat(format)] = { optimal, linear, buffer };
++      }
++    }
++
++    if (extensions.empty()) {
++      Logger::err(str::format("NOT AVAILABLE: no phone in ", path));
++      return;
++    }
++
++    m_properties.driverVersion = decodeDriverVersion(m_properties.vk12.driverID, core.driverVersion);
++
++    for (const auto& f : getFeatureList()) {
++      const bool isGone = (f.extensionSupported && !extensions.count(f.extensionSupported->extensionName))
++        || features.count(f.readableName);
++
++      if (isGone && f.featureSupported)
++        *f.featureSupported = VK_FALSE;
++    }
++
++    // (what it can't do with small numbers and rounding is no feature, but does change the programs)
++    auto& vk12 = m_properties.vk12;
++    const std::pair<const char*, VkBool32*> ways[] = {
++      { "shaderDenormPreserveFloat16",    &vk12.shaderDenormPreserveFloat16 },
++      { "shaderDenormFlushToZeroFloat16", &vk12.shaderDenormFlushToZeroFloat16 },
++      { "shaderDenormFlushToZeroFloat32", &vk12.shaderDenormFlushToZeroFloat32 },
++      { "shaderRoundingModeRTEFloat16",   &vk12.shaderRoundingModeRTEFloat16 },
++      { "shaderRoundingModeRTEFloat32",   &vk12.shaderRoundingModeRTEFloat32 },
++    };
++
++    for (const auto& [ name, way ] : ways) {
++      if (features.count(name))
++        *way = VK_FALSE;
++    }
++
++    Logger::info(str::format("Imitating a phone: ", core.deviceName));
++  }
++#endif
++
++
+   void DxvkDeviceCapabilities::disableUnusedFeatures(
+     const DxvkInstance&               instance,
+           bool                        safeMode) {
+@@ -635,6 +740,43 @@ namespace dxvk {
+     if (!instance.options().enablePresentTiming)
+       m_featuresSupported.extPresentTiming.presentTiming = VK_FALSE;
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.presentTimes) { // Android port: see vk_compat.h
++      m_featuresSupported.extPresentTiming.presentTiming = VK_FALSE;
++      m_featuresSupported.khrPresentId2.presentId2 = VK_FALSE;
++      m_featuresSupported.khrPresentWait.presentWait = VK_FALSE; // (else the older one would be used in its place)
++    }
++#endif
++
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.ownWindow) { // Android port: only the functions that every driver has are stood in for
++      m_featuresSupported.extPresentTiming.presentTiming = VK_FALSE;
++      m_featuresSupported.khrPresentId.presentId = VK_FALSE;
++      m_featuresSupported.khrPresentId2.presentId2 = VK_FALSE;
++      m_featuresSupported.khrSwapchainMaintenance1.swapchainMaintenance1 = VK_FALSE;
++      m_featuresSupported.extSwapchainMaintenance1.swapchainMaintenance1 = VK_FALSE;
++      m_featuresSupported.khrSwapchainMutableFormat = VK_FALSE;
++      m_featuresSupported.khrIncrementalPresent = VK_FALSE;
++    }
++#endif
++
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerSlots) { // Android port: see vk_compat.h
++      m_featuresSupported.vk12.descriptorBindingSampledImageUpdateAfterBind = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingUpdateUnusedWhilePending = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingPartiallyBound = VK_FALSE;
++      m_featuresSupported.vk12.runtimeDescriptorArray = VK_FALSE;
++    }
++
++    // Without a table of samplers each gets a slot, by its place in the first 64 bytes of the push data
++    // (vk_sampler_table.h). In pipelines made of parts the pixel's come after 72. PanVK on a Mali-G52 has such parts.
++    if (!m_featuresSupported.vk12.descriptorBindingSampledImageUpdateAfterBind
++     || !m_featuresSupported.vk12.descriptorBindingUpdateUnusedWhilePending
++     || !m_featuresSupported.vk12.descriptorBindingPartiallyBound
++     || !m_featuresSupported.vk12.runtimeDescriptorArray)
++      m_featuresSupported.extGraphicsPipelineLibrary.graphicsPipelineLibrary = VK_FALSE;
++#endif
++
+     // Ensure we only enable one of present_id or present_id_2. Prefer the
+     // older versions of these extensions if we don't have present timing
+     // support since the newer ones are causing issues in some environments.
+@@ -660,6 +802,68 @@ namespace dxvk {
+     if (!m_featuresSupported.khrPresentId.presentId)
+       m_featuresSupported.khrPresentWait.presentWait = VK_FALSE;
+ 
++#ifdef DXVK_WSI_ANDROID
++    // SASRT_PRESENTWAIT=0: do not wait until a frame is on the screen
++    if (std::getenv("SASRT_PRESENTWAIT") && *std::getenv("SASRT_PRESENTWAIT") == '0') {
++      m_featuresSupported.khrPresentWait.presentWait = VK_FALSE;
++      m_featuresSupported.khrPresentWait2.presentWait2 = VK_FALSE;
++    }
++
++    // SASRT_FEWFEATURES=1, for testing: as if the chip lacked what phones of 2022 and 2023 lack, such as those with
++    // an Adreno 740 (the first) or a Mali-G715 (all of these)
++    if (vkcompat::g_missing.careful || (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '1')) {
++      m_featuresSupported.core.features.shaderInt64 = VK_FALSE;
++      m_featuresSupported.core.features.dualSrcBlend = VK_FALSE;
++      m_featuresSupported.core.features.multiDrawIndirect = VK_FALSE;
++      m_featuresSupported.extDepthClipEnable.depthClipEnable = VK_FALSE;
++      m_featuresSupported.extExtendedDynamicState3.extendedDynamicState3DepthClipEnable = VK_FALSE;
++      m_featuresSupported.extRobustness2.nullDescriptor = VK_FALSE;
++      m_featuresSupported.extRobustness2.robustBufferAccess2 = VK_FALSE;
++    }
++
++    // =2: as a Mali-G52, of cheaper phones up to 2025
++    if (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '2') {
++      m_featuresSupported.core.features.depthClamp = VK_FALSE;
++      m_featuresSupported.core.features.multiDrawIndirect = VK_FALSE;
++      m_featuresSupported.vk12.descriptorIndexing = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingSampledImageUpdateAfterBind = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingUpdateUnusedWhilePending = VK_FALSE;
++      m_featuresSupported.vk12.descriptorBindingPartiallyBound = VK_FALSE;
++      m_featuresSupported.vk12.runtimeDescriptorArray = VK_FALSE;
++      m_featuresSupported.extDepthClipEnable.depthClipEnable = VK_FALSE;
++      m_featuresSupported.extExtendedDynamicState3.extendedDynamicState3DepthClipEnable = VK_FALSE;
++      m_featuresSupported.extGraphicsPipelineLibrary.graphicsPipelineLibrary = VK_FALSE;
++      m_featuresSupported.extRobustness2.nullDescriptor = VK_FALSE;
++      m_featuresSupported.extRobustness2.robustBufferAccess2 = VK_FALSE;
++    }
++
++    // =3: as a Samsung Xclipse, of the Galaxy S22, S24 and A55
++    if (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '3')
++      m_properties.core.properties.limits.maxPushConstantsSize = 128u;
++
++    // =4: as an Adreno 619, of the Galaxy Tab A9+. No shader reads or writes 8 or 16 bits in a buffer by itself.
++    if (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '4') {
++      m_featuresSupported.vk11.storageBuffer16BitAccess = VK_FALSE;
++      m_featuresSupported.vk12.storageBuffer8BitAccess = VK_FALSE;
++    }
++
++    // A Galaxy A57 (Xclipse 550) showed 3D scenes white, while an A55 (530) is fine with the same driver. So every
++    // Xclipse is drawn on with no more than the 530 has.
++    if (m_properties.vk12.driverID == VK_DRIVER_ID_SAMSUNG_PROPRIETARY) {
++      m_featuresSupported.extGraphicsPipelineLibrary.graphicsPipelineLibrary = VK_FALSE;
++      m_featuresSupported.khrDynamicRenderingLocalRead.dynamicRenderingLocalRead = VK_FALSE;
++      m_featuresSupported.khrLoadStoreOpNone = VK_FALSE;
++      m_featuresSupported.khrMaintenance5.maintenance5 = VK_FALSE;
++      m_featuresSupported.khrMaintenance6.maintenance6 = VK_FALSE;
++      m_featuresSupported.khrShaderFloatControls2.shaderFloatControls2 = VK_FALSE;
++    }
++
++    // The 530 takes 128 bytes of push data. Pipelines made of parts reserve more than that; whole ones take what they
++    // use.
++    if (m_properties.core.properties.limits.maxPushConstantsSize < MaxTotalPushDataSize)
++      m_featuresSupported.extGraphicsPipelineLibrary.graphicsPipelineLibrary = VK_FALSE;
++#endif
++
+     if (!m_featuresSupported.khrPresentId.presentId
+      && !m_featuresSupported.khrPresentId2.presentId2)
+       m_featuresSupported.nvLowLatency2 = VK_FALSE;
+@@ -727,6 +931,11 @@ namespace dxvk {
+     if (m_queueMapping.transfer.family == VK_QUEUE_FAMILY_IGNORED)
+       m_queueMapping.transfer.family = computeQueue;
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.oneQueue)
++      m_queueMapping.transfer.family = m_queueMapping.graphics.family;
++#endif
++
+     // Prefer using the graphics queue as a sparse binding queue if possible
+     auto& graphicsQueue = m_queuesAvailable[m_queueMapping.graphics.family].core;
+ 
+@@ -798,6 +1007,61 @@ namespace dxvk {
+     if (m_queueMapping.graphics.family == VK_QUEUE_FAMILY_IGNORED)
+       return std::string("Device does not have a graphics queue");
+ 
++#ifdef DXVK_WSI_ANDROID
++    vkcompat::g_missing.maintenance5 = !m_featuresEnabled.khrMaintenance5.maintenance5;
++    vkcompat::g_missing.maintenance6 = !m_featuresEnabled.khrMaintenance6.maintenance6;
++    vkcompat::g_missing.loadOpNone = !m_featuresEnabled.khrLoadStoreOpNone;
++    vkcompat::g_missing.hostMemoryTypes = 0u;
++    vkcompat::g_missing.cachedMemoryTypes = 0u;
++    vkcompat::g_missing.graphicsFamily = m_queueMapping.graphics.family;
++    for (uint32_t i = 0u; i < m_memory.core.memoryProperties.memoryTypeCount; i++) {
++      const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
++      if ((m_memory.core.memoryProperties.memoryTypes[i].propertyFlags & want) == want)
++        vkcompat::g_missing.hostMemoryTypes |= 1u << i;
++      if (m_memory.core.memoryProperties.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
++        vkcompat::g_missing.cachedMemoryTypes |= 1u << i;
++    }
++    vkcompat::g_missing.nullDescriptor = !m_featuresEnabled.extRobustness2.nullDescriptor;
++    vkcompat::startBlendsTwo(m_featuresEnabled.core.features.dualSrcBlend);
++    vkcompat::g_missing.depthClip = !m_featuresEnabled.extDepthClipEnable.depthClipEnable;
++    vkcompat::g_missing.depthClamp = !m_featuresEnabled.core.features.depthClamp;
++    vkcompat::g_missing.samplerTable = !m_featuresEnabled.vk12.descriptorBindingSampledImageUpdateAfterBind
++                                    || !m_featuresEnabled.vk12.descriptorBindingUpdateUnusedWhilePending
++                                    || !m_featuresEnabled.vk12.descriptorBindingPartiallyBound
++                                    || !m_featuresEnabled.vk12.runtimeDescriptorArray;
++    vkcompat::g_missing.int64 = !m_featuresEnabled.core.features.shaderInt64;
++    // Arm names r36 to r41 (https://community.arm.com/support-forums/f/graphics-gaming-and-vr-forum/54241): models then
++    // fall apart into loose triangles. SASRT_FEWFEATURES=1 does without it too.
++    vkcompat::g_missing.strideAtDraw = std::getenv("SASRT_STRIDEATDRAW")
++                                    || (m_properties.vk12.driverID == VK_DRIVER_ID_ARM_PROPRIETARY
++                                     && m_properties.driverVersion < Version(42u, 0u, 0u))
++                                    || vkcompat::g_missing.careful
++                                    || (std::getenv("SASRT_FEWFEATURES") && *std::getenv("SASRT_FEWFEATURES") == '1');
++
++    // An Adreno 830 now and then drew a frame with holes of 4x4 pixels in all that is tested against the finished depth
++    const char* const vertexWait = std::getenv("SASRT_VERTEXWAIT");
++    vkcompat::g_missing.overlap = vertexWait ? *vertexWait != '0'
++      : vkcompat::g_missing.careful
++     || (m_properties.vk12.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY
++      && std::strstr(m_properties.core.properties.deviceName, "Adreno (TM) 8"));
++    if (vkcompat::g_missing.overlap)
++      Logger::info("  A step's vertices wait for the step before");
++    if (vkcompat::g_missing.forgetsStates)
++      Logger::info("  All states are set again for each program");
++    if (vkcompat::g_missing.roughDepth)
++      Logger::info("  A pixel of the depth is read before each step that goes on with it");
++    if (vkcompat::g_missing.lateFormats)
++      Logger::info("  Pictures get their second format when it is used");
++    if (vkcompat::g_missing.careful)
++      Logger::info("  Careful with this graphics chip");
++
++    // Android port: name every missing feature in the log, not only the first
++    for (const auto& f : getFeatureList()) {
++      if (f.featureRequired && !(*f.featureEnabled))
++        Logger::warn(str::format("  Missing: ", f.readableName, f.extensionEnabled ? str::format(" (", f.extensionEnabled->extensionName, ")") : std::string()));
++    }
++#endif
++
+     for (const auto& f : getFeatureList()) {
+       if (f.featureRequired && !(*f.featureEnabled)) {
+         std::string message = str::format("Device does not support required feature '", f.readableName, "'");
+@@ -809,8 +1073,14 @@ namespace dxvk {
+       }
+     }
+ 
+-    if (!m_featuresEnabled.extDescriptorHeap.descriptorHeap && m_properties.core.properties.limits.maxPushConstantsSize < MaxTotalPushDataSize)
+-      return str::format("Device does not support ", MaxTotalPushDataSize, " of push data");
++#ifdef DXVK_WSI_ANDROID
++    constexpr uint32_t pushDataNeeded = 128u; // Vulkan's own least; the game uses less (DxvkPipelineBindings)
++#else
++    constexpr uint32_t pushDataNeeded = MaxTotalPushDataSize;
++#endif
++
++    if (!m_featuresEnabled.extDescriptorHeap.descriptorHeap && m_properties.core.properties.limits.maxPushConstantsSize < pushDataNeeded)
++      return str::format("Device does not support ", pushDataNeeded, " of push data");
+ 
+     return std::nullopt;
+   }
+@@ -870,30 +1140,30 @@ namespace dxvk {
+     return {{
+       ENABLE_FEATURE(core.features, depthBiasClamp, true),
+       ENABLE_FEATURE(core.features, depthBounds, false),
+-      ENABLE_FEATURE(core.features, depthClamp, true),
++      ENABLE_FEATURE(core.features, depthClamp, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, drawIndirectFirstInstance, false),
+-      ENABLE_FEATURE(core.features, dualSrcBlend, true),
+-      ENABLE_FEATURE(core.features, fillModeNonSolid, true),
++      ENABLE_FEATURE(core.features, dualSrcBlend, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(core.features, fillModeNonSolid, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, fragmentStoresAndAtomics, true),
+       ENABLE_FEATURE(core.features, fullDrawIndexUint32, true),
+-      ENABLE_FEATURE(core.features, geometryShader, true),
++      ENABLE_FEATURE(core.features, geometryShader, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, imageCubeArray, true),
+       ENABLE_FEATURE(core.features, independentBlend, true),
+       ENABLE_FEATURE(core.features, largePoints, false),
+       ENABLE_FEATURE(core.features, logicOp, false),
+-      ENABLE_FEATURE(core.features, multiDrawIndirect, true),
+-      ENABLE_FEATURE(core.features, multiViewport, true),
+-      ENABLE_FEATURE(core.features, occlusionQueryPrecise, true),
++      ENABLE_FEATURE(core.features, multiDrawIndirect, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(core.features, multiViewport, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(core.features, occlusionQueryPrecise, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, pipelineStatisticsQuery, false),
+-      ENABLE_FEATURE(core.features, robustBufferAccess, true),
++      ENABLE_FEATURE(core.features, robustBufferAccess, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, sampleRateShading, true),
+       ENABLE_FEATURE(core.features, samplerAnisotropy, true),
+-      ENABLE_FEATURE(core.features, shaderClipDistance, true),
+-      ENABLE_FEATURE(core.features, shaderCullDistance, true),
++      ENABLE_FEATURE(core.features, shaderClipDistance, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(core.features, shaderCullDistance, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, shaderFloat64, false),
+       ENABLE_FEATURE(core.features, shaderImageGatherExtended, true),
+       ENABLE_FEATURE(core.features, shaderInt16, true),
+-      ENABLE_FEATURE(core.features, shaderInt64, true),
++      ENABLE_FEATURE(core.features, shaderInt64, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(core.features, shaderUniformBufferArrayDynamicIndexing, false),
+       ENABLE_FEATURE(core.features, shaderSampledImageArrayDynamicIndexing, true),
+       ENABLE_FEATURE(core.features, shaderStorageBufferArrayDynamicIndexing, false),
+@@ -910,18 +1180,19 @@ namespace dxvk {
+       ENABLE_FEATURE(core.features, shaderResourceResidency, false),
+       ENABLE_FEATURE(core.features, shaderResourceMinLod, false),
+       ENABLE_FEATURE(core.features, tessellationShader, false),
+-      ENABLE_FEATURE(core.features, textureCompressionBC, true),
++      ENABLE_FEATURE(core.features, textureCompressionBC, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(core.features, textureCompressionASTC_LDR, false),
+       ENABLE_FEATURE(core.features, variableMultisampleRate, false),
+       ENABLE_FEATURE(core.features, vertexPipelineStoresAndAtomics, false),
+       ENABLE_FEATURE(core.features, wideLines, false),
+ 
+       ENABLE_FEATURE(vk11, shaderDrawParameters, true),
+-      ENABLE_FEATURE(vk11, storageBuffer16BitAccess, true),
++      ENABLE_FEATURE(vk11, storageBuffer16BitAccess, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(vk11, storagePushConstant16, false),
+ 
+       ENABLE_FEATURE(vk12, bufferDeviceAddress, true),
+-      ENABLE_FEATURE(vk12, descriptorIndexing, true),
+-      ENABLE_FEATURE(vk12, storageBuffer8BitAccess, true),
++      ENABLE_FEATURE(vk12, descriptorIndexing, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(vk12, storageBuffer8BitAccess, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(vk12, storagePushConstant8, false),
+       ENABLE_FEATURE(vk12, shaderUniformTexelBufferArrayDynamicIndexing, false),
+       ENABLE_FEATURE(vk12, shaderStorageTexelBufferArrayDynamicIndexing, false),
+@@ -931,12 +1202,12 @@ namespace dxvk {
+       ENABLE_FEATURE(vk12, shaderStorageImageArrayNonUniformIndexing, false),
+       ENABLE_FEATURE(vk12, shaderUniformTexelBufferArrayNonUniformIndexing, false),
+       ENABLE_FEATURE(vk12, shaderStorageTexelBufferArrayNonUniformIndexing, false),
+-      ENABLE_FEATURE(vk12, descriptorBindingSampledImageUpdateAfterBind, true),
+-      ENABLE_FEATURE(vk12, descriptorBindingUpdateUnusedWhilePending, true),
+-      ENABLE_FEATURE(vk12, descriptorBindingPartiallyBound, true),
++      ENABLE_FEATURE(vk12, descriptorBindingSampledImageUpdateAfterBind, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(vk12, descriptorBindingUpdateUnusedWhilePending, ANDROID_OPTIONAL),
++      ENABLE_FEATURE(vk12, descriptorBindingPartiallyBound, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(vk12, drawIndirectCount, false),
+       ENABLE_FEATURE(vk12, hostQueryReset, true),
+-      ENABLE_FEATURE(vk12, runtimeDescriptorArray, true),
++      ENABLE_FEATURE(vk12, runtimeDescriptorArray, ANDROID_OPTIONAL),
+       ENABLE_FEATURE(vk12, samplerFilterMinmax, false),
+       ENABLE_FEATURE(vk12, samplerMirrorClampToEdge, true),
+       ENABLE_FEATURE(vk12, scalarBlockLayout, true),
+@@ -974,7 +1245,7 @@ namespace dxvk {
+       ENABLE_EXT_FEATURE(extCustomBorderColor, customBorderColorWithoutFormat, false),
+ 
+       /* Depth clip matches D3D semantics where depth clamp does not */
+-      ENABLE_EXT_FEATURE(extDepthClipEnable, depthClipEnable, true),
++      ENABLE_EXT_FEATURE(extDepthClipEnable, depthClipEnable, ANDROID_OPTIONAL),
+ 
+       /* Controls depth bias behaviour with emulated depth formats */
+       ENABLE_EXT_FEATURE(extDepthBiasControl, depthBiasControl, false),
+@@ -1018,6 +1289,7 @@ namespace dxvk {
+ 
+       /* Memory budget and priority for improved memory management */
+       ENABLE_EXT(extMemoryBudget, false),
++      ENABLE_EXT(extAstcDecodeMode, false),  // Android port
+       ENABLE_EXT_FEATURE(extMemoryPriority, memoryPriority, false),
+ 
+       /* Optionally used to batch consecutive draws */
+@@ -1035,9 +1307,9 @@ namespace dxvk {
+       ENABLE_EXT_FEATURE(extPresentTiming, presentAtRelativeTime, false),
+ 
+       /* Robustness, all features effectively required for correctness */
+-      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, true),
++      ENABLE_EXT_FEATURE(extRobustness2, robustBufferAccess2, ANDROID_OPTIONAL),
+       ENABLE_EXT_FEATURE(extRobustness2, robustImageAccess2, false),
+-      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, true),
++      ENABLE_EXT_FEATURE(extRobustness2, nullDescriptor, ANDROID_OPTIONAL),
+ 
+       /* Sample locations, used to "disable" MSAA rendering */
+       ENABLE_EXT(extSampleLocations, false),
+@@ -1079,11 +1351,11 @@ namespace dxvk {
+ 
+       /* LOAD_OP_NONE for certain tiler optimizations. Core feature
+        * in Vulkan 1.4, so probably supported by everything we need. */
+-      ENABLE_EXT(khrLoadStoreOpNone, true),
++      ENABLE_EXT(khrLoadStoreOpNone, ANDROID_OPTIONAL),
+ 
+       /* Maintenance features, relied on in various parts of the code */
+-      ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, true),
+-      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, true),
++      ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, ANDROID_OPTIONAL),
++      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, ANDROID_OPTIONAL),
+       ENABLE_EXT_FEATURE(khrMaintenance7, maintenance7, false),
+       ENABLE_EXT_FEATURE(khrMaintenance8, maintenance8, false),
+       ENABLE_EXT_FEATURE(khrMaintenance9, maintenance9, false),
+diff --git a/src/dxvk/dxvk_device_info.h b/src/dxvk/dxvk_device_info.h
+index 5776f3c..38dec6d 100644
+--- a/src/dxvk/dxvk_device_info.h
++++ b/src/dxvk/dxvk_device_info.h
+@@ -4,6 +4,7 @@
+ #include <string>
+ #include <vector>
+ 
++#include "dxvk_format.h"
+ #include "dxvk_include.h"
+ 
+ #include "../util/util_version.h"
+@@ -76,6 +77,7 @@ namespace dxvk {
+     VkBool32                                                  extHdrMetadata                  = VK_FALSE;
+     VkPhysicalDeviceLineRasterizationFeaturesEXT              extLineRasterization            = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT };
+     VkBool32                                                  extMemoryBudget                 = VK_FALSE;
++    VkBool32                                                  extAstcDecodeMode                 = VK_FALSE;
+     VkPhysicalDeviceMemoryPriorityFeaturesEXT                 extMemoryPriority               = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT };
+     VkPhysicalDeviceMultiDrawFeaturesEXT                      extMultiDraw                    = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT };
+     VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT             extNonSeamlessCubeMap           = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NON_SEAMLESS_CUBE_MAP_FEATURES_EXT };
+@@ -156,6 +158,7 @@ namespace dxvk {
+     VkExtensionProperties extHdrMetadata                    = vk::makeExtension(VK_EXT_HDR_METADATA_EXTENSION_NAME);
+     VkExtensionProperties extLineRasterization              = vk::makeExtension(VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME);
+     VkExtensionProperties extMemoryBudget                   = vk::makeExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
++    VkExtensionProperties extAstcDecodeMode                   = vk::makeExtension(VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME);
+     VkExtensionProperties extMemoryPriority                 = vk::makeExtension(VK_EXT_MEMORY_PRIORITY_EXTENSION_NAME);
+     VkExtensionProperties extMultiDraw                      = vk::makeExtension(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
+     VkExtensionProperties extNonSeamlessCubeMap             = vk::makeExtension(VK_EXT_NON_SEAMLESS_CUBE_MAP_EXTENSION_NAME);
+@@ -253,6 +256,9 @@ namespace dxvk {
+ 
+     DxvkDeviceCapabilities(const DxvkDeviceCapabilities&) = delete;
+ 
++    /** Android port, for testing: what is left of a format's features on the phone that is imitated. */
++    static DxvkFormatFeatures formatFeaturesOfPhone(VkFormat format, DxvkFormatFeatures own);
++
+     DxvkDeviceCapabilities& operator = (const DxvkDeviceCapabilities&) = delete;
+ 
+     ~DxvkDeviceCapabilities();
+@@ -433,6 +439,8 @@ namespace dxvk {
+       const DxvkInstance&               instance,
+             VkPhysicalDevice            adapter);
+ 
++    void imitatePhone(const char* path);
++
+     void disableUnusedFeatures(
+       const DxvkInstance&               instance,
+             bool                        safeMode);
+diff --git a/src/dxvk/dxvk_format.cpp b/src/dxvk/dxvk_format.cpp
+index faa4310..e87d4a9 100644
+--- a/src/dxvk/dxvk_format.cpp
++++ b/src/dxvk/dxvk_format.cpp
+@@ -587,10 +587,22 @@ namespace dxvk {
+ 
+     // VK_FORMAT_A8_UNORM_KHR
+     { 1, A, VK_IMAGE_ASPECT_COLOR_BIT },
++
++    // VK_FORMAT_ASTC_4x4_UNORM_BLOCK (Android port)
++    { 16, RGBA, VK_IMAGE_ASPECT_COLOR_BIT,
++      DxvkFormatFlag::BlockCompressed,
++      VkExtent3D { 4, 4, 1 } },
++
++    // VK_FORMAT_ASTC_4x4_SRGB_BLOCK
++    { 16, RGBA, VK_IMAGE_ASPECT_COLOR_BIT,
++      DxvkFormatFlags(
++        DxvkFormatFlag::BlockCompressed,
++        DxvkFormatFlag::ColorSpaceSrgb),
++      VkExtent3D { 4, 4, 1 } },
+   }};
+   
+   
+-  const std::array<std::pair<VkFormat, VkFormat>, 7> g_formatGroups = {{
++  const std::array<std::pair<VkFormat, VkFormat>, 8> g_formatGroups = {{
+     { VK_FORMAT_UNDEFINED,                  VK_FORMAT_BC7_SRGB_BLOCK                                            },
+     { VK_FORMAT_G8B8G8R8_422_UNORM_KHR,     VK_FORMAT_B8G8R8G8_422_UNORM_KHR                                    },
+     { VK_FORMAT_A4R4G4B4_UNORM_PACK16,      VK_FORMAT_A4B4G4R4_UNORM_PACK16                                     },
+@@ -598,6 +610,7 @@ namespace dxvk {
+     { VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16, VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16  },
+     { VK_FORMAT_G16_B16R16_2PLANE_420_UNORM, VK_FORMAT_G16_B16R16_2PLANE_420_UNORM                              },
+     { VK_FORMAT_A1B5G5R5_UNORM_PACK16_KHR,  VK_FORMAT_A8_UNORM_KHR                                              },
++    { VK_FORMAT_ASTC_4x4_UNORM_BLOCK,       VK_FORMAT_ASTC_4x4_SRGB_BLOCK                                       },
+   }};
+   
+   
+diff --git a/src/dxvk/dxvk_format.h b/src/dxvk/dxvk_format.h
+index 544eb14..fb8ebba 100644
+--- a/src/dxvk/dxvk_format.h
++++ b/src/dxvk/dxvk_format.h
+@@ -87,7 +87,7 @@ namespace dxvk {
+   };
+ 
+   /// Number of formats defined in lookup table  
+-  constexpr size_t DxvkFormatCount = 157;
++  constexpr size_t DxvkFormatCount = 159;
+ 
+   /// Format lookup table
+   extern const std::array<DxvkFormatInfo, DxvkFormatCount> g_formatInfos;
+diff --git a/src/dxvk/dxvk_gpu_query.cpp b/src/dxvk/dxvk_gpu_query.cpp
+index cac562c..72c04a0 100644
+--- a/src/dxvk/dxvk_gpu_query.cpp
++++ b/src/dxvk/dxvk_gpu_query.cpp
+@@ -19,6 +19,9 @@ namespace dxvk {
+           VkQueryControlFlags         flags,
+           uint32_t                    index)
+   : m_device(device), m_type(type), m_flags(flags), m_index(index) {
++    // Android port: a PowerVR Rogue only tells whether anything was seen
++    if (!m_device->features().core.features.occlusionQueryPrecise)
++      m_flags &= ~VK_QUERY_CONTROL_PRECISE_BIT;
+ 
+   }
+   
+diff --git a/src/dxvk/dxvk_graphics.cpp b/src/dxvk/dxvk_graphics.cpp
+index e3f110d..1555a94 100644
+--- a/src/dxvk/dxvk_graphics.cpp
++++ b/src/dxvk/dxvk_graphics.cpp
+@@ -6,6 +6,10 @@
+ #include "dxvk_graphics.h"
+ #include "dxvk_pipemanager.h"
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk {
+ 
+   VkPrimitiveTopology determineGsInputTopology(
+@@ -66,6 +70,41 @@ namespace dxvk {
+   }
+ 
+ 
++  /**
++   * \brief Android port: whether a target is written without effect
++   *
++   * Where the chip can't do without colour (vkcompat::g_missing.needsColour),
++   * a draw that writes none adds nothing to its target instead. Not to one of
++   * floats: nothing times infinity is no number.
++   */
++  static bool writesInVain(const DxvkGraphicsPipelineStateInfo& state, uint32_t target) {
++#ifdef DXVK_WSI_ANDROID
++    if (!vkcompat::g_missing.needsColour || state.om.enableLogicOp())
++      return false;
++
++    for (uint32_t i = 0; i < MaxNumRenderTargets; i++) {
++      if (state.writesRenderTarget(i))
++        return false;
++    }
++
++    VkFormat format = state.rt.getColorFormat(target);
++    return format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_R8G8B8A8_UNORM
++        || format == VK_FORMAT_A2R10G10B10_UNORM_PACK32 || format == VK_FORMAT_A2B10G10R10_UNORM_PACK32;
++#else
++    return false;
++#endif
++  }
++
++
++  static bool useDynamicVertexStrides(const DxvkGraphicsPipelineStateInfo& state) {
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.strideAtDraw) // Android port: see updateVertexBufferBindings
++      return false;
++#endif
++    return state.useDynamicVertexStrides();
++  }
++
++
+   DxvkGraphicsPipelineVertexInputState::DxvkGraphicsPipelineVertexInputState() {
+     
+   }
+@@ -145,7 +184,7 @@ namespace dxvk {
+ 
+     // We need to be consistent with the pipeline state vector since
+     // the normalized state may otherwise change beavhiour here.
+-    viUseDynamicVertexStrides = state.useDynamicVertexStrides();
++    viUseDynamicVertexStrides = useDynamicVertexStrides(state);
+   }
+ 
+ 
+@@ -344,6 +383,13 @@ namespace dxvk {
+                 cbAttachments[i].dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+             }
+           }
++#ifdef DXVK_WSI_ANDROID
++          else if (writesInVain(state, i)) {
++            cbAttachments[i] = { VK_TRUE,
++              VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_OP_ADD,
++              VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_OP_ADD, rgbaWriteMask };
++          }
++#endif
+         }
+ 
+         rtSampleCounts[i] = VkSampleCountFlagBits(state.ms.sampleCount());
+@@ -613,6 +659,16 @@ namespace dxvk {
+     rsDepthClipInfo.pNext = std::exchange(rsInfo.pNext, &rsDepthClipInfo);
+     rsDepthClipInfo.depthClipEnable = state.rs.depthClipEnable();
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: without the extension, clipping is what a driver does when it doesn't clamp
++    if (vkcompat::g_missing.depthClip) {
++      rsInfo.pNext = std::exchange(rsDepthClipInfo.pNext, nullptr);
++      rsInfo.depthClampEnable = !rsDepthClipInfo.depthClipEnable;
++    }
++    if (vkcompat::g_missing.depthClamp)
++      rsInfo.depthClampEnable = VK_FALSE;
++#endif
++
+     // Set up conservative rasterization if requested by the application.
+     if (state.rs.conservativeMode() != VK_CONSERVATIVE_RASTERIZATION_MODE_DISABLED_EXT) {
+       rsConservativeInfo.pNext = std::exchange(rsInfo.pNext, &rsConservativeInfo);
+@@ -720,7 +776,10 @@ namespace dxvk {
+   DxvkGraphicsPipelineFragmentShaderState::DxvkGraphicsPipelineFragmentShaderState(
+     const DxvkDevice*                     device,
+     const DxvkGraphicsPipelineStateInfo&  state) {
+-
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.stencilMask) // Android port: the real one is set while drawing
++      dsInfo.front.writeMask = dsInfo.back.writeMask = 0xffu;
++#endif
+   }
+ 
+ 
+@@ -792,7 +851,7 @@ namespace dxvk {
+     const DxvkDevice*                     device,
+     const DxvkGraphicsPipelineStateInfo&  state,
+     const DxvkGraphicsPipelineShaders&    shaders) {
+-    if (state.useDynamicVertexStrides())
++    if (useDynamicVertexStrides(state))
+       dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
+ 
+     if (!shaders.hasRasterizerDiscard()) {
+@@ -1535,7 +1594,18 @@ namespace dxvk {
+       flags.pNext = std::exchange(info.pNext, &flags);
+ 
+     VkPipeline pipeline = VK_NULL_HANDLE;
++#ifdef DXVK_WSI_ANDROID
++    // Android port: whether it blends by a second colour, which some drivers refuse (vk_compat.h)
++    const bool blendsTwo = key.foState.cbAttachments[0].blendEnable
++      && key.foState.cbAttachments[0].dstColorBlendFactor == VK_BLEND_FACTOR_SRC1_COLOR;
++    VkResult vr = blendsTwo && vkcompat::refusesTwo() ? VK_ERROR_UNKNOWN
++      : vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++
++    if (blendsTwo)
++      vkcompat::triedBlendsTwo(vr);
++#else
+     VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
++#endif
+ 
+     if (vr != VK_SUCCESS) {
+       Logger::err(str::format("DxvkGraphicsPipeline: Failed to compile pipeline: ", vr));
+@@ -1607,7 +1677,7 @@ namespace dxvk {
+ 
+     if (m_shaders.fs) {
+       for (auto i : bit::BitMask(m_fsOut)) {
+-        if (state.writesRenderTarget(i))
++        if (state.writesRenderTarget(i) || writesInVain(state, i))
+           result.trackColorWrite(i);
+       }
+     }
+diff --git a/src/dxvk/dxvk_hang.cpp b/src/dxvk/dxvk_hang.cpp
+index 4b84c26..9e47ac3 100644
+--- a/src/dxvk/dxvk_hang.cpp
++++ b/src/dxvk/dxvk_hang.cpp
+@@ -16,7 +16,103 @@ namespace dxvk {
+ 
+ 
+   DxvkCheckpointBuffer::~DxvkCheckpointBuffer() {
++    if (m_stamps)
++      m_device->vkd()->vkDestroyQueryPool(m_device->handle(), m_stamps, nullptr);
++  }
++
++
++  void DxvkCheckpointBuffer::stamp(
++          VkCommandBuffer       cmd,
++          uint32_t              list,
++          int32_t               index) {
++    std::lock_guard lock(m_mutex);
++    auto vk = m_device->vkd();
++
++    if (!m_stamps) {
++      VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
++      info.queryType = VK_QUERY_TYPE_TIMESTAMP;
++      info.queryCount = NumStamps;
++
++      if (vk->vkCreateQueryPool(m_device->handle(), &info, nullptr, &m_stamps)) {
++        m_stamps = VK_NULL_HANDLE;
++        return;
++      }
++    }
++
++    uint32_t query = uint32_t(index) % NumStamps;
++    vk->vkResetQueryPool(m_device->handle(), m_stamps, query, 1u);
++    vk->vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, m_stamps, query);
++    m_checkpoints.at(index).stamped = true;
++    m_checkpoints.at(index).list = list;
++  }
++
++
++  void DxvkCheckpointBuffer::logUnstamped() {
++    // In the order in which the chip does them, for work that is handed over together
++    logUnstamped(uint32_t(DxvkCmdBuffer::SdmaBuffer), "copying");
++    logUnstamped(uint32_t(DxvkCmdBuffer::InitBuffer), "clearing what is new");
++    logUnstamped(uint32_t(DxvkCmdBuffer::ExecBuffer), "drawing");
++  }
++
++
++  void DxvkCheckpointBuffer::logUnstamped(uint32_t list, const char* name) {
++    constexpr int32_t MaxLines = 400;
++    int32_t reached = -1;
++
++    // Everything between the last place that was reached and the next, from old to new
++    for (uint32_t i = NumCheckpoints - NumStamps; i < NumCheckpoints; i++) {
++      int32_t index = (m_next + i) % NumCheckpoints;
++
++      if (!m_checkpoints.at(index).stamped || m_checkpoints.at(index).list != list)
++        continue;
++
++      uint64_t time = 0u;
++      VkResult status = m_device->vkd()->vkGetQueryPoolResults(m_device->handle(), m_stamps,
++        uint32_t(index) % NumStamps, 1u, sizeof(time), &time, sizeof(time), VK_QUERY_RESULT_64_BIT);
+ 
++      if (status == VK_SUCCESS) {
++        reached = index;
++        continue;
++      }
++
++      Logger::err(str::format("The chip did not get past this, ", name, " (", status, "):"));
++      int32_t line = reached >= 0 ? reached : index;
++
++      for (int32_t n = 0; n < MaxLines; n++) {
++        Logger::err(str::format("  ", line, " ", m_checkpoints.at(line).info.data()));
++
++        if (line == index) {
++          logNextSteps(index);
++          return;
++        }
++
++        line = m_checkpoints.at(line).next;
++
++        if (line < 0) // (the next is in a later list of the same kind)
++          line = index;
++      }
++
++      return;
++    }
++
++    Logger::err(str::format("The chip did everything it was given, ", name, "."));
++  }
++
++
++  void DxvkCheckpointBuffer::logNextSteps(int32_t index) {
++    constexpr uint32_t MaxLines = 60;
++
++    // The chip may have lost its last note, and be further than it seems
++    Logger::err("What comes after it:");
++
++    for (uint32_t n = 0; n < MaxLines; n++) {
++      index = m_checkpoints.at(index).next;
++
++      if (index < 0)
++        return;
++
++      Logger::err(str::format("  ", index, " ", m_checkpoints.at(index).info.data()));
++    }
+   }
+ 
+ 
+@@ -142,6 +238,8 @@ namespace dxvk {
+         if (*hangTop != *hangBottom)
+           logHangCommands(q, *hangTop, *hangBottom);
+       }
++    } else if (m_stamps) {
++      logUnstamped();
+     } else {
+       Logger::err("Cannot determine hang location.");
+     }
+diff --git a/src/dxvk/dxvk_hang.h b/src/dxvk/dxvk_hang.h
+index d8e25e1..7961f31 100644
+--- a/src/dxvk/dxvk_hang.h
++++ b/src/dxvk/dxvk_hang.h
+@@ -21,6 +21,9 @@ namespace dxvk {
+     int32_t next = -1;
+ 
+     std::array<char, 120> info = {};
++
++    bool stamped = false; // Android port: the chip notes when it gets here (DxvkCheckpointBuffer::stamp)
++    uint32_t list = 0u;   // and the DxvkCmdBuffer it is in
+   };
+ 
+ 
+@@ -72,6 +75,19 @@ namespace dxvk {
+      */
+     void printHangInfo();
+ 
++    /**
++     * \brief Has the chip note when it gets to a checkpoint
++     *
++     * Android port: for chips without the extensions that the rest of this uses. A timestamp is written there, which
++     * is there to read only once everything before it is done. Outside of render passes, so whole passes are told apart.
++     * \param [in] list The DxvkCmdBuffer that it is in: each is a list of its own, as they are not done in the order in
++     *    which they are filled
++     */
++    void stamp(
++            VkCommandBuffer       cmd,
++            uint32_t              list,
++            int32_t               index);
++
+   private:
+ 
+     struct Marker {
+@@ -88,6 +104,14 @@ namespace dxvk {
+ 
+     Rc<DxvkBuffer> m_markerBuffer;
+ 
++    // Android port: the timestamps, one for every checkpoint that still matters
++    static constexpr uint32_t NumStamps = 1u << 16u;
++    VkQueryPool m_stamps = VK_NULL_HANDLE;
++
++    void logUnstamped();
++    void logUnstamped(uint32_t list, const char* name);
++    void logNextSteps(int32_t index);
++
+     std::vector<DxvkDeviceQueue> m_markerQueues;
+     std::vector<DxvkCheckpoint> m_checkpoints;
+ 
+diff --git a/src/dxvk/dxvk_instance.cpp b/src/dxvk/dxvk_instance.cpp
+index fc646eb..ecac8bb 100644
+--- a/src/dxvk/dxvk_instance.cpp
++++ b/src/dxvk/dxvk_instance.cpp
+@@ -7,6 +7,9 @@
+ #include "dxvk_platform_exts.h"
+ 
+ #include "../wsi/wsi_platform.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ #include "../vulkan/vulkan_util.h"
+ 
+@@ -179,6 +182,10 @@ namespace dxvk {
+       m_debugFlags.set(DxvkDebugFlag::Capture);
+     else if (debugEnv == "hang")
+       m_debugFlags.set(DxvkDebugFlag::Capture, DxvkDebugFlag::Hang);
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::startLookingForHang()) // without the extension for names, which phones don't have
++      m_debugFlags.set(DxvkDebugFlag::Hang);
++#endif
+ 
+     if (m_debugFlags.isClear()) {
+       // Disable any usage of the extension altogether
+diff --git a/src/dxvk/dxvk_memory.cpp b/src/dxvk/dxvk_memory.cpp
+index 31c1164..f28d521 100644
+--- a/src/dxvk/dxvk_memory.cpp
++++ b/src/dxvk/dxvk_memory.cpp
+@@ -232,6 +232,13 @@ namespace dxvk {
+     viewInfo.subresourceRange.baseArrayLayer = key.layerIndex;
+     viewInfo.subresourceRange.layerCount = key.layerCount;
+ 
++    // Android port: the ASTC pictures (host/d3d9/astc.h) hold 8 bits a channel. Unpacked to those rather than to half floats,
++    // the default, they take half the room in a phone chip's texture cache. SASRT_ASTC8=0 leaves it out.
++    static const bool astc8 = [] { const char* e = getenv("SASRT_ASTC8"); return !e || *e != '0'; }();
++    VkImageViewASTCDecodeModeEXT decode = { VK_STRUCTURE_TYPE_IMAGE_VIEW_ASTC_DECODE_MODE_EXT, &usage, VK_FORMAT_R8G8B8A8_UNORM };
++    if (key.format == VK_FORMAT_ASTC_4x4_UNORM_BLOCK && astc8 && m_device->features().extAstcDecodeMode)
++      viewInfo.pNext = &decode;
++
+     if (renderTargetUsage || !m_device->canUseDescriptorHeap() || m_device->hasCudaInterop()) {
+       descriptor.legacy.image.imageLayout = key.layout;
+ 
+@@ -790,6 +797,15 @@ namespace dxvk {
+ 
+ 
+ 
++  // What is not used of a chunk is lost to everything else, and a phone stops
++  // the game when its memory runs out.
++#ifdef __ANDROID__
++  constexpr static VkDeviceSize LargestChunkSize = DxvkMemoryPool::MaxChunkSize / 4u;
++#else
++  constexpr static VkDeviceSize LargestChunkSize = DxvkMemoryPool::MaxChunkSize;
++#endif
++
++
+   DxvkMemoryAllocator::DxvkMemoryAllocator(DxvkDevice* device)
+   : m_device(device), m_sharingModeInfo(m_device->getSharingMode()) {
+     VkPhysicalDeviceMemoryProperties memInfo = m_device->adapter()->memoryProperties();
+@@ -924,7 +940,8 @@ namespace dxvk {
+           // limit if the resource is large. HVV is usually slow to allocate
+           // from and may be very limited in size, so we should avoid dedicated
+           // allocations as well as fragmentation as much as possible.
+-          maxChunkSize = DxvkPageAllocator::MaxChunkSize / (env::is32BitHostPlatform() ? 4u : 1u);
++          // (a phone has only such memory: there its own limit counts)
++          maxChunkSize = LargestChunkSize / (env::is32BitHostPlatform() ? 4u : 1u);
+           maxChunkSize = std::min(maxChunkSize, type.heap->properties.size / MinAllocationsPerHeap);
+           maxChunkSize = std::max(maxChunkSize, selectedPool.maxChunkSize);
+ 
+@@ -2073,13 +2090,13 @@ namespace dxvk {
+   VkDeviceSize DxvkMemoryAllocator::determineMaxChunkSize(
+     const DxvkMemoryType&       type,
+           bool                  mappable) const {
+-    VkDeviceSize size = DxvkMemoryPool::MaxChunkSize;
++    VkDeviceSize size = LargestChunkSize;
+ 
+     // Prefer smaller chunks for host-visible allocations in order to
+     // reduce the amount of address space required. We compensate for
+     // the smaller size by allowing more unused memory on these heaps.
+     if (mappable)
+-      size /= env::is32BitHostPlatform() ? 16u : 4u;
++      size = std::min(size, DxvkMemoryPool::MaxChunkSize / (env::is32BitHostPlatform() ? 16u : 4u));
+ 
+     // Ensure that we can at least do 7  allocations to fill
+     // the heap. Might be useful on systems with small BAR.
+diff --git a/src/dxvk/dxvk_meta_blit.cpp b/src/dxvk/dxvk_meta_blit.cpp
+index 0bd82fa..b288ce9 100644
+--- a/src/dxvk/dxvk_meta_blit.cpp
++++ b/src/dxvk/dxvk_meta_blit.cpp
+@@ -356,11 +356,14 @@ namespace dxvk {
+ 
+     // Look up actual sample index from the sample mapping for the
+     // given sample count using the flattened sample index.
+-    ir::SsaDef sampleMap = builder.makeConstant(config->mapping);
+-    ir::SsaDef sampleShift = builder.add(ir::Op::IMul(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(4u)));
+-
+-    sampleIndex = builder.add(ir::Op::UShr(ir::ScalarType::eU64, sampleMap, sampleShift));
+-    sampleIndex = builder.add(ir::Op::ConvertItoI(ir::ScalarType::eU32, sampleIndex));
++    // Android port: from two halves of 32 bits, as many phone chips have no whole numbers of 64 bits
++    ir::SsaDef isLowHalf = builder.add(ir::Op::ULt(ir::ScalarType::eBool, sampleIndex, builder.makeConstant(8u)));
++    ir::SsaDef sampleMap = builder.add(ir::Op::Select(ir::ScalarType::eU32, isLowHalf,
++      builder.makeConstant(uint32_t(config->mapping)), builder.makeConstant(uint32_t(config->mapping >> 32u))));
++    ir::SsaDef sampleShift = builder.add(ir::Op::IMul(ir::ScalarType::eU32,
++      builder.add(ir::Op::IAnd(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(7u))), builder.makeConstant(4u)));
++
++    sampleIndex = builder.add(ir::Op::UShr(ir::ScalarType::eU32, sampleMap, sampleShift));
+     sampleIndex = builder.add(ir::Op::IAnd(ir::ScalarType::eU32, sampleIndex, builder.makeConstant(0xfu)));
+ 
+     // Compute pixel coordinate from the higher bits of the integer coordinate
+diff --git a/src/dxvk/dxvk_passtimes.h b/src/dxvk/dxvk_passtimes.h
+new file mode 100644
+index 0000000..ecde5c3
+--- /dev/null
++++ b/src/dxvk/dxvk_passtimes.h
+@@ -0,0 +1,45 @@
++// Android port: how long the graphics chip takes for each render pass. The mean goes to the log: of every 100 frames with SASRT_PASSTIMES=1,
++// and once at the end of the start screen's test (SasrtMeasurePasses).
++#pragma once
++#include <algorithm>
++#include <atomic>
++#include <deque>
++#include <map>
++#include <stdlib.h>
++#include <vector>
++#include "dxvk_cmdlist.h"
++#include "dxvk_device.h"
++namespace dxvk {
++  class PassTimes {
++  public:
++    static inline const bool s_always = getenv("SASRT_PASSTIMES") != nullptr;
++    static inline std::atomic<uint32_t> s_frames = s_always ? 100u : 0u;  // the mean of so many; 0: nothing is measured
++    static bool Wanted() { return s_frames.load(std::memory_order_relaxed); }
++    static PassTimes& Get() { static PassTimes one; return one; }
++    void Pass(DxvkDevice* device, DxvkCommandList* cmd, std::string name) {
++      auto vk = device->vkd();
++      if (!m_pool) { VkQueryPoolCreateInfo info = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO }; info.queryType = VK_QUERY_TYPE_TIMESTAMP; info.queryCount = Size;
++        if (vk->vkCreateQueryPool(vk->device(), &info, nullptr, &m_pool)) return; vk->vkResetQueryPool(vk->device(), m_pool, 0, Size); m_period = device->properties().core.properties.limits.timestampPeriod; }
++      if (m_open.size() + 2 > Size) return;
++      cmd->cmdWriteTimestamp(DxvkCmdBuffer::ExecBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, m_pool, m_next); m_open.push_back({ m_next, m_frame, m_index++, std::move(name) }); m_next = (m_next + 1) % Size;
++    }
++    std::string shader;  // the last draw's
++    char tag = 0;  // which of the ways being compared this frame is drawn in (told by the game)
++    bool First() const { return m_index == 0; }
++    bool ListThis() const { return s_always && m_frame % 100 == 50; }
++    void Frame(DxvkDevice* device) {
++      auto vk = device->vkd(); ++m_frame; m_index = 0;
++      while (!m_open.empty() && m_open.front().frame + 2 < m_frame) {
++        Entry e = std::move(m_open.front()); uint64_t v[2] = { }; if (vk->vkGetQueryPoolResults(vk->device(), m_pool, e.query, 1, sizeof(v), v, sizeof(v), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT) || !v[1]) { m_open.front() = std::move(e); break; }
++        m_open.pop_front(); vk->vkResetQueryPool(vk->device(), m_pool, e.query, 1); if (m_last && v[0] > m_last) { auto& s = m_sum[e.name]; s.ms += (v[0] - m_last) * double(m_period) / 1e6; ++s.count; s.order += e.index; } m_last = v[0]; if (!e.index) ++m_measured;
++      }
++      const uint32_t frames = s_frames; if (m_measured <= frames) return; std::vector<std::pair<double, std::string>> all; double total = 0;
++      for (auto& s : m_sum) { total += s.second.ms; all.push_back({ s.second.order / double(s.second.count), str::format(s.second.ms / frames, " ms  x", double(s.second.count) / frames, " each ", s.second.ms / s.second.count, "  ", s.first) }); }
++      std::sort(all.begin(), all.end()); Logger::warn(str::format("PASSTIMES frame ", m_frame, ": ", total / frames, " ms")); for (auto& a : all) Logger::warn("PASS " + a.second); m_sum.clear();
++      m_measured = 0; if (!s_always) s_frames = 0;
++    }
++  private:
++    enum { Size = 16384 }; struct Entry { uint32_t query; uint64_t frame; uint32_t index; std::string name; }; struct Sum { double ms = 0, order = 0; uint32_t count = 0; };
++    VkQueryPool m_pool = VK_NULL_HANDLE; uint32_t m_next = 0, m_index = 0, m_measured = 0; uint64_t m_frame = 0, m_last = 0; float m_period = 1; std::deque<Entry> m_open; std::map<std::string, Sum> m_sum;
++  };
++}
+diff --git a/src/dxvk/dxvk_pipelayout.cpp b/src/dxvk/dxvk_pipelayout.cpp
+index 3a2ab74..bcae22c 100644
+--- a/src/dxvk/dxvk_pipelayout.cpp
++++ b/src/dxvk/dxvk_pipelayout.cpp
+@@ -731,6 +731,9 @@ namespace dxvk {
+     for (auto i : bit::BitMask(builder.getPushDataMask()))
+       layout.bindingMap.addPushData(builder.getPushDataBlock(i), pushDataBlocks[i].getOffset());
+ 
++    if (pushDataSize > device->properties().core.properties.limits.maxPushConstantsSize)
++      Logger::err(str::format("Push data: ", pushDataSize, " bytes, more than the graphics chip takes"));
++
+     // Compact the array based on the bit mask
+     uint32_t pushDataBlockCount = 0u;
+ 
+diff --git a/src/dxvk/dxvk_presenter.cpp b/src/dxvk/dxvk_presenter.cpp
+index efb0e41..bfde8d5 100644
+--- a/src/dxvk/dxvk_presenter.cpp
++++ b/src/dxvk/dxvk_presenter.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include <algorithm>
+ 
+ #include "dxvk_device.h"
+@@ -7,6 +8,10 @@
+ 
+ #include "../wsi/wsi_window.h"
+ 
++// Android port: how many frames the device took to show; none without a swapchain (android/native/player_driver.cpp)
++static std::atomic<uint32_t> g_sasrtFramesShown = { 0u };
++extern "C" __attribute__((visibility("default"))) uint32_t SasrtFramesShown() { return g_sasrtFramesShown.load(); }
++
+ namespace dxvk {
+ 
+   const std::array<std::pair<VkColorSpaceKHR, VkColorSpaceKHR>, 2> Presenter::s_colorSpaceFallbacks = {{
+@@ -109,6 +114,11 @@ namespace dxvk {
+         sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (m_acquireStatus == VK_SUBOPTIMAL_KHR)
++      m_acquireStatus = VK_SUCCESS;
++#endif
++
+     // This is a normal occurence, but may be useful for
+     // debugging purposes in case WSI goes wrong somehow.
+     if (m_acquireStatus != VK_SUCCESS && m_swapchain)
+@@ -292,6 +302,16 @@ namespace dxvk {
+     VkResult status = m_vkd->vkQueuePresentKHR(
+       m_device->queues().graphics.queueHandle, &info);
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android says "suboptimal" for every frame as long as the phone's screen stands
++    // upright and the game does not turn its picture itself. It is shown all the same;
++    // making the swapchain anew each frame costs half of the frame rate.
++    if (status == VK_SUBOPTIMAL_KHR)
++      status = VK_SUCCESS;
++#endif
++    if (status == VK_SUCCESS)
++      g_sasrtFramesShown += 1;
++
+     if (latencyFrameId)
+       setLatencyMarker(latencyFrameId, VK_LATENCY_MARKER_PRESENT_END_NV);
+ 
+@@ -343,6 +363,10 @@ namespace dxvk {
+       m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+         m_swapchain, std::numeric_limits<uint64_t>::max(),
+         nextSync.acquire, VK_NULL_HANDLE, &m_imageIndex);
++#ifdef DXVK_WSI_ANDROID
++      if (m_acquireStatus == VK_SUBOPTIMAL_KHR)
++        m_acquireStatus = VK_SUCCESS;
++#endif
+     }
+ 
+     // Recreate the swapchain on the next acquire, even if we get suboptimal.
+@@ -642,7 +666,11 @@ namespace dxvk {
+     if (m_surface) {
+       vr = createSwapChain();
+ 
++#ifdef DXVK_WSI_ANDROID
++      if (vr != VK_SUCCESS)  // Android port: the app was away and has a new window
++#else
+       if (vr == VK_ERROR_SURFACE_LOST_KHR)
++#endif
+         destroySurface();
+     }
+ 
+@@ -721,6 +749,15 @@ namespace dxvk {
+     // immediately if we cannot create an actual swap chain.
+     VkExtent2D imageExtent = pickImageExtent(caps.surfaceCapabilities, m_preferredExtent);
+ 
++    // Android, a large screen that stands upright: the picture still lies on its side, and
++    // the system turns it by a quarter as it puts the screen together
++    VkSurfaceTransformFlagBitsKHR transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
++
++    if (imageExtent.height > imageExtent.width && (caps.surfaceCapabilities.supportedTransforms & VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) {
++      std::swap(imageExtent.width, imageExtent.height);
++      transform = VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR;
++    }
++
+     if (!imageExtent.width || !imageExtent.height)
+       return VK_NOT_READY;
+ 
+@@ -880,11 +917,23 @@ namespace dxvk {
+     swapInfo.imageUsage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                                     | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+     swapInfo.imageSharingMode       = VK_SHARING_MODE_EXCLUSIVE;
+-    swapInfo.preTransform           = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
++    swapInfo.preTransform           = transform;
+     swapInfo.compositeAlpha         = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+     swapInfo.presentMode            = m_presentMode;
+     swapInfo.clipped                = VK_TRUE;
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android asks for the images' memory without telling the driver that they get a second
++    // format. A PowerVR BXM-8-256 (1.615.2347) then packs them in another way than the screen
++    // reads them: strips of the picture all over a black screen. The first format will do.
++    static const bool s_oneFormat = env::getEnvVar("SASRT_ONEFORMAT") == "1";
++
++    if (s_oneFormat || m_device->adapter()->matchesDriver(VK_DRIVER_ID_IMAGINATION_PROPRIETARY)) {
++      Logger::info("Presenter: The window's images have one format");
++      formatList.viewFormatCount = 0u;
++    }
++#endif
++
+     if (m_device->features().khrSwapchainMutableFormat && formatList.viewFormatCount) {
+       swapInfo.flags |= VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR;
+       formatList.pNext = std::exchange(swapInfo.pNext, &formatList);
+@@ -1245,6 +1294,12 @@ namespace dxvk {
+     if (formatPair.first)
+       format = formatPair.first;
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android's windows have no BGRA; the same with red and blue swapped, not a deeper format
++    if (format == VK_FORMAT_B8G8R8A8_UNORM)
++      format = VK_FORMAT_R8G8B8A8_UNORM;
++#endif
++
+     // If the desired format is supported natively, use it
+     VkFormat fallback = VK_FORMAT_UNDEFINED;
+ 
+diff --git a/src/dxvk/dxvk_queue.cpp b/src/dxvk/dxvk_queue.cpp
+index dbbdbec..b30f24e 100644
+--- a/src/dxvk/dxvk_queue.cpp
++++ b/src/dxvk/dxvk_queue.cpp
+@@ -1,5 +1,12 @@
+ #include "dxvk_device.h"
+ #include "dxvk_queue.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
++// Android port: the graphics chip's idle time so far in microseconds, for host/d3d9/scene_scale.cpp
++static std::atomic<uint64_t> g_sasrtGpuIdle = { 0u };
++extern "C" __attribute__((visibility("default"))) uint64_t SasrtGpuIdle() { return g_sasrtGpuIdle.load(); }
+ 
+ namespace dxvk {
+   
+@@ -170,6 +177,11 @@ namespace dxvk {
+       if (entry.timeline)
+         m_submitTimeline.signal(entry.timeline);
+ 
++#ifdef DXVK_WSI_ANDROID
++      if (status == VK_ERROR_DEVICE_LOST)
++        vkcompat::keepHang();
++#endif
++
+       if (status == VK_ERROR_DEVICE_LOST && m_checkpoints)
+         m_checkpoints->printHangInfo();
+ 
+@@ -208,6 +220,10 @@ namespace dxvk {
+     while (!m_stopped.load()) {
+       std::unique_lock<dxvk::mutex> lock(m_mutex);
+       uint64_t submissionTimeout = m_submissionTimeout;
++#ifdef DXVK_WSI_ANDROID
++      if (vkcompat::isHangAsked())
++        submissionTimeout = 0u;
++#endif
+ 
+       if (m_finishQueue.empty()) {
+         auto t0 = dxvk::high_resolution_clock::now();
+@@ -218,6 +234,7 @@ namespace dxvk {
+ 
+         auto t1 = dxvk::high_resolution_clock::now();
+         m_gpuIdle += std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count();
++        g_sasrtGpuIdle = m_gpuIdle.load();
+       }
+ 
+       if (m_stopped.load())
+@@ -248,6 +265,11 @@ namespace dxvk {
+           }
+         }
+ 
++#ifdef DXVK_WSI_ANDROID
++        if (status == VK_ERROR_DEVICE_LOST)
++          vkcompat::keepHang();
++#endif
++
+         if (status == VK_ERROR_DEVICE_LOST && m_checkpoints)
+           m_checkpoints->printHangInfo();
+ 
+diff --git a/src/dxvk/dxvk_sampler.cpp b/src/dxvk/dxvk_sampler.cpp
+index 8f2ecde..fdd4779 100644
+--- a/src/dxvk/dxvk_sampler.cpp
++++ b/src/dxvk/dxvk_sampler.cpp
+@@ -5,6 +5,10 @@
+ #include "dxvk_format.h"
+ #include "dxvk_sampler.h"
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk {
+     
+   DxvkSampler::DxvkSampler(
+@@ -173,6 +177,16 @@ namespace dxvk {
+           DxvkDevice*               device,
+           uint32_t                  size)
+   : m_device(device), m_descriptorCount(size) {
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerTable) {
++      initDescriptorLayout();
++
++      auto vk = device->vkd();
++      m_table.Start(vk->device(), [&vk] (const char* name) { return vk->sym(name); }, m_legacy.setLayout);
++      return;
++    }
++#endif
++
+     if (!device->canUseDescriptorHeap())
+       initDescriptorLayout();
+ 
+@@ -186,6 +200,9 @@ namespace dxvk {
+   DxvkSamplerDescriptorHeap::~DxvkSamplerDescriptorHeap() {
+     auto vk = m_device->vkd();
+ 
++#ifdef DXVK_WSI_ANDROID
++    m_table.Stop();
++#endif
+     vk->vkDestroyDescriptorPool(vk->device(), m_legacy.pool, nullptr);
+     vk->vkDestroyDescriptorSetLayout(vk->device(), m_legacy.setLayout, nullptr);
+   }
+@@ -199,6 +216,16 @@ namespace dxvk {
+   }
+ 
+ 
++#ifdef DXVK_WSI_ANDROID
++  VkDescriptorSet DxvkSamplerDescriptorHeap::getDescriptorSet(
++          VkPipelineLayout          layout,
++    const void*                     pushData,
++          size_t                    pushDataSize) {
++    return m_table.SetOf(layout, pushData, pushDataSize);
++  }
++#endif
++
++
+   DxvkDescriptorHeapBindingInfo DxvkSamplerDescriptorHeap::getDescriptorHeapInfo() const {
+     auto bufferInfo = m_heap.buffer->getSliceInfo();
+ 
+@@ -233,6 +260,13 @@ namespace dxvk {
+         Logger::warn(str::format("Failed to create legacy sampler object: ", vr));
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerTable) {
++      m_table.Add(index, descriptor.samplerObject);
++      return descriptor;
++    }
++#endif
++
+     if (m_device->canUseDescriptorHeap()) {
+       auto borderColorInfo = findBorderColorInfo(createInfo->pNext);
+ 
+@@ -291,6 +325,11 @@ namespace dxvk {
+ 
+   void DxvkSamplerDescriptorHeap::freeSampler(
+           DxvkSamplerDescriptor sampler) {
++#ifdef DXVK_WSI_ANDROID
++    if (vkcompat::g_missing.samplerTable)
++      return; // (the table keeps it)
++#endif
++
+     auto vk = m_device->vkd();
+ 
+     if (m_device->canUseDescriptorHeap())
+@@ -327,6 +366,23 @@ namespace dxvk {
+     layoutInfo.bindingCount = 1u;
+     layoutInfo.pBindings = &binding;
+ 
++#ifdef DXVK_WSI_ANDROID
++    std::array<VkDescriptorSetLayoutBinding, vkcompat::kSamplerSlots> slots;
++
++    if (vkcompat::g_missing.samplerTable) {
++      binding.descriptorCount = 1u;
++      slots.fill(binding);
++
++      for (uint32_t i = 0u; i < slots.size(); i++)
++        slots[i].binding = i;
++
++      layoutInfo.pNext = nullptr;
++      layoutInfo.flags = 0u;
++      layoutInfo.bindingCount = slots.size();
++      layoutInfo.pBindings = slots.data();
++    }
++#endif
++
+     VkResult vr = vk->vkCreateDescriptorSetLayout(vk->device(), &layoutInfo, nullptr, &m_legacy.setLayout);
+ 
+     if (vr)
+@@ -501,6 +557,7 @@ namespace dxvk {
+   DxvkSamplerPool::DxvkSamplerPool(DxvkDevice* device)
+   : m_device(device), m_descriptorHeap(device, MaxSamplerCount) {
+     // Set up LRU list as a sort-of free list to allocate fresh samplers
++
+     m_lruHead = 0u;
+     m_lruTail = MaxSamplerCount - 1u;
+ 
+diff --git a/src/dxvk/dxvk_sampler.h b/src/dxvk/dxvk_sampler.h
+index 239237d..3f6eb69 100644
+--- a/src/dxvk/dxvk_sampler.h
++++ b/src/dxvk/dxvk_sampler.h
+@@ -12,6 +12,10 @@
+ #include "dxvk_hash.h"
+ #include "dxvk_include.h"
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_sampler_table.h"
++#endif
++
+ namespace dxvk {
+ 
+   class DxvkBuffer;
+@@ -282,6 +286,16 @@ namespace dxvk {
+      */
+     DxvkSamplerDescriptorSet getDescriptorSetInfo() const;
+ 
++#ifdef DXVK_WSI_ANDROID
++    /**
++     * \brief Android port: the set for the samplers that this push data names (vk_sampler_table.h)
++     */
++    VkDescriptorSet getDescriptorSet(
++            VkPipelineLayout          layout,
++      const void*                     pushData,
++            size_t                    pushDataSize);
++#endif
++
+     /**
+      * \brief Retrieves descriptor heap info
+      * \returns Sampler heap address and size
+@@ -318,6 +332,10 @@ namespace dxvk {
+ 
+     } m_legacy;
+ 
++#ifdef DXVK_WSI_ANDROID
++    vkcompat::SamplerTable m_table; // Android port: in place of the set, where that can't be written while in use
++#endif
++
+     struct {
+       Rc<DxvkBuffer>        buffer    = nullptr;
+ 
+@@ -396,6 +414,18 @@ namespace dxvk {
+       return m_descriptorHeap.getDescriptorSetInfo();
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    /**
++     * \brief Android port: the set for the samplers that this push data names (vk_sampler_table.h)
++     */
++    VkDescriptorSet getDescriptorSet(
++            VkPipelineLayout          layout,
++      const void*                     pushData,
++            size_t                    pushDataSize) {
++      return m_descriptorHeap.getDescriptorSet(layout, pushData, pushDataSize);
++    }
++#endif
++
+     /**
+      * \brief Retrieves descriptor heap info
+      * \returns Sampler heap address and size
+diff --git a/src/dxvk/dxvk_shader.cpp b/src/dxvk/dxvk_shader.cpp
+index a375b65..bb8fe6d 100644
+--- a/src/dxvk/dxvk_shader.cpp
++++ b/src/dxvk/dxvk_shader.cpp
+@@ -9,6 +9,10 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk {
+ 
+   std::atomic<uint32_t> DxvkShader::s_cookie = { 0u };
+@@ -412,6 +416,16 @@ namespace dxvk {
+       rsDepthClipInfo.depthClipEnable = VK_TRUE;
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    // Android port: as in DxvkGraphicsPipelinePreRasterizationState
++    if (vkcompat::g_missing.depthClip) {
++      rsInfo.pNext = std::exchange(rsDepthClipInfo.pNext, nullptr);
++      rsInfo.depthClampEnable = VK_FALSE;
++    }
++    if (vkcompat::g_missing.depthClamp)
++      rsInfo.depthClampEnable = VK_FALSE;
++#endif
++
+     // Only the view mask is used as input, and since we do not use MultiView, it is always 0
+     VkPipelineRenderingCreateInfo rtInfo = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
+ 
+diff --git a/src/dxvk/dxvk_swapchain_blitter.cpp b/src/dxvk/dxvk_swapchain_blitter.cpp
+index 9de9003..f5e86b0 100644
+--- a/src/dxvk/dxvk_swapchain_blitter.cpp
++++ b/src/dxvk/dxvk_swapchain_blitter.cpp
+@@ -1,4 +1,7 @@
+ #include "dxvk_swapchain_blitter.h"
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
+ 
+ #include <dxvk_cursor_frag.h>
+ #include <dxvk_cursor_vert.h>
+@@ -333,6 +336,15 @@ namespace dxvk {
+       cursorDescriptor.descriptor = m_cursorView->getDescriptor();
+     }
+ 
++#ifdef DXVK_WSI_ANDROID
++    DxvkDescriptor blackGamma = { }, blackPicture = { };
++    blackGamma.legacy.image = vkcompat::nullImage(VK_IMAGE_VIEW_TYPE_1D);
++    blackPicture.legacy.image = vkcompat::nullImage(VK_IMAGE_VIEW_TYPE_2D);
++    if (!gammaDescriptor.descriptor) gammaDescriptor.descriptor = &blackGamma;
++    if (!hudDescriptor.descriptor) hudDescriptor.descriptor = &blackPicture;
++    if (!cursorDescriptor.descriptor) cursorDescriptor.descriptor = &blackPicture;
++#endif
++
+     PushConstants args = { };
+     args.srcOffset = srcRect.offset;
+     args.srcExtent = srcRect.extent;
+diff --git a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
+index a9d8ffb..96c37ed 100644
+--- a/src/vulkan/vulkan_loader.cpp
++++ b/src/vulkan/vulkan_loader.cpp
+@@ -7,9 +7,27 @@
+ #include "../util/util_string.h"
+ #include "../util/util_win32_compat.h"
+ 
++#ifdef DXVK_WSI_ANDROID
++#include "vk_compat.h"
++#endif
++
+ namespace dxvk::vk {
+ 
++#ifdef DXVK_WSI_ANDROID
++  // Of a driver that the app loaded itself; else null.
++  static PFN_vkGetInstanceProcAddr g_sasrtVulkan = nullptr;
++
++  extern "C" __attribute__((visibility("default"))) void SasrtUseVulkan(void* getInstanceProcAddr) {
++    g_sasrtVulkan = reinterpret_cast<PFN_vkGetInstanceProcAddr>(getInstanceProcAddr);
++  }
++#endif
++
+   static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
++#ifdef DXVK_WSI_ANDROID
++    if (g_sasrtVulkan)
++      return std::make_pair(nullptr, g_sasrtVulkan);
++#endif
++
+     static const std::array dllNames = {
+ #ifdef _WIN32
+       "winevulkan.dll",
+@@ -83,7 +101,11 @@ namespace dxvk::vk {
+   
+   
+   PFN_vkVoidFunction DeviceLoader::sym(const char* name) const {
++#ifdef DXVK_WSI_ANDROID
++    return vkcompat::deviceProc(m_device, m_getDeviceProcAddr, name);
++#else
+     return m_getDeviceProcAddr(m_device, name);
++#endif
+   }
+   
+   
+diff --git a/src/wsi/wsi_platform.cpp b/src/wsi/wsi_platform.cpp
+index f575462..40fa9de 100644
+--- a/src/wsi/wsi_platform.cpp
++++ b/src/wsi/wsi_platform.cpp
+@@ -26,6 +26,9 @@ namespace dxvk::wsi {
+ #endif
+ #if defined(DXVK_WSI_WAYLAND)
+     &WaylandWSI,
++#endif
++#if defined(DXVK_WSI_ANDROID)
++    &AndroidWSI,
+ #endif
+   };
+ 
+@@ -39,6 +42,8 @@ namespace dxvk::wsi {
+         // for other platforms however we _need_ to know which WSI to use!
+ #if defined(DXVK_WSI_WIN32)
+         hint = "Win32";
++#elif defined(DXVK_WSI_ANDROID)
++        hint = "Android";
+ #else
+         throw DxvkError("DXVK_WSI_DRIVER environment variable unset");
+ #endif
+diff --git a/src/wsi/wsi_platform.h b/src/wsi/wsi_platform.h
+index 2dfd928..dac7103 100644
+--- a/src/wsi/wsi_platform.h
++++ b/src/wsi/wsi_platform.h
+@@ -130,6 +130,10 @@ namespace dxvk::wsi {
+   extern WsiBootstrap WaylandWSI;
+ #endif
+ 
++#if defined(DXVK_WSI_ANDROID)
++  extern WsiBootstrap AndroidWSI;
++#endif
++
+   void init();
+   void quit();
+   std::vector<const char *> getInstanceExtensions();
+diff --git a/subprojects/dxbc-spirv/sm3/sm3_converter.cpp b/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
+index 9968b87..88b1bf9 100644
+--- a/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
++++ b/subprojects/dxbc-spirv/sm3/sm3_converter.cpp
+@@ -285,7 +285,9 @@ bool Converter::initialize(ir::Builder& builder, ShaderType shaderType) {
+       emitFog(builder);
+     }
+   } else {
++#ifndef DXVK_WSI_ANDROID  // Android port: the game uses no clip planes, and many phones have no clip distances
+     emitClipping(builder);
++#endif
+   }
+ 
+   /* Set cursor to main function so that instructions will be emitted
+@@ -373,11 +375,13 @@ bool Converter::finalize(ir::Builder& builder, ShaderType shaderType) {
+         .setOperand(0u, fogEnabledIfEnd));
+     }
+   } else {
++#ifndef DXVK_WSI_ANDROID
+     auto position = m_ioMap.getPositionValue(builder);
+     builder.add(
+       ir::Op::FunctionCall(ir::ScalarType::eVoid, m_clippingFunction)
+       .addParam(position)
+     );
++#endif
+   }
+ 
+   m_ioMap.finalize(builder);
+@@ -1696,8 +1700,8 @@ bool Converter::handleDerivatives(ir::Builder& builder, const Instruction& op) {
+   auto type = makeVectorType(scalarType, writeMask);
+ 
+   auto result = builder.add(op.getOpCode() == OpCode::eDsX
+-    ? ir::Op::DerivX(type, src0, ir::DerivativeMode::eDefault)
+-    : ir::Op::DerivY(type, src0, ir::DerivativeMode::eDefault));
++    ? ir::Op::DerivX(type, src0, ir::DerivativeMode::eFine)
++    : ir::Op::DerivY(type, src0, ir::DerivativeMode::eFine));
+ 
+   return storeDstModifiedPredicated(builder, op, dst, result);
+ }
+diff --git a/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp b/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
+index fad6b9f..201bcd3 100644
+--- a/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
++++ b/subprojects/dxbc-spirv/sm3/sm3_io_map.cpp
+@@ -118,7 +118,9 @@ void IoMap::initialize(ir::Builder& builder) {
+     /* Declare the point coord built-in because we might need that for the texcoord register. */
+     dclPointCoord(builder);
+   } else {
++#ifndef DXVK_WSI_ANDROID
+     dclClipPlanes(builder);
++#endif
+   }
+ }
+ 
+@@ -1117,6 +1119,18 @@ void IoMap::flushOutputs(ir::Builder& builder) {
+ 
+     auto baseType = variable.baseType.getBaseType(0u);
+ 
++    /* Android port: a pixel's colours are written whole. Qualcomm's drivers of 2023 refuse a second colour to blend by
++     * (index 1) that is written part by part: "location or component conflict with others". */
++    if (m_converter.getShaderInfo().getType() == ShaderType::ePixel && baseType.isVector()) {
++      ir::Op whole(ir::OpCode::eCompositeConstruct, baseType);
++
++      for (uint32_t i = 0u; i < baseType.getVectorSize(); i++)
++        whole.addOperand(builder.add(ir::Op::TmpLoad(baseType.getBaseType(), variable.tempDefs[i])));
++
++      builder.add(ir::Op::OutputStore(op.getDef(), ir::SsaDef(), builder.add(std::move(whole))));
++      continue;
++    }
++
+     for (uint32_t i = 0u; i < baseType.getVectorSize(); i++) {
+       auto temp = builder.add(ir::Op::TmpLoad(variable.baseType, variable.tempDefs[i]));
+       builder.add(ir::Op::OutputStore(op.getDef(), baseType.getVectorSize() > 1u ? builder.makeConstant(i) : ir::SsaDef(), temp));
