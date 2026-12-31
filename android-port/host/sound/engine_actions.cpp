@@ -185,7 +185,7 @@ namespace sound
 			{
 				music->isStopping = true;
 				music->isChanging = false;
-				music->fade.GoTo(0, std::max(5.0f, fade));
+				music->fade.GoTo(0, std::max(kQuickestStop, fade));
 			}
 		}
 	}
@@ -193,13 +193,12 @@ namespace sound
 	// Never at once, which would be heard as a click.
 	void Engine::StopVoice(Voice& voice, float fade)
 	{
-		const float kShortest = 5;
-		if (voice.isStopping && fade > kShortest)
+		if (voice.isStopping && fade > kQuickestStop)
 		{
 			return;
 		}
 		voice.isStopping = true;
-		voice.fade.GoTo(0, voice.isNew ? 0 : std::max(kShortest, fade));
+		voice.fade.GoTo(0, voice.isNew ? 0 : std::max(kQuickestStop, fade));
 	}
 
 	// The sounds whose bank the game has unloaded.

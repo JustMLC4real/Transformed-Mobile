@@ -54,6 +54,9 @@ ENGINE_RUNS = {
     # the countdown: the engine's layers can't be heard, and must leave room for the revs
     'start': f'load all {SLIDERS} post Play_Viper wait 500 state MixStates PreRace_Intro wait 500 post Play_StartlineBlips '
              'wait 1000 post Play_StartlineBlips wait 1000 state MixStates Normal_DEFAULT wait 1000',
+    # a weapon goes on when engines start: it isn't one of the fifteen sounds that they may have together
+    'weapon': f'load all {SLIDERS} post \\#3502982708 wait 300 '
+              + ''.join(f'object {number} post Play_Viper ' for number in range(2, 8)) + 'wait 900',
     # "get ready" in Spanish: two of the three recordings that the game picks from are missing
     'spanish': 'load all say AN_FE_Main Lets_Race 30',
     'every': 'load all every',

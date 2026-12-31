@@ -18,6 +18,13 @@ namespace sound
 			}
 			return node->properties.Has(kPriority) ? node->properties.Float(kPriority) : kStandard;
 		}
+
+		// The bus whose limit counts as well. The game's weapons have a limit of their own, so that the engines of the
+		// boats don't silence them.
+		const Bus* LimitAbove(const Bus& bus)
+		{
+			return bus.hasOwnLimit ? nullptr : bus.parent;
+		}
 	} // namespace
 
 	void Engine::StartSound(const Node& node, Playing& playing, ActiveContainer* parent, float fade, int64_t when)
@@ -95,12 +102,16 @@ namespace sound
 				return false;
 			}
 		}
-		for (const Bus* bus = m_library.BusOf(&node); bus; bus = bus->parent)
+		for (const Bus* bus = m_library.BusOf(&node); bus; bus = LimitAbove(*bus))
 		{
 			const auto counts = [&](const Voice& voice)
 			{
-				const Bus* const other = m_library.BusOf(voice.node);
-				return other && other->IsUnder(bus->id);
+				const Bus* its = m_library.BusOf(voice.node);
+				while (its && its != bus)
+				{
+					its = LimitAbove(*its);
+				}
+				return its != nullptr;
 			};
 			if (bus->limit.most && !MakeRoom(bus->limit, priority, counts))
 			{
@@ -145,7 +156,7 @@ namespace sound
 			return false;
 		}
 		least->isStopping = true;
-		least->fade.GoTo(0, 10);
+		least->fade.GoTo(0, kQuickestStop);
 		return true;
 	}
 

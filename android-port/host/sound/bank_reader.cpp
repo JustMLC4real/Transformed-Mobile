@@ -330,7 +330,8 @@ namespace sound
 		bus->limit.isNewestStopped = in.Bool();
 		in.Skip(1); // whether what is over the limit plays on unheard
 		bus->limit.most = in.U16();
-		in.Skip(1 + 4); // whether it has its own limit; the speakers
+		bus->hasOwnLimit = in.Bool();
+		in.Skip(4); // the speakers
 		bus->duckRecovery = in.I32();
 		in.Skip(4); // how soft it can become at most by other buses
 		in.Repeat(in.Count(),

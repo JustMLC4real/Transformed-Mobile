@@ -325,6 +325,7 @@ namespace sound
 		std::vector<StateUse> states;
 		std::vector<RtpcUse> rtpcs;
 		VoiceLimit limit;
+		bool hasOwnLimit = false; // the limits of the buses above it don't count for what is on this one
 		std::vector<Duck> ducks;
 		int duckRecovery = 0; // milliseconds that the other buses stay soft
 		std::vector<Id> effects;

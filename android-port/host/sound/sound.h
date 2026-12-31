@@ -48,6 +48,8 @@ namespace sound
 
 	const int kSampleRate = 48000;
 	const int kBufferFrames = 512; // a frame is one sample for each channel
+	// In milliseconds. The original takes one of its buffers of 1024 frames for it, as recordings of it show.
+	const float kQuickestStop = 1024 * 1000.f / kSampleRate;
 
 	Id Hash(const char* name); // of a name in Wwise; upper and lower case are the same
 	int64_t ToFrames(double milliseconds);
