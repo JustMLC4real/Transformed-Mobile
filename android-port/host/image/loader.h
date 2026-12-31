@@ -9,6 +9,8 @@ void LoadGame(const char* imagePath, const char* mapPath); // the map is optiona
 void RunGameConstructors();
 int RunGameMain();
 
+const void* AddressInGame(); // of something in the game's library
+
 extern const void* g_constructor; // the one that runs now, or nullptr: for the crash report
 
 // ---- function_names.cpp

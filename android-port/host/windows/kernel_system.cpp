@@ -1,6 +1,8 @@
 // The rest of what the game uses of kernel32 and its neighbours: what it asks about the computer and itself, its
 // messages, and a few functions that have nothing to do here.
 #include "kernel.h"
+#include "run.h"
+#include "next_game.h"
 #include <algorithm>
 #include <stdlib.h>
 #include <strings.h>
@@ -100,7 +102,7 @@ namespace
 	void K_ExitProcess(u32 code)
 	{
 		Log("the game ended: %u", code);
-		_exit(int(code));
+		EndGame(int(code));
 	}
 
 	Handle K_GetCurrentProcess()
@@ -176,6 +178,8 @@ namespace
 	}
 
 	// Called once, for the one large block that the game's own memory manager divides.
+	std::vector<std::pair<void*, size_t>> g_regions; // for the game's own heaps
+
 	void* K_VirtualAlloc(void* at, size_t size, u32, u32)
 	{
 		if (at) // it only wants to use what it has already
@@ -184,7 +188,12 @@ namespace
 		}
 		void* const memory = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 		Log("VirtualAlloc %zu MB: %p", size >> 20, memory);
-		return memory == MAP_FAILED ? nullptr : memory;
+		if (memory == MAP_FAILED)
+		{
+			return nullptr;
+		}
+		g_regions.emplace_back(memory, size);
+		return memory;
 	}
 
 	u32 K_GetProcessHeaps(u32, Handle*)
@@ -373,3 +382,12 @@ namespace
 	};
 	EXPORTS(kernelSystem);
 } // namespace
+
+void FreeGameMemory()
+{
+	for (const auto& [memory, size] : g_regions)
+	{
+		munmap(memory, size);
+	}
+	g_regions.clear();
+}

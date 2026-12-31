@@ -402,6 +402,39 @@ namespace astc
 		}
 	} // namespace
 
+	int LeastAlpha(const uint8_t* block)
+	{
+		const auto get = [block](int at, int count)
+		{
+			int value = 0;
+			for (int i = 0; i < count; ++i)
+			{
+				value |= (block[(at + i) >> 3] >> ((at + i) & 7) & 1) << i;
+			}
+			return value;
+		};
+		// (the alphas are the last two of the eight values of the end colours: PutEnds)
+		const int mode = get(kModeAt, 11), weights = mode & ~kModeWithAlphaWeights;
+		if ((weights != kModeOfFourSteps && weights != kModeOfThreeSteps) || get(11, 2) || get(kColourKindAt, 4) != kTwoRgbaColours)
+		{
+			return 0; // (not one of these)
+		}
+		if (!(mode & kModeWithAlphaWeights))
+		{
+			return std::min(get(kColoursAt + 6 * 8, 8), get(kColoursAt + 7 * 8, 8));
+		}
+		if (weights == kModeOfThreeSteps)
+		{
+			return 0; // (a DXT1 block with a clear pixel)
+		}
+		// Values 5 to 7 are the second group of PutWithTrits: 4 bits of each, and after those 2, 2 and 1 of the digits.
+		const int second = kColoursAt + 5 * 4 + 8;
+		int digits[5];
+		UnpackTrits(get(second + 4, 2) | get(second + 10, 2) << 2 | get(second + 16, 1) << 4, digits);
+		const int first = digits[1] << 4 | get(second + 6, 4), last = digits[2] << 4 | get(second + 12, 4);
+		return std::min(GetTables().valueOf48[first], GetTables().valueOf48[last]);
+	}
+
 	void FromDxt(dxt::Kind kind, const uint8_t* block, uint8_t* out)
 	{
 		const dxt::Colours colours = dxt::ReadColours(kind, block);

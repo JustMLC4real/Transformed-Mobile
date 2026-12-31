@@ -183,7 +183,7 @@ namespace
 		{
 			return 0;
 		}
-		const i64 result = lseek64(object->file, distance, int(from));
+		const i64 result = lseek(object->file, distance, int(from));
 		if (result < 0)
 		{
 			return 0;

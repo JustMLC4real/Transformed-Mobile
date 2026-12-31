@@ -77,6 +77,11 @@ void RunGameConstructors()
 	g_constructor = nullptr;
 }
 
+const void* AddressInGame()
+{
+	return g_image;
+}
+
 int RunGameMain()
 {
 	static char s_commandLine[] = "";

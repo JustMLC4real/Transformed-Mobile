@@ -1,6 +1,8 @@
 // The log, and starting the game.
 #include "run.h"
+#include "next_game.h"
 #include "image/loader.h"
+#include "threads.h"
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -10,21 +12,42 @@
 #include <unistd.h>
 
 std::string g_gameFolder, g_saveFolder, g_commandLine;
+#include <thread>
+
 int g_logFile = 1;
 int g_gameThread;
 
 namespace
 {
+	std::function<void()> g_ended;
+
 	// The game's main thread.
 	void* RunGame(void*)
 	{
-		g_gameThread = gettid();
+		g_gameThread = ThreadNumber();
 		UseOwnStackForCrashes();
 		RunGameConstructors();
 		Log("constructors done");
 		const int result = RunGameMain();
 		Log("the game ended: %d", result);
-		_exit(0);
+		EndGame(0);
+	}
+
+	void ClearAfterGame()
+	{
+		StopSound();
+		StopMovie();
+		if (!EndGameThreads())
+		{
+			Log("a thread of the game doesn't end: it can't start anew");
+			_exit(0);
+		}
+		DropGameObjects();
+		ForgetWindow();
+		ForgetInput();
+		FreeGameMemory();
+		PutGameMemoryBack();
+		Log("the game can start anew");
 	}
 
 	void MakeFolders()
@@ -57,7 +80,7 @@ void Log(const char* format, ...)
 	vsnprintf(text, sizeof text, format, arguments);
 	va_end(arguments);
 	char line[4200];
-	const int length = snprintf(line, sizeof line, "%8.3f %5d  %s\n", Seconds(), gettid(), text);
+	const int length = snprintf(line, sizeof line, "%8.3f %5d  %s\n", Seconds(), ThreadNumber(), text);
 	write(g_logFile, line, size_t(length));
 }
 
@@ -73,7 +96,17 @@ void Fatal(const char* format, ...)
 	_exit(3);
 }
 
-void StartGame(const char* imagePath, const std::vector<std::string>& arguments)
+void EndGame(int code)
+{
+	if (!g_ended || code || ThreadNumber() != g_gameThread)
+	{
+		_exit(code);
+	}
+	pthread_exit(nullptr);
+}
+
+void StartGame(const char* imagePath, const std::vector<std::string>& arguments, const std::function<void()>& loaded,
+	std::function<void()> ended)
 {
 	MakeFolders();
 	g_commandLine = "sasrt";
@@ -84,7 +117,21 @@ void StartGame(const char* imagePath, const std::vector<std::string>& arguments)
 	chdir(g_gameFolder.c_str());
 	ReportCrashes();
 	signal(SIGPIPE, SIG_IGN);
-	LoadGame(imagePath, (std::string(imagePath) + ".map").c_str());
+	static bool s_isLoaded;
+	if (!s_isLoaded)
+	{
+		s_isLoaded = true;
+		LoadGame(imagePath, (std::string(imagePath) + ".map").c_str());
+		if (loaded)
+		{
+			loaded();
+		}
+		if (ended)
+		{
+			KeepGameMemory();
+		}
+	}
+	g_ended = std::move(ended);
 	const size_t kStack = 8 << 20;
 	pthread_attr_t attributes;
 	pthread_attr_init(&attributes);
@@ -95,4 +142,15 @@ void StartGame(const char* imagePath, const std::vector<std::string>& arguments)
 		Fatal("no thread for the game");
 	}
 	pthread_attr_destroy(&attributes);
+	if (g_ended)
+	{
+		std::thread(
+			[thread]
+			{
+				pthread_join(thread, nullptr);
+				ClearAfterGame();
+				g_ended();
+			})
+			.detach();
+	}
 }

@@ -127,7 +127,11 @@ SSE_FUNCTION __m128 _mm_movelh_ps(__m128 a, __m128 b) { return SseFromFloats(vco
 
 // ---- while waiting for another thread
 
+#ifdef __x86_64__ // (a simulator)
+SSE_FUNCTION void _mm_pause() { __asm__ volatile("pause"); }
+#else
 SSE_FUNCTION void _mm_pause() { __asm__ volatile("yield"); }
+#endif
 
 // clang-format on
 

@@ -100,6 +100,11 @@ void HostFrameWait()
 	Log("back");
 }
 
+void TestEnds()
+{
+	_exit(0);
+}
+
 bool HostWantsSmallPicture()
 {
 	return TestWantsPicture() || WatchWantsPicture();

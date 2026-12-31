@@ -1,7 +1,7 @@
-// Where the sound goes that the engine makes, a buffer at a time: to the speaker, by AAudio. For tests it can also go
+// Where the sound goes that the engine makes, a buffer at a time: to the speaker (speaker.h). For tests it can also go
 // to a file, or nowhere, in the same time as if it were heard.
 #pragma once
-#include <aaudio/AAudio.h>
+#include "speaker.h"
 #include <atomic>
 #include <cstdio>
 
@@ -30,17 +30,16 @@ namespace sound
 		int Gaps() const;
 
 	private:
-		void Open();
 		void WriteToFile(const float* samples);
 		void WaitForTime();
 
 		bool m_isPlayed = false;
 		FILE* m_file = nullptr;
 		double m_mostBehind = 0;
-		AAudioStream* m_stream = nullptr;
+		std::unique_ptr<Speaker> m_speaker;
 		std::atomic<bool> m_isLost{false}; // e.g. headphones were put in or taken out
 		int m_buffersToNextTry = 0;
-		int m_gapsBefore = 0; // of streams that were lost
+		int m_gapsBefore = 0; // of speakers that were lost
 		double m_due = 0;     // when the next buffer would be played
 	};
 } // namespace sound

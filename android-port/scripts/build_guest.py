@@ -1,4 +1,4 @@
-"""Compiles the game's own source (Re-Transformed) for 64-bit Android.
+"""Compiles the game's own source (Re-Transformed) for 64-bit Android, or for iOS (SASRT_PLATFORM, common.py).
 
 usage: python scripts/build_guest.py [filter] [-v] [-a]
   filter   a regular expression: only the files whose path matches it
@@ -13,7 +13,9 @@ import sys
 import time
 import xml.etree.ElementTree as ElementTree
 
-from common import ANDROID_TARGET, BUILD, CLANGXX, PORT, RE_TRANSFORMED, WORKERS, include, run, write_if_changed
+from common import (BUILD, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, RE_TRANSFORMED, TARGET, WORKERS, include, run,
+                    write_if_changed)
+from hold_constructors import hold_constructors
 
 RECON = RE_TRANSFORMED / 'recon'
 OUT = BUILD / 'guest'
@@ -31,7 +33,7 @@ WITH_EXCEPTIONS = '/DataConvert/'  # the one part of the game that uses them
 HEADERS = include(PORT / 'guest/include', RECON, RECON / 'ATG/SumoLibraries/Sdk', RECON / 'ATG/SumoEngine/Sdk')
 SYSTEM_HEADERS = include(PORT / 'third_party/dxvk/include/native/directx', option='-isystem')
 FLAGS = [
-    ANDROID_TARGET, '-fPIC', '-fvisibility=hidden', '-ffunction-sections', '-fdata-sections',
+    TARGET, '-fPIC', '-fvisibility=hidden', '-ffunction-sections', '-fdata-sections',
     '-std=c++17', '-O2', '-g0', '-DNDEBUG',
     # as Microsoft's compiler does it
     '-fsigned-char', '-fms-extensions', '-fms-volatile', '-fshort-wchar', '-fdelayed-template-parsing', '-fno-exceptions',
@@ -44,12 +46,39 @@ FLAGS = [
     '-include', str(PORT / 'guest/include/guest_prefix.h'),
     '-include', str(RECON / 'ATG/SumoLibraries/Sdk/SlCore/Common/SlCompat.h'),
 ]
+if IS_IOS:
+    FLAGS += ['-D_FORTIFY_SOURCE=0']  # else Apple's headers call its own printf and strcpy in place of the game's
+if IS_SIMULATOR:
+    # An Intel Mac's: the vector instructions of ARM are played by SIMDe, and the game's stand-ins for those of x86 must
+    # not be taken for the compiler's own.
+    SIMDE = PORT.parent / 'x86-bouw'
+    FLAGS += ['-msse4.2', '-D_mm_pause=port_mm_pause', '-D__rdtsc=port_rdtsc', *include(SIMDE / 'x86shim', SIMDE)]
+
+# In this order the projects are linked, and so their constructors run. It is what the build on Windows came to by itself.
+PROJECT_ORDER = """
+    WeaponPodManager Water TriggerPhantom SumoPlatform SumoNet SumoAvatar StatManager StatData SeSumoTool Race Navigation
+    Movie MemoryCard DataConvert ASN_App cri_base cri_movie SlUtils SlSkeleton SlSimpleMemoryLayer SlSceneManager
+    SlRuntimePrim SlResourceDatabase SlRender SlPhysics SlParticle SlModel SlMemory SlMaths SlInput SlGI SlFile
+    SlDecompress SlCore SlAudio_Wwise SlAnimation SeWorkspace SeUtils SeSceneGraph SeResource SeRender SePostFx SePhysics
+    SeParticle SeInput SeGI SeCore SeAudio_Wwise SeAnimation""".split()
+
+
+def projects():
+    """Re-Transformed's Visual Studio projects, in PROJECT_ORDER; one that isn't in it comes last."""
+    order = {f'{name}_PcDx9_10': number for number, name in enumerate(PROJECT_ORDER)}
+    return sorted(RECON.rglob('*.vcxproj'), key=lambda path: (order.get(path.stem, len(order)), path.as_posix()))
+
+
+def own_sources():
+    """Those of the port itself: the ones in no folder first."""
+    folder = PORT / 'guest/src'
+    return sorted(folder.rglob('*.cpp'), key=lambda path: (path.parent != folder, path.as_posix()))
 
 
 def sources():
     """The files that Re-Transformed's Visual Studio projects have for 64 bits, and those of the port itself."""
     found = {}
-    for project in RECON.rglob('*.vcxproj'):
+    for project in projects():
         if 'dxvk' in project.name.lower() or 'zlib' in str(project).lower():
             continue
         for entry in ElementTree.parse(project).iter(PROJECT_NAMESPACE + 'ClCompile'):
@@ -60,7 +89,7 @@ def sources():
             path = pathlib.Path(project.parent / name.replace('\\', '/')).resolve()
             if path.exists() and not LEFT_OUT.search(path.as_posix()):
                 found[path] = True
-    for path in (PORT / 'guest/src').rglob('*.cpp'):
+    for path in own_sources():
         found[path] = True
     return list(found)
 
@@ -116,6 +145,8 @@ def compile_one(source):
     exceptions = ['-fexceptions'] if WITH_EXCEPTIONS in source.as_posix() else []
     result = run(CLANGXX, *FLAGS, *exceptions, *HEADERS, *SYSTEM_HEADERS, '-MD', '-c', source, '-o', target, encoding='utf-8')
     if result.returncode == 0:
+        if IS_IOS:
+            hold_constructors(target)
         return name, None
     target.unlink(missing_ok=True)
     return name, result.stderr

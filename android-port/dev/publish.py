@@ -7,7 +7,7 @@ author and version too. Re-Transformed's own commits aren't in it.
 The outcome depends on nothing but those commits, so running it again gives the same history with the newer commits after
 it, and a push only adds those. Nothing is sent from here: the outcome is build/github, branch main.
 
-usage: python dev/publish.py
+usage: python dev/publish.py [branch]     (of both; else the usual ones)
 """
 import os
 import pathlib
@@ -117,20 +117,35 @@ def write_commit(tree, parent, message, time):
     return text('commit-tree', tree, *(['-p', parent] if parent else []), data=message.encode(), **who)
 
 
+def files_with(pattern):
+    """The names of the text files that have it in any commit. Each version of a file is read once."""
+    names = dict(line.split(' ', 1) for line in text('rev-list', '--objects', 'main').splitlines() if ' ' in line)
+    contents = git('cat-file', '--batch', data='\n'.join(names).encode())
+    found, at = set(), 0
+    while at < len(contents):
+        end = contents.index(b'\n', at)
+        name, kind, size = contents[at:end].decode().split()
+        data = contents[end + 1:end + 1 + int(size)]
+        at = end + 2 + int(size)
+        if kind == 'blob' and b'\0' not in data[:8000] and pattern.search(data):
+            found.add(names[name])
+    return sorted(found)
+
+
 def check():
     """Stops when a private word is in a file or a message of any commit."""
     if not PRIVATE_WORDS.exists():
         sys.exit(f'{PRIVATE_WORDS.name} is missing: write in it what may not be published')
     words = '|'.join(re.escape(word) for word in PRIVATE_WORDS.read_text(encoding='utf-8').split('\n') if word)
-    commits = text('rev-list', 'main').splitlines()
-    found = subprocess.run(['git', 'grep', '-lIiwE', words, *commits], cwd=OUT, capture_output=True, text=True, encoding='utf-8',
-                           stdin=subprocess.DEVNULL).stdout
+    found = '\n'.join(files_with(re.compile(rf'(?<!\w)(?:{words})(?!\w)'.encode(), re.IGNORECASE)))
     found += '\n'.join(re.findall(rf'(?i).*\b(?:{words})\b.*', text('log', '--format=%an %ae %cn %ce %B', 'main')))
     if found:
         sys.exit(f'NOT FIT TO PUBLISH:\n{found[:3000]}')
 
 
 def main():
+    if len(sys.argv) > 1:
+        SOURCES.update({name: (folder, sys.argv[1]) for name, (folder, _) in SOURCES.items()})
     if dxvk_patch.PATCH.read_bytes() != dxvk_patch.changes():
         sys.exit('DXVK was changed since: run scripts/dxvk_patch.py, and commit patches/dxvk.patch')
     commits = own_commits()

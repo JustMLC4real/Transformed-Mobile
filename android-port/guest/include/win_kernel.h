@@ -191,7 +191,11 @@ extern "C"
 #define _InterlockedOr InterlockedOr
 #define _InterlockedAnd InterlockedAnd
 #define MemoryBarrier() __atomic_thread_fence(__ATOMIC_SEQ_CST)
+#ifdef __x86_64__ // (a simulator)
+#define YieldProcessor() __asm__ volatile("pause")
+#else
 #define YieldProcessor() __asm__ volatile("yield")
+#endif
 
 // ---- memory
 

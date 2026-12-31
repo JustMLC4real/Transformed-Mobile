@@ -6,9 +6,10 @@
 //   bytes          reading, checking and writing data
 //   packs          finding a file in the game's packs
 //   pictures       unpacking pictures
-//   scene          a screen of the game: objects, movements, letters, texts; scene_pc and scene_ios unpack each
-//   version's files game_file      making files of the game's own kinds letters        the Windows version's sharper
-//   letters at the iOS version's sizes start_screen, touch_buttons (with badges), race_screen, pause_menu: what is made
+//   scene          a screen of the game: objects, movements, letters, texts; pc_scene and ios_scene unpack each version's
+//   game_file      making files of the game's own kinds
+//   letters        the Windows version's sharper letters at the iOS version's sizes
+//   start_screen, touch_buttons (with badges), race_screen, pause_menu: what is made
 //   deflate64      apart from the rest: unpacks a kind of .zip that Android can't
 //   jni            what Art.java calls
 // test/art_test.py checks all of it.

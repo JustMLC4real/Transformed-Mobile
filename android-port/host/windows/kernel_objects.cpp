@@ -4,18 +4,14 @@
 // itself in the list of every object it waits for; whoever changes an object wakes those in its list, and each looks
 // for itself whether its wait is over.
 #include "kernel.h"
+#include "next_game.h"
+#include "threads.h"
 #include <algorithm>
 #include <unistd.h>
 
 struct Waiter
 {
-	Waiter()
-	{
-		pthread_condattr_t attributes;
-		pthread_condattr_init(&attributes);
-		pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC); // the clock of NanosecondsNow
-		pthread_cond_init(&condition, &attributes);
-	}
+	Waiter() { MakeCondition(condition); }
 
 	~Waiter() { pthread_cond_destroy(&condition); }
 
@@ -31,11 +27,12 @@ namespace
 	const u32 kForever = 0xFFFFFFFF;
 	const i64 kNever = INT64_MAX;
 	const u32 kMostWaitedFor = 64;
-	const i64 kNanosecondsPerSecond = 1000000000, kNanosecondsPerMillisecond = 1000000;
+	const i64 kNanosecondsPerMillisecond = 1000000;
 
 	pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 	std::vector<ObjectRef> g_handles;
 	std::vector<size_t> g_freeHandles; // the places in g_handles that are empty
+	bool g_hasGameEnded;               // its threads end where they wait
 
 	// Handles are multiples of 4, as on Windows.
 	const Handle kFirstHandle = 0x100, kHandleStep = 4;
@@ -136,8 +133,7 @@ namespace
 			pthread_cond_wait(&waiter.condition, &g_lock);
 			return;
 		}
-		const timespec until = {time_t(time / kNanosecondsPerSecond), long(time % kNanosecondsPerSecond)};
-		pthread_cond_timedwait(&waiter.condition, &g_lock, &until);
+		WaitForCondition(waiter.condition, g_lock, time);
 	}
 
 	void RemoveWaiter(KernelObject& object, const Waiter* waiter)
@@ -183,6 +179,21 @@ namespace
 		return kTimedOut;
 	}
 
+	// The end of a thread of the game that still waits when the game has ended. It holds the lock.
+	[[noreturn]] void LeaveThread()
+	{
+		t_thisThread->count = 1;
+		t_thisThread.reset();
+		pthread_mutex_unlock(&g_lock);
+		pthread_exit(nullptr);
+	}
+
+	int CountThreads()
+	{
+		return int(std::count_if(g_handles.begin(), g_handles.end(),
+			[](const ObjectRef& object) { return object && object->kind == KernelObject::kThread && !object->count; }));
+	}
+
 	// For one of these objects, or all of them at the same time. Returns the number of the one that was ready (0 for
 	// all), kTimedOut or kFailed.
 	u32 Wait(u32 count, const Handle* handles, bool forAll, u32 milliseconds)
@@ -217,6 +228,10 @@ namespace
 				}
 			}
 			SleepUntil(waiter, state.nextLook);
+			if (g_hasGameEnded && t_thisThread)
+			{
+				LeaveThread();
+			}
 		}
 		if (isListed)
 		{
@@ -435,4 +450,39 @@ int K_CloseHandle(Handle handle)
 	closed.swap(g_handles[place]);
 	g_freeHandles.push_back(place);
 	return 1;
+}
+
+bool EndGameThreads()
+{
+	const int kMostLooks = 200, kBetween = 10000; // microseconds
+	KernelLock lock;
+	g_hasGameEnded = true;
+	for (int look = 0; CountThreads() && look < kMostLooks; ++look)
+	{
+		for (const ObjectRef& object : g_handles)
+		{
+			if (object)
+			{
+				WakeWaiters(*object);
+			}
+		}
+		pthread_mutex_unlock(&g_lock);
+		usleep(kBetween);
+		pthread_mutex_lock(&g_lock);
+	}
+	g_hasGameEnded = false;
+	if (CountThreads())
+	{
+		return false;
+	}
+	for (const ObjectRef& object : g_handles)
+	{
+		if (object)
+		{
+			object->waiters.clear(); // (those went with their threads)
+		}
+	}
+	g_handles.clear();
+	g_freeHandles.clear();
+	return true;
 }

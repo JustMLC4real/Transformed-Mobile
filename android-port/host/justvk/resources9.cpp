@@ -1,4 +1,5 @@
 #include "resources9.h"
+#include "copies.h"
 #include "device9.h"
 #include "measure.h"
 #include "work.h"
@@ -67,6 +68,12 @@ namespace justvk
 		m_room = next;
 	}
 
+	void BufferStore::NoteWriting()
+	{
+		static std::atomic<u32> s_writings;
+		m_writing.store(++s_writings, std::memory_order_release);
+	}
+
 	HRESULT BufferStore::Lock(u32 at, void** out, DWORD flags)
 	{
 		Guard guard(g_deviceLock);
@@ -87,6 +94,7 @@ namespace justvk
 			return D3DERR_OUTOFVIDEOMEMORY;
 		}
 		*out = m_room.data + at;
+		NoteWriting();
 		return isEmpty ? S_FALSE : D3D_OK;
 	}
 
@@ -162,19 +170,7 @@ namespace justvk
 	{
 		const Timed timed(Counter::kFills);
 		Count(Counter::kFilledBytes, SizeOf(box));
-		const u32 pitch = PitchOf(box.Right - box.Left);
-		VkBufferImageCopy copy = {};
-		copy.bufferOffset = room.at;
-		copy.bufferRowLength = pitch / m_format.blockBytes * m_format.blockSide;
-		copy.bufferImageHeight = m_format.Rows(box.Bottom - box.Top) * m_format.blockSide;
-		copy.imageSubresource = {
-			m_format.IsDepth() ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : m_format.aspects, level, layer, 1};
-		copy.imageOffset = {i32(box.Left), i32(box.Top), i32(box.Front)};
-		copy.imageExtent = {box.Right - box.Left, box.Bottom - box.Top, box.Back - box.Front};
-		const VkCommandBuffer commands = g_device9->CommandsToFill(*m_picture);
-		vk.CmdCopyBufferToImage(
-			commands, room.buffer, m_picture->Image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-		g_device9->Filled(*m_picture);
+		FillPart(*m_picture, {level, layer, box, PitchOf(box.Right - box.Left)}, room);
 	}
 
 	// What the chip has of a picture, now. The room is the caller's.
@@ -183,22 +179,7 @@ namespace justvk
 		const Room room = TakeRoom(SizeOf(box), RoomKind::kFromChip);
 		if (room.data)
 		{
-			VkBufferImageCopy copy = {};
-			copy.bufferOffset = room.at;
-			copy.bufferRowLength = PitchOf(box.Right - box.Left) / m_format.blockBytes * m_format.blockSide;
-			copy.bufferImageHeight = m_format.Rows(box.Bottom - box.Top) * m_format.blockSide;
-			copy.imageSubresource = {
-				m_format.IsDepth() ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : m_format.aspects, level, layer, 1};
-			copy.imageOffset = {i32(box.Left), i32(box.Top), i32(box.Front)};
-			copy.imageExtent = {box.Right - box.Left, box.Bottom - box.Top, box.Back - box.Front};
-			const VkCommandBuffer commands = g_device9->CommandsToCopy(picture, Use::kCopyFrom);
-			vk.CmdCopyImageToBuffer(
-				commands, picture.Image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, room.buffer, 1, &copy);
-			VkMemoryBarrier forGame = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-			forGame.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-			forGame.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-			vk.CmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &forGame,
-				0, nullptr, 0, nullptr);
+			ReadPart(picture, {level, layer, box, PitchOf(box.Right - box.Left)}, room);
 		}
 		return room;
 	}

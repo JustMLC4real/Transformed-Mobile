@@ -1,7 +1,6 @@
 // Starting and ending a sound, and which one goes when there are too many.
 #include "engine.h"
 #include <algorithm>
-#include <sys/mman.h>
 
 namespace sound
 {
@@ -65,24 +64,18 @@ namespace sound
 			++m_statistics.notFound;
 			return nullptr;
 		}
-		std::weak_ptr<const Wave>& known = m_waves[media->data];
+		std::weak_ptr<const Wave>& known = m_waves[media];
 		if (std::shared_ptr<const Wave> wave = known.lock())
 		{
 			return wave;
 		}
-		const auto wave = std::make_shared<Wave>();
-		if (!wave->Open(media->data, media->size, m_library.codebooks))
+		const std::shared_ptr<const Wave> wave = OpenWave(*media, m_library.codebooks);
+		if (!wave)
 		{
 			++m_statistics.notFound;
 			return nullptr;
 		}
 		known = wave;
-
-		// Has the first part of it read from the storage already, so that the sound thread doesn't have to wait for it.
-		const uintptr_t kPage = 16384; // the largest that a device has
-		const size_t kReadAhead = 1 << 20;
-		const uintptr_t start = reinterpret_cast<uintptr_t>(media->data) & ~(kPage - 1);
-		madvise(reinterpret_cast<void*>(start), std::min(media->size, kReadAhead) + kPage, MADV_WILLNEED);
 		return wave;
 	}
 

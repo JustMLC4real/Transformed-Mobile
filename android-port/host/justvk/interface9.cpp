@@ -9,15 +9,15 @@
 #include "pass_times.h"
 #include "screen.h"
 #include "ways.h"
+#include "window.h"
 #include "work.h"
-#include <android/native_window.h>
 #include <cstring>
 
 namespace justvk
 {
 	void FillCaps(D3DCAPS9& caps)
 	{
-		const VkPhysicalDeviceLimits& limits = g_chip.properties.limits;
+		const ChipFacts chip = FactsOfChip();
 		memset(&caps, 0, sizeof(caps));
 		caps.DeviceType = D3DDEVTYPE_HAL;
 		caps.Caps2 = D3DCAPS2_FULLSCREENGAMMA | D3DCAPS2_DYNAMICTEXTURES;
@@ -58,8 +58,8 @@ namespace justvk
 																  D3DPTADDRESSCAPS_CLAMP | D3DPTADDRESSCAPS_BORDER |
 																  D3DPTADDRESSCAPS_INDEPENDENTUV;
 		caps.LineCaps = D3DLINECAPS_TEXTURE | D3DLINECAPS_ZTEST | D3DLINECAPS_BLEND | D3DLINECAPS_ALPHACMP;
-		caps.MaxTextureWidth = caps.MaxTextureHeight = caps.MaxTextureAspectRatio = limits.maxImageDimension2D;
-		caps.MaxVolumeExtent = limits.maxImageDimension3D;
+		caps.MaxTextureWidth = caps.MaxTextureHeight = caps.MaxTextureAspectRatio = chip.largestPicture;
+		caps.MaxVolumeExtent = chip.largestVolume;
 		caps.MaxTextureRepeat = 8192;
 		caps.MaxAnisotropy = 16;
 		caps.MaxVertexW = 1e10f;
@@ -72,7 +72,7 @@ namespace justvk
 		caps.TextureOpCaps = D3DTEXOPCAPS_DISABLE | D3DTEXOPCAPS_SELECTARG1 | D3DTEXOPCAPS_MODULATE;
 		caps.MaxTextureBlendStages = caps.MaxSimultaneousTextures = 8;
 		caps.VertexProcessingCaps = D3DVTXPCAPS_DIRECTIONALLIGHTS;
-		caps.MaxPointSize = limits.pointSizeRange[1];
+		caps.MaxPointSize = chip.largestPoint;
 		caps.MaxPrimitiveCount = 0x555555;
 		caps.MaxVertexIndex = 0xFFFFFF;
 		caps.MaxStreams = 16;
@@ -122,12 +122,13 @@ namespace justvk
 
 			HRESULT GetAdapterIdentifier(UINT, DWORD, D3DADAPTER_IDENTIFIER9* out) override
 			{
+				const ChipFacts chip = FactsOfChip();
 				memset(out, 0, sizeof(*out));
-				snprintf(out->Description, sizeof(out->Description), "%s", g_chip.properties.deviceName);
+				snprintf(out->Description, sizeof(out->Description), "%s", chip.name);
 				snprintf(out->DeviceName, sizeof(out->DeviceName), "\\\\.\\DISPLAY1"); // as Windows calls the first one
-				snprintf(out->Driver, sizeof(out->Driver), "JustVK");
-				out->VendorId = g_chip.properties.vendorID;
-				out->DeviceId = g_chip.properties.deviceID;
+				snprintf(out->Driver, sizeof(out->Driver), "%s", kRendererName);
+				out->VendorId = chip.maker;
+				out->DeviceId = chip.number;
 				out->DriverVersion.QuadPart = INT64_MAX;
 				return D3D_OK;
 			}
@@ -158,21 +159,7 @@ namespace justvk
 				UINT, D3DDEVTYPE, D3DFORMAT, DWORD usage, D3DRESOURCETYPE type, D3DFORMAT name) override
 			{
 				Guard guard(g_deviceLock);
-				const Format& format = FormatOf(name);
-				const bool isTarget = usage & D3DUSAGE_RENDERTARGET, isDepth = usage & D3DUSAGE_DEPTHSTENCIL;
-				const bool isSrgb = usage & (D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE);
-				if (format.name == D3DFMT_UNKNOWN || (isDepth && !format.IsDepth()) ||
-					(isSrgb && format.srgb == VK_FORMAT_UNDEFINED) || (isTarget && type == D3DRTYPE_VOLUMETEXTURE))
-				{
-					return D3DERR_NOTAVAILABLE;
-				}
-				VkFormatFeatureFlags features = type == D3DRTYPE_SURFACE ? 0 : VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
-				features |= isTarget ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT : 0;
-				features |= isDepth ? VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT : 0;
-				features |= usage & D3DUSAGE_QUERY_FILTER ? VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT : 0;
-				features |=
-					usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT : 0;
-				return CanUse(isSrgb ? format.srgb : format.plain, features) ? D3D_OK : D3DERR_NOTAVAILABLE;
+				return CanBeUsed(FormatOf(name), usage, type) ? D3D_OK : D3DERR_NOTAVAILABLE;
 			}
 
 			HRESULT CheckDeviceMultiSampleType(
@@ -213,15 +200,16 @@ namespace justvk
 				if (!parameters->BackBufferWidth || !parameters->BackBufferHeight)
 				{
 					const Size screen = kModes[std::size(kModes) - 1];
-					parameters->BackBufferWidth = own ? UINT(ANativeWindow_getWidth(own)) : screen.width;
-					parameters->BackBufferHeight = own ? UINT(ANativeWindow_getHeight(own)) : screen.height;
+					const WindowSize size = own ? SizeOf(own) : WindowSize{screen.width, screen.height};
+					parameters->BackBufferWidth = size.width;
+					parameters->BackBufferHeight = size.height;
 				}
 				parameters->BackBufferCount = std::max(parameters->BackBufferCount, 1u);
 				return Give(new Device9(this, window, *parameters), out);
 			}
 		};
 
-		PFN_vkGetInstanceProcAddr s_playersDriver;
+		void* s_playersDriver;
 	} // namespace
 } // namespace justvk
 
@@ -231,7 +219,7 @@ namespace justvk
 
 EXPORT void SasrtUseVulkan(void* driver)
 {
-	justvk::s_playersDriver = reinterpret_cast<PFN_vkGetInstanceProcAddr>(driver);
+	justvk::s_playersDriver = driver;
 }
 
 EXPORT IDirect3D9* Direct3DCreate9(UINT)

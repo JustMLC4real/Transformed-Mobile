@@ -2,6 +2,10 @@
 // have and clang with Android's headers has not. The game's source counts on these without including anything for them.
 #pragma once
 
+// The game on a phone or tablet, Android's or Apple's: what the port changed in Re-Transformed's source is between these.
+// Only what is of one of the two is asked for by __ANDROID__ or __APPLE__.
+#define SASRT_MOBILE 1
+
 // ---- the compiler's own words
 
 #define __forceinline inline __attribute__((always_inline))
@@ -26,6 +30,7 @@
 #include <strings.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <float.h>
 #include <malloc.h>
 #include <wchar.h>
 
@@ -172,11 +177,13 @@ extern "C" FILE* _wfopen(const wchar_t*, const wchar_t*);
 // ---- memory and threads
 
 // The game reads a little past the end of some blocks (Re-Transformed's docs/MasterFindings.md lists where). On Windows there
-// is always something there; behind a large block of Android's there may be nothing, and then that is a crash.
+// is always something there; behind a large block here there may be nothing, and then that is a crash.
 static inline void* _aligned_malloc(size_t size, size_t alignment)
 {
 	const size_t kReadPastEnd = 128;
-	return memalign(alignment, size + kReadPastEnd);
+	void* memory;
+	const size_t least = alignment < sizeof(void*) ? sizeof(void*) : alignment;
+	return posix_memalign(&memory, least, size + kReadPastEnd) ? nullptr : memory;
 }
 
 static inline void _aligned_free(void* memory)

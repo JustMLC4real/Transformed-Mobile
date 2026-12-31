@@ -135,7 +135,7 @@ namespace sound
 			const uint32_t offset = in.U32(), size = in.U32();
 			if (data && size_t(offset) + size <= dataSize)
 			{
-				m_library.bankMedia.insert({id, {data + offset, size, &m_bank, m_bank.language}});
+				m_library.bankMedia.insert({id, {&m_bank, m_bank.language, size, data + offset, nullptr, 0}});
 			}
 		}
 	}

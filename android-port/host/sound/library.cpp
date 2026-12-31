@@ -1,57 +1,13 @@
 #include "library.h"
 #include "bank_reader.h"
+#include "wave.h"
 #include <algorithm>
 #include <cstring>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace sound
 {
 	namespace
 	{
-		struct File
-		{
-			const uint8_t* data = nullptr;
-			size_t size = 0;
-
-			// Maps a package into memory, for as long as the program runs. data stays null if it can't, or isn't one.
-			explicit File(const std::string& path)
-			{
-				const int file = open(path.c_str(), O_RDONLY);
-				if (file < 0)
-				{
-					return;
-				}
-				struct stat status;
-				fstat(file, &status);
-				size = size_t(status.st_size);
-				void* const mapped = size > 32 ? mmap(nullptr, size, PROT_READ, MAP_PRIVATE, file, 0) : MAP_FAILED;
-				close(file);
-				if (mapped == MAP_FAILED)
-				{
-					return;
-				}
-				if (memcmp(mapped, "AKPK", 4))
-				{
-					munmap(mapped, size);
-					return;
-				}
-				data = static_cast<const uint8_t*>(mapped);
-			}
-
-			uint32_t U32(size_t offset) const
-			{
-				uint32_t value = 0;
-				if (offset + 4 <= size)
-				{
-					memcpy(&value, data + offset, 4);
-				}
-				return value;
-			}
-		};
-
 		template <class Objects>
 		auto Find(const Objects& objects, Id id) -> decltype(objects.begin()->second.get())
 		{
@@ -59,6 +15,40 @@ namespace sound
 			return found == objects.end() ? nullptr : found->second.get();
 		}
 	} // namespace
+
+	std::shared_ptr<const Wave> OpenWave(const Media& media, const CodebookSet& books)
+	{
+		const auto wave = std::make_shared<Wave>();
+		const uint8_t* data = media.data;
+		if (media.package)
+		{
+			wave->part = media.package->Part(media.offset, media.size);
+			data = wave->part ? wave->part->Data() : nullptr;
+		}
+		if (!data || !wave->Open(data, media.size, books))
+		{
+			return nullptr;
+		}
+		ReadAhead(data, media.size); // so that the sound thread doesn't have to wait for it
+		return wave;
+	}
+
+	// The begin of a package, with all its tables.
+	struct Library::Head
+	{
+		const uint8_t* data;
+		size_t size;
+
+		uint32_t U32(size_t offset) const
+		{
+			uint32_t value = 0;
+			if (offset + 4 <= size)
+			{
+				memcpy(&value, data + offset, 4);
+			}
+			return value;
+		}
+	};
 
 	// A package begins with three tables: the languages, the banks and the sounds. Each says first how much it has.
 	struct Library::PackageTable
@@ -69,32 +59,42 @@ namespace sound
 			size_t offset, size;
 		};
 
-		const File& file;
+		const std::shared_ptr<const PackageFile>& file;
+		const Head& head;
 		size_t offset;
 
-		uint32_t Count() const { return file.U32(offset); }
+		uint32_t Count() const { return head.U32(offset); }
 
 		Entry At(uint32_t number) const // of the banks and the sounds
 		{
 			const size_t entry = offset + 4 + number * 20;
-			const size_t blockSize = std::max(1u, file.U32(entry + 4));
-			return {file.U32(entry), file.U32(entry + 16), file.U32(entry + 12) * blockSize, file.U32(entry + 8)};
+			const size_t blockSize = std::max(1u, head.U32(entry + 4));
+			return {head.U32(entry), head.U32(entry + 16), head.U32(entry + 12) * blockSize, head.U32(entry + 8)};
 		}
 	};
 
 	bool Library::AddPackage(const std::string& path)
 	{
-		const File file(path);
-		if (!file.data)
+		const auto file = std::make_shared<const PackageFile>(path);
+		const size_t kBeforeTables = 32;
+		const std::shared_ptr<const FilePart> begin = file->Part(0, kBeforeTables);
+		if (!begin || memcmp(begin->Data(), "AKPK", 4))
 		{
 			return false;
 		}
-		const uint32_t headSize = file.U32(4);
-		const uint32_t languagesSize = file.U32(12), banksSize = file.U32(16), mediaSize = file.U32(20);
+		const uint32_t headSize = Head{begin->Data(), kBeforeTables}.U32(4);
+		const size_t wholeHead = std::min(size_t(headSize) + 8, file->Size()); // (its name and its size don't count)
+		const std::shared_ptr<const FilePart> headPart = file->Part(0, wholeHead);
+		if (!headPart)
+		{
+			return false;
+		}
+		const Head head = {headPart->Data(), wholeHead};
+		const uint32_t languagesSize = head.U32(12), banksSize = head.U32(16), mediaSize = head.U32(20);
 		const bool hasFourthTable = languagesSize + banksSize + mediaSize + 16 < headSize; // (its size is also there)
-		const PackageTable languageTable{file, hasFourthTable ? 28u : 24u};
-		const PackageTable bankTable{file, languageTable.offset + languagesSize};
-		const PackageTable mediaTable{file, bankTable.offset + banksSize};
+		const PackageTable languageTable{file, head, hasFourthTable ? 28u : 24u};
+		const PackageTable bankTable{file, head, languageTable.offset + languagesSize};
+		const PackageTable mediaTable{file, head, bankTable.offset + banksSize};
 
 		AddLanguages(languageTable);
 		for (uint32_t i = 0, count = bankTable.Count(); i < count; ++i)
@@ -105,7 +105,6 @@ namespace sound
 		{
 			AddMedia(mediaTable, i);
 		}
-		madvise(const_cast<uint8_t*>(file.data), file.size, MADV_RANDOM); // from here on: a sound here, a sound there
 		return true;
 	}
 
@@ -113,7 +112,7 @@ namespace sound
 	void Library::AddLanguages(const PackageTable& table)
 	{
 		const uint32_t kMost = 64;
-		const File& file = table.file;
+		const Head& file = table.head;
 		for (uint32_t i = 0, count = std::min(kMost, table.Count()); i < count; ++i)
 		{
 			const size_t entry = table.offset + 4 + i * 8;
@@ -137,20 +136,23 @@ namespace sound
 	void Library::AddBank(const PackageTable& table, uint32_t number)
 	{
 		const PackageTable::Entry entry = table.At(number);
-		if (entry.offset + entry.size > table.file.size)
+		const auto known = banks.find(entry.id);
+		if (known != banks.end() && known->second)
+		{
+			return;
+		}
+		const std::shared_ptr<const FilePart> part = table.file->Part(entry.offset, entry.size);
+		if (!part)
 		{
 			++misreadObjects;
 			return;
 		}
 		std::unique_ptr<Bank>& bank = banks[entry.id];
-		if (bank)
-		{
-			return;
-		}
 		bank = std::make_unique<Bank>();
 		bank->id = entry.id;
 		bank->language = entry.language;
-		bank->data = table.file.data + entry.offset;
+		bank->part = part;
+		bank->data = part->Data();
 		bank->size = entry.size;
 		BankReader(*this, *bank).Read();
 	}
@@ -158,12 +160,12 @@ namespace sound
 	void Library::AddMedia(const PackageTable& table, uint32_t number)
 	{
 		const PackageTable::Entry entry = table.At(number);
-		if (entry.offset + entry.size > table.file.size)
+		if (entry.offset + entry.size > table.file->Size())
 		{
 			++misreadObjects;
 			return;
 		}
-		packageMedia.insert({entry.id, {table.file.data + entry.offset, entry.size, nullptr, entry.language}});
+		packageMedia.insert({entry.id, {nullptr, entry.language, entry.size, nullptr, table.file, entry.offset}});
 	}
 
 	void Library::Link()

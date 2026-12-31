@@ -2,6 +2,7 @@
 // draws, and the sound by the one that mixes it.
 #include "movie.h"
 #include "adx.h"
+#include "threads.h"
 #include "usm.h"
 #include "video.h"
 #include <algorithm>
@@ -151,7 +152,7 @@ namespace movie
 
 	void Movie::Run()
 	{
-		pthread_setname_np(pthread_self(), "movie");
+		NameThread("movie");
 		do
 		{
 			PlayOnce();

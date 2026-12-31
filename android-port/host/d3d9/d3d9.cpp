@@ -1,6 +1,7 @@
 // Direct3D 9 for the game, by way of what makes Vulkan of it: our own part (host/justvk), or DXVK, which came before it
 // and is still there to choose (SASRT_RENDERER=dxvk). Both are a library of their own with the same way in, and where
-// "DXVK" is said in this folder, either is meant.
+// "DXVK" is said in this folder, either is meant. On an iPhone it is our own part for Metal (host/justmtl), and the other to
+// choose is host/justvk by way of MoltenVK (SASRT_RENDERER=justvk).
 //
 // The game has small objects (objects.h) whose tables of functions lead to the functions here, each of which calls the
 // same method of DXVK's object. Most of them are generated (scripts/gen_d3d9.py); those that do more are in methods.h.
@@ -160,9 +161,15 @@ namespace d3d9
 	IDirect3D9* OpenDirect3D()
 	{
 		Configure();
+#ifdef __APPLE__
+		const char *first = "libjustmtl.dylib", *second = "libjustvk.dylib"; // (the second goes by way of MoltenVK)
+		const char* const kOther = "justvk";
+#else
 		const char *first = "libjustvk.so", *second = "libdxvk_d3d9.so";
+		const char* const kOther = "dxvk";
+#endif
 		const char* const asked = getenv("SASRT_RENDERER");
-		if (asked && !strcmp(asked, "dxvk"))
+		if (asked && !strcmp(asked, kOther))
 		{
 			std::swap(first, second);
 		}

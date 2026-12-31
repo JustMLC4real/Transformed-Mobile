@@ -1,20 +1,19 @@
-// The start screen's sound (app/java/nl/sasrt/sound/Sound.java): the game's own menu music and menu sounds, by the same
-// engine, in the start screen's process. All of it happens on a thread of its own; the start screen only says what it
-// wants.
+// The start screen's sound. All of it happens on a thread of its own; the start screen only says what it wants.
 //
 // SASRT_SOUND in options.txt, where the game's files are, counts as for the game itself: null, or file (menu.raw).
+#include "menu_sound.h"
 #include "guest.h"
 #include "run.h"
+#include "threads.h"
 #include "codebooks_file.h"
 #include "engine.h"
 #include "output.h"
 #include <algorithm>
 #include <atomic>
 #include <cstring>
-#include <jni.h>
+#include <memory>
 #include <mutex>
 #include <pthread.h>
-#include <sys/resource.h>
 
 namespace
 {
@@ -41,13 +40,12 @@ namespace
 	// false: the sound files aren't there (yet).
 	bool LoadSounds()
 	{
-		static bool s_isLoaded;
-		if (s_isLoaded)
+		if (g_engine)
 		{
 			return true;
 		}
-		g_engine = new sound::Engine;
-		sound::Library& library = g_engine->GetLibrary();
+		auto engine = std::make_unique<sound::Engine>();
+		sound::Library& library = engine->GetLibrary();
 		g_codebooks = sound::ReadCodebooks(
 			{HostPath("Data\\sound\\books.bin", false), HostPath("ASN_App_PcDx9_Final.exe", false)});
 		if (g_codebooks.empty())
@@ -69,15 +67,15 @@ namespace
 		library.Link();
 		for (const auto& bank : library.banks)
 		{
-			g_engine->LoadBank(bank.first);
+			engine->LoadBank(bank.first);
 		}
-		g_engine->RegisterObject(kObject);
+		engine->RegisterObject(kObject);
 		for (const char* slider : {"Slider_Music", "Slider_SFX"})
 		{
-			g_engine->SetRtpc(sound::Hash(slider), sound::kAllObjects, 75); // as the game has them at first
+			engine->SetRtpc(sound::Hash(slider), sound::kAllObjects, 75); // as the game has them at first
 		}
-		g_engine->SetState(sound::Hash("MixStates"), sound::Hash("Frontend"));
-		s_isLoaded = true;
+		engine->SetState(sound::Hash("MixStates"), sound::Hash("Frontend"));
+		g_engine = engine.release();
 		return true;
 	}
 
@@ -173,8 +171,8 @@ namespace
 
 	void* PlayMenuSound(void*)
 	{
-		pthread_setname_np(pthread_self(), "menu sound");
-		setpriority(PRIO_PROCESS, 0, -16);
+		NameThread("menu sound");
+		SetThreadNice(ThreadNumber(), -16);
 		if (!LoadSounds())
 		{
 			return nullptr;
@@ -202,21 +200,11 @@ namespace
 		}
 		return nullptr;
 	}
-
-	std::string TextOf(JNIEnv* env, jstring text)
-	{
-		const char* const characters = env->GetStringUTFChars(text, nullptr);
-		const std::string result = characters;
-		env->ReleaseStringUTFChars(text, characters);
-		return result;
-	}
 } // namespace
 
-// ---- what Sound.java calls
+// ---- what the start screen asks
 
-// gameFolder: where the sound files are.
-extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_start(
-	JNIEnv* env, jclass, jstring gameFolder, jstring optionsFolder)
+void StartMenuSound(const std::string& gameFolder, const std::string& optionsFolder)
 {
 	if (g_hasThread)
 	{
@@ -225,13 +213,13 @@ extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_start(
 		g_output.SetLost();
 		return;
 	}
-	g_gameFolder = TextOf(env, gameFolder);
-	g_optionsFolder = TextOf(env, optionsFolder);
+	g_gameFolder = gameFolder;
+	g_optionsFolder = optionsFolder;
 	g_isWanted = true;
 	g_hasThread = !pthread_create(&g_thread, nullptr, PlayMenuSound, nullptr);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_stop(JNIEnv*, jclass)
+void StopMenuSound()
 {
 	g_isWanted = false;
 	if (g_hasThread)
@@ -243,16 +231,25 @@ extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_stop(JNIEnv*, jclass
 	g_sounds.clear();
 }
 
-extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_music(JNIEnv* env, jclass, jstring name)
+void ForgetMenuSound()
 {
-	g_music = sound::Hash(TextOf(env, name).c_str());
+	StopMenuSound();
+	delete g_engine;
+	g_engine = nullptr;
+	g_codebooks = {};
+	g_musicPlaying = 0;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_nl_sasrt_sound_Sound_play(JNIEnv* env, jclass, jstring event)
+void TurnMenuMusic(const std::string& name)
+{
+	g_music = sound::Hash(name.c_str());
+}
+
+void MakeMenuSound(const std::string& event)
 {
 	if (g_isWanted)
 	{
 		std::lock_guard<std::mutex> hold(g_soundsLock);
-		g_sounds.push_back(sound::Hash(TextOf(env, event).c_str()));
+		g_sounds.push_back(sound::Hash(event.c_str()));
 	}
 }

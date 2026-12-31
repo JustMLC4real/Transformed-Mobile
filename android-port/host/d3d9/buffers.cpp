@@ -4,14 +4,12 @@
 #include "methods.h"
 #include "objects.h"
 #include "stats.h"
-#include <malloc.h>
+#include <cstdlib>
 
 namespace d3d9
 {
 	namespace
 	{
-		const size_t kAlignment = 64;
-
 		// Gives the place in the copy for a part of the buffer, or nullptr when there is no memory. isFilled: whether
 		// what the buffer holds is there already.
 		//
@@ -24,7 +22,7 @@ namespace d3d9
 			if (!isFilled)
 			{
 				free(buffer.copy);
-				buffer.copy = static_cast<u8*>(memalign(kAlignment, buffer.isCopyKept ? buffer.size : size));
+				buffer.copy = AlignedMemory(buffer.isCopyKept ? buffer.size : size);
 			}
 			buffer.lockedAt = buffer.isCopyKept ? at : 0;
 			return buffer.copy ? buffer.copy + buffer.lockedAt : nullptr;

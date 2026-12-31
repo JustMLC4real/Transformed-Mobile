@@ -6,13 +6,12 @@
 #include "objects.h"
 #include "stats.h"
 #include <algorithm>
-#include <malloc.h>
+#include <cstdlib>
 
 namespace d3d9
 {
 	namespace
 	{
-		const size_t kAlignment = 64;
 		const int kDxtBlockPixels = 4; // across and down
 		const int kUnpackedBytes = 4;  // for a pixel
 
@@ -138,7 +137,7 @@ namespace d3d9
 			lock.height = extent.height;
 			lock.dxt = dxt;
 			lock.isReadOnly = flags & D3DLOCK_READONLY;
-			lock.copy = static_cast<u8*>(memalign(kAlignment, lock.CopyBytes()));
+			lock.copy = AlignedMemory(lock.CopyBytes());
 			if (!lock.copy)
 			{
 				Fatal("no memory for a picture of %dx%dx%d", extent.width, extent.height, extent.depth);

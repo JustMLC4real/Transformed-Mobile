@@ -1,10 +1,8 @@
 // Windows' threads, and the waiting that the game's critical sections do.
 #include "kernel.h"
+#include "threads.h"
 #include <algorithm>
-#include <linux/futex.h>
 #include <sched.h>
-#include <sys/resource.h>
-#include <sys/syscall.h>
 #include <unistd.h>
 
 namespace
@@ -17,10 +15,10 @@ namespace
 		t_thisThread = thread;
 		{
 			KernelLock lock;
-			thread->threadId = gettid();
+			thread->threadId = ThreadNumber();
 			if (thread->nice)
 			{
-				setpriority(PRIO_PROCESS, thread->threadId, thread->nice);
+				SetThreadNice(thread->threadId, thread->nice);
 			}
 		}
 
@@ -35,7 +33,7 @@ namespace
 		return nullptr;
 	}
 
-	// The number that the game asks for is Android's, which the thread itself has to tell.
+	// The number that the game asks for is the system's, which the thread itself has to tell.
 	u32 WaitForThreadId(const KernelObject& thread)
 	{
 		const volatile int& threadId = thread.threadId;
@@ -126,7 +124,7 @@ namespace
 		thread->nice = NiceFor(priority);
 		if (thread->threadId)
 		{
-			setpriority(PRIO_PROCESS, thread->threadId, thread->nice);
+			SetThreadNice(thread->threadId, thread->nice);
 		}
 		return 1;
 	}
@@ -139,7 +137,7 @@ namespace
 
 	u64 K_SetThreadAffinityMask(Handle, u64)
 	{
-		return 0xFF; // Android places the threads
+		return 0xFF; // the system places the threads
 	}
 
 	Handle K_GetCurrentThread()
@@ -152,7 +150,7 @@ namespace
 		static thread_local u32 threadId;
 		if (!threadId)
 		{
-			threadId = u32(gettid());
+			threadId = u32(ThreadNumber());
 		}
 		return threadId;
 	}
@@ -167,12 +165,12 @@ namespace
 	// here.
 	void h_FutexWait(int* at, i32 value)
 	{
-		syscall(SYS_futex, at, FUTEX_WAIT_PRIVATE, value, 0, 0, 0);
+		SleepOnNumber(at, value);
 	}
 
 	void h_FutexWake(int* at, i32 count)
 	{
-		syscall(SYS_futex, at, FUTEX_WAKE_PRIVATE, count, 0, 0, 0);
+		WakeOnNumber(at, count);
 	}
 
 	const Export kernelThreads[] = {

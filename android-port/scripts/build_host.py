@@ -23,6 +23,7 @@ LINKER = ADRENOTOOLS / 'linkernsbypass'
 SHARED = ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')  # the folders of host/ that both are made of
 ONLY_IN_THE_APP = ('app', 'art')
 ONLY_IN_THE_PROGRAM = ('shell',)
+ONLY_FOR_IOS = re.compile(r'_ios$')  # by the name of the file; for Android it is _android
 # What the image asks for and nothing may give: the insides of the game's own movie player, which never runs (host/movie).
 NOT_MADE = re.compile(r'(DCT_|mpvcdec_|mpvidct_|mpvlib_|mpvmc_|mpvsl_)\w+')
 
@@ -93,7 +94,7 @@ def object_file(source):
 
 
 def sources_in(folders):
-    return [source for folder in folders for source in sorted((HOST / folder).glob('*.cpp'))]
+    return [source for folder in folders for source in sorted((HOST / folder).glob('*.cpp')) if not ONLY_FOR_IOS.search(source.stem)]
 
 
 def compile_own(source):

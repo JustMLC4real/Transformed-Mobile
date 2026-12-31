@@ -35,6 +35,20 @@ To build only what you changed, in this order:
 
 Without a part of the path everything that changed is compiled, also what uses a changed header.
 
+## For iPhone and iPad
+
+The result is `build_ios/TransformedMobile.ipa`, not signed: SideStore, AltStore and the like do that with the player's own Apple account. It needs a Mac with Xcode, `paths.json` as above, `build/shaders` (made on Windows), and MoltenVK in `third_party/moltenvk` (`MoltenVK-ios.tar` of its releases, unpacked). In `android-port`, with `SASRT_PLATFORM=ios` in the environment, in this order:
+
+| Changed | Command |
+|---|---|
+| The game's source or `guest/` | `python3 scripts/build_guest.py`, then `python3 scripts/link_guest_ios.py` |
+| `host/justmtl/`, `host/justvk/` | `python3 scripts/build_justmtl.py`, `python3 scripts/build_justvk_ios.py` |
+| The rest of `host/` | `python3 scripts/build_host_ios.py` |
+| Any of the above | `python3 scripts/build_app_ios.py`: it leaves out what is literally in the PC version's program, and puts the app together |
+| Before sharing | `python3 scripts/check_app_ios.py` |
+
+To put it on a device of your own by cable: `python3 scripts/xcode_project.py --team <its number>` once, and then `python3 dev/install_ios.py <the device's number>`. `python3 test/files_test.py` checks on the Mac how the app takes the player's files, and `python3 dev/menu_pictures.py` draws the start screen's pages.
+
 ## Signing
 
 Android only updates an app that was signed with the same key. `scripts\build_apk.py` uses the one in `..\release-key` (`sasrt.jks`, its password in `password.txt`, alias `sasrt`). Without that folder it makes a key for testing only.

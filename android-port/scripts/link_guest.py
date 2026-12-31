@@ -1,4 +1,5 @@
 """Links the game's objects to one library, build/game.so, with a list of what the host has to provide in it.
+(For iOS that is scripts/link_guest_ios.py.)
 
 Also made: build/game.so.map, the names of the functions for crash reports, and build/undefined.txt, what the host has
 to provide.

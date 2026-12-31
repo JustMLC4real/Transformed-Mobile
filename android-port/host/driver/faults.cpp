@@ -14,7 +14,7 @@
 //   stuck       after a minute the drawing never comes back
 //   window      Android's window can't be used (PanVK 27.0.0)
 //
-// Of the chip test's own there is also "hang" (chip_test.cpp), and of JustVK "justvk" (justvk/driver.cpp).
+// Of the chip test's own there is also "hang" (chip_test.cpp), and of JustVK "justvk" (justvk/vulkan/driver.cpp).
 #include "faults.h"
 #include <chrono>
 #include <cstdlib>

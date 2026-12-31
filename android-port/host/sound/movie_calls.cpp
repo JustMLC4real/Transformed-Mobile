@@ -1,6 +1,7 @@
 // The functions by which the game shows its movies (h_Movie...). The clock of a movie is the sound: how much of it has
 // been made since the first picture was ready.
 #include "guest.h"
+#include "next_game.h"
 #include "movie/movie.h"
 #include "run.h"
 #include "game_sound.h"
@@ -117,4 +118,9 @@ void AddSoundOfMovie(float* out)
 	g_movie->Sound(g_isHeard ? out : unheard, sound::kBufferFrames);
 	g_soundMade += double(sound::kBufferFrames) / sound::kSampleRate;
 	g_madeAt = Seconds();
+}
+
+void StopMovie()
+{
+	ChangeMovie(nullptr, false);
 }

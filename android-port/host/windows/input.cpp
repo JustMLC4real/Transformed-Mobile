@@ -3,6 +3,7 @@
 // The app calls HostTouch, HostKey and HostPad (GameActivity, through app/game_screen.cpp). Fingers reach the game as a
 // message with a handle, with which it fetches them; the keys and pads it reads itself, each frame.
 #include "run.h"
+#include "next_game.h"
 #include "user.h"
 #include "windows/pad_buttons.h"
 #include <algorithm>
@@ -285,6 +286,9 @@ namespace
 	const int kShakers = kPads + 1;
 	int g_shakesWanted[kShakers], g_shakesTold[kShakers]; // the heavy motor << 8 | the light one
 
+	std::atomic<bool> g_hasShares; // they were read since the game started
+	std::atomic<float> g_padShare, g_deviceShare;
+
 	// what the player made of a strength in the launcher, in percent (Options.java)
 	float ShareFrom(const char* variable, float otherwise)
 	{
@@ -321,14 +325,17 @@ namespace
 // of it at once.
 void HostShake(int number, float heavy, float light, float top)
 {
-	static const float s_padShare = ShareFrom("SASRT_SHAKE", 1);
-	static const float s_deviceShare = ShareFrom("SASRT_SHAKEDEVICE", 0);
+	if (!g_hasShares.exchange(true))
+	{
+		g_padShare = ShareFrom("SASRT_SHAKE", 1);
+		g_deviceShare = ShareFrom("SASRT_SHAKEDEVICE", 0);
+	}
 	const bool isByTouch = number == 0 && !g_isPadUsed;
-	const float padShare = isByTouch ? 0 : s_padShare;
+	const float padShare = isByTouch ? 0 : g_padShare.load();
 	Shake(number, heavy * padShare, light * padShare);
 	if (number == 0)
 	{
-		const float deviceShare = isByTouch ? s_deviceShare : 0;
+		const float deviceShare = isByTouch ? g_deviceShare.load() : 0;
 		Shake(kDevice, top * deviceShare, 0);
 	}
 }
@@ -440,5 +447,20 @@ void HostPadButtons(int number, const int* buttons)
 	{
 		std::lock_guard<std::mutex> hold(g_userLock);
 		g_pads[number].choice.Choose(buttons);
+	}
+}
+
+void ForgetInput()
+{
+	{
+		std::lock_guard<std::mutex> hold(g_userLock);
+		g_drivesAt = -1;
+		g_isOtherStyle = false;
+	}
+	g_isPadUsed = false;
+	g_hasShares = false;
+	for (int shaker = 0; shaker < kShakers; ++shaker)
+	{
+		Shake(shaker, 0, 0);
 	}
 }

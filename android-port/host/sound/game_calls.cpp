@@ -8,21 +8,25 @@
 // SASRT_SOUNDLIST: the log tells every ten seconds what plays, and which banks come and go; when it is "all", also each
 // event and value that the game gives, by their numbers (h_SndHash of the name), and what plays twice a second.
 #include "guest.h"
+#include "next_game.h"
 #include "run.h"
+#include "threads.h"
 #include "codebooks_file.h"
 #include "engine.h"
 #include "game_sound.h"
 #include "output.h"
+#include <atomic>
 #include <algorithm>
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
-#include <sys/resource.h>
 #include <unistd.h>
 
 namespace
 {
 	sound::Engine* g_engine; // null: the game hasn't started it
+	std::atomic<bool> g_isWanted;
+	pthread_t g_thread;
 	std::vector<u8> g_codebooks;
 	std::mutex g_packagesLock; // none is added while a buffer is being made
 
@@ -91,15 +95,15 @@ namespace
 
 	void* PlaySound(void*)
 	{
-		pthread_setname_np(pthread_self(), "sound");
-		setpriority(PRIO_PROCESS, 0, -16);
+		NameThread("sound");
+		SetThreadNice(ThreadNumber(), -16);
 		const char* const setting = getenv("SASRT_SOUND");
 		const std::string to = setting ? setting : "";
 		FILE* const file = to == "file" ? fopen((g_gameFolder + "/sound.raw").c_str(), "wb") : nullptr;
 		sound::Output output;
 		output.Start(to.empty() || to == "mute", file, 0.5);
 		Report report;
-		while (true)
+		while (g_isWanted)
 		{
 			if (!HostInFront())
 			{
@@ -130,6 +134,8 @@ namespace
 				}
 			}
 		}
+		output.Close();
+		return nullptr;
 	}
 
 	// ---- starting, packages and banks
@@ -566,6 +572,18 @@ void StartSound()
 	{
 		g_engine->GetLibrary().codebooks.Use(g_codebooks.data());
 	}
-	pthread_t thread;
-	pthread_create(&thread, nullptr, PlaySound, nullptr);
+	g_isWanted = true;
+	pthread_create(&g_thread, nullptr, PlaySound, nullptr);
+}
+
+void StopSound()
+{
+	if (!g_engine)
+	{
+		return;
+	}
+	g_isWanted = false;
+	pthread_join(g_thread, nullptr);
+	delete g_engine;
+	g_engine = nullptr;
 }

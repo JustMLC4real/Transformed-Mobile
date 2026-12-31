@@ -4,6 +4,7 @@
 // what the app tells (HostPostMessage, from input.cpp mostly) comes in that queue, and the game takes it from there on
 // its main thread as it is used to.
 #include "user.h"
+#include "next_game.h"
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -317,4 +318,13 @@ void HostPostMessage(u32 message, u64 wParam, i64 lParam)
 		g_queue.push_back({kWindowHandle, message, wParam, lParam, MessageTime(), 0, 0});
 	}
 	g_messageCame.notify_all();
+}
+
+void ForgetWindow()
+{
+	std::lock_guard<std::mutex> hold(g_userLock);
+	g_queue.clear();
+	g_windowProcedure = nullptr;
+	g_isShown = false;
+	g_cursorCount = 0;
 }

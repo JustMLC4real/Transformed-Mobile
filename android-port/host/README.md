@@ -40,7 +40,9 @@ as Windows would have given them.
 | `windows/` | what the game asks of Windows. `kernel_*` is kernel32: handles and waiting (`objects`), `threads`, `files` with `host_path`, `time`, and the rest (`system`). `user` is the window and its messages, `input` what is pressed in it: fingers, keys and pads |
 | `crt/` | the few functions of the C library that the game does not take from Android itself: files by their Windows names, the clock, numbers with a fraction in text |
 | `d3d9/` | Direct3D 9, passed on to the renderer. `d3d9.cpp` tells how |
-| `vulkan/` | the renderer: Direct3D 9 made of Vulkan 1.1, with what this game uses and nothing more. See below |
+| `justvk/` | JustVK, the renderer: Direct3D 9 as the game sees it, and in its folder `vulkan/` what makes Vulkan of it. See below |
+| `justmtl/` | JustMTL, the renderer for iOS: the same Direct3D side, with Metal under it instead (`scripts/build_justmtl.py`) |
+| `ios/` | only in the iOS app: its window, fingers, tilting, and what the game asks of the app |
 | `dxvk/` | what is built into DXVK for Android, the renderer from before, which can still be chosen: its window (`wsi_android`), and what many drivers lack (`vk_compat`, `vk_empty_slots`) |
 | `sound/` | plays the game's own sound banks and mixes them for Android's audio output. The start screen uses it too. `sound.h` explains the words and the files |
 | `movie/` | plays the game's movie files (.usm): the picture (MPEG-1, `video`) and the sound (`adx`), decoded a few pictures ahead on a thread of their own |

@@ -1,5 +1,6 @@
 # made while building, or fetched
 /build/
+/build_ios/
 /third_party/
 __pycache__/
 *.o
