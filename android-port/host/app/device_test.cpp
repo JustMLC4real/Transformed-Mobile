@@ -320,7 +320,7 @@ namespace
 			case Step::Done:
 				hold.unlock();
 				usleep(useconds_t(kLastPicture * 1e6)); // (the last lines are on their way to the log, too)
-				_exit(0);
+				TestEnds();
 			}
 		}
 
