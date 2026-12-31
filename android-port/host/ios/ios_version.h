@@ -23,5 +23,13 @@ bool HasTouchScreens(const std::string& files);
 // The .ipa that they can still be made of, or nothing: there is none, or it didn't work with that one.
 std::string FindIosVersion(const std::string& documents, const std::string& files);
 
-// Takes several seconds. False: this .ipa can't be used, which the log tells why.
-bool MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files);
+// What became of an .ipa.
+enum class Taken
+{
+	kYes,
+	kNoButtons, // it is another version of the game, without the buttons that the app knows
+	kNotIt      // it isn't the game, or it is damaged
+};
+
+// Takes several seconds. When it isn't taken, what there was stays, and the log tells why.
+Taken MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files);

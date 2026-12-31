@@ -36,7 +36,7 @@ namespace menu
 		const std::string& help, std::function<void()> press, bool isLit, float high) const
 	{
 		m_parts.DrawButton(canvas, area, isLit || items.IsNextDown());
-		if (items.IsNextAimed() || items.IsNextDown() || (isLit && items.aimed < 0))
+		if (items.IsNextAimed() || items.IsNextDown() || (isLit && !items.usesPad))
 		{
 			m_parts.DrawEdge(canvas, area);
 		}

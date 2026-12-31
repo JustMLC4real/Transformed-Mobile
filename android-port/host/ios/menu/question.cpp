@@ -19,7 +19,7 @@ namespace menu
 		for (int i = 0; i < count; ++i)
 		{
 			const float buttonTop = bottom - 24 - float(count - i) * kButtonStep + 8;
-			const bool isLit = items.aimed < 0 ? i == 0 : items.IsNextAimed();
+			const bool isLit = items.usesPad ? items.IsNextAimed() : i == 0;
 			parts.DrawButtonWithText(canvas, {left + 34, buttonTop, right - 34, buttonTop + kButtonHeight},
 				question.buttons[size_t(i)], 17, isLit || items.IsNextDown());
 			items.Add({left + 34, buttonTop, right - 34, buttonTop + kButtonHeight}, "", [answer, i] { answer(i); });

@@ -27,8 +27,8 @@ namespace menu
 		}
 		DrawGeneral(canvas, items);
 		// (last, as it goes over what is next to it)
-		const int edged = items.aimed < 0 ? MainItem() : items.aimed;
-		if (edged <= kLevels)
+		const int edged = items.usesPad ? items.aimed : MainItem();
+		if (edged >= 0 && edged <= kLevels)
 		{
 			const float top = kPageTop + float(edged) * kLevelStep;
 			m_parts.DrawEdge(canvas, {m_layout.left, top, m_layout.left + kLevelWidth, top + kLevelHeight});
@@ -275,7 +275,7 @@ namespace menu
 	{
 		const float middle = area.left + area.Width() * .46f,
 					y = area.MiddleY(); // the name is before it, the value after it
-		const bool isLit = items.aimed < 0 ? row.help == keptHelp : items.IsNextAimed();
+		const bool isLit = items.usesPad ? items.IsNextAimed() : row.help == keptHelp;
 		m_parts.DrawButton(canvas, area, isLit);
 		if (isLit)
 		{

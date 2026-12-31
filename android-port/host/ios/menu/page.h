@@ -49,6 +49,7 @@ namespace menu
 		std::vector<Item> all;
 		int pressed = -1; // the one that a finger is on
 		int aimed = -1;   // the one that a controller is at
+		bool usesPad = false; // the player uses one, which can also be at an item of the page's other part
 
 		Item& Add(const Box& area, const std::string& help, std::function<void()> press);
 

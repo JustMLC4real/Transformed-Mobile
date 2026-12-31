@@ -43,7 +43,7 @@ namespace menu
 		const float step = (m_layout.right - m_layout.left) / kTabs;
 		const float left = m_layout.left + step * float(number), right = left + step - 6;
 		const bool isLit =
-			items.aimed < 0 ? number == 0 || items.IsNextDown() : items.IsNextAimed(); // (the first is the main one)
+			!items.usesPad ? number == 0 || items.IsNextDown() : items.IsNextAimed(); // (the first is the main one)
 		m_parts.DrawTab(canvas, {left, kTabTop, right, kTabTop + kTabHeight}, text, picture, isLit);
 		items.Add({left, kTabTop - 14, right, kTabTop + 78}, help, std::move(press));
 	}

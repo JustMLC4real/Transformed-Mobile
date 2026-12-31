@@ -726,11 +726,21 @@ static constexpr int kPieceLines = 12;
 
 - (bool)usesPad
 {
-	return [self itemsNow].aimed >= 0 || _pages->listItems.aimed >= 0;
+	return [self itemsNow].usesPad;
+}
+
+- (void)setUsesPad:(bool)usesPad
+{
+	for (menu::Items* const items : {&_pages->items, &_pages->listItems, &_pages->questionItems})
+	{
+		items->usesPad = usesPad;
+		items->aimed = usesPad ? items->aimed : -1;
+	}
 }
 
 - (void)aimAt:(int)number inList:(bool)isInList
 {
+	[self setUsesPad:true];
 	menu::Items& items = [self itemsNow];
 	items.aimed = isInList ? -1 : number;
 	_pages->listItems.aimed = isInList ? number : -1;
@@ -748,7 +758,7 @@ static constexpr int kPieceLines = 12;
 
 - (void)leavePad
 {
-	_pages->items.aimed = _pages->listItems.aimed = _pages->questionItems.aimed = -1;
+	[self setUsesPad:false];
 	[_page setNeedsDisplay];
 	[_list setNeedsDisplay];
 }
@@ -874,12 +884,33 @@ enum PadButton : uint32_t
 {
 	MakeMenuSound(kBackSound);
 	const bool isInPanel = _pages->listItems.aimed >= 0 && _pages->Current() == menu::Page::kSettings;
+	const menu::Page from = _pages->Current();
 	if (!isInPanel)
 	{
 		_pages->GoBack();
 		[self renew];
 	}
-	[self aimAtPageMain];
+	if (from == _pages->Current())
+	{
+		[self aimAtPageMain];
+		return;
+	}
+	// where that page was opened
+	constexpr int kSettingsTab = 1, kFilesTab = 2, kCreditsButton = 4, kButtonsRow = 3, kPadsRow = 5;
+	[_page.layer displayIfNeeded];
+	switch (from)
+	{
+	case menu::Page::kButtons:
+	case menu::Page::kPads:
+		[self aimAt:from == menu::Page::kPads ? kPadsRow : kButtonsRow inList:true];
+		break;
+	case menu::Page::kTest:
+		[self aimAtPageMain];
+		break;
+	default:
+		[self aimAt:from == menu::Page::kCredits ? kCreditsButton : from == menu::Page::kFiles ? kFilesTab : kSettingsTab
+			 inList:false];
+	}
 }
 
 // ---- for testing: SASRT_MENUTAPS=x,y;x,y;... taps there by itself, in the menu's units, one after another; x,y>x,y drags a touch

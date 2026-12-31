@@ -236,7 +236,11 @@ namespace
 	_isUsedUp = true;
 	StopMenuSound();
 	_menu.pages.Show(menu::Page::kTest);
-	if (!wasStopped)
+	if (wasStopped)
+	{
+		unlink([self freshResult].c_str());
+	}
+	else
 	{
 		[self takeResult];
 	}
@@ -640,21 +644,31 @@ namespace
 	const bool isGuarded = [chosen startAccessingSecurityScopedResource];
 	const std::string files = _setup.files, data = TextOf([FindGame() stringByAppendingPathComponent:@"Data"]);
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		const bool isMade = MakeTouchScreens(TextOf(chosen.path), data, files);
+		const Taken taken = MakeTouchScreens(TextOf(chosen.path), data, files);
 		if (isGuarded)
 		{
 			[chosen stopAccessingSecurityScopedResource];
 		}
-		dispatch_async(dispatch_get_main_queue(), ^{ [self finishIosVersion:isMade]; });
+		dispatch_async(dispatch_get_main_queue(), ^{ [self finishIosVersion:taken]; });
 	});
 }
 
-- (void)finishIosVersion:(bool)isMade
+- (void)finishIosVersion:(Taken)taken
 {
 	_options->SetHasTouchScreens(HasTouchScreens(_setup.files));
-	[self finishFiles:isMade ? ""
-							 : Say("This iOS version does not have the buttons that the app knows, so you get the Windows ones. "
-								   "Choose iOS version 2.0 for the iOS buttons.")];
+	switch (taken)
+	{
+	case Taken::kYes:
+		[self finishFiles:""];
+		break;
+	case Taken::kNoButtons:
+		[self finishFiles:Say("This iOS version does not have the buttons that the app knows, so you get the Windows ones. "
+							  "Choose iOS version 2.0 for the iOS buttons.")];
+		break;
+	case Taken::kNotIt:
+		[self finishFiles:Say("This is not the PC version or the iOS version of Sonic & All-Stars Racing Transformed.")];
+		break;
+	}
 }
 
 - (void)findButtonPictures:(bool)isWindows then:(std::function<void(const std::string&)>)done

@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <dirent.h>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <strings.h>
@@ -30,6 +32,8 @@ namespace
 		"ioscommonprojects/ioscommonprojects_ge", "ioscommonprojects/ioscommonprojects_it",
 		"ioscommonprojects/ioscommonprojects_sp", "iosmainfe/iosmainfe_en"};
 	const char* const kMade[] = {"touch_ios.tex", "hud_ios.bin", "intro_ios.bin", "pause_ios.bin"};
+
+	const char* const kPackList = "/data/pack/data/common.toc"; // in the .ipa
 
 	bool IsThere(const std::string& path)
 	{
@@ -242,7 +246,7 @@ namespace
 
 	void TakeFiles(const Archive& ipa, const std::string& to)
 	{
-		const Archive::Entry& listEntry = ipa.Find("/data/pack/data/common.toc");
+		const Archive::Entry& listEntry = ipa.Find(kPackList);
 		const Bytes list = art::ReadableList(EntryReader(ipa, listEntry).Read(0, listEntry.size));
 		std::vector<Wanted> wanted;
 		for (const std::string name : kKept)
@@ -357,34 +361,46 @@ std::string FindIosVersion(const std::string& documents, const std::string& file
 	return found;
 }
 
-bool MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files)
+// In a folder beside them first, so that what was there stays when this .ipa can't be used.
+Taken MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files)
 {
+	namespace fs = std::filesystem;
+	const fs::path all = files, fresh = all / "fresh";
+	std::error_code ignored;
+	Taken outcome = Taken::kNotIt;
 	try
 	{
-		const std::string kept = files + "/ios";
-		mkdir(kept.c_str(), 0770);
+		fs::remove_all(fresh);
+		fs::create_directories(fresh / "ios");
 		const double start = Seconds();
-		TakeFiles(Archive(ipa), kept);
+		const Archive archive(ipa);
+		archive.Find(kPackList);
+		outcome = Taken::kNoButtons;
+		TakeFiles(archive, fresh / "ios");
 		const double taken = Seconds();
-		art::MakeTouchScreens(data, kept, files);
+		art::MakeTouchScreens(data, fresh / "ios", fresh);
+		unlink(MarkOfMade(files).c_str());
+		for (const char* const old : {"ios", "buttons_ios", "buttons_test"})
+		{
+			fs::remove_all(all / old);
+		}
+		fs::rename(fresh / "ios", all / "ios");
+		for (const char* const name : kMade)
+		{
+			fs::rename(fresh / name, all / name);
+		}
 		art::SaveFile(MarkOfMade(files), {});
+		outcome = Taken::kYes;
 		Log("touch screens of the iOS version: read in %.1f s, made in %.1f s", taken - start, Seconds() - taken);
-		return true;
 	}
 	catch (const std::exception& error)
 	{
-		Log("no touch screens of the iOS version: %s", error.what());
+		Log("no touch screens of this iOS version: %s", error.what());
 	}
-	for (const char* const name : kMade)
+	fs::remove_all(fresh, ignored);
+	if (outcome != Taken::kYes)
 	{
-		unlink((files + "/" + name).c_str());
+		std::ofstream mark(MarkOfRefused(files, ipa));
 	}
-	try
-	{
-		art::SaveFile(MarkOfRefused(files, ipa), {});
-	}
-	catch (const std::exception&) // (it is tried again the next time then)
-	{
-	}
-	return false;
+	return outcome;
 }
