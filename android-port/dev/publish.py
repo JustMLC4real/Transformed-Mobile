@@ -4,6 +4,9 @@ It starts with one snapshot of Re-Transformed as it was when the port began, whi
 come the port's own commits of both, in the order they were made. A commit that takes over a newer Re-Transformed names its
 author and version too. Re-Transformed's own commits aren't in it.
 
+A merge counts as one commit. When what it takes in was published as a branch before, its message can end with "Published
+before, up to <commit>": then the merge has that as its second parent there too, and those commits stay to be seen.
+
 The outcome depends on nothing but those commits, so running it again gives the same history with the newer commits after
 it, and a push only adds those. Nothing is sent from here: the outcome is build/github, branch main.
 
@@ -38,6 +41,8 @@ OWNER = ('JustMLC4real', '146988216+JustMLC4real@users.noreply.github.com')
 GAMES_OWN = 'Re-Transformed/recon/Game/Build/ASN_App.ico'
 DEVICE_SERIAL = re.compile(rb'\bZY[0-9A-Z]{8}\b')  # of a phone, in old test scripts: nobody else's business
 REMOVED = ('0', '0' * 40)  # what `git update-index` takes as a mode and a name for a file that goes
+# In the message of a merge: the last commit of what was merged, where that was published as a branch of its own.
+ITS_BRANCH = re.compile(r'^Published before, up to ([0-9a-f]{40})$', re.M)
 PRIVATE_WORDS = PORT / 'private_words.txt'  # of this computer: what may be in no file and no message, one on each line
 
 
@@ -111,10 +116,10 @@ def write_tree(trees, cleaned):
     return text('write-tree')
 
 
-def write_commit(tree, parent, message, time):
+def write_commit(tree, parents, message, time):
     who = {f'GIT_{role}_{what}': value for role in ('AUTHOR', 'COMMITTER')
            for what, value in (('NAME', OWNER[0]), ('EMAIL', OWNER[1]), ('DATE', f'{time} +0100'))}
-    return text('commit-tree', tree, *(['-p', parent] if parent else []), data=message.encode(), **who)
+    return text('commit-tree', tree, *(part for parent in parents for part in ('-p', parent)), data=message.encode(), **who)
 
 
 def files_with(pattern):
@@ -158,7 +163,7 @@ def main():
     first = next(commit for commit in commits if commit.folder == 'Re-Transformed')
     base = upstream_of(first.name)
     trees, cleaned = {'Re-Transformed': base}, {}
-    tip = write_commit(write_tree(trees, cleaned), None, SNAPSHOT_MESSAGE.format(commit=base), commits[0].time - 60)
+    tip = write_commit(write_tree(trees, cleaned), [], SNAPSHOT_MESSAGE.format(commit=base), commits[0].time - 60)
     for commit in commits:
         folder = SOURCES[commit.folder][0]
         author = text('log', '-1', '--format=%an|%ae', commit.name, folder=folder)
@@ -169,7 +174,7 @@ def main():
             base = upstream_of(commit.name)
             message += '\n\n' + CREDIT.format(commit=base)
         trees[commit.folder] = commit.name
-        tip = write_commit(write_tree(trees, cleaned), tip, message, commit.time)
+        tip = write_commit(write_tree(trees, cleaned), [tip, *ITS_BRANCH.findall(message)], message, commit.time)
     git('update-ref', 'refs/heads/main', tip)
     INDEX.unlink(missing_ok=True)
 
