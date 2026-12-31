@@ -245,13 +245,21 @@ namespace
 		return s_has;
 	}
 
-	void TapDevice(float strength)
+	constexpr float kTrial = .63f; // the strength of a tap or a trial at 100%
+
+	void Tap(float strength)
+	{
+		static UIImpactFeedbackGenerator* const s_tapper =
+			[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleHeavy];
+		[s_tapper impactOccurredWithIntensity:std::min(strength, 1.f)];
+	}
+
+	void KeepTapping(float strength)
 	{
 		constexpr double kEvery = .06; // seconds
-		static UIImpactFeedbackGenerator* s_tapper;
 		static NSTimer* s_timer;
 		static float s_strength;
-		s_strength = std::min(strength, 1.f);
+		s_strength = strength;
 		if (strength <= 0)
 		{
 			[s_timer invalidate];
@@ -260,8 +268,7 @@ namespace
 		}
 		if (!s_timer)
 		{
-			s_tapper = s_tapper ?: [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleHeavy];
-			void (^const tap)(NSTimer*) = ^(NSTimer*) { [s_tapper impactOccurredWithIntensity:s_strength]; };
+			void (^const tap)(NSTimer*) = ^(NSTimer*) { Tap(s_strength); };
 			s_timer = [NSTimer scheduledTimerWithTimeInterval:kEvery repeats:YES block:tap];
 			tap(s_timer);
 		}
@@ -272,7 +279,7 @@ namespace
 		static std::optional<Motor> s_motor;
 		if (HasOnlyTaps())
 		{
-			TapDevice(strength);
+			KeepTapping(strength);
 			return;
 		}
 		if (!s_motor && CanDeviceShake())
@@ -380,11 +387,25 @@ bool CanDeviceShake()
 	return HasOnlyTaps() || CHHapticEngine.capabilitiesForHardware.supportsHaptics;
 }
 
+void TapDevice(int percent)
+{
+	if (percent > 0)
+	{
+		Tap(kTrial * float(percent) / 100);
+	}
+}
+
 void TryDeviceShake(int percent)
 {
-	constexpr float kStrength = .63f;
-	ShakeDevice(kStrength * float(percent) / 100);
-	After(.25, ^{ ShakeDevice(0); });
+	static int s_trials;
+	const int its = ++s_trials;
+	ShakeDevice(kTrial * float(percent) / 100);
+	After(.25, ^{
+		if (its == s_trials) // (else another one has begun meanwhile)
+		{
+			ShakeDevice(0);
+		}
+	});
 }
 
 void TryPadShake(int percent)

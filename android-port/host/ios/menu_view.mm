@@ -1,4 +1,5 @@
 #include "menu_view.h"
+#include "pads.h"
 #include "sound/menu_sound.h"
 #include <cmath>
 #include <map>
@@ -661,17 +662,10 @@ static constexpr int kPieceLines = 12;
 	[self renew]; // (it may have been the button that ends it)
 }
 
-// The small tap of a press, unless the player has turned the device's vibration off.
-- (void)tapFinger
-{
-	if (_options->TouchShake())
-	{
-		[[UISelectionFeedbackGenerator new] selectionChanged];
-	}
-}
-
+// A press gives a tap, as strong as the player chose for the device; when that is what was changed, its own trial is there already.
 - (void)press:(bool)isInList number:(int)number step:(int)step
 {
+	const int shakeBefore = _options->TouchShake();
 	const bool isLevel = _pages->Current() == menu::Page::kSettings && !isInList && number <= menu::kLevels;
 	MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
 	if (_pages->IsAsking())
@@ -683,7 +677,10 @@ static constexpr int kPieceLines = 12;
 	{
 		_pages->Press(isInList, number, step);
 	}
-	[self tapFinger]; // (after it, as it may be that setting)
+	if (_options->TouchShake() == shakeBefore)
+	{
+		TapDevice(shakeBefore);
+	}
 	[self renew];
 }
 
@@ -857,7 +854,7 @@ enum PadButton : uint32_t
 	else if (const Place* const next = Nearest(places, *now, across, down))
 	{
 		MakeMenuSound(kNavigate);
-		[self tapFinger];
+		TapDevice(_options->TouchShake());
 		[self aimAt:next->number inList:next->isInList];
 	}
 }

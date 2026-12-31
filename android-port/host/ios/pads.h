@@ -13,6 +13,7 @@ menu::Pad PadNow(); // the one that was used last
 void GivePadsToGame(const std::string& folder);
 
 bool CanDeviceShake();
-// For a moment, as strong as this percentage.
+// One tap, or shaking for a moment, as strong as this percentage.
+void TapDevice(int percent);
 void TryDeviceShake(int percent);
 void TryPadShake(int percent);
