@@ -36,6 +36,7 @@ def gather():
     for library in (BUILD / 'game.dylib', BUILD / 'justvk/libjustvk.dylib', BUILD / 'justmtl/libjustmtl.dylib'):
         shutil.copy2(library, frameworks)
     shutil.copytree(MOLTENVK, frameworks / MOLTENVK.name)
+    shutil.copy2(PORT / 'app/assets/credits.txt', APP)
     shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
 
 

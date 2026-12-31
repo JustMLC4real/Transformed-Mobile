@@ -1,5 +1,9 @@
 #include "game_screen.h"
+#include "app/device_test.h"
+#include "app/frame_cost.h"
+#include "app/play_watch.h"
 #include "chip/chip_test.h"
+#include "launcher/save_file.h"
 #include "processor_speed.h"
 #include "run.h"
 #include "thread_times.h"
@@ -19,24 +23,27 @@ namespace
 {
 	const double kLongAgo = -10; // in seconds since the start
 
-	std::mutex g_lock; // guards the next two
+	std::mutex g_lock; // guards the next three
 	std::condition_variable g_changed;
 	bool g_isInFront = true;
+	bool g_isPaused = false; // the device's test, by the player
 	double g_cameBackAt = kLongAgo;
 	std::atomic<int> g_frames;
+	std::atomic<bool> g_hasTestEnded;
 
 	// ---- what the game asks
 
-	// Whether the app came back just now; told once. A race is paused then.
+	// Whether the app came back just now; told once. A race is paused then, but not that of the device's test, which has a pause of
+	// its own (test_overlay.h).
 	int h_CameBack()
 	{
 		std::lock_guard<std::mutex> hold(g_lock);
 		const double at = g_cameBackAt;
 		g_cameBackAt = kLongAgo;
-		return Seconds() - at < 2;
+		return Seconds() - at < 2 && !IsDeviceTest();
 	}
 
-	// iOS has no back key, and this app no device test yet.
+	// iOS has no back key.
 	int h_No()
 	{
 		return 0;
@@ -45,9 +52,6 @@ namespace
 	const Export app[] = {
 		{"h_CameBack", (void*)&h_CameBack},
 		{"h_BackKey", (void*)&h_No},
-		{"h_TestAfterUpdate", (void*)&h_No},
-		{"h_TestHolds", (void*)&h_No},
-		{"h_TestNewLevel", (void*)&h_No},
 	};
 	EXPORTS(app);
 
@@ -68,7 +72,7 @@ namespace
 	{
 		const int kSeconds = 5;
 		u64 idleBefore = 0;
-		for (int before = 0;;)
+		for (int before = 0; !g_hasTestEnded;)
 		{
 			sleep(kSeconds);
 			const int frames = g_frames;
@@ -83,6 +87,32 @@ namespace
 			ReportProcessorSpeed();
 			before = frames;
 		}
+		return nullptr;
+	}
+
+	// The player's own saved game, or one that leaves it alone: for the device's test, and with everything unlocked. That one begins
+	// as a copy, for the player's volumes and times.
+	std::string SaveFolder(const std::string& files)
+	{
+		if (getenv("SASRT_TEST"))
+		{
+			return files + "/save_test";
+		}
+		if (!getenv("SART_UNLOCKALL"))
+		{
+			return files + "/save";
+		}
+		const std::string unlocked = files + "/save_unlocked", name = std::string("/") + SaveFile::kName;
+		mkdir(unlocked.c_str(), 0770);
+		if (access((unlocked + name).c_str(), F_OK))
+		{
+			const SaveFile save(files);
+			if (save.IsThere())
+			{
+				WriteFile(unlocked + name, ReadFile(save.Path()));
+			}
+		}
+		return unlocked;
 	}
 
 	// NAME=value goes into the environment, -word to the game.
@@ -111,12 +141,15 @@ namespace
 void HostFrameShown()
 {
 	++g_frames;
+	TestFrame();
+	WatchFrame();
 }
 
 // The game's thread stops here while the app is away: iOS ends an app that draws then.
 void HostFrameWait()
 {
 	std::unique_lock<std::mutex> hold(g_lock);
+	g_changed.wait(hold, [] { return !g_isPaused; });
 	if (g_isInFront)
 	{
 		return;
@@ -135,10 +168,23 @@ bool HostInFront()
 
 bool HostWantsSmallPicture()
 {
-	return false;
+	return TestWantsPicture() || WatchWantsPicture();
 }
 
-void HostSmallPicture(const std::vector<u32>&, float) {}
+void HostSmallPicture(const std::vector<u32>& pixels, float shape)
+{
+	IsDeviceTest() ? TestPicture(pixels, shape) : WatchPicture(pixels);
+}
+
+// iOS doesn't open an app again by itself, so this one stays, to show the result.
+void TestEnds()
+{
+	g_hasTestEnded = true;
+	while (true)
+	{
+		pause();
+	}
+}
 
 void* HostVulkan()
 {
@@ -154,6 +200,26 @@ void SetGameWindow(void* metalLayer, int width, int height)
 	g_windowHeight = height;
 }
 
+int GameFrames()
+{
+	return g_frames;
+}
+
+void PauseDeviceTest(bool isPaused)
+{
+	PauseTest(isPaused);
+	{
+		std::lock_guard<std::mutex> hold(g_lock);
+		g_isPaused = isPaused;
+	}
+	g_changed.notify_all();
+}
+
+bool HasDeviceTestEnded()
+{
+	return g_hasTestEnded;
+}
+
 void SetGameInFront(bool isInFront)
 {
 	{
@@ -167,10 +233,10 @@ void StartGameScreen(const GameFolders& folders, const std::string& options)
 {
 	Seconds(); // the log counts from here
 	g_gameFolder = folders.game;
-	setenv("SASRT_SAVE", (folders.files + "/save").c_str(), 1);
 	setenv("SASRT_LIBRARIES", folders.parts.c_str(), 1);
 	Log("options: %s", options.c_str());
 	std::vector<std::string> arguments = ReadOptions(options);
+	setenv("SASRT_SAVE", SaveFolder(folders.files).c_str(), 1);
 	if (std::find(arguments.begin(), arguments.end(), "-chiptest") != arguments.end())
 	{
 		g_saveFolder = folders.files + "/save"; // (the renderer keeps its files beside it)

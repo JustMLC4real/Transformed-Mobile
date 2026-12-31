@@ -1,0 +1,52 @@
+// The settings: on the left the levels, and the general settings that go for every level; on the right a list with the
+// settings of the chosen one.
+#pragma once
+#include "page.h"
+
+namespace menu
+{
+	class SettingsPage : public PageView
+	{
+	public:
+		using PageView::PageView;
+
+		void Open() override;
+		void Draw(Canvas& canvas, Items& items) override;
+		Box ListArea() const override;
+		float ListHeight() const override;
+		void DrawList(Canvas& canvas, Items& items) override;
+
+		int MainItem() const override { return m_showsGeneral ? kLevels : m_options.Level(); }
+
+		void ShowGeneral() { m_showsGeneral = true; }
+
+		// The help of what was touched last, by which its row stays lit.
+		std::string keptHelp;
+
+	private:
+		// What a row of the list shows.
+		struct Row
+		{
+			std::string name, help, label;
+			bool canGoLower = false, canGoHigher = false, isChanged = false;
+			std::function<void(int)> step;
+			std::function<void()> open; // instead of values
+		};
+
+		void DrawChoice(Canvas& canvas, Items& items, int number, const std::string& help);
+		void DrawLevel(Canvas& canvas, Items& items, int level);
+		void DrawGeneral(Canvas& canvas, Items& items);
+		void DrawPanel(Canvas& canvas, Items& items);
+		void AddReset(Canvas& canvas, Items& items, float left, float right, const std::string& text,
+			const std::string& help, bool isSo, std::function<void()> press) const;
+		std::vector<Row> Rows() const;
+		std::vector<Row> GeneralRows() const;
+		Row LanguageRow(
+			bool isOfGame, const std::string& name, const std::string& help, const std::string& helpWithout) const;
+		Row SwitchRow(const std::string& name, const std::string& help, bool isOn, void (Options::*set)(bool)) const;
+		void DrawRow(Canvas& canvas, Items& items, const Row& row, const Box& area) const;
+		float PanelLeft() const;
+
+		bool m_showsGeneral = false;
+	};
+} // namespace menu

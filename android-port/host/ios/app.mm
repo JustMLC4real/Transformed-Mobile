@@ -1,22 +1,29 @@
 // The app on iOS: a window that the game draws on, the player's fingers, and the app going away and coming back.
 //
 // The player puts the folder of the PC version in the app's documents, with Finder or the Files app, and the iOS version (an
-// .ipa) as well for its touch buttons and race screen. Beside them the app keeps run.log there, and reads options.txt when
-// there is one.
+// .ipa) as well for its touch buttons and race screen. The first time it makes what it needs out of those (ios_version.h), and
+// from then on it opens with the start screen (launcher/launcher.h). Beside them it keeps its logs in the documents. For testing it starts
+// the game at once when there are words in options.txt there, or it was given settings as dev/race_ios.py does.
 #include "apple.h"
 #include "game_screen.h"
 #include "ios_version.h"
+#include "launcher/file_picker.h"
+#include "launcher/game_files.h"
+#include "launcher/launcher.h"
+#include "launcher/run_logs.h"
+#include "launcher/trouble.h"
+#include "pads.h"
+#include "readout.h"
 #include "run.h"
+#include "test_overlay.h"
 #include "tilt.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <fcntl.h>
-#include <unistd.h>
 
 namespace
 {
-	// The Low level of the Android app (SettingList.java), until this app has settings of its own.
+	// Without the start screen: its Low level (menu/options.cpp), so that tests are alike.
 	NSString* const kUsualOptions = @"SASRT_SCENE=60 SART_FRAMECAP=60 SART_SHADOWLEVEL=2 SART_SHADOWQUALITY=1 "
 									 "SART_LIGHTLEVEL=1 SART_AMBIENTOCCLUSION=0 SART_ANTIALIAS=1 SART_TEXTUREFILTER=2 "
 									 "SART_TEXTURELEVEL=2 SART_MODELLEVEL=0 SART_WATERLEVEL=2 SART_REFLECTIONS=0 "
@@ -25,42 +32,6 @@ namespace
 	NSString* FolderOf(NSSearchPathDirectory kind)
 	{
 		return NSSearchPathForDirectoriesInDomains(kind, NSUserDomainMask, YES).firstObject;
-	}
-
-	bool HasGame(NSString* folder)
-	{
-		NSString* const mark = [folder stringByAppendingPathComponent:@"Data/GameAssets.toc"];
-		return [NSFileManager.defaultManager fileExistsAtPath:mark];
-	}
-
-	// The PC version's folder: the documents themselves, or a folder in them. nil: it isn't there.
-	NSString* FindGame()
-	{
-		NSString* const documents = FolderOf(NSDocumentDirectory);
-		if (HasGame(documents))
-		{
-			return documents;
-		}
-		for (NSString* name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:documents error:nil])
-		{
-			NSString* const folder = [documents stringByAppendingPathComponent:name];
-			if (HasGame(folder))
-			{
-				return folder;
-			}
-		}
-		return nil;
-	}
-
-	void LogToFile(NSString* path)
-	{
-		const int file = open(path.fileSystemRepresentation, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0660);
-		if (file >= 0)
-		{
-			g_logFile = file;
-			dup2(file, STDOUT_FILENO);
-			dup2(file, STDERR_FILENO);
-		}
 	}
 
 	// The game looks for its ready-made shaders beside the saved game.
@@ -76,28 +47,47 @@ namespace
 		}
 	}
 
-	// Before anything else: the log, and the app's own folder.
-	void Prepare()
+	std::string Files()
 	{
-		[NSFileManager.defaultManager createDirectoryAtPath:FolderOf(NSApplicationSupportDirectory)
-								withIntermediateDirectories:YES
-												 attributes:nil
-													  error:nil];
-		LogToFile([FolderOf(NSDocumentDirectory) stringByAppendingPathComponent:@"run.log"]);
+		return FolderOf(NSApplicationSupportDirectory).fileSystemRepresentation;
 	}
 
-	void Start(NSString* game)
+	std::string Documents()
+	{
+		return FolderOf(NSDocumentDirectory).fileSystemRepresentation;
+	}
+
+	TroubleWatch Watch()
+	{
+		return TroubleWatch(Files(), Documents() + "/run.log");
+	}
+
+	// What a test wants the game to have, or nil.
+	NSString* TestOptions()
+	{
+		NSString* const file = [FolderOf(NSDocumentDirectory) stringByAppendingPathComponent:@"options.txt"];
+		NSString* const words =
+			[[NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding
+										  error:nil] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+		if (getenv("SASRT_MENUTAPS")) // (menu_view.mm: the test goes through the start screen)
+		{
+			return nil;
+		}
+		const bool isGiven = getenv("SART_AUTORACE") || getenv("SART_AUTOMENU") || getenv("SART_AUTOEVENT");
+		return words.length || isGiven ? words ?: @"" : nil;
+	}
+
+	NSString* UsualOptions()
+	{
+		const bool isMobile = HasTouchScreens(Files());
+		return [kUsualOptions stringByAppendingString:isMobile ? @" SART_TOUCHMODE=mobile" : @" SART_TOUCHMODE=windows"];
+	}
+
+	void Start(NSString* game, NSString* options)
 	{
 		NSString* const documents = FolderOf(NSDocumentDirectory);
 		NSString* const files = FolderOf(NSApplicationSupportDirectory);
 		PutShaders(files);
-		const bool isMobile = HasTouchScreens(files.fileSystemRepresentation);
-		NSString* const usual =
-			[kUsualOptions stringByAppendingString:isMobile ? @" SART_TOUCHMODE=mobile" : @" SART_TOUCHMODE=windows"];
-		NSString* const own = [NSString stringWithContentsOfFile:[documents stringByAppendingPathComponent:@"options.txt"]
-														encoding:NSUTF8StringEncoding
-														   error:nil];
-		NSString* const options = own ? [NSString stringWithFormat:@"%@ %@", usual, own] : usual;
 		StartGameScreen({game.fileSystemRepresentation, files.fileSystemRepresentation,
 							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation,
 							documents.fileSystemRepresentation},
@@ -184,6 +174,9 @@ namespace
 {
 	bool _isStarted;
 	UILabel* _message;
+	UIButton* _choose;
+	Launcher* _launcher; // until the game starts
+	bool _isPlaying;
 }
 
 - (void)loadView
@@ -234,27 +227,65 @@ namespace
 		return;
 	}
 	_isStarted = true;
-	Prepare();
-	const std::string files = FolderOf(NSApplicationSupportDirectory).fileSystemRepresentation;
-	const std::string ipa = HasTouchScreens(files)
-								? ""
-								: FindIosVersion(FolderOf(NSDocumentDirectory).fileSystemRepresentation, files);
-	if (ipa.empty())
+	[_choose removeFromSuperview];
+	const std::string files = Files();
+	const std::string ipa = HasTouchScreens(files) ? "" : FindIosVersion(Documents(), files);
+	const bool hasMenu = HasMenuPictures(files);
+	if (ipa.empty() && hasMenu)
 	{
-		[self start:game];
+		[self open];
 		return;
 	}
-	[self say:@"Making the touch buttons and the race screen out of your iOS version. This is only done once."];
+	[self say:@"Making the start screen and the touch buttons out of your copies of the game. This is only done once."];
 	const std::string data = [game stringByAppendingPathComponent:@"Data"].fileSystemRepresentation;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		MakeTouchScreens(ipa, data, files);
-		dispatch_async(dispatch_get_main_queue(), ^{ [self start:game]; });
+		if (!hasMenu)
+		{
+			MakeMenuPictures(data, files);
+		}
+		if (!ipa.empty())
+		{
+			MakeTouchScreens(ipa, data, files);
+		}
+		dispatch_async(dispatch_get_main_queue(), ^{ [self open]; });
 	});
 }
 
-- (void)start:(NSString*)game
+// The start screen, or the game when a test wants that, or when there is no start screen.
+- (void)open
 {
 	[_message removeFromSuperview];
+	if (NSString* const words = TestOptions())
+	{
+		[self start:[NSString stringWithFormat:@"%@ %@", UsualOptions(), words] isTest:false];
+		return;
+	}
+	if (!HasMenuPictures(Files()) || ![self openMenu])
+	{
+		[self start:UsualOptions() isTest:false];
+	}
+}
+
+- (Launcher*)openMenu
+{
+	__weak GameController* const weakSelf = self;
+	_launcher = [[Launcher alloc] initOver:self
+									 setup:{Files(), Documents(), [weakSelf](const std::string& options, bool isTest)
+											   { [weakSelf leaveMenuFor:@(options.c_str()) isTest:isTest]; }}];
+	return _launcher;
+}
+
+- (void)leaveMenuFor:(NSString*)options isTest:(bool)isTest
+{
+	[_launcher close];
+	_launcher = nil;
+	[self start:options isTest:isTest];
+}
+
+- (void)start:(NSString*)options isTest:(bool)isTest
+{
+	RunLogs(Documents()).BeginGame();
+	UIApplication.sharedApplication.idleTimerDisabled = YES;
 	UIScreen* const screen = self.view.window.screen ?: UIScreen.mainScreen;
 	self.view.contentScaleFactor = screen.nativeScale;
 	const CGSize size = self.view.bounds.size;
@@ -263,14 +294,94 @@ namespace
 	CAMetalLayer* const layer = static_cast<CAMetalLayer*>(self.view.layer);
 	layer.drawableSize = CGSizeMake(width, height);
 	SetGameWindow((__bridge void*)layer, width, height);
-	Start(game);
+	if (!isTest) // (the test tells itself what went wrong in it)
+	{
+		_isPlaying = true;
+		setenv("SASRT_WATCH", Watch().Noticed().c_str(), 1);
+		Watch().SetPlaying(true);
+	}
+	if (!isTest)
+	{
+		GivePadsToGame(Files());
+	}
+	Start(FindGame(), options);
+	const char* const numbers = getenv("SASRT_SHOWFPS");
+	if (isTest)
+	{
+		__weak GameController* const weakSelf = self;
+		[self.view addSubview:[[TestOverlay alloc] initOver:self.view
+												   pictures:MenuPictures(Files())
+													buttons:TestButtonPictures(Files())
+													  ended:[weakSelf](bool wasStopped) { [weakSelf endTest:wasStopped]; }]];
+	}
+	else if (numbers && HasMenuPictures(Files()))
+	{
+		ShowReadout(self.view, atoi(numbers), MenuPictures(Files()));
+	}
+}
+
+- (void)endTest:(bool)wasStopped
+{
+	[[self openMenu] showResult:wasStopped];
+}
+
+// The app comes to the front or goes away.
+- (void)setInFront:(bool)isInFront
+{
+	SetGameInFront(isInFront);
+	[_launcher setInFront:isInFront];
+	if (_isPlaying)
+	{
+		Watch().SetPlaying(isInFront);
+	}
+	[self.view setNeedsLayout]; // (the game may have been put there meanwhile)
 }
 
 - (void)askForGame
 {
-	[self say:@"Put the folder of the PC version in this app: in Finder, choose this device, then Files, and drag the folder "
-			   "onto Sonic Transformed. For the touch buttons of the iOS version, drag its .ipa file there too. Then open the "
-			   "app again."];
+	[self say:@"Choose the folder of the PC version, if it is on this device. Or in Finder or iTunes on a computer: choose this "
+			   "device, then Files, and drag the folder onto Sonic Transformed. The .ipa of the iOS version can go there too, for "
+			   "its touch buttons."];
+	if (_choose)
+	{
+		return;
+	}
+	_choose = [UIButton buttonWithType:UIButtonTypeSystem];
+	[_choose setTitle:@"Choose folder" forState:UIControlStateNormal];
+	_choose.titleLabel.font = [UIFont boldSystemFontOfSize:20];
+	const CGSize size = self.view.bounds.size;
+	_choose.frame = CGRectMake(size.width / 2 - 110, size.height - 90, 220, 50);
+	[_choose addTarget:self action:@selector(chooseGame) forControlEvents:UIControlEventTouchUpInside];
+	[self.view addSubview:_choose];
+}
+
+- (void)chooseGame
+{
+	__weak GameController* const weakSelf = self;
+	PickFolder(self, [weakSelf](NSURL* chosen) { [weakSelf takeGame:chosen]; });
+}
+
+- (void)takeGame:(NSURL*)chosen
+{
+	_choose.enabled = NO;
+	__weak GameController* const weakSelf = self;
+	TakeGame(chosen,
+		[weakSelf](int64_t done, int64_t of)
+		{ [weakSelf say:[NSString stringWithFormat:@"Copying the game: %lld of %lld MB", done >> 20, of >> 20]]; },
+		[weakSelf](const std::string& problem) { [weakSelf finishTaking:problem]; });
+}
+
+- (void)finishTaking:(const std::string&)problem
+{
+	_choose.enabled = YES;
+	if (problem.empty())
+	{
+		[self startIfThere];
+	}
+	else
+	{
+		[self say:@(problem.c_str())];
+	}
 }
 
 - (void)say:(NSString*)text
@@ -299,7 +410,12 @@ namespace
 
 - (BOOL)application:(UIApplication*)application didFinishLaunchingWithOptions:(NSDictionary*)options
 {
-	application.idleTimerDisabled = YES;
+	[NSFileManager.defaultManager createDirectoryAtPath:FolderOf(NSApplicationSupportDirectory)
+							withIntermediateDirectories:YES
+											 attributes:nil
+												  error:nil];
+	RunLogs(Documents()).BeginMenu();
+	application.idleTimerDisabled = getenv("SASRT_MENUTAPS") != nullptr; // (a test would find a black screen)
 	[AVAudioSession.sharedInstance setCategory:AVAudioSessionCategorySoloAmbient error:nil];
 	[AVAudioSession.sharedInstance setPreferredSampleRate:48000 error:nil];
 	[AVAudioSession.sharedInstance setActive:YES error:nil];
@@ -311,14 +427,13 @@ namespace
 
 - (void)applicationWillResignActive:(UIApplication*)application
 {
-	SetGameInFront(false);
+	[static_cast<GameController*>(self.window.rootViewController) setInFront:false];
 }
 
 - (void)applicationDidBecomeActive:(UIApplication*)application
 {
 	[AVAudioSession.sharedInstance setActive:YES error:nil];
-	SetGameInFront(true);
-	[self.window.rootViewController.view setNeedsLayout]; // (the game may have been put there meanwhile)
+	[static_cast<GameController*>(self.window.rootViewController) setInFront:true];
 }
 
 @end

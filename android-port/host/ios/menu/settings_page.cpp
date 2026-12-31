@@ -1,0 +1,302 @@
+#include "settings_page.h"
+#include "device_test.h"
+#include "words.h"
+#include <algorithm>
+
+namespace menu
+{
+	namespace
+	{
+		constexpr float kLevelWidth = 342, kLevelHeight = 80, kLevelStep = 84.4f;
+		constexpr float kResetTop = 180, kResetBottom = 230;
+	} // namespace
+
+	void SettingsPage::Open()
+	{
+		m_showsGeneral = false;
+	}
+
+	// ---- on the left
+
+	void SettingsPage::Draw(Canvas& canvas, Items& items)
+	{
+		m_parts.DrawHeading(canvas, m_layout.left, Say("SETTINGS"), Say("Choose a level and change it"));
+		for (int level = 0; level < kLevels; ++level)
+		{
+			DrawLevel(canvas, items, level);
+		}
+		DrawGeneral(canvas, items);
+		// (last, as it goes over what is next to it)
+		const int edged = items.aimed < 0 ? MainItem() : items.aimed;
+		if (edged <= kLevels)
+		{
+			const float top = kPageTop + float(edged) * kLevelStep;
+			m_parts.DrawEdge(canvas, {m_layout.left, top, m_layout.left + kLevelWidth, top + kLevelHeight});
+		}
+		DrawPanel(canvas, items);
+		AddButton(canvas, items, {m_layout.right - 250, 46, m_layout.right, 98}, Say("DEVICE TEST"),
+			Say("Let your device drive a short race to find the best level"), [this] { m_kit.host.show(Page::kTest); });
+	}
+
+	// The button of a level or, after those, of the general settings. The level in use stays lit when those are shown.
+	void SettingsPage::DrawChoice(Canvas& canvas, Items& items, int number, const std::string& help)
+	{
+		const float top = kPageTop + float(number) * kLevelStep;
+		const Box area = {m_layout.left, top, m_layout.left + kLevelWidth, top + kLevelHeight};
+		m_parts.DrawButton(canvas, area, number == MainItem() || number == m_options.Level() || items.IsNextDown());
+		items.Add(area, help,
+			[this, number]
+			{
+				m_showsGeneral = number == kLevels;
+				if (number < kLevels)
+				{
+					m_options.ChooseLevel(number);
+				}
+			});
+	}
+
+	void SettingsPage::DrawLevel(Canvas& canvas, Items& items, int level)
+	{
+		const std::optional<DeviceTest> test = DeviceTest::Read(m_options.TestResult());
+		DrawChoice(canvas, items, level, Options::About(level));
+		const float left = m_layout.left, top = kPageTop + float(level) * kLevelStep;
+		m_parts.DrawMedal(canvas, level, left + 58, top + kLevelHeight / 2, 68);
+		if (level == m_options.Level())
+		{
+			canvas.DrawTick(left + 84, top + kLevelHeight - 19, 12);
+		}
+		const std::string name = Options::NameOf(level);
+		const float room = kLevelWidth - 186, nameY = top + (test ? 38 : 45); // (below the gloss)
+		m_parts.bold.DrawFitted(canvas, name, left + 116, nameY, 19, room, Align::kFrom, kWhite);
+		float x = left + 134 + std::min(room, m_parts.bold.Width(name, 19));
+		if (m_options.IsChanged(level))
+		{
+			m_parts.DrawPicture(canvas, "star", x, nameY - 7, 21);
+			x += 27;
+		}
+		if (test && test->BestLevel(m_options) == level)
+		{
+			m_parts.DrawPicture(canvas, "ribbon", x + 2, nameY - 7, 26);
+		}
+		const auto line = [&](const std::string& text, float y, float high)
+		{
+			m_parts.din.DrawFitted(canvas, text, left + 117, y, high, kLevelWidth - 130, Align::kFrom, kSoft);
+		};
+		line(m_options.LabelOf(level, kResolution), nameY + (test ? 17 : 21), test ? 13 : 14);
+		if (test)
+		{
+			const auto rate = [&](bool isHot)
+			{
+				return std::to_string(test->RateOf(m_options, level, isHot));
+			};
+			line(test->CanHave(level) ? Say("cool %s · hot %s", {rate(false), rate(true)}) : Say("TOO HEAVY?"),
+				nameY + 32, 13);
+		}
+	}
+
+	void SettingsPage::DrawGeneral(Canvas& canvas, Items& items)
+	{
+		DrawChoice(canvas, items, kLevels, Say("Language, touch controls and quick start"));
+		const float left = m_layout.left, top = kPageTop + kLevels * kLevelStep, room = kLevelWidth - 130;
+		m_parts.DrawGear(canvas, left + 58, top + kLevelHeight / 2, 29, m_showsGeneral);
+		m_parts.bold.DrawFitted(canvas, Say("GENERAL"), left + 116, top + 38, 19, room, Align::kFrom, kWhite);
+		const auto line = [&](const std::string& name, const std::string& value, float y)
+		{
+			m_parts.din.DrawFitted(canvas, Say(name) + ": " + value, left + 117, y, 13, room, Align::kFrom, kSoft);
+		};
+		line("Language", m_options.LanguageLabel(false), top + 55);
+		line("Touch controls", m_options.ControlsLabel(), top + 70);
+	}
+
+	// ---- on the right
+
+	float SettingsPage::PanelLeft() const
+	{
+		return m_layout.left + kLevelWidth + 22;
+	}
+
+	void SettingsPage::DrawPanel(Canvas& canvas, Items& items)
+	{
+		const int level = m_options.Level();
+		const std::optional<DeviceTest> test = DeviceTest::Read(m_options.TestResult());
+		const bool isChanged = m_options.IsChanged(level), isOptimized = test && m_options.IsOptimized(*test, level);
+		const std::string title = m_showsGeneral ? Say("GENERAL")
+								  : isChanged
+									  ? Say(isOptimized ? "%s  OPTIMIZED" : "%s  CHANGED", {Options::NameOf(level)})
+									  : Options::NameOf(level);
+		m_parts.DrawWindow(canvas, {PanelLeft(), kPageTop, m_layout.right, kPageBottom}, title);
+		if (m_showsGeneral)
+		{
+			return;
+		}
+		// back to the level as it comes, or as it suits this device; lit when that is how it stands
+		const float left = PanelLeft() + 18, right = m_layout.right - 18, width = (right - left - 12) / 2;
+		AddReset(canvas, items, left, left + width, Say("RESET TO DEFAULT"),
+			Say("Puts everything in this level back to how it came"), !isChanged,
+			[this, level] { m_options.Restore(level); });
+		AddReset(canvas, items, right - width, right, Say("RESET TO OPTIMIZED"),
+			Say(test ? "Resets this level, with a resolution that stays smooth on your device, even when it is hot"
+					 : "This needs the device test first"),
+			isOptimized,
+			[this, level, test]
+			{
+				if (test)
+				{
+					m_options.Optimize(*test, level);
+				}
+				else
+				{
+					m_kit.host.offerTest();
+				}
+			});
+	}
+
+	void SettingsPage::AddReset(Canvas& canvas, Items& items, float left, float right, const std::string& text,
+		const std::string& help, bool isSo, std::function<void()> press) const
+	{
+		AddButton(canvas, items, {left, kResetTop, right, kResetBottom}, text, help, std::move(press), isSo, 14.5f);
+		items.all.back().isInPanel = true;
+	}
+
+	Box SettingsPage::ListArea() const
+	{
+		return {PanelLeft() + 4, m_showsGeneral ? 174.f : 236.f, m_layout.right - 4, 620};
+	}
+
+	float SettingsPage::ListHeight() const
+	{
+		return float(Rows().size()) * kRowStep + kListEnd;
+	}
+
+	void SettingsPage::DrawList(Canvas& canvas, Items& items)
+	{
+		const Box list = ListArea();
+		const bool canScroll = ListHeight() > list.Height();
+		float top = m_showsGeneral ? 10 : 4;
+		for (const Row& row : Rows())
+		{
+			DrawRow(canvas, items, row, {14, top, list.Width() - (canScroll ? kScrollBar - 4 : 14), top + kRowHeight});
+			top += kRowStep;
+		}
+	}
+
+	std::vector<SettingsPage::Row> SettingsPage::Rows() const
+	{
+		if (m_showsGeneral)
+		{
+			return GeneralRows();
+		}
+		std::vector<Row> rows;
+		const int level = m_options.Level();
+		const std::vector<Setting> settings = m_options.Settings();
+		for (int i = 0; i < int(settings.size()); ++i)
+		{
+			const Setting& setting = settings[size_t(i)];
+			const int index = m_options.IndexOf(level, i);
+			rows.push_back({setting.name, setting.help, setting.labels[size_t(index)], index > 0,
+				index + 1 < int(setting.values.size()), m_options.IsChanged(level, i),
+				[this, i](int way) { m_options.Step(i, way); }, {}});
+		}
+		return rows;
+	}
+
+	SettingsPage::Row SettingsPage::LanguageRow(
+		bool isOfGame, const std::string& name, const std::string& help, const std::string& helpWithout) const
+	{
+		return {Say(name), Say(m_options.HasDeviceLanguage(isOfGame) ? help : helpWithout),
+			m_options.LanguageLabel(isOfGame), m_options.CanStepLanguage(isOfGame, -1),
+			m_options.CanStepLanguage(isOfGame, 1), false,
+			[this, isOfGame](int way) { m_options.StepLanguage(isOfGame, way); }, {}};
+	}
+
+	SettingsPage::Row SettingsPage::SwitchRow(
+		const std::string& name, const std::string& help, bool isOn, void (Options::*set)(bool)) const
+	{
+		return {Say(name), Say(help), Say(isOn ? "On" : "Off"), isOn, !isOn, false,
+			[this, set](int way) { (m_options.*set)(way > 0); }, {}};
+	}
+
+	std::vector<SettingsPage::Row> SettingsPage::GeneralRows() const
+	{
+		const bool canShake = m_options.CanShake();
+		return {
+			LanguageRow(false, "Launcher language", "The language of this start screen. Device follows your device.",
+				"The language of this start screen. It does not have your device's language, so Automatic is English."),
+			LanguageRow(true, "Game language", "Texts and speech in the game. Device follows your device.",
+				"Texts and speech in the game. It does not have your device's language, so Automatic is English."),
+			{Say("Touch controls"),
+				Say(m_options.HasTouchScreens() ? "The buttons, race screen and pause menu of the mobile game or of "
+												  "the Windows version, or steering by "
+												  "tilting your device. A controller always gets the Windows ones."
+												: "These are the buttons of the Windows version. For the iOS ones, "
+												  "choose an iOS version at Files."),
+				m_options.ControlsLabel(), m_options.CanStepControls(-1), m_options.CanStepControls(1), false,
+				[this](int way) { m_options.StepControls(way); }, {}},
+			{Say("Touch buttons"),
+				Say("Drag the buttons to where you want them, and make them larger or smaller. For the touch controls "
+					"chosen "
+					"above."),
+				Say("Edit"), false, false, m_options.Places().IsChanged(), {},
+				[this] { m_kit.host.show(Page::kButtons); }},
+			{Say("Touch vibration"),
+				Say(canShake
+						? "Your device vibrates when you are hit, land or get a boost. Controllers have their own, at "
+						  "Controller buttons."
+						: "This device has nothing to vibrate with."),
+				canShake ? m_options.TouchShakeLabel() : Say("Not possible"), m_options.CanStepTouchShake(-1),
+				m_options.CanStepTouchShake(1), false,
+				[this](int way)
+				{
+					if (m_options.StepTouchShake(way))
+					{
+						m_kit.host.tryDeviceShake(m_options.TouchShake());
+					}
+				},
+				{}},
+			{Say("Controller buttons"), Say("Choose which button of your controller does what in a race."), Say("Edit"),
+				false, false, false, {}, [this] { m_kit.host.show(Page::kPads); }},
+			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
+				m_options.HasQuickStart(), &Options::SetQuickStart),
+			{Say("Show numbers"),
+				Say("At the top of the screen: the frames a second, the memory that the game takes, and how hot the "
+					"device is, "
+					"from 1 to 4."),
+				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
+				[this](int way) { m_options.StepReadout(way); }, {}},
+			SwitchRow("Unlock everything",
+				"All characters, tracks and modes are open. Your own progress is kept apart and comes back when you "
+				"turn this off.",
+				m_options.HasAllUnlocked(), &Options::SetAllUnlocked),
+		};
+	}
+
+	// Only the arrows change something; a touch elsewhere explains the setting.
+	void SettingsPage::DrawRow(Canvas& canvas, Items& items, const Row& row, const Box& area) const
+	{
+		const float middle = area.left + area.Width() * .46f,
+					y = area.MiddleY(); // the name is before it, the value after it
+		const bool isLit = items.aimed < 0 ? row.help == keptHelp : items.IsNextAimed();
+		m_parts.DrawButton(canvas, area, isLit);
+		if (isLit)
+		{
+			m_parts.DrawEdge(canvas, area);
+		}
+		m_parts.bold.DrawFitted(
+			canvas, Capitals(row.name), area.left + 20, y + 5.5f, 15.5f, middle - area.left - 56, Align::kFrom, kWhite);
+		if (row.isChanged)
+		{
+			m_parts.DrawPicture(canvas, "star", middle - 20, y, 20);
+		}
+		if (!row.open)
+		{
+			m_parts.DrawArrow(canvas, middle + 30, y, -1, row.canGoLower);
+			m_parts.DrawArrow(canvas, area.right - 34, y, 1, row.canGoHigher);
+		}
+		m_parts.DrawValue(canvas, {middle + 54, area.top + 6, area.right - 58, area.bottom - 6}, row.label);
+		Item& item = items.Add(area, row.help, row.open);
+		item.step = row.step;
+		item.lowerUntil = middle + 58;
+		item.higherFrom = area.right - 62;
+		item.isInPanel = true;
+	}
+} // namespace menu

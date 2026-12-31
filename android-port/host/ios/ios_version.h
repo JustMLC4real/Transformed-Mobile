@@ -1,14 +1,27 @@
-// The touch buttons, the race screen and the pause menu of the iOS version, made on the device out of the player's own copy of it
-// (an .ipa) and of the PC version (host/art). The app brings nothing of either. Without an .ipa the game has those of the PC
-// version.
+// What is made on the device out of the player's own copies of the game (host/art): the start screen's pictures, out of
+// the PC version, and the touch buttons, the race screen and the pause menu of the iOS version, out of an .ipa. The app
+// brings nothing of either. Without an .ipa the game has the buttons and screens of the PC version.
 #pragma once
 #include <string>
 
-// files: the app's own folder, in which they are kept.
+// data: the Data folder of the PC version; files: the app's own folder, in which all of it is kept.
+
+std::string MenuPictures(const std::string& files); // the folder that they are in
+bool HasMenuPictures(const std::string& files);
+// Takes a few seconds. False: it didn't work, which the log tells why.
+bool MakeMenuPictures(const std::string& data, const std::string& files);
+
+// The folder with pictures of the touch buttons of one of the versions, for the page on which the player moves them; or
+// nothing. Takes a moment the first time.
+std::string ButtonPictures(const std::string& data, const std::string& files, bool isWindows);
+
+// The same for the round buttons over the device's test; nothing without an iOS version.
+std::string TestButtonPictures(const std::string& files);
+
 bool HasTouchScreens(const std::string& files);
 
 // The .ipa that they can still be made of, or nothing: there is none, or it didn't work with that one.
 std::string FindIosVersion(const std::string& documents, const std::string& files);
 
-// Takes several seconds. data: the Data folder of the PC version. False: this .ipa can't be used, which the log tells why.
+// Takes several seconds. False: this .ipa can't be used, which the log tells why.
 bool MakeTouchScreens(const std::string& ipa, const std::string& data, const std::string& files);

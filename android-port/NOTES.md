@@ -586,3 +586,11 @@ Het vervangen (24 december 2026), zelfde emulator: eerste start met zip + .ipa (
 De menu's aan de rand en de iOS-opties (24 december 2026), zelfde emulator op 20:9: titelscherm, hoofdmenu, carrière, World Tour, Grand Prix, Time Attack en losse race met alle keuzeschermen, licentie, eigen spel, gokmachine, introductie, pauze, uitslag en einde van een race en een World Tour-onderdeel; de opties met alle tegels, vanuit het hoofdmenu en de pauze; Windows-stand; hoofdmenu en opties ook op 4:3 en 16:9. Niet gezien, alleen in de tabel gezet: online lobby, het einde van een tijdrit.
 **Op een echte telefoon** (Motorola Edge 70 Pro): alle twintig banen, snelheid, warmte en stroom.
 **Niet**: de opgeruimde versie op een echte telefoon, Android 11 en 12, een echte tablet, een andere videochip dan Mali op een echt apparaat, een .rar van het spel zelf (wel voorbeelden), en een update vanaf GitHub zelf.
+
+## Het startscherm op iOS
+- Overgezet van de Android-app, met dezelfde maten, teksten en keuzes: `host/ios/menu` tekent de pagina's (Core Graphics), `menu_view.mm` doet vingers, scrollen en controller, `host/ios/launcher` wat erachter zit (test, bestanden, save, log, melding, updates). Verandert er iets aan de Java-kant, dan hier ook. De teksten komen uit `Words.java`; de paar die alleen iOS heeft staan in `scripts/menu_words.py`, dat het bouwen stopt als er een tekst ontbreekt.
+- `python dev/menu_pictures.py` tekent alle pagina's op een Mac, zonder toestel. Op een toestel tikt `SASRT_MENUTAPS=x,y;x,y` vanzelf, in de maten van het menu.
+- **Een keer spelen per start.** Het spel draait in de app zelf, niet in een eigen proces zoals op Android. Na de apparaattest blijft het stilstaan en komt de uitslag erover; spelen kan pas als de app opnieuw geopend is, en dat zegt hij.
+- **Geen schermfoto's maken tijdens de apparaattest:** elke foto geeft een hapering, en de traagste seconde telt.
+- Trillen van een controller en van iPhones vanaf de 8 gaat met Core Haptics; een iPhone 7 heeft dat niet en krijgt snelle tikjes. Net als op Android voelt alleen wie zelf rijdt het.
+- iOS geeft geen graden, dus "Cijfers tonen" laat de warmte zien als stand van 1 tot 4.

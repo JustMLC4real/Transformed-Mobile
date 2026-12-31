@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <dirent.h>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <strings.h>
 #include <sys/stat.h>
@@ -23,10 +24,11 @@ namespace
 	const char* const kVersion = ".7";
 	const char* const kKept[] = {"ioshud_elements/ioshud_elements_en", "iostrack_intro/iostrack_intro_en",
 		"iostrack_intro/iostrack_intro_fr", "iostrack_intro/iostrack_intro_ge", "iostrack_intro/iostrack_intro_it",
-		"iostrack_intro/iostrack_intro_sp", "pausemenu/pausemenu_en", "pausemenu/pausemenu_fr", "pausemenu/pausemenu_ge",
-		"pausemenu/pausemenu_it", "pausemenu/pausemenu_sp", "ioscommonprojects/ioscommonprojects_en",
-		"ioscommonprojects/ioscommonprojects_fr", "ioscommonprojects/ioscommonprojects_ge",
-		"ioscommonprojects/ioscommonprojects_it", "ioscommonprojects/ioscommonprojects_sp", "iosmainfe/iosmainfe_en"};
+		"iostrack_intro/iostrack_intro_sp", "pausemenu/pausemenu_en", "pausemenu/pausemenu_fr",
+		"pausemenu/pausemenu_ge", "pausemenu/pausemenu_it", "pausemenu/pausemenu_sp",
+		"ioscommonprojects/ioscommonprojects_en", "ioscommonprojects/ioscommonprojects_fr",
+		"ioscommonprojects/ioscommonprojects_ge", "ioscommonprojects/ioscommonprojects_it",
+		"ioscommonprojects/ioscommonprojects_sp", "iosmainfe/iosmainfe_en"};
 	const char* const kMade[] = {"touch_ios.tex", "hud_ios.bin", "intro_ios.bin", "pause_ios.bin"};
 
 	bool IsThere(const std::string& path)
@@ -42,6 +44,11 @@ namespace
 	std::string MarkOfMade(const std::string& files)
 	{
 		return files + "/touch_made" + kVersion;
+	}
+
+	std::string MarkOfMenu(const std::string& files)
+	{
+		return files + "/menu_made" + kVersion;
 	}
 
 	// An .ipa of which they couldn't be made: by its size, so that another one is tried.
@@ -86,7 +93,8 @@ namespace
 			{
 				Fail("no entry where the list has one");
 			}
-			return int64_t(entry.headerAt) + kHeader + art::Read<uint16_t>(header, 26) + art::Read<uint16_t>(header, 28);
+			return int64_t(entry.headerAt) + kHeader + art::Read<uint16_t>(header, 26) +
+				   art::Read<uint16_t>(header, 28);
 		}
 
 		const std::string& Path() const { return m_path; }
@@ -114,7 +122,8 @@ namespace
 				Fail("not a .zip: " + m_path);
 			}
 			const uint32_t count = art::Read<uint16_t>(tail, size_t(end) + 10);
-			const Bytes list = art::ReadFile(m_path, art::ReadU32(tail, size_t(end) + 16), art::ReadU32(tail, size_t(end) + 12));
+			const Bytes list =
+				art::ReadFile(m_path, art::ReadU32(tail, size_t(end) + 16), art::ReadU32(tail, size_t(end) + 12));
 			size_t at = 0;
 			for (uint32_t i = 0; i < count; ++i)
 			{
@@ -124,8 +133,8 @@ namespace
 				}
 				const size_t nameSize = art::Read<uint16_t>(list, at + 28);
 				const char* const name = reinterpret_cast<const char*>(art::At(list, at + 46, nameSize));
-				m_entries.push_back({std::string(name, nameSize), art::Read<uint16_t>(list, at + 10), art::ReadU32(list, at + 20),
-					art::ReadU32(list, at + 24), art::ReadU32(list, at + 42)});
+				m_entries.push_back({std::string(name, nameSize), art::Read<uint16_t>(list, at + 10),
+					art::ReadU32(list, at + 20), art::ReadU32(list, at + 24), art::ReadU32(list, at + 42)});
 				at += 46 + nameSize + art::Read<uint16_t>(list, at + 30) + art::Read<uint16_t>(list, at + 32);
 			}
 		}
@@ -200,7 +209,8 @@ namespace
 				if (!m_stream.avail_in)
 				{
 					m_packed.resize(kPiece);
-					const size_t count = fread(m_packed.data(), 1, size_t(std::min<int64_t>(m_left, kPiece)), m_file.get());
+					const size_t count =
+						fread(m_packed.data(), 1, size_t(std::min<int64_t>(m_left, kPiece)), m_file.get());
 					m_left -= int64_t(count);
 					m_stream.next_in = m_packed.data();
 					m_stream.avail_in = uInt(count);
@@ -255,10 +265,77 @@ namespace
 	}
 } // namespace
 
+std::string MenuPictures(const std::string& files)
+{
+	return files + "/menu";
+}
+
+bool HasMenuPictures(const std::string& files)
+{
+	return IsThere(MarkOfMenu(files));
+}
+
+bool MakeMenuPictures(const std::string& data, const std::string& files)
+{
+	try
+	{
+		mkdir(MenuPictures(files).c_str(), 0770);
+		const double start = Seconds();
+		art::MakeStartScreen(data, MenuPictures(files));
+		art::SaveFile(MarkOfMenu(files), {});
+		Log("pictures of the start screen: made in %.1f s", Seconds() - start);
+		return true;
+	}
+	catch (const std::exception& error)
+	{
+		Log("no pictures for the start screen: %s", error.what());
+		return false;
+	}
+}
+
+// Makes pictures in a folder the first time; nothing when that doesn't work. lastMade: one of them.
+static std::string MadeOnce(const std::string& folder, const char* lastMade, const std::function<void()>& make)
+{
+	if (IsThere(folder + "/" + lastMade))
+	{
+		return folder;
+	}
+	try
+	{
+		mkdir(folder.c_str(), 0770);
+		make();
+		return folder;
+	}
+	catch (const std::exception& error)
+	{
+		Log("no pictures of buttons: %s", error.what());
+		return "";
+	}
+}
+
+std::string ButtonPictures(const std::string& data, const std::string& files, bool isWindows)
+{
+	const std::string folder = files + (isWindows ? "/buttons_windows" : "/buttons_ios");
+	return MadeOnce(folder, "wheel.png",
+		[&]
+		{
+			isWindows ? art::MakeWindowsButtonPictures(data, folder)
+					  : art::MakeIosButtonPictures(files + "/ios", folder);
+		});
+}
+
+std::string TestButtonPictures(const std::string& files)
+{
+	const std::string folder = files + "/buttons_test";
+	return HasTouchScreens(files)
+			   ? MadeOnce(folder, "quit_red.png", [&] { art::MakeTestButtons(files + "/ios", folder); })
+			   : "";
+}
+
 bool HasTouchScreens(const std::string& files)
 {
-	return IsThere(MarkOfMade(files)) &&
-		   std::all_of(std::begin(kMade), std::end(kMade), [&](const char* name) { return IsThere(files + "/" + name); });
+	return IsThere(MarkOfMade(files)) && std::all_of(std::begin(kMade), std::end(kMade),
+											 [&](const char* name) { return IsThere(files + "/" + name); });
 }
 
 std::string FindIosVersion(const std::string& documents, const std::string& files)

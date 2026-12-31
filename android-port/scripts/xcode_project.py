@@ -19,7 +19,7 @@ IDENTIFIER = 'nl.sasrt.test'  # not the app's real one, which would then belong 
 SCRIPT = f'''set -e
 from="{APP}"
 to="$TARGET_BUILD_DIR/$WRAPPER_NAME"
-cp "$from/$EXECUTABLE_NAME" "$to/"
+rsync -a --exclude Info.plist "$from/" "$to/"
 rsync -a --delete "$from/shaders" "$from/Frameworks" "$to/"
 [ -n "$EXPANDED_CODE_SIGN_IDENTITY" ] || exit 0
 for part in "$to"/Frameworks/*; do
