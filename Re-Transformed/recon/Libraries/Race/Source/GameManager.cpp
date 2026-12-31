@@ -131,6 +131,10 @@ extern const char* g_GameManager_soundPackages[7] = {
 	"StreamsMulti.pck", "SoundBanks.pck", "StreamsEng.pck", "StreamsFra.pck",
 	"StreamsIta.pck", "StreamsGer.pck", "StreamsSpa.pck"
 };  // 0x00B63C2C
+SumoPlatformTitleId g_GameManager_titleIds[1] =
+{
+	{ 0, 0, 0 }
+};  // 0x00B63C48
 int g_bDLCCorrupt;  // 0x00BC7390
 int g_bDLCCorruptWarningDisplayed;  // 0x00BC7394
 int GameManager::m_bPastTitleScreen;  // 0x00BC73C0
@@ -372,7 +376,7 @@ int GameManager::OnCreate()
 	SumoPlatformPreInitData data;
 	::MessageManager::Init();
 	RaceHandler::OnCreate();
-	data.m_titleIds = 0; // (the ids of the PlayStation discs: nothing reads them)
+	data.m_titleIds = g_GameManager_titleIds;
 	data.m_useSteam = SeApp::ms_pSingleton->FindCommandLineArg("nosteam") == 0;
 	SumoPlatform::GetInstance()->PreInit(data);
 	return 1;
