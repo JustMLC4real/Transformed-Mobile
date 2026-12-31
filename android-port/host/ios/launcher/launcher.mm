@@ -80,6 +80,7 @@ namespace
 	std::shared_ptr<files::GameFiles> _files; // (the copying has it as well)
 	MenuView* _menu;
 	bool _isAfterTest;
+	bool _hasUpdate; // there is a newer version of the app
 }
 
 - (instancetype)initOver:(UIViewController*)controller setup:(const LauncherSetup&)setup
@@ -99,6 +100,7 @@ namespace
 	__weak Launcher* const weakSelf = self;
 	WatchPads([weakSelf] { [weakSelf padChanged]; });
 	[self setInFront:true];
+	ReadPage(kUpdates, [weakSelf](id page) { [weakSelf noteUpdate:NewerRelease(page, Version()) isQuiet:true]; });
 	if (_files->IsReady() && !_files->IsIosChosen())
 	{
 		After(1.5, ^{ [weakSelf offerNewShortcut]; }); // (when the logo has come in)
@@ -129,6 +131,7 @@ namespace
 	_menu = fresh;
 	_options = std::move(options); // (the one before belonged to the screen before)
 	[_controller.view addSubview:_menu];
+	_menu.pages.Now().hasUpdate = _hasUpdate;
 	[self renewFiles];
 	return true;
 }
@@ -373,11 +376,6 @@ namespace
 	{
 		[self offerFirstTest];
 	}
-	else
-	{
-		__weak Launcher* const me = self;
-		ReadPage(kUpdates, [me](id page) { [me offerQuietly:page]; });
-	}
 }
 
 - (void)offerFirstTest
@@ -525,7 +523,7 @@ namespace
 			  const std::optional<Release> release = NewerRelease(page, Version());
 			  if (release)
 			  {
-				  [me offerRelease:*release];
+				  [me noteUpdate:release isQuiet:false];
 				  return;
 			  }
 			  [me tell:Say("UPDATES")
@@ -534,12 +532,37 @@ namespace
 		  }];
 }
 
-- (void)offerQuietly:(id)page
+// The start screen shows from now on that there is one. isQuiet: the player didn't ask, so it comes after what else is asked, and only
+// when the start screen itself is there.
+- (void)noteUpdate:(std::optional<Release>)release isQuiet:(bool)isQuiet
 {
-	const std::optional<Release> release = NewerRelease(page, Version());
-	if (release && _menu && !_menu.pages.IsAsking() && _menu.pages.Current() == menu::Page::kHome)
+	if (!release || !_menu)
 	{
-		[self offerRelease:*release];
+		return;
+	}
+	_hasUpdate = _menu.pages.Now().hasUpdate = true;
+	[_menu renewProgress];
+	if (isQuiet)
+	{
+		const Release kept = *release;
+		__weak Launcher* const me = self;
+		After(3, ^{ [me offerOnceFree:kept]; }); // (what the app says by itself comes first)
+		return;
+	}
+	[self offerRelease:*release];
+}
+
+- (void)offerOnceFree:(const Release&)release
+{
+	if (_menu.pages.IsAsking())
+	{
+		const Release kept = release;
+		__weak Launcher* const me = self;
+		After(1, ^{ [me offerOnceFree:kept]; });
+	}
+	else if (_menu && _menu.pages.Current() == menu::Page::kHome)
+	{
+		[self offerRelease:release];
 	}
 }
 
@@ -549,7 +572,10 @@ namespace
 	std::string news = release.news;
 	if (news.size() > kLongestNews)
 	{
-		news = news.substr(0, news.rfind('\n', kLongestNews)) + "\n...";
+		// (as many whole lines as there is room for; of a first line that is too long, whole words)
+		const size_t line = news.rfind('\n', kLongestNews), word = news.rfind(' ', kLongestNews);
+		news = line != std::string::npos && line ? news.substr(0, line) + "\n..."
+												 : news.substr(0, word == std::string::npos ? kLongestNews : word) + "...";
 	}
 	const std::string text = (news.empty() ? "" : Say("What is new") + ":\n" + news + "\n\n") +
 							 Say("Get it on the page that opens. Your files, progress and settings stay when it is put over this one.");

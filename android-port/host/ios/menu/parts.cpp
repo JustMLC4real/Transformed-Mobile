@@ -215,7 +215,7 @@ namespace menu
 	}
 
 	void Parts::DrawTab(
-		Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit) const
+		Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit, bool isNew) const
 	{
 		const float scale = area.Height() / 54;
 		const float left = area.left - 17 * scale, right = area.right + 17 * scale, top = area.top - 31 * scale;
@@ -229,6 +229,10 @@ namespace menu
 		DrawPicture(canvas, picture, x, y, 45 * scale);
 		DrawPicture(canvas, "ball_shine", x, y, 62 * scale / .91f);
 		bold.DrawFitted(canvas, text, area.left + 38, area.top + 43, 20, x - 44 - area.left - 38, Align::kFrom, kWhite);
+		if (isNew)
+		{
+			DrawPicture(canvas, "star", x + 26, y - 26, 34);
+		}
 	}
 
 	// ---- windows

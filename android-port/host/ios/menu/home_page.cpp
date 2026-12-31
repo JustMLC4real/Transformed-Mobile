@@ -44,7 +44,8 @@ namespace menu
 		const float left = m_layout.left + step * float(number), right = left + step - 6;
 		const bool isLit =
 			!items.usesPad ? number == 0 || items.IsNextDown() : items.IsNextAimed(); // (the first is the main one)
-		m_parts.DrawTab(canvas, {left, kTabTop, right, kTabTop + kTabHeight}, text, picture, isLit);
+		const bool isNew = number == kTabs - 1 && m_kit.host.status.hasUpdate; // (the last one is that of the updates)
+		m_parts.DrawTab(canvas, {left, kTabTop, right, kTabTop + kTabHeight}, text, picture, isLit, isNew);
 		items.Add({left, kTabTop - 14, right, kTabTop + 78}, help, std::move(press));
 	}
 } // namespace menu

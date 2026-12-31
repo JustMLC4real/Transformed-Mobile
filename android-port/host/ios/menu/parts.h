@@ -39,9 +39,10 @@ namespace menu
 		void DrawButtonWithText(Canvas& canvas, const Box& area, const std::string& text, float high, bool isLit) const;
 		void DrawBackButton(Canvas& canvas, float x, float y, float radius, bool isLit) const;
 
-		// Slanted on the left, round where its picture is, cut off on the right.
+		// Slanted on the left, round where its picture is, cut off on the right. isNew: with a star by it.
 		void DrawTab(
-			Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit) const;
+			Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit,
+			bool isNew = false) const;
 
 		void DrawWindow(Canvas& canvas, const Box& area, const std::string& title) const;
 		void DrawValue(Canvas& canvas, const Box& area, const std::string& text) const;

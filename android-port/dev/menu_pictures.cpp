@@ -177,6 +177,7 @@ int main(int count, char** words)
 			plainDrawing.Draw("plain");
 			DrawChoosing(plainDrawing, "plain");
 		}
+		pages.Now().hasUpdate = true;
 		drawing.Draw("home");
 		pages.Show(menu::Page::kTest);
 		drawing.Draw("test_first");

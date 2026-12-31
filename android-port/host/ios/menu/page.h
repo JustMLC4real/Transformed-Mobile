@@ -97,6 +97,7 @@ namespace menu
 		float copied = 0;    // how far all of it is, from 0 to 1
 		std::string looking; // what to say while the app looks at what the player chose
 		std::string problem; // what went wrong
+		bool hasUpdate = false; // there is a newer version of the app
 	};
 
 	// What the pages can't do themselves.
