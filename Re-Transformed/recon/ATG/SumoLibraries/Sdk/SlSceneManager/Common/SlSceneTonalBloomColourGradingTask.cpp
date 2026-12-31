@@ -10,6 +10,9 @@
 #include "SlRender/PcDx9/SlRenderContext.h"
 #include "SlSceneTonalBloomColourGradingTask.h"
 #include "SlAntiAliasing.h"
+#ifdef SASRT_MOBILE
+#include "SlSceneLook.h"
+#endif
 #include "SlMotionVectors.h"
 #include "SlUpscaling.h"
 #include "SlScenePSSMTask.h"
@@ -698,6 +701,9 @@ void SlSceneTonalBloomColourGradingTaskDeviceListener::OnDeviceLost(SlRenderCont
 	{
 		m_pOwner->ReleaseReadbackSurfaces(context);
 		SlAntiAliasing::ReleaseTargets();  // not from the original game
+#ifdef SASRT_MOBILE
+		SlSceneLook_ReleaseTargets();
+#endif
 		SlMotionVectors::ReleaseTargets();
 		SlUpscaling::OnDeviceLost();
 	}
@@ -718,6 +724,9 @@ void SlSceneTonalBloomColourGradingTask::ReleaseRenderTargetsForResize()
 {
 	SlToneMapping_Release();  // not from the original game
 	SlAntiAliasing::ReleaseTargets();  // not from the original game
+#ifdef SASRT_MOBILE
+	SlSceneLook_ReleaseTargets();
+#endif
 	SlMotionVectors::ReleaseTargets();
 	SlUpscaling::ReleaseTargets();
 	m_screenScene.Reset();
@@ -1816,6 +1825,9 @@ void SlSceneTonalBloomColourGradingTask::Process(SlRenderContext& context, SlSce
 		m_viewport.m_scissorWidth = m_viewport.m_width;
 		m_viewport.m_scissorHeight = m_viewport.m_height;
 	}
+#ifdef SASRT_MOBILE
+	SlSceneLook_Draw(context, m_composite[0]);  // not in the original: the look that a mod gives
+#endif
 	// not in the original: the antialias setting's other modes; one that can't be drawn leaves the original's FXAA
 	if (m_sceneSize == kSlSceneSize_Upscaled)
 	{

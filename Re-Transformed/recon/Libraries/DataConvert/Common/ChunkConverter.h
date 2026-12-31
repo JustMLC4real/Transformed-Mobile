@@ -4,7 +4,8 @@
 // The data is taken apart into objects, found from the chunk's own object through the pointers of the layouts, and the plain
 // bytes between them. Both are laid out again in the same order, the objects at their new size, and every offset in the data (a
 // pointer before its relocation) and in the relocations is moved along. Every relocation must be on a pointer that a layout
-// names, so a class whose layout is wrong or missing stops the conversion instead of being read wrongly.
+// names, so a class whose layout is wrong or missing stops the conversion instead of being read wrongly. Only what no object
+// leads to may have others: a mod's maker put a larger table at the end, say, and left the old one where it was.
 #include "DataConvert.h"
 #include "DataLayout.h"
 #include "SlResourceDatabase/Common/SlResourceFile.h"
@@ -75,6 +76,7 @@ namespace DataConvert
 		void CopyObject(unsigned int object, const Layout& layout, size_t newObject, const Layout& whole);
 		const Piece& FindPiece(unsigned int offset) const;
 		size_t MapOffset(unsigned int offset, bool& pointer) const;
+		bool IsLeftOver(unsigned int slot) const;
 		void Put(size_t offset, const void* value, size_t size);
 		void PutPointer(size_t offset, size_t value) { Put(offset, &value, sizeof(value)); }
 

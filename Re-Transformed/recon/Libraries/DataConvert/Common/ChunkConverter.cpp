@@ -363,6 +363,32 @@ namespace DataConvert
 		return piece.m_newStart + index * piece.m_pLayout->m_size + mapped;
 	}
 
+	// Whether a relocation is in bytes that no object found leads to.
+	bool ChunkConverter::IsLeftOver(unsigned int slot) const
+	{
+		const Piece& piece = FindPiece(slot);
+		if (piece.m_pLayout != 0)
+		{
+			return false;
+		}
+		// the part around it that pointers divide the bytes into
+		const std::vector<unsigned int>::const_iterator next = std::upper_bound(m_targets.begin(), m_targets.end(), slot);
+		const unsigned int end = next != m_targets.end() ? *next : m_size;
+		const unsigned int start = next != m_targets.begin() ? std::max(*(next - 1), piece.m_start) : piece.m_start;
+		for (std::map<unsigned int, unsigned int>::const_iterator it = m_slots.begin(); it != m_slots.end(); ++it)
+		{
+			if (LeadsIntoData(it->second) && FindPiece(it->first).m_pLayout != 0)
+			{
+				const unsigned int target = ReadWord(it->first);
+				if (target >= start && target < end)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	void ChunkConverter::Put(size_t offset, const void* value, size_t size)
 	{
 		if (offset > m_newData.size() || m_newData.size() - offset < size)
@@ -446,6 +472,10 @@ namespace DataConvert
 			const size_t slot = MapOffset(reloc.m_offset, pointer);
 			if (!pointer)
 			{
+				if (IsLeftOver(reloc.m_offset))
+				{
+					continue;
+				}
 				Fail(kError_UnknownPointer, reloc.m_offset);
 			}
 			bool ignored;

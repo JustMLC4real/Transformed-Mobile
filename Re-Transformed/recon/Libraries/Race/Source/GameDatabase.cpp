@@ -1,6 +1,7 @@
 #include "WTEventInfo.h"
 #include "Libraries/Race/Source/HUDInstance.h"
 #include "GameDatabase.h"
+#include "Mods.h"
 #include "CharacterAnimationData.h"
 #include "Tools/ExcelConverter/GameFiles/ExcelData.inl"
 #include "SeCore/Common/SeTickRate.h"
@@ -503,6 +504,7 @@ void EventInfo::Populate(Column* column)
 	m_newDefault = m_new;
 	m_availableInFrontEndDefault = m_availableInFrontEnd;
 	m_wiiUOnlyDefault = m_wiiUOnly;
+	SetRacerCountOfMods(*this);  // not in the original: when a mod wants another number
 }
 
 void FruitMachineAwardInfo::Populate(Column* column)
