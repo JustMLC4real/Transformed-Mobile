@@ -7,6 +7,10 @@ import nl.sasrt.settings.Options;
 
 /** One of the start screen's pages. It is drawn anew for every picture, and then tells what can be pressed on it. */
 abstract class MenuPage {
+  /** How high the letters on a button are, and what is left beside them. */
+  protected static final float LABEL = 17;
+  protected static final float BESIDE_LABEL = 28;
+
   protected final MenuView menu;
   protected final MenuLayout layout;
   protected final MenuPainter painter;
@@ -37,13 +41,19 @@ abstract class MenuPage {
   /** A button with a text. One that is lit is what the player most likely wants. */
   protected void button(Canvas canvas, float left, float top, float right, float bottom, String label, boolean isLit,
       String help, Runnable action) {
+    button(canvas, left, top, right, bottom, label, LABEL, isLit, help, action);
+  }
+
+  /** The same, with letters of another height: buttons that belong together can have them alike. */
+  protected void button(Canvas canvas, float left, float top, float right, float bottom, String label, float high,
+      boolean isLit, String help, Runnable action) {
     MenuItem item = items.add(left, top, right, bottom, help, action);
     painter.drawButton(canvas, item.area, isLit, items.isDown(item));
     if (items.isAimed(item) || isLit && !items.usesPad) {
       painter.drawEdge(canvas, item.area);
     }
-    painter.drawFitted(canvas, painter.bold, label, (left + right) / 2, (top + bottom) / 2 + 6.5f, 17,
-        right - left - 28, Letters.ROUND_X, Color.WHITE);
+    painter.drawFitted(canvas, painter.bold, label, (left + right) / 2, (top + bottom) / 2 + high * .38f, high,
+        right - left - BESIDE_LABEL, Letters.ROUND_X, Color.WHITE);
   }
 
   /** A setting as a button: its name, and in a bar what it is now. A press goes to the next. */

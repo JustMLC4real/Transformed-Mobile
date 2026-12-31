@@ -19,6 +19,7 @@ public final class HomePage extends MenuPage {
   /** Android is still opening the app at first. */
   private static final float WAIT = .35f;
 
+  private static final float BUTTON_WIDTH = 220;
   private static final int TAB_COUNT = 4;
   private static final float TAB_TOP = 520;
   private static final float MOST_OUTSIDE = 44;
@@ -59,17 +60,27 @@ public final class HomePage extends MenuPage {
         () -> menu.show(MenuView.Page.MODS));
     drawTab(canvas, 3, say("FILES"), painter.pictures.card, say("Your own copies of the game"),
         () -> menu.show(MenuView.Page.FILES));
-    button(canvas, layout.right - 220, 46, layout.right, 98, say("CREDITS"), false,
-        say("Who made this app and the game"), () -> menu.show(MenuView.Page.CREDITS));
-    button(canvas, layout.right - 220, 110, layout.right, 162, say("UPDATES"), false,
-        say("Looks whether there is a new version of this app"), menu.host::lookForUpdate);
-    if (status.update != null) { // there is a new one: a star on its corner
-      painter.drawPicture(canvas, painter.pictures.star, layout.right - 218, 114, 38, 255);
-    }
-    button(canvas, layout.left, 46, layout.left + 220, 98, say("SAVE LOG"), false,
-        say("Puts what happened at the last start in a file, for when something goes wrong"), menu.host::saveLog);
+    drawButtons(canvas);
     painter.drawText(canvas, say("Version %s", Updater.version(menu.getContext())), layout.right, 700, 13,
         Letters.UP_TO_X, MenuPainter.SOFT);
+  }
+
+  /** What is needed now and then: at the top, with letters that are alike and not higher than those of the tabs. */
+  private void drawButtons(Canvas canvas) {
+    float high = Math.min(LABEL, nameHeight);
+    for (String label : new String[] {say("CREDITS"), say("UPDATES"), say("SAVE LOG")}) {
+      high = Math.min(high, LABEL * (BUTTON_WIDTH - BESIDE_LABEL) / painter.bold.width(label, LABEL));
+    }
+    float left = layout.right - BUTTON_WIDTH;
+    button(canvas, left, 46, layout.right, 98, say("CREDITS"), high, false, say("Who made this app and the game"),
+        () -> menu.show(MenuView.Page.CREDITS));
+    button(canvas, left, 110, layout.right, 162, say("UPDATES"), high, false,
+        say("Looks whether there is a new version of this app"), menu.host::lookForUpdate);
+    if (status.update != null) { // there is a new one: a star on its corner
+      painter.drawPicture(canvas, painter.pictures.star, left + 2, 114, 38, 255);
+    }
+    button(canvas, layout.left, 46, layout.left + BUTTON_WIDTH, 98, say("SAVE LOG"), high, false,
+        say("Puts what happened at the last start in a file, for when something goes wrong"), menu.host::saveLog);
   }
 
   private void drawLogo(Canvas canvas) {
