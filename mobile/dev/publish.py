@@ -4,8 +4,8 @@ It starts with one snapshot of Re-Transformed as it was when the port began, whi
 come the port's own commits of both, in the order they were made. A commit that takes over a newer Re-Transformed names its
 author and version too. Re-Transformed's own commits aren't in it.
 
-This folder is called android-port there until its commit that parts Android from iOS, and mobile from then on. The apps up to
-1.15 look for the list of known problems in android-port, so a copy of that stays there.
+This folder is called android-port there until its commit that parts Android from iOS, and mobile from then on. For
+a short while a copy of the list of known problems stayed in android-port, where the apps up to 1.15 look for it.
 
 A merge counts as one commit. When what it takes in was published as a branch before, its message can end with "Published
 before, up to <commit>": then the merge has that as its second parent there too, and those commits stay to be seen.
@@ -44,6 +44,7 @@ OWNER = ('JustMLC4real', '146988216+JustMLC4real@users.noreply.github.com')
 GAMES_OWN = 'Re-Transformed/recon/Game/Build/ASN_App.ico'
 OLD_NAME, NEW_NAME = 'android-port', 'mobile'  # of this folder there
 KNOWN_PROBLEMS = 'known_problems.json'
+LAST_WITH_COPY = '975c6ac94347ef061bae7ae06ca89be48748e259'  # the last commit of this folder with a copy of that under the old name
 DEVICE_SERIAL = re.compile(rb'\bZY[0-9A-Z]{8}\b')  # of a phone, in old test scripts: nobody else's business
 REMOVED = ('0', '0' * 40)  # what `git update-index` takes as a mode and a name for a file that goes
 # In the message of a merge: the last commit of what was merged, where that was published as a branch of its own.
@@ -92,6 +93,10 @@ def name_of_port(commit):
     return NEW_NAME if has_parted else OLD_NAME
 
 
+def has_copy(commit):
+    return not text('log', '--format=%h', '-1', f'{LAST_WITH_COPY}..{commit}')
+
+
 def write_tree(trees, cleaned):
     """Both folders side by side, with the port's README, the licence and the forms for issues on top."""
     git('read-tree', '--empty')
@@ -122,7 +127,7 @@ def write_tree(trees, cleaned):
     if f'{port}/BUILDING.md' in entries:  # from then on the README is about the whole
         changes['README.md'] = tuple(entries[f'{port}/README.md'])
         changes[f'{port}/README.md'] = REMOVED
-    if port == NEW_NAME:
+    if port == NEW_NAME and has_copy(trees['port']):
         changes[f'{OLD_NAME}/{KNOWN_PROBLEMS}'] = tuple(entries[f'{port}/{KNOWN_PROBLEMS}'])
     for path, entry in entries.items():
         if path.startswith(f'{port}/.github/'):

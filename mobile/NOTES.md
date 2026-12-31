@@ -15,7 +15,7 @@ Wat gemeten is, waarom dingen zijn zoals ze zijn, en wat al geprobeerd is. Hoe d
 - Scripts voor iOS halen niets uit die voor Android, en andersom. Wat ze allebei nodig hebben staat in `scripts/common.py` en `scripts/libraries.py`.
 - Elk script zet alleen `scripts` in zijn zoekpad en haalt dan `common` binnen; die maakt de andere mappen bekend. Daarom heeft elk script een eigen naam (`_ios` blijft dus).
 - Hebben beide systemen iets eigens voor hetzelfde, dan staan ze naast elkaar in `host`, met `_android` en `_ios` achter de naam.
-- `known_problems.json` staat op GitHub ook nog in `android-port`: de apps tot en met 1.15 lezen hem daar. `dev/publish.py` maakt die kopie.
+- `known_problems.json` staat op GitHub alleen in `mobile`. De apps tot en met 1.15 zoeken hem in `android-port` en vinden hem daar sinds 31 december 2026 niet meer (keuze van de gebruiker): die missen de lijst met bekende problemen, de rest werkt.
 
 ## Aanpak
 - De spelcode wordt gebouwd als gewone 64-bits Android-bibliotheek, `build/game.so`, die Android zelf laadt. Zie "64 bits" hieronder.
