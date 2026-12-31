@@ -42,6 +42,7 @@ def main():
         if arguments.shot:
             device('shot', arguments.shot)
         log = BUILD / 'logs/race.log'
+        log.parent.mkdir(exist_ok=True)
         device('pull', APP, 'run.log', log)
     finally:
         set_options([])

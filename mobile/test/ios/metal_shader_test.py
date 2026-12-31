@@ -38,8 +38,9 @@ def unpacked(path):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    build = ['xcrun', '--sdk', 'macosx', 'clang++', '-std=c++17', '-O1', '-Wall', '-fobjc-arc', '-I', PORT / 'host', '-I', PORT / 'ios',
-             '-I', PORT / 'host/justvk', '-isystem', PORT / 'third_party/dxvk/include/spirv/include', *SOURCES,
+    build = ['xcrun', '--sdk', 'macosx', 'clang++', '-std=c++17', '-O1', '-Wall', '-fobjc-arc',
+             '-I', PORT / 'host', '-I', PORT / 'ios', '-I', PORT / 'host/justvk',
+             '-isystem', PORT / 'third_party/dxvk/include/spirv/include', *SOURCES,
              '-framework', 'Metal', '-framework', 'Foundation', '-framework', 'CoreGraphics', '-o', PROGRAM]
     if subprocess.run([str(part) for part in build]).returncode:
         sys.exit('the test was not built')

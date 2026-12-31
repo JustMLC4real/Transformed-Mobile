@@ -16,7 +16,7 @@ import sys
 
 PORT = pathlib.Path(__file__).resolve().parents[2]
 os.environ['SASRT_PLATFORM'] = 'ios'
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
+sys.path.insert(0, str(PORT / 'scripts'))
 from common import BUILD, WORKERS, include, run  # noqa: E402  (it tells where the rest is)
 import art_names  # noqa: E402
 import menu_words  # noqa: E402

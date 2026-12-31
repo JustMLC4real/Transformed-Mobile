@@ -1,5 +1,5 @@
-"""Builds the host (host/ and ios/native) for iOS: the app's program (build_app_ios.py makes the app of it), and the one that runs the
-game without the app (dev/ios/run_simulator.py).
+"""Builds the host (host/ and ios/native) for iOS: the app's program (build_app_ios.py makes the app of it), and the one that
+runs the game without the app (dev/ios/run_simulator.py).
 
 usage: SASRT_PLATFORM=ios python3 scripts/ios/build_host_ios.py     (or ios-simulator)
 """
@@ -10,7 +10,8 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
-from common import BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run, write_text  # noqa: E402
+from common import (BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run,  # noqa: E402
+                    write_text)
 import art_names  # noqa: E402
 import gen_d3d9  # noqa: E402
 import menu_words  # noqa: E402

@@ -6,8 +6,8 @@ shared, check_app_ios.py holds the app against both versions of the game.
 
 usage: python3 scripts/ios/build_app_ios.py
 Made first, with SASRT_PLATFORM=ios: build_guest.py, link_guest_ios.py, build_justvk_ios.py, build_justmtl.py and
-build_host_ios.py. MoltenVK is in
-third_party/moltenvk (MoltenVK-ios.tar of https://github.com/KhronosGroup/MoltenVK/releases, unpacked).
+build_host_ios.py. MoltenVK is in third_party/moltenvk (MoltenVK-ios.tar of
+https://github.com/KhronosGroup/MoltenVK/releases, unpacked).
 """
 import os
 import pathlib

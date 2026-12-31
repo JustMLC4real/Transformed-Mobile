@@ -11,8 +11,8 @@
 //   ios_device start <app's identifier> [NAME=value ...]
 //   ios_device log <seconds>                        (what iOS and its apps write down meanwhile)
 //
-// Built with: clang dev/ios_device*.c -o build_ios/ios_device -F /Library/Apple/System/Library/PrivateFrameworks -framework
-// MobileDevice -framework CoreFoundation
+// Built with: clang dev/ios/ios_device*.c -o build_ios/ios_device -F /Library/Apple/System/Library/PrivateFrameworks
+// -framework MobileDevice -framework CoreFoundation
 #include "ios_device.h"
 #include <dirent.h>
 #include <stdio.h>
