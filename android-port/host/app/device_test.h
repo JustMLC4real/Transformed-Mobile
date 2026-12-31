@@ -5,7 +5,9 @@
 int TestLevel();       // which of the levels is drawn now; -1: the race has not begun
 double TestProgress(); // from 0 to 1
 void PauseTest(bool isPaused);
-void TestEnds(); // the app's own (game_screen.cpp): on the drawing thread, and it doesn't come back
+void AbandonTest(); // by the player: nothing more is measured or written, and the race just goes on
+void ForgetTest();  // while there is no game: the next one can have another test, or none
+void TestEnds(); // the app's own (game_screen.cpp): it ends the game. Once, on the drawing thread
 
 bool IsDeviceTest();
 bool TestWantsPicture(); // of the frame that comes now

@@ -52,7 +52,9 @@ namespace
 		self.opaque = NO;
 		self.userInteractionEnabled = NO;
 		__weak ReadoutView* const weakSelf = self;
-		[NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer*) { [weakSelf count]; }];
+		[NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer* timer) {
+			weakSelf ? [weakSelf count] : [timer invalidate];
+		}];
 	}
 	return self;
 }
@@ -90,14 +92,17 @@ namespace
 
 @end
 
-void ShowReadout(UIView* over, int numbers, const std::string& pictures)
+UIView* ShowReadout(UIView* over, int numbers, const std::string& pictures)
 {
 	try
 	{
-		[over addSubview:[[ReadoutView alloc] initOver:over numbers:numbers pictures:pictures]];
+		UIView* const readout = [[ReadoutView alloc] initOver:over numbers:numbers pictures:pictures];
+		[over addSubview:readout];
+		return readout;
 	}
 	catch (const std::exception& error)
 	{
 		Log("no numbers over the game: %s", error.what());
+		return nil;
 	}
 }

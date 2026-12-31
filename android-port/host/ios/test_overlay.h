@@ -8,11 +8,13 @@
 
 @interface TestOverlay : UIView
 
-// pictures: the folder with those of the start screen; buttons: with the round ones, or nothing. ended: when the test is over, by
-// itself or by the player.
+// pictures: the folder with those of the start screen; buttons: with the round ones, or nothing. quit: the player ends the test.
+// (When it is over by itself the game ends, and this has to be taken away.)
 - (instancetype)initOver:(UIView*)view
 				pictures:(const std::string&)pictures
 				 buttons:(const std::string&)buttons
-				   ended:(std::function<void(bool wasStopped)>)ended;
+					quit:(std::function<void()>)quit;
+
+- (void)takeAway;
 
 @end

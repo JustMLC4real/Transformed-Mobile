@@ -56,7 +56,7 @@ namespace
 	std::unique_ptr<menu::Parts> _parts;
 	std::unique_ptr<menu::Layout> _layout;
 	std::unique_ptr<menu::Picture> _blue[kButtons], _red[kButtons]; // nothing without an iOS version: then a ball stands in for them
-	std::function<void(bool)> _ended;
+	std::function<void()> _quit;
 	NSTimer* _timer;
 	PauseView* _pause;
 	float _shown; // of the bar
@@ -67,7 +67,7 @@ namespace
 - (instancetype)initOver:(UIView*)view
 				pictures:(const std::string&)pictures
 				 buttons:(const std::string&)buttons
-				   ended:(std::function<void(bool wasStopped)>)ended
+					quit:(std::function<void()>)quit
 {
 	if (!(self = [super initWithFrame:view.bounds]))
 	{
@@ -81,7 +81,7 @@ namespace
 	const CGSize size = self.bounds.size;
 	const UIEdgeInsets taken = view.safeAreaInsets;
 	_layout = std::make_unique<menu::Layout>(float(size.width), float(size.height), float(taken.left), float(taken.right));
-	_ended = std::move(ended);
+	_quit = std::move(quit);
 	_pause = [[PauseView alloc] initWithFrame:self.bounds];
 	_pause.opaque = NO;
 	_pause.backgroundColor = UIColor.clearColor;
@@ -119,11 +119,6 @@ namespace
 
 - (void)look
 {
-	if (HasDeviceTestEnded())
-	{
-		[self end:false];
-		return;
-	}
 	const float now = float(TestProgress());
 	const float before = _shown;
 	_shown = now >= 1 ? 1 : std::max(_shown, _shown + (now - _shown) * kGlide); // (never back, also when there is less to do)
@@ -133,13 +128,12 @@ namespace
 	}
 }
 
-- (void)end:(bool)wasStopped
+- (void)takeAway
 {
 	[_timer invalidate];
 	[NSNotificationCenter.defaultCenter removeObserver:self];
 	WatchPads([] {});
 	[self removeFromSuperview];
-	_ended(wasStopped);
 }
 
 - (menu::Box)barArea
@@ -287,7 +281,8 @@ namespace
 {
 	if (button == kQuit)
 	{
-		[self end:true];
+		self.userInteractionEnabled = NO; // (what is there now stays until the game has ended)
+		_quit();
 	}
 	else if (button != kNone)
 	{

@@ -2,6 +2,7 @@
 // what the player does.
 #pragma once
 #include "guest.h"
+#include <functional>
 #include <vector>
 
 // ---- run.cpp
@@ -12,7 +13,12 @@ extern int g_gameThread; // the game's main thread, by the system's number
 double Seconds(); // since the start
 
 // g_gameFolder is set; the environment has SASRT_SAVE when the saved game is to be elsewhere than in it.
-void StartGame(const char* imagePath, const std::vector<std::string>& arguments);
+// ended: the game has ended, and it can be started anew. Without it the program ends with the game.
+void StartGame(
+	const char* imagePath, const std::vector<std::string>& arguments, std::function<void()> ended = nullptr);
+
+// The game ends its program: on its main thread, and it doesn't come back.
+[[noreturn]] void EndGame(int code);
 
 // ---- crash_report.cpp
 

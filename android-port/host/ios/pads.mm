@@ -367,6 +367,12 @@ void GivePadsToGame(const std::string& folder)
 			TellGame(i);
 		}
 	}
+	static bool s_isShaking;
+	if (s_isShaking)
+	{
+		return;
+	}
+	s_isShaking = true;
 	std::thread(
 		[]
 		{
@@ -380,6 +386,11 @@ void GivePadsToGame(const std::string& folder)
 			}
 		})
 		.detach();
+}
+
+void TakePadsFromGame()
+{
+	g_folder.clear();
 }
 
 bool CanDeviceShake()

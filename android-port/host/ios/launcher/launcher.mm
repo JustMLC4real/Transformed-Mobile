@@ -74,7 +74,7 @@ namespace
 	LauncherSetup _setup;
 	std::unique_ptr<menu::Options> _options;
 	MenuView* _menu;
-	bool _isUsedUp; // the game was started before in this run of the app
+	bool _isAfterTest;
 }
 
 - (instancetype)initOver:(UIViewController*)controller setup:(const LauncherSetup&)setup
@@ -111,7 +111,7 @@ namespace
 - (void)setInFront:(bool)isInFront
 {
 	NSString* const game = FindGame();
-	if (isInFront && game && !_isUsedUp) // (after a test the game itself still has the sound)
+	if (isInFront && game)
 	{
 		StartMenuSound(TextOf(game), _setup.documents);
 	}
@@ -164,6 +164,7 @@ namespace
 	{
 		return;
 	}
+	unsetenv("SASRT_TEST");
 	const std::string settings = _options->Environment();
 	const auto begin = _setup.begin;
 	dispatch_async(dispatch_get_main_queue(), ^{ begin(settings, false); }); // (the start screen goes away by it)
@@ -171,7 +172,7 @@ namespace
 
 - (bool)canBegin
 {
-	if (_isUsedUp)
+	if (!_setup.canBegin)
 	{
 		[_menu ask:{Say("PLAY"), Say("The app closes now, as it needs a fresh start for that. Open it again to play."),
 					   {Say("CLOSE"), Say("BACK")}, {[] { _exit(0); }}}];
@@ -233,8 +234,7 @@ namespace
 
 - (void)showResult:(bool)wasStopped
 {
-	_isUsedUp = true;
-	StopMenuSound();
+	_isAfterTest = true;
 	_menu.pages.Show(menu::Page::kTest);
 	if (wasStopped)
 	{
@@ -305,7 +305,7 @@ namespace
 
 - (void)offerAtStart
 {
-	if (!_menu || _isUsedUp || _menu.pages.IsAsking())
+	if (!_menu || _isAfterTest || _menu.pages.IsAsking())
 	{
 		return;
 	}

@@ -10,6 +10,7 @@ struct LauncherSetup
 {
 	std::string files, documents; // the app's own folder, and what the player sees of it in Finder
 	std::function<void(const std::string&, bool isTest)> begin; // gets the settings as the game takes them
+	bool canBegin; // else the app has to be opened anew for that
 };
 
 @interface Launcher : NSObject
@@ -17,7 +18,7 @@ struct LauncherSetup
 // nil: its pictures can't be read, which the log tells.
 - (instancetype)initOver:(UIViewController*)controller setup:(const LauncherSetup&)setup;
 
-// After the device's test: its result. The game can't begin once more then, as that needs a fresh start of the app.
+// After the device's test: its result.
 - (void)showResult:(bool)wasStopped;
 
 // Whether the app is in front: only then it is to be heard.

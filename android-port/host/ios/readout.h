@@ -5,4 +5,5 @@
 #include <string>
 
 // numbers: how many to show. pictures: the folder with the start screen's, for the letters.
-void ShowReadout(UIView* over, int numbers, const std::string& pictures);
+// Gives it, to be taken away; nil when that doesn't work.
+UIView* ShowReadout(UIView* over, int numbers, const std::string& pictures);

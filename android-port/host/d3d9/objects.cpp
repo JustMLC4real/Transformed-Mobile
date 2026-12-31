@@ -1,5 +1,8 @@
 #include "objects.h"
+#include "next_game.h"
 #include "picture_locks.h"
+#include "small_pictures.h"
+#include <algorithm>
 #include <cstdlib>
 #include <unordered_map>
 
@@ -80,3 +83,45 @@ namespace d3d9
 		delete object;
 	}
 } // namespace d3d9
+
+// The game's references are counted apart from what the renderer itself uses, so the last one is found by its count. What was made
+// comes before the device that made it.
+void DropGameObjects()
+{
+	using namespace d3d9;
+	ForgetSmallPictures();
+	std::vector<Object*> objects;
+	{
+		std::lock_guard<std::mutex> hold(g_objectLock);
+		for (const auto& [host, object] : g_objects)
+		{
+			objects.push_back(object);
+		}
+		g_objects.clear();
+	}
+	const auto turnOf = [](const Object* object)
+	{
+		switch (object->kind)
+		{
+		case kSurface9: // (while the pictures that they are parts of are there)
+			return 0;
+		case kDevice9:
+			return 2;
+		case kInterface9:
+			return 3;
+		default:
+			return 1;
+		}
+	};
+	std::stable_sort(
+		objects.begin(), objects.end(), [&](const Object* a, const Object* b) { return turnOf(a) < turnOf(b); });
+	for (Object* const object : objects)
+	{
+		while (static_cast<IUnknown*>(object->host)->Release())
+		{
+		}
+		FreeContents(object);
+		delete object;
+	}
+	Log("Direct3D: %zu objects dropped", objects.size());
+}

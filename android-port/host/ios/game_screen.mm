@@ -3,6 +3,7 @@
 #include "app/frame_cost.h"
 #include "app/play_watch.h"
 #include "chip/chip_test.h"
+#include "d3d9/scene_scale.h"
 #include "launcher/save_file.h"
 #include "processor_speed.h"
 #include "run.h"
@@ -23,13 +24,13 @@ namespace
 {
 	const double kLongAgo = -10; // in seconds since the start
 
-	std::mutex g_lock; // guards the next three
+	std::mutex g_lock; // guards the next four
 	std::condition_variable g_changed;
 	bool g_isInFront = true;
 	bool g_isPaused = false; // the device's test, by the player
 	double g_cameBackAt = kLongAgo;
 	std::atomic<int> g_frames;
-	std::atomic<bool> g_hasTestEnded;
+	bool g_hasGame = false; // it runs
 
 	// ---- what the game asks
 
@@ -72,7 +73,7 @@ namespace
 	{
 		const int kSeconds = 5;
 		u64 idleBefore = 0;
-		for (int before = 0; !g_hasTestEnded;)
+		for (int before = 0;;)
 		{
 			sleep(kSeconds);
 			const int frames = g_frames;
@@ -87,7 +88,6 @@ namespace
 			ReportProcessorSpeed();
 			before = frames;
 		}
-		return nullptr;
 	}
 
 	// The player's own saved game, or one that leaves it alone: for the device's test, and with everything unlocked. That one begins
@@ -115,9 +115,21 @@ namespace
 		return unlocked;
 	}
 
-	// NAME=value goes into the environment, -word to the game.
+	void SetHasGame(bool has)
+	{
+		std::lock_guard<std::mutex> hold(g_lock);
+		g_hasGame = has;
+	}
+
+	// NAME=value goes into the environment, instead of what the game before had; -word to the game.
 	std::vector<std::string> ReadOptions(const std::string& options)
 	{
+		static std::vector<std::string> s_names;
+		for (const std::string& name : s_names)
+		{
+			unsetenv(name.c_str());
+		}
+		s_names.clear();
 		std::vector<std::string> arguments;
 		std::istringstream words(options);
 		for (std::string word; words >> word;)
@@ -129,7 +141,8 @@ namespace
 			}
 			else if (equals != std::string::npos)
 			{
-				setenv(word.substr(0, equals).c_str(), word.substr(equals + 1).c_str(), 1);
+				s_names.push_back(word.substr(0, equals));
+				setenv(s_names.back().c_str(), word.substr(equals + 1).c_str(), 1);
 			}
 		}
 		return arguments;
@@ -163,7 +176,7 @@ void HostFrameWait()
 bool HostInFront()
 {
 	std::lock_guard<std::mutex> hold(g_lock);
-	return g_isInFront;
+	return g_isInFront && g_hasGame;
 }
 
 bool HostWantsSmallPicture()
@@ -176,14 +189,9 @@ void HostSmallPicture(const std::vector<u32>& pixels, float shape)
 	IsDeviceTest() ? TestPicture(pixels, shape) : WatchPicture(pixels);
 }
 
-// iOS doesn't open an app again by itself, so this one stays, to show the result.
 void TestEnds()
 {
-	g_hasTestEnded = true;
-	while (true)
-	{
-		pause();
-	}
+	AskGameToEnd();
 }
 
 void* HostVulkan()
@@ -215,9 +223,23 @@ void PauseDeviceTest(bool isPaused)
 	g_changed.notify_all();
 }
 
-bool HasDeviceTestEnded()
+void StopDeviceTest()
 {
-	return g_hasTestEnded;
+	AbandonTest();
+	PauseDeviceTest(false);
+	AskGameToEnd();
+}
+
+void AskGameToEnd()
+{
+	const u32 kClose = 0x10; // WM_CLOSE
+	HostPostMessage(kClose, 0, 0);
+}
+
+bool HasRoomForGame()
+{
+	static const size_t kNeeded = size_t(1200) << 20; // in a race, with the highest level's textures
+	return os_proc_available_memory() > kNeeded;
 }
 
 void SetGameInFront(bool isInFront)
@@ -229,7 +251,7 @@ void SetGameInFront(bool isInFront)
 	g_changed.notify_all();
 }
 
-void StartGameScreen(const GameFolders& folders, const std::string& options)
+void StartGameScreen(const GameFolders& folders, const std::string& options, std::function<void()> ended)
 {
 	Seconds(); // the log counts from here
 	g_gameFolder = folders.game;
@@ -245,8 +267,24 @@ void StartGameScreen(const GameFolders& folders, const std::string& options)
 		return;
 	}
 	arguments.insert(arguments.begin(), "-touch");
-	pthread_t thread;
-	pthread_create(&thread, nullptr, ReportFrames, nullptr);
+	const char* const scene = getenv("SASRT_SCENE");
+	SetSceneScale(scene ? atoi(scene) : 100);
+	ForgetTest();
+	SetHasGame(true);
+	static const bool s_isReporting = []
+	{
+		pthread_t thread;
+		return pthread_create(&thread, nullptr, ReportFrames, nullptr) == 0;
+	}();
+	if (!s_isReporting)
+	{
+		Log("no thread to tell the frames");
+	}
 	StartProcessorSpeed();
-	StartGame((folders.parts + "/game.dylib").c_str(), arguments);
+	StartGame((folders.parts + "/game.dylib").c_str(), arguments,
+		[ended]
+		{
+			SetHasGame(false);
+			ended();
+		});
 }

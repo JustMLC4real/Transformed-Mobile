@@ -238,7 +238,7 @@ namespace
 		bool AfterUpdate()
 		{
 			std::lock_guard<std::mutex> hold(m_lock);
-			if (m_updates++ == 0)
+			if (m_updates++ == 0 && m_step != Step::Over)
 			{
 				Begin(Step::Driving, 0);
 			}
@@ -253,7 +253,7 @@ namespace
 		bool IsHeld()
 		{
 			std::lock_guard<std::mutex> hold(m_lock);
-			return m_step != Step::Driving && m_step != Step::Freely && m_step != Step::Trial;
+			return m_step != Step::Driving && m_step != Step::Freely && m_step != Step::Trial && m_step != Step::Over;
 		}
 
 		// True, once: the environment has the settings of another level.
@@ -318,9 +318,13 @@ namespace
 				}
 				break;
 			case Step::Done:
+				m_step = Step::Over;
 				hold.unlock();
 				usleep(useconds_t(kLastPicture * 1e6)); // (the last lines are on their way to the log, too)
 				TestEnds();
+				break;
+			case Step::Over:
+				break;
 			}
 		}
 
@@ -383,6 +387,7 @@ namespace
 			case Step::Passes:
 				return 1 - kPassesPart * (1 - std::min(1.0, since / kPassesMeasured));
 			case Step::Done:
+			case Step::Over:
 				return 1;
 			}
 		}
@@ -404,6 +409,13 @@ namespace
 			Restart();
 		}
 
+		void Abandon()
+		{
+			std::lock_guard<std::mutex> hold(m_lock);
+			m_step = Step::Over;
+			ShowEvery(0);
+		}
+
 	private:
 		enum class Step
 		{
@@ -414,7 +426,8 @@ namespace
 			Freely,
 			Trial,
 			Passes,
-			Done
+			Done,
+			Over // the game is ending
 		};
 
 		void Begin(Step step, size_t level)
@@ -895,9 +908,16 @@ namespace
 
 	DeviceTest& TheTest()
 	{
-		static DeviceTest test;
-		g_test = &test;
-		return test;
+		static std::mutex s_lock;
+		if (!g_test)
+		{
+			std::lock_guard<std::mutex> hold(s_lock);
+			if (!g_test)
+			{
+				g_test = new DeviceTest;
+			}
+		}
+		return *g_test;
 	}
 
 	// (after each update of every race)
@@ -966,4 +986,17 @@ void PauseTest(bool isPaused)
 	{
 		test->Pause(isPaused);
 	}
+}
+
+void AbandonTest()
+{
+	if (DeviceTest* const test = g_test)
+	{
+		test->Abandon();
+	}
+}
+
+void ForgetTest()
+{
+	delete g_test.exchange(nullptr);
 }

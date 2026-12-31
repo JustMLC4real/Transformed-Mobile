@@ -68,17 +68,16 @@ namespace
 
 	bool IsOn()
 	{
-		static const bool s_isOn = []
+		if (!getenv("SASRT_WATCH"))
 		{
-			if (!getenv("SASRT_WATCH"))
-			{
-				return false;
-			}
+			return false;
+		}
+		static const bool s_isStarted = []
+		{
 			pthread_t thread;
-			pthread_create(&thread, nullptr, WatchForHang, nullptr);
-			return true;
+			return pthread_create(&thread, nullptr, WatchForHang, nullptr) == 0;
 		}();
-		return s_isOn;
+		return s_isStarted;
 	}
 
 	// The frames of a minute's racing in one line, so that a log shows when it became slower.

@@ -11,6 +11,7 @@ menu::Pad PadNow(); // the one that was used last
 // From here on the game has them, with the buttons that the player chose (menu::PadChoice, kept in this folder), and
 // shakes them.
 void GivePadsToGame(const std::string& folder);
+void TakePadsFromGame(); // when it has ended
 
 bool CanDeviceShake();
 // One tap, or shaking for a moment, as strong as this percentage.

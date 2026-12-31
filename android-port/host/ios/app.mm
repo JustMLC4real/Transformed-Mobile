@@ -83,7 +83,7 @@ namespace
 		return [kUsualOptions stringByAppendingString:isMobile ? @" SART_TOUCHMODE=mobile" : @" SART_TOUCHMODE=windows"];
 	}
 
-	void Start(NSString* game, NSString* options)
+	void Start(NSString* game, NSString* options, std::function<void()> ended)
 	{
 		NSString* const documents = FolderOf(NSDocumentDirectory);
 		NSString* const files = FolderOf(NSApplicationSupportDirectory);
@@ -91,7 +91,7 @@ namespace
 		StartGameScreen({game.fileSystemRepresentation, files.fileSystemRepresentation,
 							NSBundle.mainBundle.privateFrameworksPath.fileSystemRepresentation,
 							documents.fileSystemRepresentation},
-			options.UTF8String);
+			options.UTF8String, std::move(ended));
 	}
 } // namespace
 
@@ -176,7 +176,9 @@ namespace
 	UILabel* _message;
 	UIButton* _choose;
 	Launcher* _launcher; // until the game starts
-	bool _isPlaying;
+	TestOverlay* _test;
+	UIView* _readout;
+	bool _isPlaying, _hasPlayed, _wasTestStopped;
 }
 
 - (void)loadView
@@ -271,7 +273,8 @@ namespace
 	__weak GameController* const weakSelf = self;
 	_launcher = [[Launcher alloc] initOver:self
 									 setup:{Files(), Documents(), [weakSelf](const std::string& options, bool isTest)
-											   { [weakSelf leaveMenuFor:@(options.c_str()) isTest:isTest]; }}];
+											   { [weakSelf leaveMenuFor:@(options.c_str()) isTest:isTest]; },
+											   !_hasPlayed || HasRoomForGame()}];
 	return _launcher;
 }
 
@@ -294,6 +297,7 @@ namespace
 	CAMetalLayer* const layer = static_cast<CAMetalLayer*>(self.view.layer);
 	layer.drawableSize = CGSizeMake(width, height);
 	SetGameWindow((__bridge void*)layer, width, height);
+	unsetenv("SASRT_WATCH");
 	if (!isTest) // (the test tells itself what went wrong in it)
 	{
 		_isPlaying = true;
@@ -304,25 +308,56 @@ namespace
 	{
 		GivePadsToGame(Files());
 	}
-	Start(FindGame(), options);
+	_hasPlayed = true;
+	__weak GameController* const weakSelf = self;
+	Start(FindGame(), options, [weakSelf] { dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf endGame]; }); });
 	const char* const numbers = getenv("SASRT_SHOWFPS");
 	if (isTest)
 	{
-		__weak GameController* const weakSelf = self;
-		[self.view addSubview:[[TestOverlay alloc] initOver:self.view
-												   pictures:MenuPictures(Files())
-													buttons:TestButtonPictures(Files())
-													  ended:[weakSelf](bool wasStopped) { [weakSelf endTest:wasStopped]; }]];
+		_wasTestStopped = false;
+		_test = [[TestOverlay alloc] initOver:self.view
+									 pictures:MenuPictures(Files())
+									  buttons:TestButtonPictures(Files())
+										 quit:[weakSelf] { [weakSelf stopTest]; }];
+		[self.view addSubview:_test];
 	}
 	else if (numbers && HasMenuPictures(Files()))
 	{
-		ShowReadout(self.view, atoi(numbers), MenuPictures(Files()));
+		_readout = ShowReadout(self.view, atoi(numbers), MenuPictures(Files()));
 	}
 }
 
-- (void)endTest:(bool)wasStopped
+- (void)stopTest
 {
-	[[self openMenu] showResult:wasStopped];
+	_wasTestStopped = true;
+	StopDeviceTest();
+}
+
+// It has ended, by the player or after a test: the start screen is there again.
+- (void)endGame
+{
+	const bool wasTest = _test != nil;
+	TakePadsFromGame();
+	[_readout removeFromSuperview];
+	_readout = nil;
+	[_test takeAway];
+	_test = nil;
+	if (_isPlaying)
+	{
+		_isPlaying = false;
+		Watch().SetPlaying(false);
+	}
+	RunLogs(Documents()).BeginMenu();
+	UIApplication.sharedApplication.idleTimerDisabled = getenv("SASRT_MENUTAPS") != nullptr;
+	Launcher* const launcher = [self openMenu];
+	if (!launcher)
+	{
+		_exit(0);
+	}
+	if (wasTest)
+	{
+		[launcher showResult:_wasTestStopped];
+	}
 }
 
 // The app comes to the front or goes away.
