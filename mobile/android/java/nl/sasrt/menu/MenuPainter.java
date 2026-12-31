@@ -97,7 +97,13 @@ final class MenuPainter {
 
   /** What a page is called, and a line under it. */
   void drawHeading(Canvas canvas, String title, String about) {
-    drawBold(canvas, title, layout.left + 6, 72, 34, Letters.FROM_X);
+    drawHeading(canvas, title, about, layout.right);
+  }
+
+  /** The same, for a title that may be long: it ends before that place. */
+  void drawHeading(Canvas canvas, String title, String about, float end) {
+    float left = layout.left + 6;
+    drawFitted(canvas, bold, title, left, 72, 34, end - left, Letters.FROM_X, Color.WHITE);
     drawText(canvas, about, layout.left + 8, 100, 15.5f, Letters.FROM_X, SOFT);
   }
 

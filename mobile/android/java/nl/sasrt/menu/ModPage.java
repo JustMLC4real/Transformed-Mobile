@@ -55,7 +55,8 @@ final class ModPage extends MenuPage {
       return;
     }
     Mod.Details page = mods.details(mod);
-    painter.drawHeading(canvas, painter.bold.known(mod.name), say("Made by %s", painter.din.known(mod.maker)));
+    painter.drawHeading(canvas, painter.bold.known(mod.name), say("Made by %s", painter.din.known(mod.maker)),
+        layout.right - 270); // (beside it is the button)
     float wide = Math.min(560, (layout.right - layout.left) * .46f);
     picture.set(layout.left, TOP, layout.left + wide, BOTTOM);
     painter.drawWindow(canvas, picture);
