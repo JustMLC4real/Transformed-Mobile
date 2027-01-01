@@ -140,7 +140,7 @@ JAVA(void, start)(JNIEnv* env, jclass, jstring game, jstring save, jstring logs,
 	setenv("SASRT_SAVE", TextOf(env, save).c_str(), 1);
 	LogToFile(TextOf(env, logs) + "/run.log");
 	const std::string wanted = TextOf(env, options);
-	Log("options: %s", wanted.c_str());
+	Log("options: %s", WithoutServer(wanted).c_str());
 	std::vector<std::string> arguments = ReadOptions(wanted);
 	arguments.insert(arguments.begin(), "-touch");
 	pthread_t thread;

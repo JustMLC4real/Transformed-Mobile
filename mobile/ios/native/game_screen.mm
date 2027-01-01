@@ -7,6 +7,7 @@
 #include "files/mod_places.h"
 #include "launcher/save_file.h"
 #include "mods/mod_library.h"
+#include "online/calls.h"
 #include "player_program.h"
 #include "processor_speed.h"
 #include "run.h"
@@ -268,7 +269,7 @@ void StartGameScreen(const GameFolders& folders, const std::string& options, std
 	Seconds(); // the log counts from here
 	g_gameFolder = folders.game;
 	setenv("SASRT_LIBRARIES", folders.parts.c_str(), 1);
-	Log("options: %s", options.c_str());
+	Log("options: %s", WithoutServer(options).c_str());
 	std::vector<std::string> arguments = ReadOptions(options);
 	const std::string save = SaveFolder(folders.files);
 	setenv("SASRT_SAVE", save.c_str(), 1);

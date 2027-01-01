@@ -345,6 +345,18 @@ void SetOnlineAway(bool isAway)
 	}
 }
 
+std::string WithoutServer(const std::string& options)
+{
+	const std::string name = "SASRT_ONLINE_SERVER=";
+	const size_t at = options.find(name);
+	if (at == std::string::npos)
+	{
+		return options;
+	}
+	const size_t end = options.find(' ', at);
+	return options.substr(0, at) + name + "..." + (end == std::string::npos ? "" : options.substr(end));
+}
+
 void ForgetOnline()
 {
 	const std::lock_guard<std::mutex> guard(g_choosing);
