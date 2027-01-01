@@ -42,10 +42,10 @@ namespace menu
 		void DrawButtonWithText(Canvas& canvas, const Box& area, const std::string& text, float high, bool isLit) const;
 		void DrawBackButton(Canvas& canvas, float x, float y, float radius, bool isLit) const;
 
-		// Slanted on the left, round where its picture is, cut off on the right. isNew: with a star by it.
-		void DrawTab(
-			Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit,
-			bool isNew = false) const;
+		// Slanted on the left, round where its picture is, cut off on the right.
+		void DrawTab(Canvas& canvas, const Box& area, const std::string& text, float textHeight, const std::string& picture,
+			bool isLit) const;
+		static float BesideTabName(float tabHeight); // how much of a tab's width isn't for its name
 
 		void DrawWindow(Canvas& canvas, const Box& area, const std::string& title) const;
 		void DrawWindow(Canvas& canvas, const Box& area) const; // without a title; not in the plain look

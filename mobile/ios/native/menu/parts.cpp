@@ -26,6 +26,9 @@ namespace menu
 		// From this height on what is chosen gets a line round it: the edge of the game's buttons is as wide as they are high.
 		constexpr float kNoButton = 100;
 		constexpr float kHighButton = 56;   // from this height on a button is made of the higher kind of picture
+		// Of a tab: how high one is in its pictures; before its name; from there to the middle of its round picture; and on to its end,
+		// in those pictures.
+		constexpr float kTabPicturesHeight = 54, kBeforeTabName = 30, kBeforeTabPicture = 53, kAfterTabPicture = 56;
 		constexpr float kButtonBorder = 13; // what the pictures of buttons have around them for the glowing edge
 
 		Colour WithAlpha(float shown)
@@ -216,10 +219,15 @@ namespace menu
 		DrawPicture(canvas, "back_arrow", x, y, radius * 2.1f);
 	}
 
-	void Parts::DrawTab(
-		Canvas& canvas, const Box& area, const std::string& text, const std::string& picture, bool isLit, bool isNew) const
+	float Parts::BesideTabName(float tabHeight)
 	{
-		const float scale = area.Height() / 54;
+		return kBeforeTabName + kBeforeTabPicture + kAfterTabPicture * tabHeight / kTabPicturesHeight;
+	}
+
+	void Parts::DrawTab(Canvas& canvas, const Box& area, const std::string& text, float textHeight, const std::string& picture,
+		bool isLit) const
+	{
+		const float scale = area.Height() / kTabPicturesHeight;
 		const float left = area.left - 17 * scale, right = area.right + 17 * scale, top = area.top - 31 * scale;
 		Stretch(canvas, isLit ? "tab_lit" : "tab", left, top, right, scale, 75, 125);
 		Stretch(canvas, "tab_gloss", left, top, right, scale, 75, 125);
@@ -227,14 +235,10 @@ namespace menu
 		{
 			Stretch(canvas, "tab_frame", left, top, right, scale, 75, 125);
 		}
-		const float x = right - 73 * scale, y = top + 45 * scale;
+		const float x = area.right - kAfterTabPicture * scale, y = top + 45 * scale;
 		DrawPicture(canvas, picture, x, y, 45 * scale);
 		DrawPicture(canvas, "ball_shine", x, y, 62 * scale / .91f);
-		bold.DrawFitted(canvas, text, area.left + 38, area.top + 43, 20, x - 44 - area.left - 38, Align::kFrom, kWhite);
-		if (isNew)
-		{
-			DrawPicture(canvas, "star", x + 26, y - 26, 34);
-		}
+		bold.Draw(canvas, text, area.left + kBeforeTabName, area.top + 43, textHeight, Align::kFrom, kWhite);
 	}
 
 	// ---- windows

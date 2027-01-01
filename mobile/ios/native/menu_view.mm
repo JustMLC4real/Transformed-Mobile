@@ -1079,7 +1079,7 @@ enum PadButton : uint32_t
 		return;
 	}
 	// where that page was opened
-	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 5, kButtonsRow = 3, kPadsRow = 5;
+	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 4, kButtonsRow = 3, kPadsRow = 5;
 	[_page.layer displayIfNeeded];
 	switch (from)
 	{
