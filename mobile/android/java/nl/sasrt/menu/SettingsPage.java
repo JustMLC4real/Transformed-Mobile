@@ -247,7 +247,7 @@ final class SettingsPage extends MenuPage {
   }
 
   private void drawParts(Canvas canvas, float panelLeft) {
-    String[] names = {say("GENERAL"), say("CONTROLS"), say("GRAPHICS"), say("ONLINE")};
+    String[] names = {say("GAME"), say("CONTROLS"), say("GRAPHICS"), say("ONLINE")};
     String[] helps = {say("Languages, quick start and what is unlocked"), say("Touch buttons, controllers and vibration"),
         say("What draws the game"), say("Race together with others")};
     float space = 8;

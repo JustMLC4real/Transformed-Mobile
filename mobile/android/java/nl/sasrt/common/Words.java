@@ -110,6 +110,7 @@ public final class Words {
     {"GENERAL", "ALGEMEEN", "GÉNÉRAL", "ALLGEMEIN", "GENERALE", "GENERAL"},
     {"Language", "Taal", "Langue", "Sprache", "Lingua", "Idioma"},
     {"Language, controls, graphics driver and playing together", "Taal, besturing, videodriver en samen spelen", "Langue, commandes, pilote graphique et jeu à plusieurs", "Sprache, Steuerung, Grafiktreiber und Zusammenspielen", "Lingua, comandi, driver grafico e gioco insieme", "Idioma, controles, controlador gráfico y juego en grupo"},
+    {"GAME", "SPEL", "JEU", "SPIEL", "GIOCO", "JUEGO"},
     {"CONTROLS", "BESTURING", "COMMANDES", "STEUERUNG", "COMANDI", "CONTROLES"},
     {"GRAPHICS", "BEELD", "IMAGE", "GRAFIK", "GRAFICA", "GRÁFICOS"},
     {"ONLINE", "ONLINE", "EN LIGNE", "ONLINE", "ONLINE", "EN LÍNEA"},
