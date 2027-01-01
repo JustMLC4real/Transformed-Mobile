@@ -643,7 +643,7 @@ void cLobby::PreUpdate()
 
 // When the prompt text has changed since it was last measured, the touch areas are built again: the player bars and
 // mute buttons, the searching pointer, and one area per prompt button, laid out right to left from the prompt
-// object's position by the pixel widths of its text up to each glyph (in thousandths of the screen width).
+// object's position by the pixel widths of its text up to each glyph (in thousandths of the scene's width).
 void cLobby::UpdateLobbyTextAreas()
 {
 	char* const text = m_text;
@@ -669,17 +669,9 @@ void cLobby::UpdateLobbyTextAreas()
 	CTextObject* const prompt = static_cast<CTextObject*>(ToolSceneManager()->GetSumoObject(Hash("LOBBYNEW\\TOP_BUTTON")));
 	if (prompt != 0)
 	{
-		const SlTexture* const frame = SeWindowManager::ms_pSE_RTTI_SINGLETON->m_pFrameTarget.Get();
-		unsigned int screenWidth;
-		if (SeWindowManager::ms_pActiveWindow != 0)
-		{
-			screenWidth = frame != 0 ? frame->m_width : 1280;
-		}
-		else
-		{
-			screenWidth = frame != 0 ? frame->m_width : 1280;
-		}
-		const float pixelWidth = static_cast<float>(screenWidth);
+		// The original takes the width of the screen, which is right only where that is as wide as the scene: the areas lay
+		// beside their buttons. The button bar takes the scene's too.
+		const float pixelWidth = prompt->m_pScene->m_pixelWidth;
 		unsigned int measuredWidth = 0;
 		if (m_glyphCount > 0)
 		{
