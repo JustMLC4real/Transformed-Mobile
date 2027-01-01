@@ -22,7 +22,7 @@ DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 ADRENOTOOLS = HOST / 'libraries/adrenotools'
 LINKER = ADRENOTOOLS / 'linkernsbypass'
 
-SHARED = [HOST / name for name in ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')]  # what both are made of
+SHARED = [HOST / name for name in ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'online', 'sound', 'windows')]  # what both are made of
 ONLY_IN_THE_APP = [PORT / 'android/native', HOST / 'app', HOST / 'art']
 ONLY_IN_THE_PROGRAM = [HOST / 'shell']
 ONLY_FOR_IOS = re.compile(r'_ios$')  # by the name of the file; for Android it is _android

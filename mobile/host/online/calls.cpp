@@ -1,0 +1,278 @@
+#include "calls.h"
+#include "client.h"
+#include "guest.h"
+#include "online_calls.h"
+#include <cstdlib>
+
+using namespace online;
+
+namespace
+{
+	std::atomic<int> g_codeWasAsked{0};
+	std::atomic<uint32_t> g_invitation{0}; // the question for the friend's lobby
+
+	const char* FromEnvironment(const char* name)
+	{
+		const char* const text = getenv(name);
+		return text ? text : "";
+	}
+
+	// Racers and tracks have the same numbers only for those with the same mods.
+	uint64_t ContentNumber()
+	{
+		uint64_t number = 0xCBF29CE484222325ull; // (FNV-1a)
+		for (const char* letter = FromEnvironment("SASRT_MODS"); *letter; ++letter)
+		{
+			number = (number ^ static_cast<uint8_t>(*letter)) * 0x100000001B3ull;
+		}
+		return number;
+	}
+
+	// There is none when the player didn't choose to play with others.
+	Client* GetClient()
+	{
+		static Client* const s_client = []() -> Client*
+		{
+			const std::string way = FromEnvironment("SASRT_ONLINE");
+			Client::Options options;
+			if (way == "internet")
+			{
+				options.m_server = FromEnvironment("SASRT_ONLINE_SERVER");
+				const size_t colon = options.m_server.find(':');
+				if (colon != std::string::npos)
+				{
+					options.m_port = static_cast<uint16_t>(atoi(options.m_server.c_str() + colon + 1));
+					options.m_server.erase(colon);
+				}
+			}
+			if (way != "wifi" && options.m_server.empty())
+			{
+				return nullptr;
+			}
+			options.m_name = CleanName(FromEnvironment("SASRT_ONLINE_NAME"));
+			options.m_content = ContentNumber();
+			options.m_say = [](const std::string& text) { Log("%s", text.c_str()); };
+			Log("online: %s", way.c_str()); // (the server's name isn't for a log that players share)
+			return new Client(options);		// (till the end of the process)
+		}();
+		return s_client;
+	}
+
+	// The game may hold a few at a time.
+	const char* Keep(const std::string& text)
+	{
+		static thread_local std::string s_texts[8];
+		static thread_local int s_next;
+		s_next = (s_next + 1) % 8;
+		s_texts[s_next] = text;
+		return s_texts[s_next].c_str();
+	}
+
+	// Asks for the friend's lobby once there is a way to.
+	void LookForFriend(Client& client)
+	{
+		static std::string s_code = FromEnvironment("SASRT_ONLINE_CODE");
+		if (!s_code.empty() && client.IsReady())
+		{
+			g_invitation = client.AskForList({{kCode, s_code}});
+			s_code.clear();
+		}
+	}
+
+	int h_OnlineIsOn()
+	{
+		return GetClient() != nullptr;
+	}
+
+	int h_OnlineIsReady()
+	{
+		Client* const client = GetClient();
+		return client && client->IsReady();
+	}
+
+	u64 h_OnlineNumber()
+	{
+		Client* const client = GetClient();
+		return client ? client->Number() : 1;
+	}
+
+	const char* h_OnlineName()
+	{
+		Client* const client = GetClient();
+		return client ? client->Name().c_str() : "Player";
+	}
+
+	const char* h_OnlineNameOf(u64 player)
+	{
+		Client* const client = GetClient();
+		return client ? Keep(client->NameOf(player)) : "";
+	}
+
+	int h_OnlineNextEvent(OnlineEvent* event)
+	{
+		Client* const client = GetClient();
+		if (!client)
+		{
+			return 0;
+		}
+		LookForFriend(*client);
+		Event next;
+		if (!client->NextEvent(&next))
+		{
+			return 0;
+		}
+		*event = {static_cast<int>(next.m_kind), next.m_isGood, next.m_question, next.m_lobby, next.m_count};
+		if (next.m_question && next.m_question == g_invitation)
+		{
+			event->m_kind = OnlineEvent::kIsInvited;
+			event->m_lobby = client->LobbyInList(0);
+			Log("online: the friend's lobby is %s", event->m_lobby ? "there" : "not there");
+		}
+		return 1;
+	}
+
+	u32 h_OnlineAskForList(const char* const* namesAndTexts, int count)
+	{
+		Client* const client = GetClient();
+		Texts filters;
+		for (int i = 0; i < count; ++i)
+		{
+			filters.emplace_back(namesAndTexts[2 * i], namesAndTexts[2 * i + 1]);
+		}
+		return client ? client->AskForList(filters) : 0;
+	}
+
+	u32 h_OnlineCreateLobby(int type, int most)
+	{
+		Client* const client = GetClient();
+		return client ? client->CreateLobby(static_cast<uint8_t>(type), static_cast<uint8_t>(most)) : 0;
+	}
+
+	u32 h_OnlineJoinLobby(u64 lobby)
+	{
+		Client* const client = GetClient();
+		return client ? client->JoinLobby(lobby) : 0;
+	}
+
+	u64 h_OnlineLobbyInList(int place)
+	{
+		Client* const client = GetClient();
+		return client ? client->LobbyInList(place) : 0;
+	}
+
+	const char* h_OnlineLobbyText(u64 lobby, const char* name)
+	{
+		Client* const client = GetClient();
+		return client ? Keep(client->LobbyText(lobby, name)) : "";
+	}
+
+	void h_OnlineLeave(u64 lobby)
+	{
+		if (Client* const client = GetClient())
+		{
+			client->Leave(lobby);
+		}
+	}
+
+	void h_OnlineSetText(u64 lobby, const char* name, const char* text)
+	{
+		if (Client* const client = GetClient())
+		{
+			client->SetText(lobby, name, text);
+		}
+	}
+
+	void h_OnlineSetLimit(u64 lobby, int most)
+	{
+		if (Client* const client = GetClient())
+		{
+			client->SetLimit(lobby, static_cast<uint8_t>(most));
+		}
+	}
+
+	void h_OnlineSetGameServer(u64 lobby, u64 server)
+	{
+		if (Client* const client = GetClient())
+		{
+			client->SetGameServer(lobby, server);
+		}
+	}
+
+	u64 h_OnlineGameServer(u64 lobby)
+	{
+		Client* const client = GetClient();
+		return client ? client->GameServer(lobby) : 0;
+	}
+
+	u64 h_OnlineOwner(u64 lobby)
+	{
+		Client* const client = GetClient();
+		return client ? client->Owner(lobby) : 0;
+	}
+
+	u64 h_OnlineMember(u64 lobby, int place)
+	{
+		Client* const client = GetClient();
+		const std::vector<u64> members = client ? client->Members(lobby) : std::vector<u64>();
+		return place >= 0 && place < static_cast<int>(members.size()) ? members[place] : 0;
+	}
+
+	int h_OnlineSend(u64 to, int isFromGameServer, int channel, const void* data, u32 size, int hasToArrive)
+	{
+		Client* const client = GetClient();
+		return client &&
+			   client->Send(to, isFromGameServer != 0, static_cast<uint16_t>(channel), data, size, hasToArrive != 0);
+	}
+
+	u32 h_OnlineNextSize(int isForGameServer, int channel)
+	{
+		Client* const client = GetClient();
+		return client ? static_cast<u32>(client->NextSize(isForGameServer != 0, static_cast<uint16_t>(channel))) : 0;
+	}
+
+	int h_OnlineNext(int isForGameServer, int channel, void* data, u32 most, u32* size, u64* from)
+	{
+		Client* const client = GetClient();
+		GamePacket packet;
+		if (!client || !client->Next(isForGameServer != 0, static_cast<uint16_t>(channel), &packet) ||
+			packet.m_data.size() > most)
+		{
+			return 0;
+		}
+		memcpy(data, packet.m_data.data(), packet.m_data.size());
+		*size = static_cast<u32>(packet.m_data.size());
+		*from = packet.m_from;
+		return 1;
+	}
+
+	void h_OnlineShowCode()
+	{
+		++g_codeWasAsked;
+	}
+
+#define ONLINE(name) {"Online" #name, (void*)&h_Online##name}
+	const Export onlineCalls[] = {ONLINE(IsOn), ONLINE(IsReady), ONLINE(Number), ONLINE(Name), ONLINE(NameOf),
+		ONLINE(NextEvent), ONLINE(AskForList), ONLINE(CreateLobby), ONLINE(JoinLobby), ONLINE(LobbyInList),
+		ONLINE(LobbyText), ONLINE(Leave), ONLINE(SetText), ONLINE(SetLimit), ONLINE(SetGameServer), ONLINE(GameServer),
+		ONLINE(Owner), ONLINE(Member), ONLINE(Send), ONLINE(NextSize), ONLINE(Next), ONLINE(ShowCode)};
+	EXPORTS(onlineCalls);
+} // namespace
+
+void SetOnlineAway(bool isAway)
+{
+	if (Client* const client = GetClient())
+	{
+		client->SetAway(isAway);
+	}
+}
+
+std::string OnlineCode()
+{
+	Client* const client = GetClient();
+	return client ? client->LobbyText(client->CurrentLobby(), kCode) : "";
+}
+
+int OnlineCodeWasAsked()
+{
+	return g_codeWasAsked;
+}

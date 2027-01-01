@@ -1,9 +1,11 @@
 // A stand-in for Steamworks, the interface of Steam, as far as the game calls it: written from those calls, nothing of
 // Valve's is here. The names are Steam's, and so are the values and sizes that the game counts on.
 //
-// There is no Steam on the phone. The game hears that it runs, that its player is not logged on, and that there are no
-// friends, lobbies, voices, leaderboards or bought extras. Only the remote storage does something: it keeps the save
-// game on the device (guest/src/runtime/steam_storage.cpp).
+// There is no Steam on the phone. The game hears that it runs, and that there are no friends, voices, leaderboards or
+// bought extras. Two things do work: the remote storage keeps the save game on the device
+// (guest/src/runtime/steam_storage.cpp); and lobbies, the server of a race and sending packets go by a network of the
+// port's own (guest/src/runtime/steam_online.cpp, host/online). For that the player has to choose it at the start; else the
+// game hears that the player is not logged on.
 #pragma once
 #include <stddef.h>
 
@@ -64,6 +66,30 @@ public:
 	int m_iCallback;
 };
 
+// Who waits for which answer (steam_online.cpp). What kind something told unasked is, is the address of a variable.
+namespace SteamAnswers
+{
+	void Add(CCallbackBase* waiting, const void* kind);
+	void Remove(CCallbackBase* waiting);
+	bool Await(CCallbackBase* waiting, SteamAPICall_t call); // false when nobody plays online: then nothing ever comes
+
+	enum BoardQuestion
+	{
+		kFindBoard = 1,
+		kReadBoard,
+		kWriteBoard
+	};
+
+	SteamAPICall_t AskEmptyBoard(BoardQuestion question); // 0 when nobody plays online
+
+	template <class P>
+	const void* KindOf()
+	{
+		static const char s_kind = 0;
+		return &s_kind;
+	}
+} // namespace SteamAnswers
+
 // something that Steam tells unasked
 template <class T, class P, bool IsServer = false>
 class CCallback : public CCallbackBase
@@ -71,11 +97,25 @@ class CCallback : public CCallbackBase
 public:
 	typedef void (T::*Fn)(P*);
 	T* m_pObj;
-	int m_fn;
+	Fn m_fn;
 
-	CCallback(T* object, Fn) : m_pObj(object), m_fn(0) {}
+	CCallback(T* object, Fn function) : m_pObj(object), m_fn(function)
+	{
+		SteamAnswers::Add(this, SteamAnswers::KindOf<P>());
+	}
 
-	void Register(T* object, Fn) { m_pObj = object; }
+	CCallback(const CCallback&) = delete;
+	CCallback& operator=(const CCallback&) = delete;
+
+	~CCallback() { SteamAnswers::Remove(this); }
+
+	void Register(T* object, Fn function)
+	{
+		m_pObj = object;
+		m_fn = function;
+	}
+
+	void Run(void* told) override { (m_pObj->*m_fn)(static_cast<P*>(told)); }
 };
 
 // the answer to a question
@@ -86,15 +126,43 @@ public:
 	typedef void (T::*Fn)(P*, bool);
 	SteamAPICall_t m_hAPICall;
 	T* m_pObj;
-	int m_fn;
+	Fn m_fn;
+	bool m_isActive;
 
-	CCallResult() : m_hAPICall(0), m_pObj(0), m_fn(0) {}
+	CCallResult() : m_hAPICall(0), m_pObj(0), m_fn(0), m_isActive(false) {}
 
-	void Set(SteamAPICall_t, T*, Fn) {}
+	CCallResult(const CCallResult&) = delete;
+	CCallResult& operator=(const CCallResult&) = delete;
 
-	bool IsActive() const { return false; }
+	~CCallResult() { Cancel(); }
 
-	void Cancel() {}
+	void Set(SteamAPICall_t call, T* object, Fn function)
+	{
+		Cancel();
+		m_hAPICall = call;
+		m_pObj = object;
+		m_fn = function;
+		m_isActive = SteamAnswers::Await(this, call);
+	}
+
+	bool IsActive() const { return m_isActive; }
+
+	void Cancel()
+	{
+		if (m_isActive)
+		{
+			SteamAnswers::Remove(this);
+			m_isActive = false;
+		}
+	}
+
+	// (without an answer the question has failed)
+	void Run(void* answer, bool hasFailed, SteamAPICall_t) override
+	{
+		P nothing = {};
+		m_isActive = false;
+		(m_pObj->*m_fn)(answer ? static_cast<P*>(answer) : &nothing, hasFailed || !answer);
+	}
 };
 
 // ---- the player, and talking to others
@@ -114,14 +182,14 @@ struct GameOverlayActivated_t
 
 struct ISteamUser
 {
-	bool BLoggedOn() { return false; }
+	bool BLoggedOn();
+	CSteamID GetSteamID();
 
-	CSteamID GetSteamID() { return CSteamID(1); }
-
+	// (the service knows who is who, so there is nothing to show)
 	HAuthTicket GetAuthSessionTicket(void*, int, uint32* size)
 	{
 		*size = 0;
-		return 0;
+		return 1;
 	}
 
 	void CancelAuthTicket(HAuthTicket) {}
@@ -163,7 +231,7 @@ enum EFriendFlags
 
 struct ISteamFriends
 {
-	const char* GetPersonaName() { return "Player"; }
+	const char* GetPersonaName();
 
 	bool SetRichPresence(const char*, const char*) { return true; }
 
@@ -171,11 +239,11 @@ struct ISteamFriends
 
 	CSteamID GetFriendByIndex(int, int) { return CSteamID(); }
 
-	const char* GetFriendPersonaName(CSteamID) { return ""; }
+	const char* GetFriendPersonaName(CSteamID player);
 
 	EPersonaState GetFriendPersonaState(CSteamID) { return k_EPersonaStateOffline; }
 
-	void ActivateGameOverlay(const char*) {}
+	void ActivateGameOverlay(const char* page);
 };
 
 // ---- the game itself
@@ -315,16 +383,18 @@ struct ISteamUserStats
 
 	SteamAPICall_t AttachLeaderboardUGC(SteamLeaderboard_t, UGCHandle_t) { return 0; }
 
+	// Who plays online finds all leaderboards, but nobody is on them: where one can't be read, the game's menu for
+	// finding others waits for ever.
 	template <class... Any>
 	SteamAPICall_t FindOrCreateLeaderboard(Any...)
 	{
-		return 0;
+		return SteamAnswers::AskEmptyBoard(SteamAnswers::kFindBoard);
 	}
 
 	template <class... Any>
 	SteamAPICall_t DownloadLeaderboardEntries(Any...)
 	{
-		return 0;
+		return SteamAnswers::AskEmptyBoard(SteamAnswers::kReadBoard);
 	}
 
 	template <class... Any>
@@ -336,7 +406,7 @@ struct ISteamUserStats
 	template <class... Any>
 	SteamAPICall_t UploadLeaderboardScore(Any...)
 	{
-		return 0;
+		return SteamAnswers::AskEmptyBoard(SteamAnswers::kWriteBoard);
 	}
 };
 
@@ -472,49 +542,28 @@ struct GameLobbyJoinRequested_t
 
 struct ISteamMatchmaking
 {
-	template <class... Any>
-	void AddRequestLobbyListStringFilter(Any...)
-	{
-	}
-
-	template <class... Any>
-	void AddRequestLobbyListNumericalFilter(Any...)
-	{
-	}
-
-	template <class... Any>
-	SteamAPICall_t RequestLobbyList(Any...)
-	{
-		return 0;
-	}
+	// (for the next RequestLobbyList)
+	void AddRequestLobbyListStringFilter(const char* name, const char* text, ELobbyComparison);
+	void AddRequestLobbyListNumericalFilter(const char* name, int number, ELobbyComparison);
 
 	void AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter) {}
 
-	CSteamID GetLobbyByIndex(int) { return CSteamID(); }
+	SteamAPICall_t RequestLobbyList();
+	CSteamID GetLobbyByIndex(int place);
+	SteamAPICall_t CreateLobby(ELobbyType type, int most);
+	SteamAPICall_t JoinLobby(CSteamID lobby);
+	void LeaveLobby(CSteamID lobby);
+	int GetNumLobbyMembers(CSteamID lobby);
+	CSteamID GetLobbyMemberByIndex(CSteamID lobby, int place);
+	CSteamID GetLobbyOwner(CSteamID lobby);
+	bool SetLobbyMemberLimit(CSteamID lobby, int most);
+	const char* GetLobbyData(CSteamID lobby, const char* name);
+	bool SetLobbyData(CSteamID lobby, const char* name, const char* text);
 
-	SteamAPICall_t CreateLobby(ELobbyType, int) { return 0; }
+	bool RequestLobbyData(CSteamID) { return false; } // (it comes with the list)
 
-	SteamAPICall_t JoinLobby(CSteamID) { return 0; }
-
-	void LeaveLobby(CSteamID) {}
-
-	int GetNumLobbyMembers(CSteamID) { return 0; }
-
-	CSteamID GetLobbyMemberByIndex(CSteamID, int) { return CSteamID(); }
-
-	CSteamID GetLobbyOwner(CSteamID) { return CSteamID(); }
-
-	bool SetLobbyMemberLimit(CSteamID, int) { return false; }
-
-	const char* GetLobbyData(CSteamID, const char*) { return ""; }
-
-	bool SetLobbyData(CSteamID, const char*, const char*) { return false; }
-
-	bool RequestLobbyData(CSteamID) { return false; }
-
-	void SetLobbyGameServer(CSteamID, uint32, uint16, CSteamID) {}
-
-	bool GetLobbyGameServer(CSteamID, uint32*, uint16*, CSteamID*) { return false; }
+	void SetLobbyGameServer(CSteamID lobby, uint32 address, uint16 port, CSteamID server);
+	bool GetLobbyGameServer(CSteamID lobby, uint32* address, uint16* port, CSteamID* server);
 };
 
 // ---- sending to other players
@@ -548,29 +597,25 @@ struct P2PSessionState_t
 
 struct ISteamNetworking
 {
-	template <class... Any>
-	bool SendP2PPacket(Any...)
-	{
-		return false;
-	}
+	const bool m_isOfGameServer; // has the packets of the race's server; else the player's
 
-	bool IsP2PPacketAvailable(uint32* size, int = 0)
-	{
-		*size = 0;
-		return false;
-	}
+	explicit ISteamNetworking(bool isOfGameServer = false) : m_isOfGameServer(isOfGameServer) {}
 
-	template <class... Any>
-	bool ReadP2PPacket(Any...)
-	{
-		return false;
-	}
+	bool SendP2PPacket(CSteamID to, const void* data, uint32 size, EP2PSend how, int channel = 0);
+	bool IsP2PPacketAvailable(uint32* size, int channel = 0);
+	bool ReadP2PPacket(void* data, uint32 most, uint32* size, CSteamID* from, int channel = 0);
 
-	bool AcceptP2PSessionWithUser(CSteamID) { return false; }
+	// Who is in the lobby may send.
+	bool AcceptP2PSessionWithUser(CSteamID) { return true; }
 
 	bool CloseP2PSessionWithUser(CSteamID) { return true; }
 
-	bool GetP2PSessionState(CSteamID, P2PSessionState_t*) { return false; }
+	// Nobody's address is known here.
+	bool GetP2PSessionState(CSteamID, P2PSessionState_t* state)
+	{
+		*state = P2PSessionState_t();
+		return false;
+	}
 };
 
 // ---- being the server of a race
@@ -622,21 +667,17 @@ struct ValidateAuthTicketResponse_t
 
 struct ISteamGameServer
 {
-	CSteamID GetSteamID() { return CSteamID(); }
-
-	void LogOnAnonymous() {}
+	CSteamID GetSteamID();
+	void LogOnAnonymous();
 
 	void LogOff() {}
 
 	bool BLoggedOn() { return false; }
 
-	bool BSecure() { return false; }
+	bool BSecure() { return true; }
 
-	template <class... Any>
-	EBeginAuthSessionResult BeginAuthSession(Any...)
-	{
-		return k_EBeginAuthSessionResultInvalidTicket;
-	}
+	// Lets those in who are in the lobby.
+	EBeginAuthSessionResult BeginAuthSession(const void* ticket, int size, CSteamID player);
 
 	void EndAuthSession(CSteamID) {}
 
@@ -683,7 +724,6 @@ SL_STEAM_INTERFACE(ISteamUserStats, SteamUserStats)
 SL_STEAM_INTERFACE(ISteamRemoteStorage, SteamRemoteStorage)
 SL_STEAM_INTERFACE(ISteamMatchmaking, SteamMatchmaking)
 SL_STEAM_INTERFACE(ISteamNetworking, SteamNetworking)
-SL_STEAM_INTERFACE(ISteamNetworking, SteamGameServerNetworking)
 SL_STEAM_INTERFACE(ISteamGameServer, SteamGameServer)
 
 inline bool SteamAPI_Init()
@@ -691,13 +731,16 @@ inline bool SteamAPI_Init()
 	return true;
 }
 
-inline void SteamAPI_RunCallbacks() {}
-
-template <class... Any>
-inline bool SteamGameServer_Init(Any...)
+inline ISteamNetworking* SteamGameServerNetworking()
 {
-	return false;
+	static ISteamNetworking s_instance(true);
+	return &s_instance;
 }
+
+// Gives the answers that have come since.
+void SteamAPI_RunCallbacks();
+
+bool SteamGameServer_Init(uint32 address, uint16 steamPort, uint16 gamePort, uint16 queryPort, EServerMode mode, const char* version);
 
 inline void SteamGameServer_Shutdown() {}
 

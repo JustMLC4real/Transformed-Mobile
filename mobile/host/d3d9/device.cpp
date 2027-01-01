@@ -4,6 +4,7 @@
 #include "objects.h"
 #include "stats.h"
 #include "run.h"
+#include "online/calls.h"
 #include "scene_scale.h"
 #include "small_pictures.h"
 
@@ -88,11 +89,19 @@ namespace d3d9
 		return i32(result);
 	}
 
+	// The others in an online race have to know that this player is away.
+	void WaitForApp()
+	{
+		SetOnlineAway(true);
+		HostFrameWait();
+		SetOnlineAway(false);
+	}
+
 	i32 Device9_Present(Object* self, const RECT* from, const RECT* to, Handle, const RGNDATA*)
 	{
 		static Stat stat("Present");
 		Timer timer(stat);
-		HostFrameWait();
+		WaitForApp();
 		IDirect3DDevice9* const device = Host<IDirect3DDevice9>(self);
 		IDirect3DSurface9* frame = nullptr;
 		if (SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &frame)))
@@ -105,7 +114,7 @@ namespace d3d9
 
 	i32 SwapChain9_Present(Object* self, const RECT* from, const RECT* to, Handle, const RGNDATA*, u32 flags)
 	{
-		HostFrameWait();
+		WaitForApp();
 		IDirect3DSwapChain9* const swapChain = Host<IDirect3DSwapChain9>(self);
 		IDirect3DDevice9* device = nullptr;
 		IDirect3DSurface9* frame = nullptr;

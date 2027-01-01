@@ -22,7 +22,7 @@ NATIVE = PORT / 'ios/native'
 OUT = BUILD / 'host'
 DXVK_HEADERS = PORT / 'third_party/dxvk/include/native'
 
-SHARED = [HOST / name for name in ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'sound', 'windows')]
+SHARED = [HOST / name for name in ('.', 'chip', 'crt', 'd3d9', 'image', 'movie', 'online', 'sound', 'windows')]
 ONLY_IN_THE_APP = [NATIVE, *(NATIVE / name for name in ('files', 'launcher', 'menu', 'mods')), HOST / 'art', HOST / 'app']
 ONLY_IN_THE_PROGRAM = [HOST / 'shell']
 APP_PROGRAM = OUT / 'TransformedMobile'
