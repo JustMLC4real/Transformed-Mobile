@@ -170,7 +170,7 @@ namespace mods
 		{
 			return "";
 		}
-		if (!file->bytes && IsBroken(file))
+		if (IsBroken(file))
 		{
 			throw SiteIsAway(file->error.localizedDescription.UTF8String);
 		}

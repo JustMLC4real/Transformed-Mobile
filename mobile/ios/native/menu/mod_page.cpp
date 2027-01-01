@@ -147,8 +147,8 @@ namespace menu
 			std::string state = Say(isOn ? "This mod is on." : "This mod is off.");
 			if (all.library.HasSave(*m_mod))
 			{
-				state += " " + Say(isOn ? "You play on with this progress. Your own comes back when you turn this off."
-										: "You play with your own progress.");
+				state = Say(isOn ? "You play on with this progress. Your own comes back when you turn this off."
+								 : "You play with your own progress.");
 			}
 			DrawState(canvas, state, left, right, bottom, isOn ? kGreen : kWhite);
 		}
@@ -169,7 +169,7 @@ namespace menu
 		}
 		else if (page->choices[0].racers)
 		{
-			AddButton(canvas, items, whole, Say("CHOOSE"), Say("From the next start of the game on"),
+			AddButton(canvas, items, whole, Say("CHOOSE"), Say("Gets this mod and turns it on. The game's own files stay as they are."),
 				[this, page] { Choose(*page); }, true);
 			DrawState(canvas, Say(isFetching ? "Another mod is still being downloaded."
 											 : "The app does this by itself, without a download."), left, right, bottom, kWhite);

@@ -59,7 +59,7 @@ def build():
     art_names.main()
     own = [source for source in (*(HOST / 'art').glob('*.cpp'), *(NATIVE / 'files').glob('*.*')) if source.suffix in ('.cpp', '.mm')]
     sources = [source for source in own if source.stem != 'jni'] + [
-        NATIVE / 'player_program.mm', NATIVE / 'menu/words.cpp', PORT / 'test/ios/files_test.cpp', *library_sources()]
+        NATIVE / 'player_program.mm', NATIVE / 'menu/words.cpp', NATIVE / 'launcher/save_file.cpp', PORT / 'test/ios/files_test.cpp', *library_sources()]
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         objects = list(pool.map(compile_source, sources))
     result = run(*COMPILER, *objects, '-framework', 'Foundation', '-lz', '-o', PROGRAM)

@@ -4,6 +4,7 @@
 #include "guest.h"
 #include "files/disk.h"
 #include "files/game_files.h"
+#include "launcher/save_file.h"
 #include "menu/words.h"
 #include "image/loader.h"
 #include <chrono>
@@ -38,12 +39,6 @@ void Fatal(const char* format, ...)
 	vprintf(format, arguments);
 	va_end(arguments);
 	exit(3);
-}
-
-std::string ReadFile(const std::string& path)
-{
-	std::ifstream file(path, std::ios::binary);
-	return {std::istreambuf_iterator<char>(file), {}};
 }
 
 const void* AddressInGame()

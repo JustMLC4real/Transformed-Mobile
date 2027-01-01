@@ -279,7 +279,7 @@ namespace mods
 			catch (const SiteIsAway& why)
 			{
 				Log("mod %d: %s", mod->id, why.what());
-				wrong = NoSite();
+				wrong = Say("That did not work: %s", {NoSite()});
 			}
 			catch (const std::exception& why)
 			{

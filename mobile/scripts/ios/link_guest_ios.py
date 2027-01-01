@@ -24,7 +24,9 @@ FROM_HOST_ANYWAY = ('fopen', 'remove', 'rename', 'clock', 'malloc', 'calloc', 'p
 # What take_out_ios.py empties has to be put back in the memory, and iOS lets nobody write where the program itself is.
 TO_VARIABLES = [f'-Wl,-rename_section,__TEXT,{section},__DATA,{renamed}'
                 for section, renamed in (('__const', '__tables'), ('__cstring', '__texts'), ('__ustring', '__wide_texts'))]
-FLAGS = [TARGET, '-dynamiclib', '-Wl,-dead_strip', '-Wl,-install_name,@rpath/game.dylib', *TO_VARIABLES, '-lz']
+# What the game has of the C++ library itself stays its own, and isn't exchanged for iOS' (guest/src/runtime/strings_ios.cpp).
+OWN_LIBRARY = '-Wl,-unexported_symbol,__ZNSt3__1*'
+FLAGS = [TARGET, '-dynamiclib', '-Wl,-dead_strip', '-Wl,-install_name,@rpath/game.dylib', OWN_LIBRARY, *TO_VARIABLES, '-lz']
 
 
 def ends_of_list():

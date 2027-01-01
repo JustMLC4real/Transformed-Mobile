@@ -8,7 +8,7 @@
 
 namespace mods
 {
-	// Nothing came from it at all.
+	// Nothing came from it, or nothing more for about a minute.
 	struct SiteIsAway : std::runtime_error
 	{
 		using std::runtime_error::runtime_error;

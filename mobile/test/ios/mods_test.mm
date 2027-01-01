@@ -162,7 +162,7 @@ namespace
 		all->library.Delete(*MakeMod(6));
 		all->library.Delete(*MakeMod(7));
 		broken.url = "http://127.0.0.1:1/character.zip";
-		Check("no site", fetch(4, broken), "GameBanana cannot be reached. Is your device connected to the internet?");
+		Check("no site", fetch(4, broken), "That did not work: GameBanana cannot be reached. Is your device connected to the internet?");
 
 		Choice damaged = site["character.zip"], missing = damaged;
 		damaged.md5[0] = damaged.md5[0] == '0' ? '1' : '0';
