@@ -1,12 +1,14 @@
 #include "SeCore/Common/SeTickRate.h"
 #include "Libraries/SeSumoTool/SumoToolEm/ST_EmSumoToolManager.h"
 #include "Libraries/Race/Source/Frontend/cGameDatabaseHelpers.h"
+#include "GameDatabase.h"
 #include "GameManager.h"
 #include "NetCollisionManager.h"
 #include "PartyManager.h"
 #include "ErrorHandlingManager.h"
 #include "Libraries/Race/Source/RacingGame/RaceHandler.h"
 #include "RaceNetMessageFactory.h"
+#include "GenHashTable_GameHashes.h"
 #include "RaceNetReplay.h"
 #include "RaceNetworkManager.h"
 #include "Racer.h"
@@ -243,9 +245,34 @@ void RaceNetworkManager::DestroyInGameNetManagers()
 	}
 }
 
+// Not in the original: whether an event of the race's own kind is one a racer's game sends. In these kinds the host sends
+// the others (a round that is over, a chao's new place); what the remaining kinds do is left as it is.
+static bool RaceNetworkManager_IsRacersEvent(int event)
+{
+	const int kChao_Deposit = 0x10;         // (Race_GameTypeCaptureChao.cpp)
+	const int kChao_RequestCollect = 0x40;
+	switch (RaceHandler::m_pCurrentEvent != 0 ? RaceHandler::m_pCurrentEvent->m_nameHash : 0)
+	{
+	case HASH_CaptureTheChao:
+		return event == kChao_Deposit || event == kChao_RequestCollect;
+	case HASH_Race:
+	case HASH_BoostRace:
+	case HASH_BattleArena:
+	case HASH_BattleRace:
+	case HASH_BoostChallenge:
+	case HASH_Knockout:
+	case HASH_Overtake:
+	case HASH_OvertakeDestruction:
+	case HASH_Versus:
+		return false;
+	default:
+		return true;
+	}
+}
+
 // Not in the original: whether that player may say this. Somebody of bad will could end the race for all, or send another
 // one's racer anywhere. What ends it comes from the host; and what a racer does, from who drives it, or from the host.
-// (The rest, such as a life that was lost, is told by whoever noticed it.)
+// (The rest, such as a weapon that is gone, is told by whoever noticed it.)
 static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const SumoNet::NetMatchPeer* sender)
 {
 	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
@@ -320,12 +347,28 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 		racer = static_cast<NetMessage_ChangeNavLine&>(said).GetRacerIndex();
 		break;
 	case RaceNetMessageFactory::kMessage_RacerEvent:
-		if (static_cast<NetMessage_RacerEvent&>(said).m_event != eRacerEvent_Eliminated)
-		{
-			return true;
-		}
 		racer = static_cast<NetMessage_RacerEvent&>(said).m_racerId;
 		break;
+	case RaceNetMessageFactory::kMessage_Score:
+		racer = static_cast<NetMessage_Score&>(said).m_racerId;
+		break;
+	case RaceNetMessageFactory::kMessage_RaceModeComplex:
+	{
+		const NetMessage_RaceModeComplex& chao = static_cast<NetMessage_RaceModeComplex&>(said);
+		if (chao.m_kind == NetMessage_RaceModeComplex::kComplex_ChaoTransferred)
+		{
+			chao.GetChaoTransferred(racer, other);
+			return RaceNetPlay::IsDrivenBy(racer, sender) || RaceNetPlay::IsDrivenBy(other, sender);
+		}
+		if (chao.m_kind != NetMessage_RaceModeComplex::kComplex_ChaoDropped)
+		{
+			return false;
+		}
+		SlSimdMath::SlVector4 point;
+		float speed = 0.0f;
+		chao.GetChaoDropped(point, speed, racer);
+		break;
+	}
 	case RaceNetMessageFactory::kMessage_RaceModeEvent0:
 	case RaceNetMessageFactory::kMessage_RaceModeEvent1:
 	case RaceNetMessageFactory::kMessage_RaceModeEvent2:
@@ -345,9 +388,13 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 		{
 			return false;
 		}
-		if (event != eRaceModeEvent_Eliminated)
+		if (event == eRaceModeEvent_GhostTouch)
 		{
-			return true;
+			return RaceNetPlay::IsDrivenBy(racer, sender) || RaceNetPlay::IsDrivenBy(value, sender);
+		}
+		if (event != eRaceModeEvent_Eliminated && !RaceNetworkManager_IsRacersEvent(event))
+		{
+			return false;
 		}
 		break;
 	default:

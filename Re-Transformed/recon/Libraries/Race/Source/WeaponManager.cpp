@@ -617,6 +617,14 @@ WeaponObject* WeaponManager::CreateWeaponObject(WeaponType type)
 	if (weapon->SetupWeaponObject(type) == 0)
 	{
 		SlDebugPrintfNoLevel("WARNING: Failed to create weapon object.\n");
+		// not in the original, which goes on updating this empty one: another player can name such a type
+		for (int i = 0; i < m_pool.m_poolCount; ++i)
+		{
+			if (m_pool.m_pSlots[i].m_pObject == weapon)
+			{
+				m_pool.m_pSlots[i].m_inUse = 0;
+			}
+		}
 		return 0;
 	}
 	weapon->m_pAudio = RaceHandler::m_pWorld->m_pAudioManager->CreateWeaponAudio(weapon);
