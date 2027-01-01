@@ -37,7 +37,7 @@ Without a part of the path everything that changed is compiled, also what uses a
 
 ## For iPhone and iPad
 
-The result is `build_ios/TransformedMobile.ipa`, not signed: SideStore, AltStore and the like do that with the player's own Apple account. It needs a Mac with Xcode, `paths.json` as above, `build/shaders` (made on Windows), and MoltenVK in `third_party/moltenvk` (`MoltenVK-ios.tar` of its releases, unpacked). In `mobile`, with `SASRT_PLATFORM=ios` in the environment, in this order:
+The result is `build_ios/TransformedMobile.ipa`, not signed: SideStore, AltStore and the like do that with the player's own Apple account. It needs a Mac with Xcode, `paths.json` as above, `build/shaders` and `build/gen/chip_programs.inl` (both made on Windows, with Microsoft's compiler for shaders: `make_shaders.py` and `chip_programs.py`), and MoltenVK in `third_party/moltenvk` (`MoltenVK-ios.tar` of its releases, unpacked). In `mobile`, with `SASRT_PLATFORM=ios` in the environment, in this order:
 
 | Changed | Command |
 |---|---|
