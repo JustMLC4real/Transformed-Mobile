@@ -41,6 +41,7 @@ namespace menu
 		bool hasTouchScreens; // those of the iOS version were made (files/made_art.h)
 		bool canShake;
 		int fastestScreen;    // the most frames a second that it can show
+		std::string country;  // where the player lives, by iOS's settings: two letters, or nothing
 		std::string server;   // for racing together over the internet; it isn't the device's, but the builder's
 	};
 
@@ -81,6 +82,12 @@ namespace menu
 		bool CanStepLanguage(bool isOfGame, int way) const;
 		bool StepLanguage(bool isOfGame, int way);
 		bool HasDeviceLanguage(bool isOfGame) const;
+
+		// The Dreamcast's logo on AGES' boat has the colour that it had where the player lives, or one that was chosen. The PC
+		// version asks Windows for the country.
+		std::string LogoColourLabel() const;
+		bool CanStepLogoColour(int way) const;
+		bool StepLogoColour(int way);
 
 		Controls GetControls() const;
 		std::string ControlsLabel() const;
@@ -161,6 +168,8 @@ namespace menu
 		std::string KeyOf(int level, int setting) const;
 		int ValueOf(int level, int setting) const;
 		int LanguageOf(bool isOfGame) const; // the number that it comes to
+		int LogoColour() const; // which was chosen; 0: by the device's country
+		std::string Country() const;
 		void ChooseWords() const;
 
 		const std::string m_folder, m_file;

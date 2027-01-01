@@ -234,7 +234,7 @@ int main(int count, char** words)
 		const int width = atoi(words[3]), height = atoi(words[4]);
 		const float taken = float(atof(words[6]));
 		menu::Parts parts(folder);
-		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120, "play.example.com"});
+		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120, "NL", "play.example.com"});
 		const menu::Layout layout(float(width), float(height), taken, taken);
 		const menu::Host host = MakeHost(folder, words[7], out + "game");
 		menu::Pages pages(parts, options, layout, host, [](const char*) {});

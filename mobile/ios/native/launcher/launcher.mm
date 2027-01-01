@@ -61,12 +61,18 @@ namespace
 		return TextOf(parts[NSLocaleLanguageCode]);
 	}
 
+	std::string CountryOfDevice()
+	{
+		NSString* const country = NSLocale.currentLocale.countryCode;
+		return country.length == 2 ? TextOf(country) : ""; // (it can be a part of the world, as a number)
+	}
+
 	menu::Device DeviceOf(UIView* view, const std::string& files)
 	{
 		const CGSize size = view.bounds.size;
 		const double scale = (view.window.screen ?: UIScreen.mainScreen).nativeScale;
 		return {int(std::lround(size.width * scale)), int(std::lround(size.height * scale)), LanguageOfDevice(),
-			HasTouchScreens(files), CanDeviceShake(), int((view.window.screen ?: UIScreen.mainScreen).maximumFramesPerSecond), kServer};
+			HasTouchScreens(files), CanDeviceShake(), int((view.window.screen ?: UIScreen.mainScreen).maximumFramesPerSecond), CountryOfDevice(), kServer};
 	}
 
 	void After(double seconds, dispatch_block_t then)

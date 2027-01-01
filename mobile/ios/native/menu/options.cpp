@@ -340,6 +340,47 @@ namespace menu
 		ChooseLanguage(LanguageOf(false));
 	}
 
+	// ---- the colour of the Dreamcast's logo
+
+	static const char* const kLogoColours[] = {"", "Blue", "Orange"};
+	// A country that has it, for the game's own table of countries (SumoPlatformSupport.cpp).
+	static const char* const kCountries[] = {"", "GB", "JP"};
+
+	int Options::LogoColour() const
+	{
+		return std::clamp(Kept("region", 0), 0, int(std::size(kLogoColours)) - 1);
+	}
+
+	std::string Options::LogoColourLabel() const
+	{
+		const int choice = LogoColour();
+		return choice					   ? Say(kLogoColours[choice])
+			   : m_device.country.empty() ? Say("Automatic")
+										   : Say("Automatic (%s)", {m_device.country});
+	}
+
+	bool Options::CanStepLogoColour(int way) const
+	{
+		const int wanted = LogoColour() + way;
+		return wanted >= 0 && wanted < int(std::size(kLogoColours));
+	}
+
+	bool Options::StepLogoColour(int way)
+	{
+		if (!CanStepLogoColour(way))
+		{
+			return false;
+		}
+		Keep("region", LogoColour() + way);
+		return true;
+	}
+
+	std::string Options::Country() const
+	{
+		const int choice = LogoColour();
+		return choice ? kCountries[choice] : m_device.country;
+	}
+
 	// ---- the touch controls. Without an iOS version there are only those of Windows
 
 	Controls Options::GetControls() const
@@ -466,6 +507,7 @@ namespace menu
 		text += HasQuickStart() ? "SART_SKIPINTRO=1 " : "";
 		text += HasAllUnlocked() ? "SART_UNLOCKALL=1 " : "";
 		text += UsesJustVk() ? "SASRT_RENDERER=justvk " : "";
+		text += Country().empty() ? "" : "SASRT_COUNTRY=" + Country() + " ";
 		text += online.Environment();
 		text += Kept("readout", 0) ? "SASRT_SHOWFPS=" + std::to_string(Kept("readout", 0)) + " " : "";
 		return text + "SART_LANGUAGE=" + std::to_string(LanguageOf(true));
