@@ -64,7 +64,7 @@ def android_jar():
 
 
 def read_release():
-    """The version, and the pages that the app knows: the newest release, the reports and the list of known problems.
+    """The version, and the pages that the app knows: the newest release, the reports, the list of known problems, and the server.
     (Another version or other pages only for a test.)"""
     release = json.loads((PORT / 'release.json').read_text(encoding='utf-8'))
     version_name = os.environ.get('SASRT_VERSION', release['version'])
@@ -79,6 +79,9 @@ def read_release():
     }
     for name in pages:
         pages[name] = os.environ.get(f'SASRT_{name.upper()}', pages[name] if github else '')
+    # the server for playing over the internet; whoever builds the app has one of their own, or none
+    server = PORT / 'online_server.txt'
+    pages['server'] = os.environ.get('SASRT_SERVER', server.read_text().strip() if server.exists() else '')
     return Version(version_name, code), pages
 
 

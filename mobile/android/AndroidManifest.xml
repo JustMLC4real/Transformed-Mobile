@@ -19,6 +19,7 @@
     <meta-data android:name="nl.sasrt.updates" android:value="@string/updates"/>
     <meta-data android:name="nl.sasrt.reports" android:value="@string/reports"/>
     <meta-data android:name="nl.sasrt.known" android:value="@string/known"/>
+    <meta-data android:name="nl.sasrt.server" android:value="@string/server"/>
     <meta-data android:name="nl.sasrt.maker" android:value="@string/maker"/>
     <!-- the start screen; the game runs in a process of its own, so that every start takes the chosen settings -->
     <activity android:name="nl.sasrt.LauncherActivity" android:exported="true" android:screenOrientation="sensorLandscape"

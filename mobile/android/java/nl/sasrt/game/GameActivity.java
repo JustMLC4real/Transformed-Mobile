@@ -46,6 +46,7 @@ import nl.sasrt.menu.RoundButtons;
 import nl.sasrt.menu.TestBar;
 import nl.sasrt.menu.TestPause;
 import nl.sasrt.mods.ModLibrary;
+import nl.sasrt.settings.Online;
 import nl.sasrt.settings.Options;
 
 /**
@@ -107,6 +108,9 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
 
   /** How many the game has drawn since its start. */
   private static native int frames();
+
+  /** What to tell about playing together: a code for a friend, "?" when a friend's code is not known, or "". */
+  private static native String onlineNote();
 
   /** Of the device's test: which level is drawn (-1: the race has not begun), and how far it is, from 0 to 1. */
   private static native int testLevel();
@@ -304,6 +308,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         addTestBar(picture);
       } else {
         addReadout(picture);
+        addOnlineNote(picture);
       }
     } catch (IOException e) {
       throw new RuntimeException(e);
@@ -319,6 +324,15 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
       Readout readout =
           new Readout(this, GameActivity::frames, Integer.parseInt(wanted.group(1)), pictureHeight(), isTurned);
       picture.addView(readout, readout.place());
+    }
+  }
+
+  private void addOnlineNote(FrameLayout picture) throws IOException {
+    if (allOptions().contains(Online.IS_ON)) {
+      Options.chooseWords(this);
+      int width = Math.max(getWindow().getDecorView().getWidth(), pictureHeight());
+      OnlineNote note = new OnlineNote(this, GameActivity::onlineNote, width, pictureHeight(), isTurned);
+      picture.addView(note, note.place());
     }
   }
 

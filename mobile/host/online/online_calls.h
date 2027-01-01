@@ -4,7 +4,7 @@
 // The player's choice comes in the environment:
 //   SASRT_ONLINE         "wifi": with phones in the same network; "internet": by a server; else there is no playing together
 //   SASRT_ONLINE_SERVER  for the internet: the server's name, and after a ':' its port if it isn't the usual one
-//   SASRT_ONLINE_NAME    the player's name
+//   SASRT_ONLINE_NAME    the player's name, with %20 for a space
 //   SASRT_ONLINE_CODE    the code of a friend's lobby, to go there at once
 #pragma once
 

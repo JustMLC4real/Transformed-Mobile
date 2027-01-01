@@ -8,6 +8,7 @@ import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.FrameRates;
 import nl.sasrt.settings.LanguageChoice;
+import nl.sasrt.settings.Online;
 import nl.sasrt.settings.Options;
 import nl.sasrt.settings.Setting;
 import nl.sasrt.settings.SettingList;
@@ -32,10 +33,13 @@ final class SettingsPage extends MenuPage {
   private static final int PAD_BUTTONS = 5;
   private static final int GRAPHICS_DRIVER = 6;
   private static final int RENDERER = 7;
-  private static final int QUICK_START = 8;
-  private static final int READOUT = 9;
-  private static final int UNLOCK_ALL = 10;
-  private static final int GENERAL_COUNT = 11;
+  private static final int TOGETHER = 8;
+  private static final int PLAYER_NAME = 9;
+  private static final int FRIEND_CODE = 10;
+  private static final int QUICK_START = 11;
+  private static final int READOUT = 12;
+  private static final int UNLOCK_ALL = 13;
+  private static final int GENERAL_COUNT = 14;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -316,6 +320,12 @@ final class SettingsPage extends MenuPage {
       fillDriverRow();
     } else if (number == RENDERER) {
       fillRendererRow();
+    } else if (number == TOGETHER) {
+      fillTogetherRow();
+    } else if (number == PLAYER_NAME) {
+      fillPlayerNameRow();
+    } else if (number == FRIEND_CODE) {
+      fillFriendCodeRow();
     } else if (number == QUICK_START) {
       fillQuickStartRow();
     } else if (number == READOUT) {
@@ -395,6 +405,31 @@ final class SettingsPage extends MenuPage {
     }
     options.setUsesDxvk(isDxvk);
     return true;
+  }
+
+  private void fillTogetherRow() {
+    Online online = options.online;
+    row.name = say("Play together");
+    row.help = say(online.hasServer() ? "Race against others, with Matchmaking and Custom Game in the game's menu. Wi-Fi is for devices in the same network, Internet for everywhere. Everyone needs the same mods."
+                                      : "Race against others in the same Wi-Fi network, with Matchmaking and Custom Game in the game's menu. Everyone needs the same mods.");
+    row.label = online.label();
+    row.canGoLower = online.canStep(-1);
+    row.canGoHigher = online.canStep(1);
+    row.step = online::step;
+  }
+
+  private void fillPlayerNameRow() {
+    row.name = say("Your name");
+    row.help = say("What others see when you play together.");
+    row.label = options.online.name();
+    row.open = menu.host::chooseName;
+  }
+
+  private void fillFriendCodeRow() {
+    row.name = say("Friend's code");
+    row.help = say("Goes straight to a friend's game. Your friend sees the code in the lobby, after choosing Invite.");
+    row.label = say("Enter");
+    row.open = menu.host::joinFriend;
   }
 
   private void fillQuickStartRow() {

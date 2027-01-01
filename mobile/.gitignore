@@ -10,6 +10,7 @@ __pycache__/
 /paths.json
 /phone_before.txt
 /private_words.txt
+/online_server.txt
 
 # keys, and anything of the game
 *.jks

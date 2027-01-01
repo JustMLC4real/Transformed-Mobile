@@ -9,6 +9,7 @@
 typedef int socklen_t;
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netdb.h>
@@ -36,9 +37,17 @@ namespace online
 
 		const auto CloseSocket = closesocket;
 		const auto Poll = WSAPoll;
+
+		void DontWait(intptr_t socket)
+		{
+			u_long isOn = 1;
+			ioctlsocket(socket, FIONBIO, &isOn);
+		}
 #else
 		const auto CloseSocket = close;
 		const auto Poll = poll;
+
+		void DontWait(intptr_t socket) { fcntl(static_cast<int>(socket), F_SETFL, O_NONBLOCK); }
 #endif
 
 		Address FromSystem(const sockaddr_storage& from)
@@ -165,6 +174,7 @@ namespace online
 		{
 			SetOption(m_socket, IPPROTO_IPV6, IPV6_V6ONLY, 0);
 		}
+		DontWait(m_socket);
 		SetOption(m_socket, SOL_SOCKET, SO_RCVBUF, 1 << 20);
 		SetOption(m_socket, SOL_SOCKET, SO_SNDBUF, 1 << 20);
 		Address any;
@@ -195,19 +205,24 @@ namespace online
 		sendto(m_socket, static_cast<const char*>(data), size, 0, reinterpret_cast<const sockaddr*>(&address), length);
 	}
 
+	// (First without looking whether there is one: a busy server always has the next.)
 	int Socket::Receive(void* data, size_t most, Address* from, int wait) const
 	{
-		pollfd waiting = {};
-		waiting.fd = m_socket;
-		waiting.events = POLLIN;
-		if (Poll(&waiting, 1, wait) <= 0)
-		{
-			return -1;
-		}
 		sockaddr_storage address = {};
-		socklen_t size = sizeof address;
-		const int length = static_cast<int>(
-			recvfrom(m_socket, static_cast<char*>(data), most, 0, reinterpret_cast<sockaddr*>(&address), &size));
+		const auto take = [&]
+		{
+			socklen_t size = sizeof address;
+			return static_cast<int>(
+				recvfrom(m_socket, static_cast<char*>(data), most, 0, reinterpret_cast<sockaddr*>(&address), &size));
+		};
+		int length = take();
+		if (length < 0 && wait > 0)
+		{
+			pollfd waiting = {};
+			waiting.fd = m_socket;
+			waiting.events = POLLIN;
+			length = Poll(&waiting, 1, wait) > 0 ? take() : -1;
+		}
 		if (length >= 0)
 		{
 			*from = FromSystem(address);

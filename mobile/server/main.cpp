@@ -1,6 +1,7 @@
-// The service for playing over the internet, as a program for a server: what it does is in host/online/service.h.
+// The service for playing over the internet, as a program for a server (scripts/build_server.py): what it does is in
+// host/online/service.h.
 //
-// usage: sasrt-online [port]
+// usage: sasrt-online [port] [most players with one address]
 //
 // It writes nothing down about players. Each minute that somebody is there it says how many there are, and what it
 // passed on.
@@ -28,7 +29,12 @@ int main(int count, char** arguments)
 		fprintf(stderr, "port %d can't be used\n", port);
 		return 1;
 	}
-	Service service([&](const Address& to, const void* data, size_t size) { socket.Send(to, data, size); }, {});
+	Service::Options options;
+	if (count > 2)
+	{
+		options.m_mostPerAddress = atoi(arguments[2]);
+	}
+	Service service([&](const Address& to, const void* data, size_t size) { socket.Send(to, data, size); }, options);
 	printf("waiting for players on port %d\n", port);
 	fflush(stdout);
 

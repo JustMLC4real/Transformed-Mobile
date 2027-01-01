@@ -51,6 +51,12 @@ public final class MenuView extends View {
     /** Lets the player choose another graphics driver. */
     void chooseDriver();
 
+    /** Asks under which name the player races with others. */
+    void chooseName();
+
+    /** Asks for a friend's code, and starts the game there. */
+    void joinFriend();
+
     void exportSave();
 
     void importSave();

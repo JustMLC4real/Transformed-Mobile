@@ -39,6 +39,7 @@ finds them as Windows would have given them.
 | `run`, `crash_report` | starting the game, the log, and what is told when it crashes |
 | `image/` | the game's library: loading it (`loader`), the functions that it can call (`imports`), the keys of the game's files, out of the player's own PC program (`program_keys`), names for the log (`function_names`) |
 | `windows/` | what the game asks of Windows. `kernel_*` is kernel32: handles and waiting (`objects`), `threads`, `files` with `host_path`, `time`, and the rest (`system`). `user` is the window and its messages, `input` what is pressed in it: fingers, keys and pads |
+| `online/` | racing together, where the game thinks that it does so by Steam: `service` keeps the lobbies and passes packets on, `client` is the phone's side of it, `mail` makes sure that what has to arrive does, and `packet` tells what they send each other. `calls` has the functions for the game, whose stand-in for Steam is made of them (`../guest/src/runtime/steam_online.cpp`). `../server` makes a program for a server of the same service |
 | `crt/` | the few functions of the C library that the game does not take from Android itself: files by their Windows names, the clock, numbers with a fraction in text |
 | `d3d9/` | Direct3D 9, passed on to the renderer. `d3d9.cpp` tells how |
 | `justvk/` | JustVK, the renderer: Direct3D 9 as the game sees it, and in its folder `vulkan/` what makes Vulkan of it. See below |

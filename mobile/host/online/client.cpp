@@ -11,7 +11,8 @@ namespace online
 		const int64_t kHelloAgain = 400;
 		const int64_t kTryAddressFor = 2500;	 // before the next one
 		const int64_t kServiceIsGoneAfter = 8000;
-		const int64_t kPlayerIsGoneAfter = 6000; // in the background
+		const int64_t kPlayerIsGoneAfter = 6000;  // in the background, when others wait for this one
+		const int64_t kAloneIsGoneAfter = 180000; // when nobody does: to send a friend the code
 		const int kMostPacketsInBox = 1024;
 		const int kFindAtOnce = 24; // packets; more would be lost while the system looks for the devices
 		const int kSweptBits = 24;	// of a large network only the part with these first bits is asked phone by phone
@@ -92,7 +93,8 @@ namespace online
 				return;
 			}
 		}
-		if (m_awaySince && now - m_awaySince > kPlayerIsGoneAfter)
+		const int64_t mayBeAway = m_current.m_members.size() == 1 ? kAloneIsGoneAfter : kPlayerIsGoneAfter;
+		if (m_awaySince && now - m_awaySince > mayBeAway)
 		{
 			if (m_state == kIsIn)
 			{

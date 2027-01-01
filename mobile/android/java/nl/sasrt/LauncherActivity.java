@@ -23,6 +23,7 @@ import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.function.Consumer;
 import nl.sasrt.chip.ChipTest;
 import nl.sasrt.common.Lying;
 import nl.sasrt.common.SystemBars;
@@ -37,6 +38,7 @@ import nl.sasrt.menu.Question;
 import nl.sasrt.mods.Mod;
 import nl.sasrt.mods.Mods;
 import nl.sasrt.settings.DeviceTest;
+import nl.sasrt.settings.Online;
 import nl.sasrt.settings.Options;
 
 /**
@@ -366,12 +368,17 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   @Override
   public void play() {
+    play("");
+  }
+
+  /** more: settings for this start alone, with a space before each. */
+  private void play(String more) {
     if (driverChoice.tellFailure() || driverChoice.isOwnTooOld()) {
       return;
     }
     if (files.isReady()) {
       isTesting = false;
-      startOnceChipIsKnown(options.environment(options.chosenLevel()) + mods().library.environment());
+      startOnceChipIsKnown(options.environment(options.chosenLevel()) + mods().library.environment() + more);
     } else {
       menu.show(MenuView.Page.FILES);
     }
@@ -521,20 +528,27 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   @Override
   public void searchMods() {
+    AlertDialog.Builder dialog =
+        new AlertDialog.Builder(this).setNegativeButton(say("ALL MODS"), (shown, button) -> search(""));
+    askText(dialog, say("SEARCH"), mods().search(), EditorInfo.IME_ACTION_SEARCH, this::search);
+  }
+
+  /** Lets the player type something, over the menu. */
+  private void askText(
+      AlertDialog.Builder builder, String title, String now, int keyboardAction, Consumer<String> then) {
     EditText text = new EditText(this);
     text.setSingleLine();
     text.setInputType(InputType.TYPE_CLASS_TEXT);
-    text.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-    text.setText(mods().search());
+    text.setImeOptions(keyboardAction | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+    text.setText(now);
     text.selectAll();
-    AlertDialog dialog = new AlertDialog.Builder(this)
-                             .setTitle(say("SEARCH"))
+    String go = keyboardAction == EditorInfo.IME_ACTION_SEARCH ? title : say("OK");
+    AlertDialog dialog = builder.setTitle(title)
                              .setView(text)
-                             .setPositiveButton(say("SEARCH"), (shown, button) -> search(text.getText().toString()))
-                             .setNegativeButton(say("ALL MODS"), (shown, button) -> search(""))
+                             .setPositiveButton(go, (shown, button) -> then.accept(text.getText().toString()))
                              .create();
     text.setOnEditorActionListener((view, action, event) -> {
-      search(text.getText().toString());
+      then.accept(text.getText().toString());
       dialog.dismiss();
       return true;
     });
@@ -628,6 +642,34 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   @Override
   public void chooseDriver() {
     driverChoice.ask();
+  }
+
+  // ---- racing together
+
+  @Override
+  public void chooseName() {
+    askText(new AlertDialog.Builder(this), say("YOUR NAME"), options.online.name(), EditorInfo.IME_ACTION_DONE, name -> {
+      options.online.setName(name);
+      menu.invalidate();
+    });
+  }
+
+  @Override
+  public void joinFriend() {
+    if (!options.online.isOn()) {
+      menu.ask(say("FRIEND'S CODE"), say("Choose Wi-Fi or Internet at Play together first, the same as your friend."),
+          new String[] {say("OK")}, menu::invalidate);
+      return;
+    }
+    askText(new AlertDialog.Builder(this), say("FRIEND'S CODE"), "", EditorInfo.IME_ACTION_GO, typed -> {
+      String code = Online.code(typed);
+      if (code.isEmpty()) {
+        menu.ask(say("FRIEND'S CODE"), say("A code has %s letters and digits.", Online.CODE_LENGTH),
+            new String[] {say("OK")}, menu::invalidate);
+      } else {
+        play(Online.environmentFor(code));
+      }
+    });
   }
 
   @Override

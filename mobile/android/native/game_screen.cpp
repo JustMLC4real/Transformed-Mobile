@@ -6,6 +6,7 @@
 #include "app/frame_cost.h"
 #include "app/play_watch.h"
 #include "player_driver.h"
+#include "online/calls.h"
 #include "run.h"
 #include "tilt.h"
 #include <android/native_window_jni.h>
@@ -186,6 +187,11 @@ JAVA(jboolean, tilting)(JNIEnv*, jclass)
 JAVA(jint, frames)(JNIEnv*, jclass)
 {
 	return g_frames;
+}
+
+JAVA(jstring, onlineNote)(JNIEnv* env, jclass)
+{
+	return env->NewStringUTF(OnlineNote().c_str());
 }
 
 JAVA(jint, testLevel)(JNIEnv*, jclass)

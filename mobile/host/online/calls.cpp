@@ -8,13 +8,25 @@ using namespace online;
 
 namespace
 {
-	std::atomic<int> g_codeWasAsked{0};
+	const int64_t kNoteTime = 20000; // ms
+
+	std::atomic<int64_t> g_codeUntil{0}, g_notFoundUntil{0}; // how long the app shows that
 	std::atomic<uint32_t> g_invitation{0}; // the question for the friend's lobby
 
 	const char* FromEnvironment(const char* name)
 	{
 		const char* const text = getenv(name);
 		return text ? text : "";
+	}
+
+	// (a space is %20 there, as the settings have spaces between them)
+	std::string WithSpaces(std::string text)
+	{
+		for (size_t at; (at = text.find("%20")) != std::string::npos;)
+		{
+			text.replace(at, 3, " ");
+		}
+		return text;
 	}
 
 	// Racers and tracks have the same numbers only for those with the same mods.
@@ -28,7 +40,10 @@ namespace
 		return number;
 	}
 
-	// There is none when the player didn't choose to play with others.
+	std::atomic<Client*> g_client{nullptr}; // once the game asked for it
+
+	// There is none when the player didn't choose to play with others. Only for the game's own calls: the choice isn't
+	// known yet when the app begins to ask what to tell the player.
 	Client* GetClient()
 	{
 		static Client* const s_client = []() -> Client*
@@ -49,11 +64,12 @@ namespace
 			{
 				return nullptr;
 			}
-			options.m_name = CleanName(FromEnvironment("SASRT_ONLINE_NAME"));
+			options.m_name = CleanName(WithSpaces(FromEnvironment("SASRT_ONLINE_NAME")));
 			options.m_content = ContentNumber();
 			options.m_say = [](const std::string& text) { Log("%s", text.c_str()); };
 			Log("online: %s", way.c_str()); // (the server's name isn't for a log that players share)
-			return new Client(options);		// (till the end of the process)
+			g_client = new Client(options);	// (till the end of the process)
+			return g_client;
 		}();
 		return s_client;
 	}
@@ -127,6 +143,10 @@ namespace
 			event->m_kind = OnlineEvent::kIsInvited;
 			event->m_lobby = client->LobbyInList(0);
 			Log("online: the friend's lobby is %s", event->m_lobby ? "there" : "not there");
+			if (!event->m_lobby)
+			{
+				g_notFoundUntil = Milliseconds() + kNoteTime;
+			}
 		}
 		return 1;
 	}
@@ -247,7 +267,7 @@ namespace
 
 	void h_OnlineShowCode()
 	{
-		++g_codeWasAsked;
+		g_codeUntil = Milliseconds() + kNoteTime;
 	}
 
 #define ONLINE(name) {"Online" #name, (void*)&h_Online##name}
@@ -260,19 +280,19 @@ namespace
 
 void SetOnlineAway(bool isAway)
 {
-	if (Client* const client = GetClient())
+	if (Client* const client = g_client)
 	{
 		client->SetAway(isAway);
 	}
 }
 
-std::string OnlineCode()
+std::string OnlineNote()
 {
-	Client* const client = GetClient();
-	return client ? client->LobbyText(client->CurrentLobby(), kCode) : "";
-}
-
-int OnlineCodeWasAsked()
-{
-	return g_codeWasAsked;
+	const int64_t now = Milliseconds();
+	Client* const client = g_client;
+	if (client && now < g_codeUntil)
+	{
+		return client->LobbyText(client->CurrentLobby(), kCode);
+	}
+	return now < g_notFoundUntil ? "?" : "";
 }

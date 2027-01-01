@@ -18,7 +18,7 @@ import nl.sasrt.files.PlayerDriver;
 
 /**
  * What the player can set: five levels of the picture, each with changes of the player's own, the languages, the
- * touch controls, the quick start, the frame counter and everything unlocked. Kept in the app's preferences called
+ * touch controls, the quick start, the frame counter, everything unlocked and racing together. Kept in the app's preferences called
  * "menu".
  */
 public final class Options {
@@ -58,6 +58,7 @@ public final class Options {
   private final Context context;
   private final Art art;
   public final PlayerDriver playerDriver;
+  public final Online online;
   private final SharedPreferences store;
   private final File testResult;
   /** Of a test that still runs, or was left: the last result stays until there is a new one. */
@@ -69,6 +70,7 @@ public final class Options {
     store = store(context);
     art = new Art(context);
     playerDriver = new PlayerDriver(context);
+    online = new Online(context, store);
     testResult = new File(context.getFilesDir(), "test.txt");
     newTestResult = new File(context.getFilesDir(), "newtest.txt");
     settings = SettingList.forScreen(display);
@@ -408,6 +410,9 @@ public final class Options {
     }
     if (hasAllUnlocked()) {
       text.append(ALL_UNLOCKED).append(' ');
+    }
+    if (!asItComes) { // (the device's test races alone)
+      text.append(online.environment());
     }
     if (readout() > 0) {
       text.append(READOUT).append(readout()).append(' ');

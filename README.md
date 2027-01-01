@@ -42,6 +42,7 @@ New versions come through the app itself. Your files, settings and saves stay.
 - You can load your save from the PC version, and export it again
 - JustVK, a renderer made for this game: faster and lighter than DXVK, which is still there to choose
 - A graphics driver of your own, such as Turnip
+- Racing together: up to ten players with this app in the same Wi-Fi network, or over the internet. The server for the internet is in `server`, for whoever wants to run one
 - Settings for quick start, unlocking everything, an FPS counter and a limit of 30 frames a second
 
 ## Something wrong?
@@ -111,7 +112,7 @@ What makes the difference is mostly lighting in one pass instead of four, shadow
 <details>
 <summary><b>What does not work</b></summary>
 
-- Online play and leaderboards: they need Steam.
+- Leaderboards, and racing against players on Steam.
 - The Yogscast DLC (Simon), which is sold separately.
 - Everything the iOS version sold, such as buying All-Star moves, is left out.
 
