@@ -72,15 +72,35 @@ def make_mods():
     return about
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Site(http.server.SimpleHTTPRequestHandler):
+    """Gives the mods. Under breaks/ the connection is gone each time that a third of the file went by, and it goes on from where it is
+    asked to; under again/ that happens once, and it always starts at the beginning."""
+    broken = set()
+
     def log_message(self, *_):
         pass
+
+    def do_GET(self):
+        way, _, name = self.path[1:].partition('/')
+        if way not in ('breaks', 'again'):
+            super().do_GET()
+            return
+        data = (SITE / name).read_bytes()
+        asked = self.headers.get('Range')
+        first = int(asked.removeprefix('bytes=').rstrip('-')) if asked and way == 'breaks' else 0
+        most = len(data) // 3 + 1 if self.path not in self.broken or way == 'breaks' else len(data)
+        self.broken.add(self.path)
+        self.send_response(206 if first else 200)
+        self.send_header('Content-Length', str(len(data) - first))
+        self.end_headers()
+        self.wfile.write(data[first:first + most])
+        self.close_connection = True
 
 
 def main():
     build()
     about = make_mods()
-    site = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    site = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Site, directory=str(SITE)))
     threading.Thread(target=site.serve_forever, daemon=True).start()
     game = OUT / 'game'
     shutil.rmtree(game, ignore_errors=True)

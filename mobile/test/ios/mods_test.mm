@@ -124,6 +124,17 @@ namespace
 		Check("the right version", ReadStart(game + "/mods/gb3/ui/car.stz"), "Blue + White/Dat");
 		Check("added", std::to_string(added), "3");
 
+		const std::string address = site["character.zip"].url, its = address.substr(0, address.rfind('/') + 1);
+		Choice broken = site["character.zip"];
+		broken.url = its + "breaks/character.zip";
+		Check("a connection that breaks", fetch(6, broken).substr(0, 27), "characters/miku/miku.cpu.sp");
+		broken.url = its + "again/character.zip";
+		Check("a site that starts again", fetch(7, broken).substr(0, 27), "characters/miku/miku.cpu.sp");
+		all->library.Delete(*MakeMod(6));
+		all->library.Delete(*MakeMod(7));
+		broken.url = "http://127.0.0.1:1/character.zip";
+		Check("no site", fetch(4, broken), "GameBanana cannot be reached. Is your device connected to the internet?");
+
 		Choice damaged = site["character.zip"], missing = damaged;
 		damaged.md5[0] = damaged.md5[0] == '0' ? '1' : '0';
 		missing.url += ".not";
@@ -140,7 +151,7 @@ namespace
 		all->Stop();
 		Wait(*all);
 		Check("stopped", all->problem + FilesOf(game + "/mods/gb5"), "");
-		Check("not added", std::to_string(added), "3");
+		Check("not added", std::to_string(added), "5");
 	}
 
 	void CheckLibrary(const std::string& game)

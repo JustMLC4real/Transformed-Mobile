@@ -5,6 +5,7 @@
 #include "files/stream.h"
 #include "menu/words.h"
 #include "mods/mod_shop.h"
+#include "mods/site.h"
 #include <filesystem>
 #include <unistd.h>
 
@@ -256,6 +257,11 @@ namespace mods
 					std::filesystem::remove_all(folder, error);
 					isThere = !rename(unfinished.c_str(), folder.c_str());
 				}
+			}
+			catch (const SiteIsAway& why)
+			{
+				Log("mod %d: %s", mod->id, why.what());
+				wrong = NoSite();
 			}
 			catch (const std::exception& why)
 			{

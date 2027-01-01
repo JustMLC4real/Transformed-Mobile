@@ -8,9 +8,9 @@
 
 namespace
 {
-	constexpr int kGood = 200;
+	constexpr int kGood = 200, kGoodPart = 206;
 
-	NSURLRequest* RequestOf(const std::string& address)
+	NSMutableURLRequest* RequestOf(const std::string& address)
 	{
 		constexpr double kLongestWait = 20; // seconds without anything
 		NSMutableURLRequest* const request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@(address.c_str())]
@@ -31,7 +31,7 @@ namespace
 	}
 } // namespace
 
-// A file that comes in, block after block, on a queue of its own.
+// A file that comes in, block after block, on a queue of its own. One that stopped halfway can be asked for again: from there on.
 @interface IncomingFile : NSObject <NSURLSessionDataDelegate>
 {
 @public
@@ -54,7 +54,14 @@ namespace
 	 completionHandler:(void (^)(NSURLSessionResponseDisposition))answer
 {
 	response = its;
-	answer(As<NSHTTPURLResponse>(its).statusCode == kGood ? NSURLSessionResponseAllow : NSURLSessionResponseCancel);
+	const long code = As<NSHTTPURLResponse>(its).statusCode;
+	if (code == kGood && bytes) // (the site doesn't go on, but starts again)
+	{
+		rewind(to);
+		bytes = 0;
+		CC_MD5_Init(&sum);
+	}
+	answer(code == kGood || (code == kGoodPart && bytes) ? NSURLSessionResponseAllow : NSURLSessionResponseCancel);
 }
 
 - (void)URLSession:(NSURLSession*)session dataTask:(NSURLSessionDataTask*)task didReceiveData:(NSData*)data
@@ -102,6 +109,41 @@ namespace mods
 		return data;
 	}
 
+	namespace
+	{
+		constexpr int kMostTries = 15, kBetweenTries = 4; // seconds: about a minute without the site
+
+		// The connection is gone: not that the site has an answer that is no file, or that it was stopped here.
+		bool IsBroken(const IncomingFile* file)
+		{
+			return file->error && file->error.code != NSURLErrorCancelled && !file->isStopped;
+		}
+
+		bool WaitToTryAgain(IncomingFile* file)
+		{
+			for (int second = 0; second < kBetweenTries && !file->isStopped; ++second)
+			{
+				sleep(1);
+				file->isStopped = !file->goOn(file->bytes);
+			}
+			return !file->isStopped;
+		}
+
+		// From where it was.
+		void FetchOnce(NSURLSession* session, const std::string& address, IncomingFile* file)
+		{
+			NSMutableURLRequest* const request = RequestOf(address);
+			if (file->bytes)
+			{
+				Log("going on with %s from %lld", address.c_str(), (long long)file->bytes);
+				[request setValue:@(("bytes=" + std::to_string(file->bytes) + "-").c_str()) forHTTPHeaderField:@"Range"];
+			}
+			file->error = nil;
+			[[session dataTaskWithRequest:request] resume];
+			dispatch_semaphore_wait(file->done, DISPATCH_TIME_FOREVER);
+		}
+	} // namespace
+
 	std::string FetchFile(const std::string& address, const std::string& to, const std::function<bool(int64_t)>& goOn)
 	{
 		IncomingFile* const file = [IncomingFile new];
@@ -115,13 +157,22 @@ namespace mods
 		CC_MD5_Init(&file->sum);
 		NSURLSessionConfiguration* const plain = NSURLSessionConfiguration.ephemeralSessionConfiguration;
 		NSURLSession* const session = [NSURLSession sessionWithConfiguration:plain delegate:file delegateQueue:nil];
-		[[session dataTaskWithRequest:RequestOf(address)] resume];
-		dispatch_semaphore_wait(file->done, DISPATCH_TIME_FOREVER);
+		FetchOnce(session, address, file);
+		for (int tries = 0; file->bytes && IsBroken(file) && tries < kMostTries && WaitToTryAgain(file); ++tries)
+		{
+			const int64_t before = file->bytes;
+			FetchOnce(session, address, file);
+			tries = file->bytes > before ? 0 : tries;
+		}
 		[session finishTasksAndInvalidate];
 		const bool isWritten = !fclose(file->to) && !file->isFull;
 		if (file->isStopped)
 		{
 			return "";
+		}
+		if (!file->bytes && IsBroken(file))
+		{
+			throw SiteIsAway(file->error.localizedDescription.UTF8String);
 		}
 		if (file->error || !isWritten)
 		{
