@@ -609,6 +609,11 @@ De boot van AGES is een Dreamcast. De pc-versie vraagt Windows om het land en kl
 
 Bewust anders dan het origineel: rood is eruit, want de console had in Amerika hetzelfde oranje als in Japan; en `CountryForGame` verbetert de landentabel van het spel. De naam moet altijd een '-' hebben, want het spel zoekt die zonder grens. Bekijken: `SART_CAR0=segabot SART_AUTORACE=1,0` (Temple Trouble begint op het water).
 
+## De auto van AGES wipt als de Hornet (1 januari 2027)
+Op verzoek van de gebruiker, standaard uit: Settings, General, Game, "Hornet shake" (`SART_HORNETSHAKE=1`, `guest/src/HornetShake.cpp`). De golf en het tempo komen uit de arcadeversie van Daytona USA, revisie A (golf op 0x231eb8, code op 0x15b14): de carrosserie kantelt hooguit 0,32 graad om het midden tussen de assen, tot 15 keer per seconde. Stilstaand blijft hij staan waar de golf was, net als daar. Niet overgenomen: twee keer zo ver bij schade, de andere golf bij doorslippende wielen, en die op sommige ondergronden.
+
+Alleen het beeld verandert (`Racer::UpdateVehiclePositions`): de natuurkunde, de camera en wat er online verstuurd wordt weten er niets van, en de wielen zoeken zelf de weg op. Geldt voor elke AGES in beeld, alleen als auto. Op de Motorola gefilmd en nagemeten (bovenrand van de achterruit): 1,9, 3,8 en 5,6 keer per seconde tijdens het optrekken, zoals de formule zegt; uit staat hij stil. Op iOS nog niet gebouwd. Bekijken: `SART_CAR0=segabot SART_UNLOCKALL=1 SART_AUTORACE=4,1 SART_HORNETSHAKE=1` (zonder alles open kiest een testrace een ander als AGES nog niet vrij is).
+
 ## Samen spelen (1 januari 2027, tak `online`)
 De netwerkcode van het spel is ongewijzigd en denkt dat Steam eronder zit. De vervanger (`guest/include/steam_api.h`, `guest/src/runtime/steam_online.cpp`) doet lobby's, de raceserver en pakketten nu echt, via `host/online`. Zonder keuze in de launcher (`SASRT_ONLINE`, zie `host/online/online_calls.h`) hoort het spel net als eerder dat er niemand is ingelogd.
 

@@ -41,6 +41,7 @@ public final class Options {
   public static final String READOUT = "SASRT_SHOWFPS=";
 
   private static final String QUICK_START_KEY = "quickstart";
+  private static final String HORNET_SHAKE_KEY = "hornetshake";
   private static final String UNLOCK_ALL_KEY = "unlockall";
   /** Up to version 1.15: whether the frames a second are shown. */
   private static final String OLD_READOUT_KEY = "showfps";
@@ -299,6 +300,16 @@ public final class Options {
     store.edit().putBoolean(QUICK_START_KEY, on).apply();
   }
 
+  // ---- AGES's car rocks as the Hornet of Daytona USA (guest/src/HornetShake.cpp)
+
+  public boolean hasHornetShake() {
+    return store.getBoolean(HORNET_SHAKE_KEY, false);
+  }
+
+  public void setHornetShake(boolean on) {
+    store.edit().putBoolean(HORNET_SHAKE_KEY, on).apply();
+  }
+
   // ---- everything unlocked, on a save of its own (GameActivity)
 
   public boolean hasAllUnlocked() {
@@ -408,6 +419,9 @@ public final class Options {
     text.append(playerDriver.environment());
     text.append(Renderer.environment(context));
     text.append(logoColour.environment());
+    if (hasHornetShake()) {
+      text.append("SART_HORNETSHAKE=1 ");
+    }
     if (hasQuickStart()) {
       text.append("SART_SKIPINTRO=1 ");
     }

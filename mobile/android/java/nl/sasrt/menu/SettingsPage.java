@@ -31,6 +31,7 @@ final class SettingsPage extends MenuPage {
     LAUNCHER_LANGUAGE,
     GAME_LANGUAGE,
     DREAMCAST_LOGO,
+    HORNET_SHAKE,
     QUICK_START,
     READOUT,
     UNLOCK_ALL,
@@ -48,8 +49,8 @@ final class SettingsPage extends MenuPage {
 
   /** What they are in: few enough in each to see all at once. */
   private static final General[][] PARTS = {
-      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.QUICK_START, General.UNLOCK_ALL,
-          General.CREDITS},
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.HORNET_SHAKE,
+          General.QUICK_START, General.UNLOCK_ALL, General.CREDITS},
       {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
       {General.GRAPHICS_DRIVER, General.RENDERER, General.READOUT},
       {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
@@ -372,6 +373,9 @@ final class SettingsPage extends MenuPage {
       case DREAMCAST_LOGO:
         fillLogoRow();
         break;
+      case HORNET_SHAKE:
+        fillHornetShakeRow();
+        break;
       case QUICK_START:
         fillQuickStartRow();
         break;
@@ -433,6 +437,16 @@ final class SettingsPage extends MenuPage {
     row.canGoLower = colour.canStep(-1);
     row.canGoHigher = colour.canStep(1);
     row.step = colour::step;
+  }
+
+  private void fillHornetShakeRow() {
+    boolean isOn = options.hasHornetShake();
+    row.name = say("Hornet shake");
+    row.help = say("AGES's car rocks as the Hornet in the arcade game Daytona USA, quicker the faster it goes.");
+    row.label = say(isOn ? "On" : "Off");
+    row.canGoLower = isOn;
+    row.canGoHigher = !isOn;
+    row.step = this::stepHornetShake;
   }
 
   private void fillCreditsRow() {
@@ -563,6 +577,15 @@ final class SettingsPage extends MenuPage {
     row.canGoLower = isOn;
     row.canGoHigher = !isOn;
     row.step = this::stepUnlockAll;
+  }
+
+  private boolean stepHornetShake(int way) {
+    boolean on = way > 0;
+    if (on == options.hasHornetShake()) {
+      return false;
+    }
+    options.setHornetShake(on);
+    return true;
   }
 
   private boolean stepQuickStart(int way) {

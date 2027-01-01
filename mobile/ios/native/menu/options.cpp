@@ -504,6 +504,7 @@ namespace menu
 		text += Places().Environment();
 		text += TouchShake() ? "SASRT_SHAKEDEVICE=" + std::to_string(TouchShake()) + " " : "";
 		text += PadShake() != 100 ? "SASRT_SHAKE=" + std::to_string(PadShake()) + " " : "";
+		text += HasHornetShake() ? "SART_HORNETSHAKE=1 " : "";
 		text += HasQuickStart() ? "SART_SKIPINTRO=1 " : "";
 		text += HasAllUnlocked() ? "SART_UNLOCKALL=1 " : "";
 		text += UsesJustVk() ? "SASRT_RENDERER=justvk " : "";

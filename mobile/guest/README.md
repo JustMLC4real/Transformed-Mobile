@@ -54,6 +54,7 @@ game's code and data depend on them. Many headers are only there because the gam
 | `ParityTest.h` | nothing: the picture test in `src/test/` |
 | `HeldWorld.h` | nothing: how the tests in `src/test/` hold the world still |
 | `Mods.h` | nothing: the player's mods (`src/Mods.cpp`) |
+| `HornetShake.h` | nothing: the start screen's setting that has AGES's car rock as in Daytona USA (`src/HornetShake.cpp`) |
 | `UnlockEverything.h` | nothing: the start screen's setting that opens everything (`src/UnlockEverything.cpp`) |
 
 Direct3D 9's headers come from DXVK (`third_party/dxvk`).

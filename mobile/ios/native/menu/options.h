@@ -119,6 +119,11 @@ namespace menu
 
 		void SetPadShake(int percent) { Keep("shake", percent); }
 
+		// AGES's car rocks as the Hornet of Daytona USA (guest/src/HornetShake.cpp).
+		bool HasHornetShake() const { return Kept("hornetshake", 0); }
+
+		void SetHornetShake(bool isOn) { Keep("hornetshake", isOn); }
+
 		bool HasQuickStart() const { return Kept("quickstart", 0); }
 
 		void SetQuickStart(bool isOn);
