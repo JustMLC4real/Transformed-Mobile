@@ -68,7 +68,7 @@ public final class HomePage extends MenuPage {
   /** What is needed now and then: at the top, with letters that are alike and not higher than those of the tabs. */
   private void drawButtons(Canvas canvas) {
     float high = Math.min(LABEL, nameHeight);
-    for (String label : new String[] {say("CREDITS"), say("UPDATES"), say("SAVE LOG"), say("ONLINE")}) {
+    for (String label : new String[] {say("CREDITS"), say("UPDATES"), say("SAVE LOG")}) {
       high = Math.min(high, LABEL * (BUTTON_WIDTH - BESIDE_LABEL) / painter.bold.width(label, LABEL));
     }
     float left = layout.right - BUTTON_WIDTH;
@@ -81,8 +81,6 @@ public final class HomePage extends MenuPage {
     }
     button(canvas, layout.left, 46, layout.left + BUTTON_WIDTH, 98, say("SAVE LOG"), high, false,
         say("Puts what happened at the last start in a file, for when something goes wrong"), menu.host::saveLog);
-    button(canvas, layout.left, 110, layout.left + BUTTON_WIDTH, 162, say("ONLINE"), high, false,
-        say("Race together with others") + ": " + options.online.label(), menu::showOnline);
   }
 
   private void drawLogo(Canvas canvas) {

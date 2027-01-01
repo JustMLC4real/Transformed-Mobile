@@ -50,7 +50,6 @@ final class SettingsPage extends MenuPage {
       {General.GRAPHICS_DRIVER, General.RENDERER}, {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
   private static final int LANGUAGE_PART = 0;
   private static final int CONTROLS_PART = 1;
-  private static final int ONLINE_PART = 3;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -106,10 +105,6 @@ final class SettingsPage extends MenuPage {
 
   int languageItem() {
     return open(LANGUAGE_PART, General.LAUNCHER_LANGUAGE);
-  }
-
-  int onlineItem() {
-    return open(ONLINE_PART, General.TOGETHER);
   }
 
   /** The row that leads to a page. */
