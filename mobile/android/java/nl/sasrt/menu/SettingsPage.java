@@ -11,6 +11,7 @@ import nl.sasrt.settings.FrameRates;
 import nl.sasrt.settings.LanguageChoice;
 import nl.sasrt.settings.Online;
 import nl.sasrt.settings.Options;
+import nl.sasrt.settings.Region;
 import nl.sasrt.settings.Setting;
 import nl.sasrt.settings.SettingList;
 import nl.sasrt.sound.Sound;
@@ -29,6 +30,7 @@ final class SettingsPage extends MenuPage {
   private enum General {
     LAUNCHER_LANGUAGE,
     GAME_LANGUAGE,
+    REGION,
     QUICK_START,
     READOUT,
     UNLOCK_ALL,
@@ -45,7 +47,8 @@ final class SettingsPage extends MenuPage {
 
   /** What they are in: few enough in each to see all at once. */
   private static final General[][] PARTS = {
-      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.QUICK_START, General.READOUT, General.UNLOCK_ALL},
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.REGION, General.QUICK_START, General.READOUT,
+          General.UNLOCK_ALL},
       {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
       {General.GRAPHICS_DRIVER, General.RENDERER}, {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
   private static final int LANGUAGE_PART = 0;
@@ -362,6 +365,9 @@ final class SettingsPage extends MenuPage {
       case GAME_LANGUAGE:
         fillLanguageRow(false);
         break;
+      case REGION:
+        fillRegionRow();
+        break;
       case QUICK_START:
         fillQuickStartRow();
         break;
@@ -410,6 +416,16 @@ final class SettingsPage extends MenuPage {
     row.canGoLower = index > 0;
     row.canGoHigher = index < language.count() - 1;
     row.step = isLauncher ? this::stepLauncherLanguage : language::step;
+  }
+
+  private void fillRegionRow() {
+    Region region = options.region;
+    row.name = say("Region");
+    row.help = say("The colour of the Dreamcast logo on AGES, as on the console itself: blue in Europe, red in America, orange in Japan.");
+    row.label = region.label();
+    row.canGoLower = region.canStep(-1);
+    row.canGoHigher = region.canStep(1);
+    row.step = region::step;
   }
 
   private void fillControlsRow() {

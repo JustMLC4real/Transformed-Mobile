@@ -48,6 +48,19 @@ namespace
 		return address;
 	}
 
+	// The player's country, which the app knows (SASRT_COUNTRY: two letters). The game looks for what is after the '-'.
+	int K_GetUserDefaultLocaleName(u16* name, int most)
+	{
+		const char* const country = getenv("SASRT_COUNTRY");
+		const std::string text = std::string("en-") + (country ? country : "");
+		if (most <= int(text.size()))
+		{
+			return 0;
+		}
+		std::copy_n(text.c_str(), text.size() + 1, name);
+		return int(text.size()) + 1;
+	}
+
 	const char* K_GetCommandLineA()
 	{
 		return g_commandLine.c_str();
@@ -351,6 +364,7 @@ namespace
 		KERNEL_EXPORT(GetModuleHandleW),
 		{"LoadLibraryA", (void*)&K_GetModuleHandleA},
 		KERNEL_EXPORT(GetProcAddress),
+		KERNEL_EXPORT(GetUserDefaultLocaleName),
 		KERNEL_EXPORT(GetCommandLineA),
 		KERNEL_EXPORT(GetEnvironmentVariableA),
 		KERNEL_EXPORT(GetEnvironmentVariableW),

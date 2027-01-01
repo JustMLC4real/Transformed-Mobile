@@ -54,6 +54,7 @@ public final class Options {
   final int[][] defaults;
   public final LanguageChoice launcherLanguage;
   public final LanguageChoice gameLanguage;
+  public final Region region;
   public final FrameRates frameRates = new FrameRates(this);
   private final Context context;
   private final Art art;
@@ -77,6 +78,7 @@ public final class Options {
     defaults = SettingList.levels();
     launcherLanguage = LanguageChoice.ofLauncher(store);
     gameLanguage = LanguageChoice.ofGame(store);
+    region = new Region(context, store);
     chosenLevel = keptLevel();
   }
 
@@ -405,6 +407,7 @@ public final class Options {
     text.append(buttonPlaces().environment());
     text.append(playerDriver.environment());
     text.append(Renderer.environment(context));
+    text.append(region.environment());
     if (hasQuickStart()) {
       text.append("SART_SKIPINTRO=1 ");
     }
