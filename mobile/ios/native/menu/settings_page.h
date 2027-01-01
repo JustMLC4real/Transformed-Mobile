@@ -35,8 +35,6 @@ namespace menu
 			m_part = part;
 		}
 
-		bool ShowsOnline() const { return m_showsGeneral && m_part == GeneralPart::kOnline; }
-
 		// The help of what was touched last, by which its row stays lit.
 		std::string keptHelp;
 

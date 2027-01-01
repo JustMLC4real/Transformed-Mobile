@@ -1111,10 +1111,6 @@ enum PadButton : uint32_t
 	{
 		[self aimAtPicture];
 	}
-	else if (!wasAsking && page != _pages->Current() && _pages->IsAtOnline())
-	{
-		[self aimAt:0 inList:true];
-	}
 	else if (wasAsking || _pages->IsAsking() || page != _pages->Current())
 	{
 		[self aimAtPageMain];

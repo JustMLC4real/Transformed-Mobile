@@ -15,7 +15,6 @@ namespace menu
 		{
 			Show(page);
 		};
-		m_kit.host.showOnline = [this] { ShowOnline(); };
 		m_kit.host.ask = [this](const Question& question)
 		{
 			Ask(question);
@@ -70,12 +69,6 @@ namespace menu
 		mods.BeginAt(down);
 		mod.Show(shown);
 		Show(Page::kMod);
-	}
-
-	void Pages::ShowOnline()
-	{
-		Show(Page::kSettings);
-		m_settings.ShowGeneral(GeneralPart::kOnline);
 	}
 
 	bool Pages::GoBack()

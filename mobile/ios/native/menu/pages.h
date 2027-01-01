@@ -27,10 +27,6 @@ namespace menu
 		void Show(Page page);
 		// down: how far the list of mods is scrolled now, for when the player comes back.
 		void ShowMod(const mods::ModPointer& mod, float down);
-		void ShowOnline(); // the settings for racing together
-
-		bool IsAtOnline() const { return m_page == Page::kSettings && m_settings.ShowsOnline(); }
-
 		// Where that leads: false when this is the main page, with nothing asked.
 		bool GoBack();
 

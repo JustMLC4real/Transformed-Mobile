@@ -119,7 +119,7 @@ namespace menu
 		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder, copyFiles,
 			makeShortcut, searchMods;
 		// For racing together with others.
-		std::function<void()> showOnline, chooseName, joinFriend;
+		std::function<void()> chooseName, joinFriend;
 		std::function<void()> choseWay; // by Wi-Fi, the internet or not at all
 		std::function<void(bool)> setDeletesCopies;
 		std::function<void(const Question&)> ask;

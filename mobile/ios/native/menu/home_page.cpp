@@ -36,9 +36,8 @@ namespace menu
 			[&host] { host.show(Page::kMods); });
 		AddTab(canvas, items, row, 3, names[3], "card", Say("Your own copies of the game"),
 			[&host] { host.show(Page::kFiles); });
-		const std::string credits = Say("CREDITS"), updates = Say("UPDATES");
-		const std::string saveLog = Say("SAVE LOG"), online = Say("ONLINE");
-		const float textHeight = std::min(row.nameHeight, HeightOfButtonTexts({credits, updates, saveLog, online}));
+		const std::string credits = Say("CREDITS"), updates = Say("UPDATES"), saveLog = Say("SAVE LOG");
+		const float textHeight = std::min(row.nameHeight, HeightOfButtonTexts({credits, updates, saveLog}));
 		const float right = m_layout.right, left = m_layout.left;
 		AddButton(canvas, items, {right - kButtonWidth, 46, right, 98}, credits, Say("Who made this app and the game"),
 			[&host] { host.show(Page::kCredits); }, false, textHeight);
@@ -50,8 +49,6 @@ namespace menu
 		}
 		AddButton(canvas, items, {left, 46, left + kButtonWidth, 98}, saveLog,
 			Say("Puts what happened at the last start in a file, for when something goes wrong"), host.saveLog, false, textHeight);
-		AddButton(canvas, items, {left, 110, left + kButtonWidth, 162}, online,
-			Say("Race together with others") + ": " + m_options.online.Label(), host.showOnline, false, textHeight);
 		m_parts.din.Draw(canvas, Say("Version %s", {host.version}), m_layout.right, 700, 13, Align::kUpTo, kSoft);
 	}
 
