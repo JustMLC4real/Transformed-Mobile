@@ -25,10 +25,12 @@ namespace SumoNet
 		return ReadBits(bitCount);
 	}
 
-	// Reads a value known to lie in [minValue, maxValue], stored with just enough bits for the range.
+	// Reads a value known to lie in [minValue, maxValue], stored with just enough bits for the range. Not in the original: what
+	// those bits can say beyond it, which only a packet that was tampered with does, is taken as the highest value
 	int NetInPacket::Read(int minValue, int maxValue)
 	{
 		unsigned int range = maxValue - minValue;
+		const unsigned int highest = range;
 		int bitCount = 0;
 		do
 		{
@@ -36,7 +38,8 @@ namespace SumoNet
 			range >>= 1;
 		} while (range != 0);
 
-		return ReadBits(bitCount) + minValue;
+		const unsigned int value = ReadBits(bitCount);
+		return static_cast<int>(value > highest ? highest : value) + minValue;
 	}
 
 	void NetInPacket::ReadString(char* string, int count)

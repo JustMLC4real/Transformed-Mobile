@@ -21,6 +21,7 @@
 #include "Libraries/Race/Source/INetMessageFactory.h"
 #include "NetMatchPeer.h"
 #include "NetPlay.h"
+#include <stdlib.h>
 #include <string.h>
 
 void SumoNet_NetMessageManagerOnline_OnPacket(int, SumoNet::NetInPacket& packet, void*, void* data);
@@ -215,7 +216,35 @@ void SumoNet::NetMessageManagerOnline::SendMessage(SumoNet::NetMessage* message,
 	}
 }
 
-void SumoNet::NetMessageManagerOnline::OnMessageReceived(SumoNet::NetInPacket& packet)
+// Not in the original: a message of any kind with anything in it, as a player of bad will could send.
+void SumoNet::NetMessageManagerOnline::SendRubbish()
+{
+	SumoNet::NetSizedOutPacket<256> packet;
+	const bool isLater = rand() % 2 != 0;
+	packet.Write(isLater ? 1 : 0, 1);
+	if (isLater)
+	{
+		packet.Write(rand() % 4 != 0 ? m_pPlay->m_sequenceBase & 0x1FFF : rand() & 0x1FFF, 13);
+	}
+	packet.Write(rand(), static_cast<int>(TypeBits(m_maxMessages)));
+	const bool isSmall = rand() % 2 != 0;  // (most numbers are small ones)
+	for (int left = rand() % 60; left > 0; --left)
+	{
+		packet.Write(isSmall && rand() % 3 != 0 ? rand() % 4 : rand() & 0xFF, rand() % 3 != 0 ? 4 : 8);
+	}
+	for (int i = 0; i < static_cast<int>(m_pMatch->m_numPeers); ++i)
+	{
+		SumoNet::NetMatchPeer* const peer = m_pMatch->m_pPeers[i];
+		if (peer != 0 && peer != m_pMatch->m_pMyPeer && peer->m_status == SumoNet::NetMatchPeer::kStatus_Playing)
+		{
+			m_pMatch->ReliableSend(peer->m_id, packet, m_channel, SumoNet::NetReliable::PriorityType_Default, 0, 0);
+		}
+	}
+}
+
+SumoNet::NetMessageManagerOnline::MaySayFunction SumoNet::NetMessageManagerOnline::ms_maySay;
+
+void SumoNet::NetMessageManagerOnline::OnMessageReceived(SumoNet::NetInPacket& packet, const SumoNet::NetMatchPeer* sender)
 {
 	const unsigned int reliable = packet.Read(1);
 	int delay = 0;
@@ -232,6 +261,12 @@ void SumoNet::NetMessageManagerOnline::OnMessageReceived(SumoNet::NetInPacket& p
 		{
 			delay -= 0x2000;
 		}
+		// Not in the original: the limit. There is one message of each kind at a time, so one that waits keeps out the others
+		const int kLongestDelay = 1000;
+		if (delay > kLongestDelay)
+		{
+			delay = kLongestDelay;
+		}
 	}
 	const unsigned int typeBits = TypeBits(m_maxMessages);
 	const unsigned int type = packet.Read(static_cast<int>(typeBits));
@@ -241,6 +276,11 @@ void SumoNet::NetMessageManagerOnline::OnMessageReceived(SumoNet::NetInPacket& p
 		return;
 	}
 	message->Read(packet);
+	if (ms_maySay != 0 && !ms_maySay(*message, sender))
+	{
+		m_pFactory->DestroyMessage(message);
+		return;
+	}
 	if (reliable != 0)
 	{
 		DelayMessage(message, static_cast<unsigned int>(delay));
@@ -254,6 +294,6 @@ void SumoNet_NetMessageManagerOnline_OnPacket(int, SumoNet::NetInPacket& packet,
 {
 	if (peer != 0 && data != 0)
 	{
-		static_cast<SumoNet::NetMessageManagerOnline*>(data)->OnMessageReceived(packet);
+		static_cast<SumoNet::NetMessageManagerOnline*>(data)->OnMessageReceived(packet, static_cast<const SumoNet::NetMatchPeer*>(peer));
 	}
 }

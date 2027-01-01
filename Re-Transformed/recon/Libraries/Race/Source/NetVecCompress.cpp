@@ -670,8 +670,18 @@ void NetQuaternionDecompress(unsigned int bits, const int& packed, SlSimdMath::S
 	float w = 1.0f - a * a;
 	w = w - b * b;
 	w = w - c * c;
+	// Not in the original: the three smallest together can't be more than the whole, but a packet can say so
+	if (w < 0.0f)
+	{
+		const float shorter = 1.0f / sqrtf(1.0f - w);
+		a *= shorter;
+		b *= shorter;
+		c *= shorter;
+		w = 0.0f;
+	}
 	w = sqrtf(w);
 	SlSimdMath::SlVector4 out;
+	SlSimdMath::SlVec(0.0f, 0.0f, 0.0f, 1.0f).Store(out);  // (for an order that there isn't)
 	Set4DVectorOrder((value >> ((bits - 5) & 0x1F)) & 0x1F, w, a, b, c, out);
 	quaternion = SlSimdMath::SlVec(out[0], out[1], out[2], out[3]);
 }

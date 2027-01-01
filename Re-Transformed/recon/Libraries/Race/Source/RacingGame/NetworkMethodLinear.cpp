@@ -25,6 +25,13 @@ namespace SumoNet { class NetMatchPeer; }
 namespace
 {
 	const unsigned int kTimeBits = 13;
+
+	// (what isn't a number is not within any limits)
+	bool IsPlace(const SlSimdMath::SlVector4& position)
+	{
+		const float kFarthest = 100000.0f;  // m; the tracks are a few km long
+		return fabsf(position.X()) < kFarthest && fabsf(position.Y()) < kFarthest && fabsf(position.Z()) < kFarthest;
+	}
 }
 
 void NetworkMethodLinear::ReadPacket(SumoNet::NetInPacket& packet, SumoNet::NetMatchPeer*, bool)
@@ -32,14 +39,24 @@ void NetworkMethodLinear::ReadPacket(SumoNet::NetInPacket& packet, SumoNet::NetM
 	const unsigned int now = m_pService->GetUIntTime();
 	const int sent = packet.Read(kTimeBits);
 	m_time = static_cast<unsigned int>(SumoNet::LoopingNumbersSubtract(sent, static_cast<int>(now & 0x1FFF), kTimeBits)) + now;
+	SlSimdMath::SlVector4 position;
 	if (!packet.ReadBool())
 	{
-		NetReadObject(packet, m_position);
+		NetReadObject(packet, position);
 	}
 	else
 	{
 		m_compressedPosition.Read(packet);
-		m_position = m_compressedPosition.GetVector();
+		position = m_compressedPosition.GetVector();
+	}
+	// Not in the original: a place that can't be, such as one that isn't a number, leaves the racer where it is
+	if (IsPlace(position))
+	{
+		m_position = position;
+	}
+	else
+	{
+		m_time = 0;
 	}
 	const int orientation = packet.Read(kOrientationBits);
 	NetQuaternionDecompress(kOrientationBits, orientation, SlSimdMath::SlQuaternion::At(m_orientation));

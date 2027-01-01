@@ -24,6 +24,22 @@ namespace
 	const unsigned int kMaxPacketsPerTurn = 2;
 }
 
+// Not in the original: whether that one may be the racer's driver: a player's is that player. The computer's racers are
+// divided among all, and anew when somebody leaves, which not everybody knows at the same moment: any may have them but those
+// that are driven here.
+bool RaceNetPlay::IsDrivenBy(int racer, const SumoNet::NetMatchPeer* peer)
+{
+	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
+	if (match == 0 || peer == 0 || racer < 0 || racer >= RaceHandler::kMaxRacers)
+	{
+		return false;
+	}
+	const SumoNet::NetMatchSetupState* const setup = match->GetSetupState();
+	const SumoNet::NetMatchPeer* const driver = setup->IsHumanPlayer(racer, 0) ? match->GetPeer(setup->GetPlayerId(racer, 0).GetPeerId()) : 0;
+	const Racer* const car = RaceHandler::GetCar(racer);
+	return driver != 0 ? peer == driver : car != 0 && !car->IsLocallyControlled();
+}
+
 RaceNetPlay::RaceNetPlay(int a, int b, int localIndex) : SumoNet::NetPlay(a, b)
 {
 	m_localIndex = static_cast<unsigned char>(localIndex);
@@ -110,7 +126,7 @@ void RaceNetPlay::ReadTurnPacket(SumoNet::NetInPacket& packet, int peerIndex)
 		}
 		Racer* const racer = RaceHandler::GetCar(static_cast<int>(i));
 		RacerNetworkService* const service = racer != 0 ? static_cast<RacerNetworkService*>(racer->m_services.GetService(ServiceHash_RACERNETWORK)) : 0;
-		if (service == 0)
+		if (service == 0 || !IsDrivenBy(static_cast<int>(i), peer))
 		{
 			packet.Discard();
 			return;
@@ -222,7 +238,7 @@ void RaceNetPlay::SendHostMyResults()
 	}
 }
 
-void RaceNetPlay_RecvResultCallback(int, SumoNet::NetInPacket& packet, void*, void* context)
+void RaceNetPlay_RecvResultCallback(int, SumoNet::NetInPacket& packet, void* sender, void* context)
 {
 	RaceNetPlay* const play = static_cast<RaceNetPlay*>(context);
 	SumoNet::NetMatch* const match = play->GetMatch();
@@ -230,7 +246,14 @@ void RaceNetPlay_RecvResultCallback(int, SumoNet::NetInPacket& packet, void*, vo
 	{
 		return;
 	}
+	// not in the original: who may say what. Only the host asks for the times and tells them, and a player has those of the own
+	// racers
+	const SumoNet::NetMatchPeer* const peer = static_cast<const SumoNet::NetMatchPeer*>(sender);
 	const int kind = packet.Read(0, 2);
+	if (kind != 0 && peer != match->GetHostPeer())
+	{
+		return;
+	}
 	if (kind == 1)
 	{
 		play->SendHostMyResults();
@@ -244,7 +267,10 @@ void RaceNetPlay_RecvResultCallback(int, SumoNet::NetInPacket& packet, void*, vo
 			{
 				float time = 0.0f;
 				packet.ReadBytes(reinterpret_cast<unsigned char*>(&time), 4);
-				play->OnHostReceivedResult(i, time);
+				if (RaceNetPlay::IsDrivenBy(static_cast<int>(i), peer) && time >= 0.0f && time < 1e6f)
+				{
+					play->OnHostReceivedResult(i, time);
+				}
 			}
 		}
 		return;

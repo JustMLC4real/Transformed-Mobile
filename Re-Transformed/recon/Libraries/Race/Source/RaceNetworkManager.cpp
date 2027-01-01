@@ -44,6 +44,7 @@
 #include "Libraries/SumoNet/SumoNet/NetMessage.h"
 #include "Libraries/SumoNet/SumoNet/NetMessageManager.h"
 #include "Libraries/SumoNet/SumoNet/NetMessageManagerOnline.h"
+#include "Libraries/Race/Source/SartTestHooks.h"
 #include "Libraries/SumoNet/SumoNet/SumoNetNotifications.h"
 #include "Libraries/SumoNet/SumoNet/NetOutPacket.h"
 #include "Libraries/SumoNet/SumoNet/NetPlay.h"
@@ -53,6 +54,7 @@
 #include "ToolSceneManager.h"
 #include "WeaponManager.h"
 #include "Libraries/Race/Source/RacingGame/Race_GameTypeBase.h"
+#include "Libraries/Race/Source/RacingGame/eRaceModeEvent.h"
 #include "NetMessage_ChangeNavLine.h"
 #include "NetMessage_ContinualFiring.h"
 #include "NetMessage_DestroyWeapon.h"
@@ -239,6 +241,91 @@ void RaceNetworkManager::DestroyInGameNetManagers()
 		MemFree(messages);
 		messages = 0;
 	}
+}
+
+// Not in the original: whether that player may say this. Somebody of bad will could end the race for all, or send another
+// one's racer anywhere. What ends it comes from the host; and what a racer does, from who drives it, or from the host.
+// (The rest, such as a life that was lost, is told by whoever noticed it.)
+static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const SumoNet::NetMatchPeer* sender)
+{
+	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
+	if (match == 0 || sender == 0 || sender == match->GetHostPeer())
+	{
+		return match != 0 && sender != 0;
+	}
+	SumoNet::NetMessage& said = const_cast<SumoNet::NetMessage&>(message);
+	int racer = 0;
+	int event = 0;
+	int value = 0;
+	int other = 0;
+	switch (message.m_type)
+	{
+	case RaceNetMessageFactory::kMessage_FillWater:
+	case RaceNetMessageFactory::kMessage_RacerFinished:
+	case RaceNetMessageFactory::kMessage_RaceComplete:
+		return false;
+	case RaceNetMessageFactory::kMessage_LaunchWeapon:
+		racer = static_cast<NetMessage_LaunchWeapon&>(said).m_racer;
+		break;
+	case RaceNetMessageFactory::kMessage_ContinualFiring:
+		static_cast<NetMessage_ContinualFiring&>(said).GetParameters(value, racer, other);
+		break;
+	case RaceNetMessageFactory::kMessage_EndContinualFiring:
+	case RaceNetMessageFactory::kMessage_NextWeapon:
+	case RaceNetMessageFactory::kMessage_EnableAllStar:
+	case RaceNetMessageFactory::kMessage_StartAllStar:
+	case RaceNetMessageFactory::kMessage_StopAllStar:
+	case RaceNetMessageFactory::kMessage_CancelAllStar:
+	case RaceNetMessageFactory::kMessage_CameoHitRacer:
+		racer = static_cast<NetMessage_GenericRacer&>(said).GetRacerIndex();
+		break;
+	case RaceNetMessageFactory::kMessage_PerformStunt:
+		racer = static_cast<NetMessage_PerformStunt&>(said).GetRacerIndex();
+		break;
+	case RaceNetMessageFactory::kMessage_StartBoostLevel:
+		racer = static_cast<NetMessage_StartBoostLevel&>(said).GetRacerIndex();
+		break;
+	case RaceNetMessageFactory::kMessage_RespotRacer:
+		racer = static_cast<NetMessage_RespotRacer&>(said).GetRacerIndex();
+		break;
+	case RaceNetMessageFactory::kMessage_RacerChangeNavLine:
+		racer = static_cast<NetMessage_ChangeNavLine&>(said).GetRacerIndex();
+		break;
+	case RaceNetMessageFactory::kMessage_RacerEvent:
+		if (static_cast<NetMessage_RacerEvent&>(said).m_event != eRacerEvent_Eliminated)
+		{
+			return true;
+		}
+		racer = static_cast<NetMessage_RacerEvent&>(said).m_racerId;
+		break;
+	case RaceNetMessageFactory::kMessage_RaceModeEvent0:
+	case RaceNetMessageFactory::kMessage_RaceModeEvent1:
+	case RaceNetMessageFactory::kMessage_RaceModeEvent2:
+		if (message.m_type == RaceNetMessageFactory::kMessage_RaceModeEvent0)
+		{
+			static_cast<NetMessage_RaceModeEvent0&>(said).GetParameters(racer, event);
+		}
+		else if (message.m_type == RaceNetMessageFactory::kMessage_RaceModeEvent1)
+		{
+			static_cast<NetMessage_RaceModeEvent1&>(said).GetParameters(racer, event, value);
+		}
+		else
+		{
+			static_cast<NetMessage_RaceModeEvent2&>(said).GetParameters(racer, event, value, other);
+		}
+		if (event == eRaceModeEvent_GameWon)
+		{
+			return false;
+		}
+		if (event != eRaceModeEvent_Eliminated && event != eRaceModeEvent_Finished)
+		{
+			return true;
+		}
+		break;
+	default:
+		return true;
+	}
+	return RaceNetPlay::IsDrivenBy(racer, sender);
 }
 
 // Every game message received goes to the replay first (when recording), then to its handler by type: the weapon
@@ -1062,6 +1149,7 @@ void RaceNetworkManager::CreateInGameNetManagers()
 		SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
 		if (match != 0 && match->IsInitialised())
 		{
+			SumoNet::NetMessageManagerOnline::ms_maySay = &RaceNetworkManager_MaySay;
 			messages = new (MemAlloc(sizeof(SumoNet::NetMessageManagerOnline))) SumoNet::NetMessageManagerOnline(kMaxMessages, factory,
 				NetMessageRecv, this, kMessageChannel, match, m_pNetPlay, NetMessageSent, this);
 		}
@@ -1328,6 +1416,13 @@ void RaceNetworkManager::OnPostUpdate()
 			scaled = 1;
 		}
 		messages->Update(scaled);
+		if (SartTestHooks::NetRubbish() != 0 && RaceHandler::m_eRaceSituation == eRaceSituation_Racing && m_pNetPlay != 0)
+		{
+			for (int left = SartTestHooks::NetRubbish() / 60; left > 0; --left)
+			{
+				static_cast<SumoNet::NetMessageManagerOnline*>(messages)->SendRubbish();
+			}
+		}
 	}
 	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
 	SumoNet::g_NetManager.Update();

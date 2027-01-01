@@ -4,6 +4,7 @@
 
 namespace SumoNet { class NetInPacket; }
 namespace SumoNet { class NetMatch; }
+namespace SumoNet { class NetMatchPeer; }
 namespace SumoNet { class NetOutPacket; }
 
 class RaceNetPlay : public SumoNet::NetPlay
@@ -39,6 +40,7 @@ public:
 	unsigned char GetGridPosition(unsigned int racer);  // 0x0070EAA0
 	void SetNetMethodType(int method);  // 0x0070EAC0
 	int GetNetMethodType() const;  // 0x0070EAD0
+	static bool IsDrivenBy(int racer, const SumoNet::NetMatchPeer* peer);  // not in the original
 	void SendHostMyResults();  // 0x0070EB20
 	void SyncResults();  // 0x0070EF50
 
