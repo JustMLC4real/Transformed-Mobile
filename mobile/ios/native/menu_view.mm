@@ -1,5 +1,6 @@
 #include "menu_view.h"
 #include "copying_views.h"
+#include "menu/question.h"
 #include "pads.h"
 #include "sound/menu_sound.h"
 #include <cmath>
@@ -151,6 +152,7 @@ struct ListPiece
 
 	menu::Page _shownPage;
 	int _shownList, _shownQuestion;
+	NSTimer* _cursor; // as long as the player types something
 
 	// a finger
 	std::vector<UITouch*> _fingers; // that are on the page with the touch buttons
@@ -508,6 +510,7 @@ struct ListPiece
 	const bool isAsking = _pages->IsAsking();
 	_shade.hidden = !isAsking;
 	[_asked setNeedsDisplay];
+	[self blinkCursor:_pages->IsTyping()];
 	if (!isAsking || _shownQuestion == _pages->QuestionNumber())
 	{
 		return;
@@ -526,6 +529,35 @@ struct ListPiece
 						 self->_asked.transform = CGAffineTransformIdentity;
 					 }
 					 completion:nil];
+}
+
+- (void)blinkCursor:(bool)isTyping
+{
+	if (isTyping == (_cursor != nil))
+	{
+		return;
+	}
+	[_cursor invalidate];
+	if (!isTyping)
+	{
+		[self.superview endEditing:YES]; // (the keyboard goes)
+	}
+	__weak MenuView* const weakSelf = self;
+	_cursor = isTyping ? [NSTimer scheduledTimerWithTimeInterval:menu::kCursorBlink / 1000.
+														 repeats:YES
+														   block:^(NSTimer*) { [weakSelf renewTyped]; }]
+					   : nil;
+}
+
+- (void)renewTyped
+{
+	[_asked setNeedsDisplay];
+}
+
+- (void)answer:(int)button
+{
+	[_asked.layer displayIfNeeded];
+	[self press:false number:_pages->ItemOfButton(button) step:0];
 }
 
 - (int)ask:(const menu::Question&)question
@@ -838,11 +870,11 @@ static constexpr int kPieceLines = 12;
 - (void)press:(bool)isInList number:(int)number step:(int)step
 {
 	const int shakeBefore = _options->TouchShake();
-	const bool isLevel = _pages->Current() == menu::Page::kSettings && !isInList && number <= menu::kLevels;
 	const menu::Items& items = _pages->IsAsking() ? _pages->questionItems : isInList ? _pages->listItems : _pages->items;
-	if (!items.all[size_t(number)].isSilent)
+	const menu::Item& item = items.all[size_t(number)];
+	if (!item.isSilent)
 	{
-		MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || isLevel ? kNavigate : kSelect);
+		MakeMenuSound(_pages->IsAsking() ? kQuestionOff : step || item.isChoice ? kNavigate : kSelect);
 	}
 	if (_pages->IsAsking())
 	{
@@ -1079,6 +1111,10 @@ enum PadButton : uint32_t
 	{
 		[self aimAtPicture];
 	}
+	else if (!wasAsking && page != _pages->Current() && _pages->IsAtOnline())
+	{
+		[self aimAt:0 inList:true];
+	}
 	else if (wasAsking || _pages->IsAsking() || page != _pages->Current())
 	{
 		[self aimAtPageMain];
@@ -1127,7 +1163,7 @@ enum PadButton : uint32_t
 		return;
 	}
 	// where that page was opened
-	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 4, kButtonsRow = 3, kPadsRow = 5;
+	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 4, kButtonsRow = 1, kPadsRow = 3;
 	[_page.layer displayIfNeeded];
 	switch (from)
 	{

@@ -8,7 +8,9 @@ namespace menu
 	namespace
 	{
 		constexpr float kLevelWidth = 342, kLevelHeight = 80, kLevelStep = 84.4f;
-		constexpr float kResetTop = 180, kResetBottom = 230;
+		// The buttons above the list: those that put a level back, or the parts of the general settings.
+		constexpr float kResetTop = 180, kResetBottom = 230, kPanelButtonText = 14.5f;
+		constexpr float kListSide = 18; // between the edge of the panel and what is in it
 	} // namespace
 
 	void SettingsPage::Open()
@@ -53,6 +55,7 @@ namespace menu
 					m_options.ChooseLevel(number);
 				}
 			});
+		items.all.back().isChoice = true;
 	}
 
 	void SettingsPage::DrawLevel(Canvas& canvas, Items& items, int level)
@@ -96,7 +99,7 @@ namespace menu
 
 	void SettingsPage::DrawGeneral(Canvas& canvas, Items& items)
 	{
-		DrawChoice(canvas, items, kLevels, Say("Language, touch controls and quick start"));
+		DrawChoice(canvas, items, kLevels, Say("Language, controls, renderer and playing together"));
 		const float left = m_layout.left, top = kPageTop + kLevels * kLevelStep, room = kLevelWidth - 130;
 		m_parts.DrawGear(canvas, left + 58, top + kLevelHeight / 2, 29, m_showsGeneral);
 		m_parts.bold.DrawFitted(canvas, Say("GENERAL"), left + 116, top + 38, 19, room, Align::kFrom, kWhite);
@@ -118,26 +121,61 @@ namespace menu
 	void SettingsPage::DrawPanel(Canvas& canvas, Items& items)
 	{
 		const int level = m_options.Level();
-		const std::optional<DeviceTest> test = DeviceTest::Read(m_options.TestResult());
-		const bool isChanged = m_options.IsChanged(level), isOptimized = test && m_options.IsOptimized(*test, level);
-		const std::string title = m_showsGeneral ? Say("GENERAL")
-								  : isChanged
-									  ? Say(isOptimized ? "%s  OPTIMIZED" : "%s  CHANGED", {Options::NameOf(level)})
-									  : Options::NameOf(level);
-		m_parts.DrawWindow(canvas, {PanelLeft(), kPageTop, m_layout.right, kPageBottom}, title);
-		if (m_showsGeneral)
+		std::string title = m_showsGeneral ? Say("GENERAL") : Options::NameOf(level);
+		if (!m_showsGeneral && m_options.IsChanged(level))
 		{
-			return;
+			const std::optional<DeviceTest> test = DeviceTest::Read(m_options.TestResult());
+			const bool isOptimized = test && m_options.IsOptimized(*test, level);
+			title = Say(isOptimized ? "%s  OPTIMIZED" : "%s  CHANGED", {title});
 		}
-		// back to the level as it comes, or as it suits this device; lit when that is how it stands
-		const float left = PanelLeft() + 18, right = m_layout.right - 18, width = (right - left - 12) / 2;
+		m_parts.DrawWindow(canvas, {PanelLeft(), kPageTop, m_layout.right, kPageBottom}, title);
+		m_showsGeneral ? DrawParts(canvas, items) : DrawResets(canvas, items);
+	}
+
+	// The parts of the general settings, in the order of GeneralPart.
+	void SettingsPage::DrawParts(Canvas& canvas, Items& items)
+	{
+		struct Part
+		{
+			std::string name, help;
+		};
+		const Part parts[] = {
+			{Say("GENERAL"), Say("Languages, quick start and what is unlocked")},
+			{Say("CONTROLS"), Say("Touch buttons, controllers and vibration")},
+			{Say("GRAPHICS"), Say("What draws the game")},
+			{Say("ONLINE"), Say("Race together with others")},
+		};
+		constexpr int kParts = int(std::size(parts));
+		constexpr float kSpace = 8, kBesideName = 24;
+		const float left = PanelLeft() + kListSide, step = (m_layout.right - kListSide - left + kSpace) / kParts;
+		const float room = step - kSpace - kBesideName;
+		float textHeight = kPanelButtonText; // as high as fits the longest
+		for (const Part& part : parts)
+		{
+			textHeight = std::min(textHeight, kPanelButtonText * room / m_parts.bold.Width(part.name, kPanelButtonText));
+		}
+		for (int i = 0; i < kParts; ++i)
+		{
+			const float partLeft = left + float(i) * step;
+			AddButton(canvas, items, {partLeft, kResetTop, partLeft + step - kSpace, kResetBottom}, parts[i].name, parts[i].help,
+				[this, i] { m_part = GeneralPart(i); }, int(m_part) == i, textHeight);
+			items.all.back().isInPanel = items.all.back().isChoice = true;
+		}
+	}
+
+	// Back to the level as it comes, or as it suits this device; lit when that is how it stands.
+	void SettingsPage::DrawResets(Canvas& canvas, Items& items)
+	{
+		const int level = m_options.Level();
+		const std::optional<DeviceTest> test = DeviceTest::Read(m_options.TestResult());
+		const float left = PanelLeft() + kListSide, right = m_layout.right - kListSide, width = (right - left - 12) / 2;
 		AddReset(canvas, items, left, left + width, Say("RESET TO DEFAULT"),
-			Say("Puts everything in this level back to how it came"), !isChanged,
+			Say("Puts everything in this level back to how it came"), !m_options.IsChanged(level),
 			[this, level] { m_options.Restore(level); });
 		AddReset(canvas, items, right - width, right, Say("RESET TO OPTIMIZED"),
 			Say(test ? "Resets this level, with a resolution that stays smooth on your device, even when it is hot"
 					 : "This needs the device test first"),
-			isOptimized,
+			test && m_options.IsOptimized(*test, level),
 			[this, level, test]
 			{
 				if (test)
@@ -154,13 +192,13 @@ namespace menu
 	void SettingsPage::AddReset(Canvas& canvas, Items& items, float left, float right, const std::string& text,
 		const std::string& help, bool isSo, std::function<void()> press) const
 	{
-		AddButton(canvas, items, {left, kResetTop, right, kResetBottom}, text, help, std::move(press), isSo, 14.5f);
+		AddButton(canvas, items, {left, kResetTop, right, kResetBottom}, text, help, std::move(press), isSo, kPanelButtonText);
 		items.all.back().isInPanel = true;
 	}
 
 	Box SettingsPage::ListArea() const
 	{
-		return {PanelLeft() + 4, m_showsGeneral ? 174.f : 236.f, m_layout.right - 4, 620};
+		return {PanelLeft() + 4, 236, m_layout.right - 4, 620};
 	}
 
 	float SettingsPage::ListHeight() const
@@ -172,7 +210,7 @@ namespace menu
 	{
 		const Box list = ListArea();
 		const bool canScroll = ListHeight() > list.Height();
-		float top = m_showsGeneral ? 10 : 4;
+		float top = 4;
 		for (const Row& row : Rows())
 		{
 			DrawRow(canvas, items, row, {14, top, list.Width() - (canScroll ? kScrollBar - 4 : 14), top + kRowHeight});
@@ -184,7 +222,17 @@ namespace menu
 	{
 		if (m_showsGeneral)
 		{
-			return GeneralRows();
+			switch (m_part)
+			{
+			case GeneralPart::kGeneral:
+				return GeneralRows();
+			case GeneralPart::kControls:
+				return ControlsRows();
+			case GeneralPart::kGraphics:
+				return GraphicsRows();
+			case GeneralPart::kOnline:
+				return OnlineRows();
+			}
 		}
 		std::vector<Row> rows;
 		const int level = m_options.Level();
@@ -222,12 +270,29 @@ namespace menu
 
 	std::vector<SettingsPage::Row> SettingsPage::GeneralRows() const
 	{
-		const bool canShake = m_options.CanShake();
 		return {
 			LanguageRow(false, "Launcher language", "The language of this start screen. Device follows your device.",
 				"The language of this start screen. It does not have your device's language, so Automatic is English."),
 			LanguageRow(true, "Game language", "Texts and speech in the game. Device follows your device.",
 				"Texts and speech in the game. It does not have your device's language, so Automatic is English."),
+			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
+				m_options.HasQuickStart(), &Options::SetQuickStart),
+			{Say("Show numbers"),
+				Say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the "
+					"battery is."),
+				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
+				[this](int way) { m_options.StepReadout(way); }, {}},
+			SwitchRow("Unlock everything",
+				"All characters, tracks and modes are open. Your own progress is kept apart and comes back when you "
+				"turn this off.",
+				m_options.HasAllUnlocked(), &Options::SetAllUnlocked),
+		};
+	}
+
+	std::vector<SettingsPage::Row> SettingsPage::ControlsRows() const
+	{
+		const bool canShake = m_options.CanShake();
+		return {
 			{Say("Touch controls"),
 				Say(m_options.HasTouchScreens() ? "The buttons, race screen and pause menu of the mobile game or of "
 												  "the Windows version, or steering by "
@@ -259,17 +324,41 @@ namespace menu
 				{}},
 			{Say("Controller buttons"), Say("Choose which button of your controller does what in a race."), Say("Edit"),
 				false, false, false, {}, [this] { m_kit.host.show(Page::kPads); }},
-			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
-				m_options.HasQuickStart(), &Options::SetQuickStart),
-			{Say("Show numbers"),
-				Say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the "
-					"battery is."),
-				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
-				[this](int way) { m_options.StepReadout(way); }, {}},
-			SwitchRow("Unlock everything",
-				"All characters, tracks and modes are open. Your own progress is kept apart and comes back when you "
-				"turn this off.",
-				m_options.HasAllUnlocked(), &Options::SetAllUnlocked),
+		};
+	}
+
+	std::vector<SettingsPage::Row> SettingsPage::GraphicsRows() const
+	{
+		const bool usesJustVk = m_options.UsesJustVk();
+		return {{Say("Renderer"),
+			Say("What turns the game's drawing into work for the graphics chip. JustMTL was made for this game on Apple's chips. If "
+				"something looks wrong, try JustVK."),
+			usesJustVk ? "JustVK" : "JustMTL", usesJustVk, !usesJustVk, false,
+			[this](int way) { m_options.SetUsesJustVk(way > 0); }, {}}};
+	}
+
+	std::vector<SettingsPage::Row> SettingsPage::OnlineRows() const
+	{
+		const Online& online = m_options.online;
+		return {
+			{Say("Play together"),
+				Say(online.HasServer()
+						? "Race against others, with Matchmaking and Custom Game in the game's menu. Wi-Fi is for devices in the "
+						  "same network, Internet for everywhere. Everyone needs the same mods."
+						: "Race against others in the same Wi-Fi network, with Matchmaking and Custom Game in the game's menu. "
+						  "Everyone needs the same mods."),
+				online.Label(), online.CanStep(-1), online.CanStep(1), false,
+				[this](int way)
+				{
+					m_options.online.Step(way);
+					m_kit.host.choseWay();
+				},
+				{}},
+			{Say("Your name"), Say("What others see when you play together."), online.Name(), false, false, false, {},
+				m_kit.host.chooseName},
+			{Say("Friend's code"),
+				Say("Goes straight to a friend's game. Your friend sees the code in the lobby, under the title."), Say("Enter"),
+				false, false, false, {}, m_kit.host.joinFriend},
 		};
 	}
 

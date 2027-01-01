@@ -71,7 +71,7 @@ namespace menu
 	} // namespace
 
 	Options::Options(const std::string& folder, const Device& device)
-		: m_folder(folder), m_file(folder + "/settings.txt"), m_device(device)
+		: online(folder, device.server), m_folder(folder), m_file(folder + "/settings.txt"), m_device(device)
 	{
 		std::ifstream kept(m_file);
 		std::string key;
@@ -465,6 +465,8 @@ namespace menu
 		text += PadShake() != 100 ? "SASRT_SHAKE=" + std::to_string(PadShake()) + " " : "";
 		text += HasQuickStart() ? "SART_SKIPINTRO=1 " : "";
 		text += HasAllUnlocked() ? "SART_UNLOCKALL=1 " : "";
+		text += UsesJustVk() ? "SASRT_RENDERER=justvk " : "";
+		text += online.Environment();
 		text += Kept("readout", 0) ? "SASRT_SHOWFPS=" + std::to_string(Kept("readout", 0)) + " " : "";
 		return text + "SART_LANGUAGE=" + std::to_string(LanguageOf(true));
 	}

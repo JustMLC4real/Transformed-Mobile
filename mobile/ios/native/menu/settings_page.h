@@ -5,6 +5,15 @@
 
 namespace menu
 {
+	// The general settings are in parts: few enough in each to see all at once.
+	enum class GeneralPart
+	{
+		kGeneral,
+		kControls,
+		kGraphics,
+		kOnline
+	};
+
 	class SettingsPage : public PageView
 	{
 	public:
@@ -18,7 +27,15 @@ namespace menu
 
 		int MainItem() const override { return m_showsGeneral ? kLevels : m_options.Level(); }
 
-		void ShowGeneral() { m_showsGeneral = true; }
+		int ListShown() const override { return m_showsGeneral ? kLevels + int(m_part) : m_options.Level(); }
+
+		void ShowGeneral(GeneralPart part)
+		{
+			m_showsGeneral = true;
+			m_part = part;
+		}
+
+		bool ShowsOnline() const { return m_showsGeneral && m_part == GeneralPart::kOnline; }
 
 		// The help of what was touched last, by which its row stays lit.
 		std::string keptHelp;
@@ -37,10 +54,15 @@ namespace menu
 		void DrawLevel(Canvas& canvas, Items& items, int level);
 		void DrawGeneral(Canvas& canvas, Items& items);
 		void DrawPanel(Canvas& canvas, Items& items);
+		void DrawParts(Canvas& canvas, Items& items);
+		void DrawResets(Canvas& canvas, Items& items);
 		void AddReset(Canvas& canvas, Items& items, float left, float right, const std::string& text,
 			const std::string& help, bool isSo, std::function<void()> press) const;
 		std::vector<Row> Rows() const;
 		std::vector<Row> GeneralRows() const;
+		std::vector<Row> ControlsRows() const;
+		std::vector<Row> GraphicsRows() const;
+		std::vector<Row> OnlineRows() const;
 		Row LanguageRow(
 			bool isOfGame, const std::string& name, const std::string& help, const std::string& helpWithout) const;
 		Row SwitchRow(const std::string& name, const std::string& help, bool isOn, void (Options::*set)(bool)) const;
@@ -48,5 +70,6 @@ namespace menu
 		float PanelLeft() const;
 
 		bool m_showsGeneral = false;
+		GeneralPart m_part = GeneralPart::kGeneral;
 	};
 } // namespace menu

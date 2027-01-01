@@ -112,7 +112,7 @@ namespace
 	menu::Host MakeHost(const std::string& pictures, const std::string& credits, const std::string& gameFolder)
 	{
 		menu::Host host;
-		host.mods = std::make_shared<mods::Mods>(gameFolder);
+		host.mods = std::make_shared<mods::Mods>(gameFolder, gameFolder + "/own");
 		host.version = "2.0";
 		host.credits = ReadText(credits);
 		host.pad = []
@@ -214,7 +214,11 @@ void Log(const char* format, ...)
 }
 
 void files::UnpackMod(
-	const std::string&, const std::string&, const std::string&, const std::function<void(int64_t, int64_t)>&)
+	const std::string&, const ModPart&, const std::string&, const std::function<void(int64_t, int64_t)>&)
+{
+}
+
+void files::WriteRacers(const std::string&, int)
 {
 }
 
@@ -230,7 +234,7 @@ int main(int count, char** words)
 		const int width = atoi(words[3]), height = atoi(words[4]);
 		const float taken = float(atof(words[6]));
 		menu::Parts parts(folder);
-		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120});
+		menu::Options options(out, {width * 3, height * 3, words[5], true, true, 120, "play.example.com"});
 		const menu::Layout layout(float(width), float(height), taken, taken);
 		const menu::Host host = MakeHost(folder, words[7], out + "game");
 		menu::Pages pages(parts, options, layout, host, [](const char*) {});
@@ -255,6 +259,16 @@ int main(int count, char** words)
 		drawing.Draw("changed", 90);
 		pages.Press(false, menu::kLevels, 0); // the general settings
 		drawing.Draw("general");
+		for (int part = 1; part <= int(menu::GeneralPart::kOnline); ++part)
+		{
+			pages.Press(false, menu::kLevels + 1 + part, 0);
+			drawing.Draw("general_" + std::to_string(part));
+		}
+		menu::Question typing = {menu::Say("FRIEND'S CODE"), "", {menu::Say("PLAY"), menu::Say("PASTE"), menu::Say("BACK")}, {}};
+		typing.typed = [] { return "K7QPZ"; };
+		pages.Ask(typing);
+		drawing.Draw("typing");
+		pages.Close(pages.QuestionNumber());
 		pages.Show(menu::Page::kButtons);
 		drawing.Draw("buttons");
 		pages.Show(menu::Page::kPads);

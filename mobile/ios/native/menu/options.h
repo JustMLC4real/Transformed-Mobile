@@ -3,6 +3,7 @@
 // and Options.java, with more that iOS has no use for, or not yet.
 #pragma once
 #include "button_places.h"
+#include "online.h"
 #include "parts.h"
 
 namespace menu
@@ -40,6 +41,7 @@ namespace menu
 		bool hasTouchScreens; // those of the iOS version were made (files/made_art.h)
 		bool canShake;
 		int fastestScreen;    // the most frames a second that it can show
+		std::string server;   // for racing together over the internet; it isn't the device's, but the builder's
 	};
 
 	class Options
@@ -49,6 +51,8 @@ namespace menu
 		Options(const std::string& folder, const Device& device);
 
 		const std::string& Folder() const { return m_folder; }
+
+		Online online; // racing together with others
 
 		// ---- the levels
 
@@ -116,6 +120,11 @@ namespace menu
 		std::string ReadoutLabel() const;
 		bool CanStepReadout(int way) const;
 		bool StepReadout(int way);
+
+		// What makes Metal of the game's drawing: JustMTL, or JustVK by way of MoltenVK.
+		bool UsesJustVk() const { return Kept("justvk", 0); }
+
+		void SetUsesJustVk(bool uses) { Keep("justvk", uses); }
 
 		// All characters, tracks and modes, on a save of its own (game_screen.mm).
 		bool HasAllUnlocked() const { return Kept("unlockall", 0); }

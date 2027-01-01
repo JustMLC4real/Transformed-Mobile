@@ -10,7 +10,9 @@
 #include "launcher/run_logs.h"
 #include "launcher/save_file.h"
 #include "launcher/trouble.h"
+#include "launcher/typing.h"
 #include "launcher/web.h"
+#include "local_network.h"
 #include "menu/device_test.h"
 #include "menu/words.h"
 #include "menu_view.h"
@@ -25,7 +27,7 @@ using menu::Say;
 
 namespace
 {
-#include "github.inl"
+#include "builders.inl" // kGitHub and kServer
 
 	const std::string kReports = std::string("https://github.com/") + kGitHub + "/issues";
 	const std::string kUpdates = std::string("https://api.github.com/repos/") + kGitHub + "/releases/latest";
@@ -64,7 +66,7 @@ namespace
 		const CGSize size = view.bounds.size;
 		const double scale = (view.window.screen ?: UIScreen.mainScreen).nativeScale;
 		return {int(std::lround(size.width * scale)), int(std::lround(size.height * scale)), LanguageOfDevice(),
-			HasTouchScreens(files), CanDeviceShake(), int((view.window.screen ?: UIScreen.mainScreen).maximumFramesPerSecond)};
+			HasTouchScreens(files), CanDeviceShake(), int((view.window.screen ?: UIScreen.mainScreen).maximumFramesPerSecond), kServer};
 	}
 
 	void After(double seconds, dispatch_block_t then)
@@ -197,6 +199,9 @@ namespace
 	host.makeShortcut = [me] { [me offerShortcut]; };
 	host.mods = _mods;
 	host.searchMods = [me] { [me searchMods]; };
+	host.chooseName = [me] { [me chooseName]; };
+	host.joinFriend = [me] { [me joinFriend]; };
+	host.choseWay = [me] { [me askForNetwork]; };
 	host.tellRival = [me](const mods::Mod& mod) { [me tellRival:mod]; };
 	host.openPage = OpenPage;
 	host.pad = [] { return PadNow(); };
@@ -216,12 +221,19 @@ namespace
 
 - (void)play
 {
+	[self playWith:""];
+}
+
+// more: settings for this start alone.
+- (void)playWith:(const std::string&)more
+{
 	if (![self canBegin])
 	{
 		return;
 	}
+	[self askForNetwork];
 	unsetenv("SASRT_TEST");
-	const std::string settings = _options->Environment() + _mods->library.Environment();
+	const std::string settings = more + _options->Environment() + _mods->library.Environment();
 	const auto begin = _setup.begin;
 	dispatch_async(dispatch_get_main_queue(), ^{ begin(settings, false); }); // (the start screen goes away by it)
 }
@@ -620,24 +632,8 @@ namespace
 - (void)searchMods
 {
 	__weak Launcher* const me = self;
-	UIAlertController* const asked =
-		[UIAlertController alertControllerWithTitle:@(Say("SEARCH").c_str()) message:nil preferredStyle:UIAlertControllerStyleAlert];
-	__weak UIAlertController* const its = asked;
-	const std::string before = _mods->Search();
-	[asked addTextFieldWithConfigurationHandler:^(UITextField* field) {
-		field.text = @(before.c_str());
-		field.returnKeyType = UIReturnKeySearch;
-		field.clearButtonMode = UITextFieldViewModeAlways;
-	}];
-	UIAlertAction* const all = [UIAlertAction actionWithTitle:@(Say("ALL MODS").c_str()) style:UIAlertActionStyleCancel
-													  handler:^(UIAlertAction*) { [me search:""]; }];
-	UIAlertAction* const search =
-		[UIAlertAction actionWithTitle:@(Say("SEARCH").c_str()) style:UIAlertActionStyleDefault
-							   handler:^(UIAlertAction*) { [me search:TextOf(its.textFields.firstObject.text)]; }];
-	[asked addAction:all];
-	[asked addAction:search];
-	asked.preferredAction = search; // (what the keyboard's own button does)
-	[_controller presentViewController:asked animated:YES completion:nil];
+	AskToType(_menu, {Say("SEARCH"), _mods->Search(), UIReturnKeySearch, {Say("SEARCH"), Say("ALL MODS"), Say("BACK")},
+						 {[me](const std::string& text) { [me search:text]; }, [me](const std::string&) { [me search:""]; }}});
 }
 
 - (void)search:(const std::string&)text
@@ -656,6 +652,66 @@ namespace
 			  text:Say("%s changes some of the same files as %s. The one that you turned on last counts.",
 					   {letters.Known(mod.name), letters.Known(rival->name)})];
 	}
+}
+
+// ---- racing together
+
+- (void)askForNetwork
+{
+	if (_options->online.IsByWifi())
+	{
+		AskForLocalNetwork();
+	}
+}
+
+- (void)chooseName
+{
+	menu::Online* const online = &_options->online;
+	__weak MenuView* const menu = _menu;
+	AskToType(_menu, {Say("YOUR NAME"), online->Name(), UIReturnKeyDone, {Say("OK"), Say("BACK")},
+						 {[online, menu](const std::string& name)
+							 {
+								 online->SetName(name);
+								 [menu renew];
+							 }}});
+}
+
+- (void)joinFriend
+{
+	if (!_options->online.IsOn())
+	{
+		[self tell:Say("FRIEND'S CODE")
+			  text:Say("Choose Wi-Fi or Internet at Play together first, the same as your friend.")];
+		return;
+	}
+	[self askForCode:""];
+}
+
+// now: what is there already. (Nothing can be pasted into the field itself, as it isn't seen.)
+- (void)askForCode:(const std::string&)now
+{
+	__weak Launcher* const me = self;
+	AskToType(_menu, {Say("FRIEND'S CODE"), now, UIReturnKeyGo, {Say("PLAY"), Say("PASTE"), Say("BACK")},
+						 {[me](const std::string& typed) { [me goToFriend:typed]; },
+							 [me](const std::string& typed) { [me pasteCodeOver:typed]; }}});
+}
+
+- (void)pasteCodeOver:(const std::string&)typed
+{
+	const std::string copied = TextOf(UIPasteboard.generalPasteboard.string), code = menu::Online::CodeIn(copied);
+	[self askForCode:code.empty() ? typed : code];
+}
+
+- (void)goToFriend:(const std::string&)typed
+{
+	const std::string code = menu::Online::CodeIn(typed);
+	if (code.empty())
+	{
+		[self tell:Say("FRIEND'S CODE")
+			  text:Say("A code has %s letters and digits.", {std::to_string(menu::Online::kCodeLength)})];
+		return;
+	}
+	[self playWith:menu::Online::EnvironmentFor(code)];
 }
 
 // ---- the player's progress

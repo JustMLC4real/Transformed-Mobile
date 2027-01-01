@@ -15,6 +15,7 @@ namespace menu
 		{
 			Show(page);
 		};
+		m_kit.host.showOnline = [this] { ShowOnline(); };
 		m_kit.host.ask = [this](const Question& question)
 		{
 			Ask(question);
@@ -60,7 +61,7 @@ namespace menu
 		Shown().Open();
 		if (page == Page::kSettings && (from == Page::kButtons || from == Page::kPads))
 		{
-			m_settings.ShowGeneral(); // (where these two were opened)
+			m_settings.ShowGeneral(GeneralPart::kControls); // (where these two were opened)
 		}
 	}
 
@@ -69,6 +70,12 @@ namespace menu
 		mods.BeginAt(down);
 		mod.Show(shown);
 		Show(Page::kMod);
+	}
+
+	void Pages::ShowOnline()
+	{
+		Show(Page::kSettings);
+		m_settings.ShowGeneral(GeneralPart::kOnline);
 	}
 
 	bool Pages::GoBack()
@@ -111,7 +118,7 @@ namespace menu
 	{
 		const Item item = (isInList ? listItems : items).all[size_t(number)];
 		const Page page = m_page;
-		const int main = Shown().MainItem();
+		const int list = Shown().ListShown();
 		m_keptHelp = item.help;
 		if (step && item.step)
 		{
@@ -121,10 +128,13 @@ namespace menu
 		{
 			item.press();
 		}
-		if (m_page != page || Shown().MainItem() != main)
+		if (m_page != page)
 		{
 			m_keptHelp.clear();
-			m_listNumber += m_page == page;
+		}
+		else if (Shown().ListShown() != list)
+		{
+			++m_listNumber;
 		}
 	}
 

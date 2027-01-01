@@ -7,9 +7,11 @@
 #include "files/game_files.h"
 #include "files/made_art.h"
 #include "game_screen.h"
+#include "invitation.h"
 #include "launcher/launcher.h"
 #include "launcher/run_logs.h"
 #include "launcher/trouble.h"
+#include "online/calls.h"
 #include "pads.h"
 #include "readout.h"
 #include "run.h"
@@ -200,6 +202,8 @@ namespace
 	Launcher* _launcher; // until the game starts
 	TestOverlay* _test;
 	UIView* _readout;
+	Invitation* _invitation; // while the player can race with others
+	UIBackgroundTaskIdentifier _stay; // UIBackgroundTaskInvalid, which is 0, when there is none
 	bool _isPlaying, _hasPlayed, _wasTestStopped;
 }
 
@@ -306,7 +310,11 @@ namespace
 										 quit:[weakSelf] { [weakSelf stopTest]; }];
 		[self.view addSubview:_test];
 	}
-	else if (numbers && HasMenuPictures(Files()))
+	if (!isTest && getenv("SASRT_ONLINE"))
+	{
+		_invitation = [[Invitation alloc] initOver:self];
+	}
+	if (!isTest && numbers && HasMenuPictures(Files()))
 	{
 		_readout = ShowReadout(self.view, atoi(numbers), MenuPictures(Files()));
 	}
@@ -325,6 +333,8 @@ namespace
 	TakePadsFromGame();
 	[_readout removeFromSuperview];
 	_readout = nil;
+	[_invitation stop];
+	_invitation = nil;
 	[_test takeAway];
 	_test = nil;
 	if (_isPlaying)
@@ -343,6 +353,28 @@ namespace
 	{
 		[launcher showResult:_wasTestStopped];
 	}
+}
+
+// iOS has an app sleep a few seconds after it went away, and the lobby would be gone for the others, and for a friend that the
+// player just sends the code. This asks for as long as iOS gives, which is about half a minute.
+- (void)stayInLobby
+{
+	if (!IsInLobby())
+	{
+		return;
+	}
+	__weak GameController* const weakSelf = self;
+	_stay = [UIApplication.sharedApplication beginBackgroundTaskWithExpirationHandler:^{ [weakSelf letSleep]; }];
+}
+
+- (void)letSleep
+{
+	if (_stay == UIBackgroundTaskInvalid)
+	{
+		return;
+	}
+	[UIApplication.sharedApplication endBackgroundTask:_stay];
+	_stay = UIBackgroundTaskInvalid;
 }
 
 // The app comes to the front or goes away.
@@ -394,6 +426,16 @@ namespace
 - (void)applicationWillResignActive:(UIApplication*)application
 {
 	[static_cast<GameController*>(self.window.rootViewController) setInFront:false];
+}
+
+- (void)applicationDidEnterBackground:(UIApplication*)application
+{
+	[static_cast<GameController*>(self.window.rootViewController) stayInLobby];
+}
+
+- (void)applicationWillEnterForeground:(UIApplication*)application
+{
+	[static_cast<GameController*>(self.window.rootViewController) letSleep];
 }
 
 - (void)applicationDidBecomeActive:(UIApplication*)application

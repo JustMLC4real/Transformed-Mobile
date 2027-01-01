@@ -12,6 +12,10 @@ SOURCE = PORT / 'android/java/nl/sasrt/common/Words.java'
 ASKING = PORT / 'ios/native'
 TARGET = BUILD / 'gen/menu_words.inl'
 LANGUAGES = 6
+LANGUAGE_CODES = ('en', 'nl', 'fr', 'de', 'it', 'es')
+
+# What iOS says itself when it asks whether the app may reach the player's own network.
+LOCAL_NETWORK = 'Finds other players in your Wi-Fi network, and lets you race against them.'
 
 # English, Dutch, French, German, Italian and Spanish
 ONLY_IOS = (
@@ -36,6 +40,21 @@ ONLY_IOS = (
      'Eine Verknüpfung mit dem echten Symbol des Spiels kommt auf deinen Home-Bildschirm. Erlaube den Download in Safari. Öffne dann Einstellungen, tippe auf Profil geladen und auf Installieren.',
      "Un collegamento con la vera icona del gioco arriva nella schermata Home. Consenti il download in Safari. Poi apri Impostazioni, tocca Profilo scaricato e Installa.",
      'Un acceso directo con el icono auténtico del juego aparece en tu pantalla de inicio. Permite la descarga en Safari. Después abre Ajustes, toca Perfil descargado e Instalar.'),
+    ('PASTE', 'PLAKKEN', 'COLLER', 'EINFÜGEN', 'INCOLLA', 'PEGAR'),
+    ('Language, controls, renderer and playing together', 'Taal, besturing, tekendeel en samen spelen',
+     'Langue, commandes, moteur de rendu et jeu à plusieurs', 'Sprache, Steuerung, Renderer und Zusammenspielen',
+     'Lingua, comandi, renderer e gioco insieme', 'Idioma, controles, renderizador y juego en grupo'),
+    ("What turns the game's drawing into work for the graphics chip. JustMTL was made for this game on Apple's chips. If something looks wrong, try JustVK.",
+     'Wat het tekenwerk van het spel omzet voor de videochip. JustMTL is voor dit spel op de chips van Apple gemaakt. Ziet iets er verkeerd uit, probeer dan JustVK.',
+     "Ce qui traduit les dessins du jeu pour la puce graphique. JustMTL a été fait pour ce jeu sur les puces d'Apple. Si quelque chose s'affiche mal, essaie JustVK.",
+     'Was die Grafik des Spiels für den Grafikchip übersetzt. JustMTL wurde für dieses Spiel auf den Chips von Apple gemacht. Sieht etwas falsch aus, versuche JustVK.',
+     'Ciò che traduce i disegni del gioco per il chip grafico. JustMTL è fatto per questo gioco sui chip di Apple. Se qualcosa si vede male, prova JustVK.',
+     'Lo que traduce los dibujos del juego para el chip gráfico. JustMTL se hizo para este juego en los chips de Apple. Si algo se ve mal, prueba JustVK.'),
+    (LOCAL_NETWORK, 'Vindt andere spelers in je wifi-netwerk en laat je tegen ze racen.',
+     "Trouve d'autres joueurs sur ton réseau Wi-Fi et te permet de les affronter.",
+     'Findet andere Spieler in deinem WLAN und lässt dich gegen sie fahren.',
+     'Trova altri giocatori nella tua rete Wi-Fi e ti permette di gareggiare contro di loro.',
+     'Encuentra a otros jugadores en tu red Wi-Fi y te permite correr contra ellos.'),
     ('iOS version', 'iOS-versie', 'Version iOS', 'iOS-Version', 'Versione iOS', 'Versión de iOS'),
     ("iOS can't make this controller vibrate.",
      'iOS kan deze controller niet laten trillen.',

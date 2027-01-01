@@ -21,6 +21,8 @@
 // For what the app asks by itself or tells later. ask gives the question's number; close tells whether that one was still there.
 - (int)ask:(const menu::Question&)question;
 - (bool)close:(int)question;
+- (void)answer:(int)button; // as when the player presses that button of the question
+- (void)renewTyped;			// the player typed something (menu::Question::typed)
 
 - (void)padChanged; // the controller does something else now
 

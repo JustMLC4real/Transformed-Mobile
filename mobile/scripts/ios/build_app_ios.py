@@ -11,6 +11,7 @@ https://github.com/KhronosGroup/MoltenVK/releases, unpacked).
 """
 import os
 import pathlib
+import plistlib
 import shutil
 import sys
 
@@ -20,6 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
 from common import BUILD, PORT, run, write_text, xcode  # noqa: E402  (it tells where the rest is)
 import app_icon  # noqa: E402
 import licenses  # noqa: E402
+import menu_words  # noqa: E402
 import take_out_ios  # noqa: E402
 from build_host_ios import APP_PROGRAM  # noqa: E402
 
@@ -30,6 +32,15 @@ PAYLOAD = BUILD / 'app/Payload'
 APP = PAYLOAD / 'TransformedMobile.app'
 PACKAGE = BUILD.parent / 'TransformedMobile.ipa'
 IDENTIFIER = 'nl.sasrt.app'
+
+
+def write_reason():
+    """Why the app wants to reach the player's own network, in each language; in Info.plist it is in English."""
+    texts = next(row for row in menu_words.ONLY_IOS if row[0] == menu_words.LOCAL_NETWORK)
+    for code, text in zip(menu_words.LANGUAGE_CODES, texts):
+        folder = APP / f'{code}.lproj'
+        folder.mkdir()
+        (folder / 'InfoPlist.strings').write_bytes(plistlib.dumps({'NSLocalNetworkUsageDescription': text}, fmt=plistlib.FMT_BINARY))
 
 
 def gather():
@@ -50,6 +61,7 @@ def gather():
         'MoltenVK, and SPIRV-Cross and SPIRV-Tools in it': MOLTENVK_FOLDER / 'LICENSE',
         'cereal, in MoltenVK': PORT / 'ios/cereal_license.txt',
     }))
+    write_reason()
     app_icon.draw(APP)
     shutil.copytree(SHADERS, APP / 'shaders', ignore=lambda _, names: [name for name in names if not name.endswith('.cso')])
 

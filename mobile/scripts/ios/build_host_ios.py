@@ -5,13 +5,14 @@ usage: SASRT_PLATFORM=ios python3 scripts/ios/build_host_ios.py     (or ios-simu
 """
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts'))
 from common import (BUILD, CLANG, CLANGXX, IS_IOS, IS_SIMULATOR, PORT, TARGET, WORKERS, include, is_up_to_date, run,  # noqa: E402
-                    write_text)
+                    write_if_changed)
 import art_names  # noqa: E402
 import gen_d3d9  # noqa: E402
 import menu_words  # noqa: E402
@@ -86,6 +87,13 @@ def missing_functions(program):
     return [name for name in wanted.read_text().split() if name.encode() not in names and not NOT_MADE.fullmatch(name)]
 
 
+def write_builders(github):
+    """What is the builder's own: where the app's versions are, and the server for racing together over the internet, or none."""
+    server = PORT / 'online_server.txt'
+    name = os.environ.get('SASRT_SERVER', server.read_text().strip() if server.exists() else '')
+    write_if_changed(BUILD / 'gen/builders.inl', f'const char* const kGitHub = "{github}";\nconst char* const kServer = "{name}";\n')
+
+
 def main():
     if not IS_IOS:
         sys.exit(__doc__)
@@ -93,7 +101,7 @@ def main():
     gen_d3d9.main()
     menu_words.main()
     release = json.loads((PORT / 'release.json').read_text(encoding='utf-8'))
-    write_text(BUILD / 'gen/github.inl', f'const char* const kGitHub = "{release["github"]}";\n')
+    write_builders(release['github'])
     OUT.mkdir(parents=True, exist_ok=True)
     shared, only_app, only_program = (sources_in(folders) for folders in (SHARED, ONLY_IN_THE_APP, ONLY_IN_THE_PROGRAM))
     only_app += library_sources()

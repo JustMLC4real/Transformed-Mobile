@@ -345,6 +345,13 @@ void SetOnlineAway(bool isAway)
 	}
 }
 
+bool IsInLobby()
+{
+	const std::lock_guard<std::mutex> guard(g_choosing);
+	const Client* const client = g_client;
+	return client && client->CurrentLobby();
+}
+
 std::string WithoutServer(const std::string& options)
 {
 	const std::string name = "SASRT_ONLINE_SERVER=";

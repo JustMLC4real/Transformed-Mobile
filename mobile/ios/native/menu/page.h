@@ -39,6 +39,7 @@ namespace menu
 		std::string help;                     // for the line at the bottom
 		std::function<void()> press;          // nothing for a setting
 		bool isSilent = false;                // (it makes its own sound)
+		bool isChoice = false;                // one of a few, of which one is always chosen
 		std::function<void(int)> step;        // of a setting: one value back (-1) or further (1)
 		float lowerUntil = 0, higherFrom = 0; // where its arrows are
 		std::function<void(float)> slide;     // of a slider: to a part (0 to 1) of it
@@ -71,6 +72,9 @@ namespace menu
 		std::string title, text;
 		std::vector<std::string> buttons;
 		std::vector<std::function<void()>> actions;
+		// When the player is to type something: what it is so far, and what a press on it does, as the keyboard may be gone.
+		std::function<std::string()> typed = nullptr;
+		std::function<void()> typeOn = nullptr;
 	};
 
 	// The controller that was used last.
@@ -114,6 +118,9 @@ namespace menu
 
 		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder, copyFiles,
 			makeShortcut, searchMods;
+		// For racing together with others.
+		std::function<void()> showOnline, chooseName, joinFriend;
+		std::function<void()> choseWay; // by Wi-Fi, the internet or not at all
 		std::function<void(bool)> setDeletesCopies;
 		std::function<void(const Question&)> ask;
 		std::function<void(Page)> show;
@@ -176,6 +183,9 @@ namespace menu
 
 		// The item whose help is shown when nothing is pressed, and that a controller begins at.
 		virtual int MainItem() const { return 0; }
+
+		// Which one of its lists it shows: another one has to begin at its start.
+		virtual int ListShown() const { return 0; }
 
 		virtual bool BeginsInList() const { return false; } // then it is the first one there
 

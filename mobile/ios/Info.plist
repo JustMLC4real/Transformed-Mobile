@@ -50,5 +50,6 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
 	<key>GCSupportsGameMode</key><true/>
 	<key>LSSupportsGameMode</key><true/>
+	<key>NSLocalNetworkUsageDescription</key><string>Finds other players in your Wi-Fi network, and lets you race against them.</string>
 </dict>
 </plist>
