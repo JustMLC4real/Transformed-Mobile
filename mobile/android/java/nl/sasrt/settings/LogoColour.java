@@ -8,19 +8,19 @@ import java.util.Locale;
 import nl.sasrt.common.Words;
 
 /**
- * Where the player lives, which the PC version asks Windows: it gives AGES the Dreamcast's logo in another colour for each region.
- * The player can choose another region.
+ * The colour of the Dreamcast's logo on AGES. The PC version asks Windows for the country, and takes that which the console
+ * had there. The player can choose one as well.
  */
-public final class Region {
+public final class LogoColour {
   private static final String KEY = "region";
-  private static final String[] LABELS = {null, "PAL (blue)", "Japan/US (orange)"};
-  /** A country in each, for the game's own table of countries (SumoPlatformSupport.cpp). */
+  private static final String[] LABELS = {null, "Blue", "Orange"};
+  /** A country with each, for the game's own table of countries (SumoPlatformSupport.cpp). */
   private static final String[] COUNTRIES = {null, "GB", "JP"};
 
   private final SharedPreferences store;
   private final String country;
 
-  Region(Context context, SharedPreferences store) {
+  LogoColour(Context context, SharedPreferences store) {
     this.store = store;
     country = countryOf(context);
   }

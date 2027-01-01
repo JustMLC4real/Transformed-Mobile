@@ -9,9 +9,9 @@ import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.settings.DeviceTest;
 import nl.sasrt.settings.FrameRates;
 import nl.sasrt.settings.LanguageChoice;
+import nl.sasrt.settings.LogoColour;
 import nl.sasrt.settings.Online;
 import nl.sasrt.settings.Options;
-import nl.sasrt.settings.Region;
 import nl.sasrt.settings.Setting;
 import nl.sasrt.settings.SettingList;
 import nl.sasrt.sound.Sound;
@@ -30,7 +30,7 @@ final class SettingsPage extends MenuPage {
   private enum General {
     LAUNCHER_LANGUAGE,
     GAME_LANGUAGE,
-    REGION,
+    DREAMCAST_LOGO,
     QUICK_START,
     READOUT,
     UNLOCK_ALL,
@@ -47,7 +47,7 @@ final class SettingsPage extends MenuPage {
 
   /** What they are in: few enough in each to see all at once. */
   private static final General[][] PARTS = {
-      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.REGION, General.QUICK_START, General.READOUT,
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.QUICK_START, General.READOUT,
           General.UNLOCK_ALL},
       {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
       {General.GRAPHICS_DRIVER, General.RENDERER}, {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
@@ -365,8 +365,8 @@ final class SettingsPage extends MenuPage {
       case GAME_LANGUAGE:
         fillLanguageRow(false);
         break;
-      case REGION:
-        fillRegionRow();
+      case DREAMCAST_LOGO:
+        fillLogoRow();
         break;
       case QUICK_START:
         fillQuickStartRow();
@@ -418,14 +418,14 @@ final class SettingsPage extends MenuPage {
     row.step = isLauncher ? this::stepLauncherLanguage : language::step;
   }
 
-  private void fillRegionRow() {
-    Region region = options.region;
-    row.name = say("Region");
-    row.help = say("The colour of the Dreamcast logo on AGES: blue in PAL countries, such as those in Europe, and orange in Japan and America.");
-    row.label = region.label();
-    row.canGoLower = region.canStep(-1);
-    row.canGoHigher = region.canStep(1);
-    row.step = region::step;
+  private void fillLogoRow() {
+    LogoColour colour = options.logoColour;
+    row.name = say("Dreamcast logo");
+    row.help = say("On AGES. Blue as on PAL consoles, orange as on NTSC. Automatic follows your country.");
+    row.label = colour.label();
+    row.canGoLower = colour.canStep(-1);
+    row.canGoHigher = colour.canStep(1);
+    row.step = colour::step;
   }
 
   private void fillControlsRow() {

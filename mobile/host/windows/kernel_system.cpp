@@ -5,6 +5,7 @@
 #include "next_game.h"
 #include <algorithm>
 #include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -48,11 +49,19 @@ namespace
 		return address;
 	}
 
+	// The game only takes the colour of the Dreamcast's logo from the country, by a table of its own. That has South America
+	// with the blue one, while all of the Americas are to have the orange one here, and it hasn't all of Europe.
+	std::string CountryForGame(const std::string& country)
+	{
+		const auto isIn = [&](const char* countries) { return country.size() == 2 && strstr(countries, country.c_str()); };
+		return isIn("AR BR CL CO PE") ? "US" : isIn("AD AL BA BY EE FO GI LI LT LV MC MD ME MK RS SM VA XK") ? "GB" : country;
+	}
+
 	// The player's country, which the app knows (SASRT_COUNTRY: two letters). The game looks for what is after the '-'.
 	int K_GetUserDefaultLocaleName(u16* name, int most)
 	{
 		const char* const country = getenv("SASRT_COUNTRY");
-		const std::string text = std::string("en-") + (country ? country : "");
+		const std::string text = "en-" + CountryForGame(country ? country : "");
 		if (most <= int(text.size()))
 		{
 			return 0;
