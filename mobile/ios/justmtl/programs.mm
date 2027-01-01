@@ -1,5 +1,6 @@
 #include "programs.h"
 #include "measure.h"
+#include "notes.h"
 #include "sum.h"
 #include "ways.h"
 #include <algorithm>
@@ -458,6 +459,7 @@ namespace justmtl
 	void StartPipelines()
 	{
 		ChooseWays();
+		notes::Start();
 		ReadRecords();
 		for (int i = 0; i < kThreads; ++i)
 		{

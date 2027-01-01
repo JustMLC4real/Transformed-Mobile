@@ -60,7 +60,7 @@ namespace justmtl
 		const RECT &a = source.rect, &b = target.rect;
 		const bool isSameSize = a.right - a.left == b.right - b.left && a.bottom - a.top == b.bottom - b.top;
 		painter.CopiesOf(from);
-		id<MTLBlitCommandEncoder> const copies = painter.CopiesOf(to);
+		CopyEncoder* const copies = painter.CopiesOf(to);
 		to.hasContent = true;
 		to.leastAlpha = 0;
 		if (!isSameSize || from.GetFormat().plain != to.GetFormat().plain)

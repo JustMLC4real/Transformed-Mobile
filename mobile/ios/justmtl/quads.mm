@@ -140,7 +140,7 @@ fragment float4 copyFragment(Place in [[stage_in]], constant float4& part [[buff
 		step.colorAttachments[0].slice = target.layer;
 		step.colorAttachments[0].loadAction = MTLLoadActionLoad;
 		step.colorAttachments[0].storeAction = MTLStoreActionStore;
-		id<MTLRenderCommandEncoder> const commands = g_work.BeginStep(step);
+		Commands const commands = g_work.BeginStep(step);
 		const Extent size = from.GetExtent().At(source.level);
 		const RECT &a = source.rect, &b = target.rect;
 		const float part[] = {float(a.left) / float(size.width), float(a.top) / float(size.height),

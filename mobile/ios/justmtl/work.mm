@@ -1,5 +1,6 @@
 #include "work.h"
 #include "measure.h"
+#include "notes.h"
 #include "pass_times.h"
 #include "show_times.h"
 #include <algorithm>
@@ -9,6 +10,35 @@ namespace justmtl
 	Work& g_work = *new Work; // (never taken down: Metal's threads go on until the very end)
 
 	static constexpr u32 kShelf = 1 << 20;
+
+	// ---- for who carries out the notes
+
+	namespace
+	{
+		// What Metal is being told now.
+		struct Lists
+		{
+			id<MTLCommandBuffer> commands, before;
+			id<MTLRenderCommandEncoder> step;
+			id<MTLBlitCommandEncoder> copies, copiesBefore;
+		};
+
+		Lists& s_lists = *new Lists;
+
+		id<MTLCommandBuffer> OpenList()
+		{
+			s_lists.commands = s_lists.commands ?: [g_chip.queue commandBuffer];
+			return s_lists.commands;
+		}
+
+		void SendBefore()
+		{
+			[s_lists.copiesBefore endEncoding];
+			[s_lists.before commit];
+			s_lists.copiesBefore = nil;
+			s_lists.before = nil;
+		}
+	} // namespace
 
 	// ---- batches
 
@@ -28,7 +58,6 @@ namespace justmtl
 			batch.rooms.clear();
 			batch.shelf = 0;
 			batch.shelfAt = 0;
-			batch.commands = batch.before = nil;
 			m_spare.push_back(std::move(batch));
 			m_running.pop_front();
 		}
@@ -46,113 +75,125 @@ namespace justmtl
 		return m_current;
 	}
 
-	id<MTLRenderCommandEncoder> Work::BeginStep(MTLRenderPassDescriptor* step)
+	Commands Work::BeginStep(MTLRenderPassDescriptor* step)
 	{
 		EndStep();
-		@autoreleasepool
-		{
-			Batch& batch = Current();
-			batch.commands = batch.commands ?: [g_chip.queue commandBuffer];
-			m_step = [batch.commands renderCommandEncoderWithDescriptor:step];
-		}
-		return m_step;
+		Current();
+		m_isInStep = true;
+		notes::Keep(
+			[step]
+			{
+				s_lists.step = [OpenList() renderCommandEncoderWithDescriptor:step];
+				SetEncoder(s_lists.step);
+			});
+		return [StepEncoder only];
 	}
 
 	void Work::EndStep()
 	{
-		[m_step endEncoding];
-		[m_copies endEncoding];
-		m_step = nil;
-		m_copies = nil;
+		if (m_isInStep || m_isCopying)
+		{
+			m_isInStep = m_isCopying = false;
+			notes::Keep(
+				[]
+				{
+					[s_lists.step endEncoding];
+					[s_lists.copies endEncoding];
+					s_lists.step = nil;
+					s_lists.copies = nil;
+				});
+		}
 	}
 
 	void Work::EndStep(const std::string& name)
 	{
 		EndStep();
-		Batch& batch = Current();
-		if (batch.before) // (it has to come first)
-		{
-			[m_copiesBefore endEncoding];
-			m_copiesBefore = nil;
-			[batch.before commit];
-			batch.before = nil;
-		}
-		pass_times::Add(batch.commands, name);
-		[batch.commands commit];
-		batch.commands = nil;
+		m_isCopyingBefore = false;
+		notes::Keep(
+			[name]
+			{
+				SendBefore(); // (it has to come first)
+				id<MTLCommandBuffer> const commands = OpenList();
+				pass_times::Add(commands, name);
+				[commands commit];
+				s_lists.commands = nil;
+			});
 	}
 
-	id<MTLBlitCommandEncoder> Work::Copies()
+	CopyEncoder* Work::Copies()
 	{
-		if (!m_copies)
+		if (!m_isCopying)
 		{
 			EndStep();
-			@autoreleasepool
-			{
-				Batch& batch = Current();
-				batch.commands = batch.commands ?: [g_chip.queue commandBuffer];
-				m_copies = [batch.commands blitCommandEncoder];
-			}
+			Current();
+			m_isCopying = true;
+			notes::Keep(
+				[]
+				{
+					s_lists.copies = [OpenList() blitCommandEncoder];
+					SetEncoder(s_lists.copies, false);
+				});
 		}
-		return m_copies;
+		return [CopyEncoder only];
 	}
 
-	id<MTLBlitCommandEncoder> Work::Before()
+	CopyEncoder* Work::Before()
 	{
-		if (!m_copiesBefore)
+		if (!m_isCopyingBefore)
 		{
-			@autoreleasepool
-			{
-				Batch& batch = Current();
-				batch.before = [g_chip.queue commandBuffer];
-				m_copiesBefore = [batch.before blitCommandEncoder];
-			}
+			Current();
+			m_isCopyingBefore = true;
+			notes::Keep(
+				[]
+				{
+					s_lists.before = [g_chip.queue commandBuffer];
+					s_lists.copiesBefore = [s_lists.before blitCommandEncoder];
+					SetEncoder(s_lists.copiesBefore, true);
+				});
 		}
-		return m_copiesBefore;
+		return [CopyEncoder before];
 	}
 
 	void Work::Submit(Signal, Signal shown)
 	{
-		const Timed timed(Counter::kBatches);
 		EndStep();
-		@autoreleasepool
+		m_isCopyingBefore = false;
+		m_framesShown += shown != nil;
+		notes::Keep([this, shown, number = Current().number] { SendBatch(number, shown); });
+		notes::Send();
+		m_running.push_back(std::move(m_current));
+		m_current = {};
+		m_hasBatch = false;
+		++m_now;
+	}
+
+	void Work::SendBatch(u64 number, Signal shown)
+	{
+		const Timed timed(Counter::kBatches);
+		SendBefore();
+		id<MTLCommandBuffer> const commands = OpenList();
+		if (shown)
 		{
-			Batch& batch = Current();
-			if (batch.before)
+			if (show_times::IsWanted())
 			{
-				[m_copiesBefore endEncoding];
-				m_copiesBefore = nil;
-				[batch.before commit];
+				show_times::Follow(shown);
 			}
-			batch.commands = batch.commands ?: [g_chip.queue commandBuffer];
-			if (shown)
-			{
-				if (show_times::IsWanted())
-				{
-					show_times::Follow(shown);
-				}
-				[batch.commands presentDrawable:shown];
-				++m_framesShown;
-			}
-			const u64 number = batch.number;
-			const bool isLast = shown != nil;
-			[batch.commands addCompletedHandler:^(id<MTLCommandBuffer> done) {
-				if (done.error)
-				{
-					Log("the chip did not do a batch: %s", done.error.localizedDescription.UTF8String);
-				}
-				if (show_times::IsWanted())
-				{
-					show_times::AddWork(done.GPUStartTime, done.GPUEndTime, isLast);
-				}
-				Done(number, done.GPUStartTime, done.GPUEndTime);
-			}];
-			[batch.commands commit];
-			m_running.push_back(std::move(batch));
-			m_current = {};
-			m_hasBatch = false;
-			++m_now;
+			[commands presentDrawable:shown];
 		}
+		const bool isLast = shown != nil;
+		[commands addCompletedHandler:^(id<MTLCommandBuffer> done) {
+			if (done.error)
+			{
+				Log("the chip did not do a batch: %s", done.error.localizedDescription.UTF8String);
+			}
+			if (show_times::IsWanted())
+			{
+				show_times::AddWork(done.GPUStartTime, done.GPUEndTime, isLast);
+			}
+			Done(number, done.GPUStartTime, done.GPUEndTime);
+		}];
+		[commands commit];
+		s_lists.commands = nil;
 	}
 
 	// ---- waiting

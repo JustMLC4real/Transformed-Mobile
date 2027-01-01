@@ -1,4 +1,5 @@
 #include "burst.h"
+#include "notes.h"
 #include "work.h"
 #include <algorithm>
 #include <cstdio>
@@ -118,42 +119,44 @@ namespace justmtl::burst
 		const u32 width = window.GetExtent().width, height = window.GetExtent().height;
 		id<MTLBuffer> const pixels = [g_chip.device newBufferWithLength:size_t(width) * height * kBytes
 																options:MTLResourceStorageModeShared];
-		id<MTLCommandBuffer> const commands = [g_chip.queue commandBuffer];
-		id<MTLBlitCommandEncoder> const copy = [commands blitCommandEncoder];
-		[copy copyFromTexture:window.Texture()
-						 sourceSlice:0
-						 sourceLevel:0
-						sourceOrigin:MTLOriginMake(0, 0, 0)
-						  sourceSize:MTLSizeMake(width, height, 1)
-							toBuffer:pixels
-				   destinationOffset:0
-			  destinationBytesPerRow:width * kBytes
-			destinationBytesPerImage:size_t(width) * height * kBytes];
-		const u32 side = u32(s_shadows.width);
-		id<MTLBuffer> const depths =
-			s_shadows ? [g_chip.device newBufferWithLength:size_t(side) * side * sizeof(float)
-												   options:MTLResourceStorageModeShared]
-					  : nil;
-		if (depths)
-		{
-			[copy copyFromTexture:s_shadows
+		notes::Keep([pixels, width, height, picture = window.Texture(), shadows = s_shadows] {
+			id<MTLCommandBuffer> const commands = [g_chip.queue commandBuffer];
+			id<MTLBlitCommandEncoder> const copy = [commands blitCommandEncoder];
+			[copy copyFromTexture:picture
 							 sourceSlice:0
 							 sourceLevel:0
 							sourceOrigin:MTLOriginMake(0, 0, 0)
-							  sourceSize:MTLSizeMake(side, side, 1)
-								toBuffer:depths
+							  sourceSize:MTLSizeMake(width, height, 1)
+								toBuffer:pixels
 					   destinationOffset:0
-				  destinationBytesPerRow:side * sizeof(float)
-				destinationBytesPerImage:size_t(side) * side * sizeof(float)];
-		}
-		[copy endEncoding];
-		[commands addCompletedHandler:^(id<MTLCommandBuffer>) {
-			Write(pixels, width, height);
+				  destinationBytesPerRow:width * kBytes
+				destinationBytesPerImage:size_t(width) * height * kBytes];
+			const u32 side = u32(shadows.width);
+			id<MTLBuffer> const depths =
+				shadows ? [g_chip.device newBufferWithLength:size_t(side) * side * sizeof(float)
+													   options:MTLResourceStorageModeShared]
+						  : nil;
 			if (depths)
 			{
-				WriteShadows(depths, side);
+				[copy copyFromTexture:shadows
+								 sourceSlice:0
+								 sourceLevel:0
+								sourceOrigin:MTLOriginMake(0, 0, 0)
+								  sourceSize:MTLSizeMake(side, side, 1)
+									toBuffer:depths
+						   destinationOffset:0
+					  destinationBytesPerRow:side * sizeof(float)
+					destinationBytesPerImage:size_t(side) * side * sizeof(float)];
 			}
-		}];
-		[commands commit];
+			[copy endEncoding];
+			[commands addCompletedHandler:^(id<MTLCommandBuffer>) {
+				Write(pixels, width, height);
+				if (depths)
+				{
+					WriteShadows(depths, side);
+				}
+			}];
+			[commands commit];
+		});
 	}
 } // namespace justmtl::burst

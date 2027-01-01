@@ -719,7 +719,7 @@ namespace justmtl
 
 	// ---- filling and copying
 
-	id<MTLBlitCommandEncoder> Painter::CopiesToFill(Picture& picture)
+	CopyEncoder* Painter::CopiesToFill(Picture& picture)
 	{
 		// What the batch didn't use yet can be filled before it all, without cutting a step in two.
 		ClearNow(picture);
@@ -731,7 +731,7 @@ namespace justmtl
 		return g_work.Copies();
 	}
 
-	id<MTLBlitCommandEncoder> Painter::CopiesOf(Picture& picture)
+	CopyEncoder* Painter::CopiesOf(Picture& picture)
 	{
 		ClearNow(picture);
 		EndPass();
@@ -1542,8 +1542,7 @@ namespace justmtl
 									  toTexture:picture->Texture()
 							   destinationSlice:layer
 							   destinationLevel:0
-							  destinationOrigin:MTLOriginMake(0, 0, 0)
-										options:MTLBlitOptionNone];
+							  destinationOrigin:MTLOriginMake(0, 0, 0)];
 			}
 			picture->hasContent = true;
 			g_work.Drop(pixels);

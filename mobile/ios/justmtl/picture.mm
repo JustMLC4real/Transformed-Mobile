@@ -1,6 +1,8 @@
 #include "picture.h"
 #include "device9.h"
+#include "notes.h"
 #include <algorithm>
+#include <array>
 
 namespace justmtl
 {
@@ -53,6 +55,8 @@ namespace justmtl
 		{
 			g_device9->GetPainter().Forget(*this);
 		}
+		// (what was noted before this may still use them)
+		notes::Keep([all = std::array{m_texture, m_readViews[0], m_readViews[1], m_srgbTarget, m_stencil}] {});
 	}
 
 	id<MTLTexture> Picture::Stencil()

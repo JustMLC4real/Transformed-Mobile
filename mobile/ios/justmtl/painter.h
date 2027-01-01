@@ -42,8 +42,8 @@ namespace justmtl
 		void ClearAlone(Picture& picture, u32 level, u32 layer, D3DCOLOR colour);
 
 		// Where to copy to a picture from the processor's memory; and from or to one that was drawn to.
-		id<MTLBlitCommandEncoder> CopiesToFill(Picture& picture);
-		id<MTLBlitCommandEncoder> CopiesOf(Picture& picture);
+		CopyEncoder* CopiesToFill(Picture& picture);
+		CopyEncoder* CopiesOf(Picture& picture);
 
 		bool IsDrawing() const { return m_commands; }
 
@@ -145,7 +145,7 @@ namespace justmtl
 		std::atomic<u32> m_news{kAllChanged};
 		Targets m_targets;
 		u16 m_formats = 0;
-		id<MTLRenderCommandEncoder> m_commands; // nil: no step is going on
+		Commands m_commands; // nil: no step is going on
 		// Of the depth that is in the step. A shader reads it from the chip's large memory, which gets what the step writes
 		// only when a part of the picture is done. So reading and then writing can go in one step, as long as the reader looks
 		// at no other pixel than its own: another part may be done already. What is written can't be read in the same step.

@@ -1,6 +1,7 @@
 // The work that is given to the graphics chip, one batch after another, and what has to stay until such a batch is done. All of
 // this is for whoever holds the device (device9.h), unless it says otherwise.
 #pragma once
+#include "encoders.h"
 #include "memory.h"
 #include <atomic>
 #include <condition_variable>
@@ -28,14 +29,14 @@ namespace justmtl
 		// ---- its commands
 
 		// A step of drawing, until something else is begun.
-		id<MTLRenderCommandEncoder> BeginStep(MTLRenderPassDescriptor* step);
+		Commands BeginStep(MTLRenderPassDescriptor* step);
 		void EndStep();
 		// For measuring (pass_times.h): the step that ended gets a list of commands of its own.
 		void EndStep(const std::string& name);
 		// For copying, after what was drawn so far. No step may be going on.
-		id<MTLBlitCommandEncoder> Copies();
+		CopyEncoder* Copies();
 		// The same, but it comes before all others: filling pictures that the batch didn't use yet.
-		id<MTLBlitCommandEncoder> Before();
+		CopyEncoder* Before();
 
 		// Sends it off. shown: the window's picture to show when it is done; may be nil. (The other is JustVK's.)
 		void Submit(Signal, Signal shown);
@@ -63,7 +64,6 @@ namespace justmtl
 		struct Batch
 		{
 			u64 number = 0;
-			id<MTLCommandBuffer> commands, before;
 			std::vector<Room> shelves;
 			size_t shelf = 0;
 			u64 shelfAt = 0;
@@ -71,6 +71,8 @@ namespace justmtl
 		};
 
 		Batch& Current();
+		// (by who carries out the notes)
+		void SendBatch(u64 number, Signal shown);
 		void Done(u64 number, double start, double end);
 
 		u64 m_now = 1;
@@ -78,8 +80,7 @@ namespace justmtl
 		Batch m_current;
 		std::deque<Batch> m_running; // sent off, the oldest first
 		std::vector<Batch> m_spare;
-		id<MTLRenderCommandEncoder> m_step;
-		id<MTLBlitCommandEncoder> m_copies, m_copiesBefore;
+		bool m_isInStep = false, m_isCopying = false, m_isCopyingBefore = false; // as far as is noted
 
 		std::atomic<u32> m_framesShown{0};
 		std::mutex m_doneLock;

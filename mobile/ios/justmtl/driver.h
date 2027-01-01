@@ -18,6 +18,8 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int32_t i32;
 
+@class StepEncoder;
+
 namespace justmtl
 {
 	struct Chip
@@ -32,8 +34,8 @@ namespace justmtl
 
 	// ---- what Direct3D's side calls these
 
-	typedef id<MTLRenderCommandEncoder> Commands; // to which drawing is added
-	typedef id<CAMetalDrawable> Signal;           // the window's picture to show when a batch is done
+	typedef StepEncoder* Commands;      // to which drawing is added
+	typedef id<CAMetalDrawable> Signal; // the window's picture to show when a batch is done
 	typedef MTLIndexType IndexType;
 	constexpr IndexType kIndex16 = MTLIndexTypeUInt16, kIndex32 = MTLIndexTypeUInt32;
 	extern const char* const kRendererName;

@@ -627,6 +627,13 @@ De menu's aan de rand en de iOS-opties (24 december 2026), zelfde emulator op 20
 **Op een echte telefoon** (Motorola Edge 70 Pro): alle twintig banen, snelheid, warmte en stroom.
 **Niet**: de opgeruimde versie op een echte telefoon, Android 11 en 12, een echte tablet, een andere videochip dan Mali op een echt apparaat, een .rar van het spel zelf (wel voorbeelden), en een update vanaf GitHub zelf.
 
+## JustMTL: opdrachten op een eigen thread (31 december 2026)
+Zoals bij JustVK: de tekenthread noteert wat Metal moet doen (`ios/justmtl/notes`, `encoders`), een eigen thread geeft het aan Metal, in dezelfde volgorde. `SASRT_DRAWSATONCE=1` zet het uit.
+- iPhone 7 Plus, koel, Ocean View op Low, om en om: de tekenthread is 32% bezet in plaats van 42 en 43%, alle threads samen evenveel (131 en 134% tegen 135 en 136). Beelden per seconde gelijk (50,0 en 50,7 tegen 50,4 en 50,8): daar is de videochip de rem.
+- Zonder grens en met een klein 3D-beeld ook gelijk: 100,9, 101,0 en 100,2 tegen 99,9 en 104,3. Op een warme telefoon is het nog niet gemeten.
+- Beeld aan de startlijn (twee banen): niet meer verschil dan tussen twee ritten op dezelfde manier. Chiptest in beide standen 19 van 19.
+- Hielp niet, dus niet gebouwd: een hogere voorrang voor de threads (QoS, of een vaste tijd per beeld), en een beeld dat helemaal wordt overgetekend niet eerst terughalen (`MTLLoadActionDontCare`).
+
 ## Het startscherm op iOS
 - Overgezet van de Android-app, met dezelfde maten, teksten en keuzes: `ios/native/menu` tekent de pagina's (Core Graphics), `menu_view.mm` doet vingers, scrollen en controller, `ios/native/launcher` wat erachter zit (test, bestanden, save, log, melding, updates). Verandert er iets aan de Java-kant, dan hier ook. De teksten komen uit `Words.java`; de paar die alleen iOS heeft staan in `scripts/ios/menu_words.py`, dat het bouwen stopt als er een tekst ontbreekt.
 - `python dev/ios/menu_pictures.py` tekent alle pagina's op een Mac, zonder toestel. Op een toestel tikt `SASRT_MENUTAPS=x,y;x,y` vanzelf, in de maten van het menu.

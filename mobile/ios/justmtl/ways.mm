@@ -19,6 +19,7 @@ namespace justmtl
 		g_ways.keepsDepth = IsSet("SASRT_KEEPDEPTH", '1');
 		g_ways.keepsHoles = IsSet("SASRT_WHOLE", '0');
 		g_ways.cutsAtDepth = IsSet("SASRT_LONGSTEPS", '0');
+		g_ways.drawsAtOnce = IsSet("SASRT_DRAWSATONCE", '1');
 		g_ways.stencilMarks = IsSet("SASRT_NOMARKS", '1');
 	}
 
