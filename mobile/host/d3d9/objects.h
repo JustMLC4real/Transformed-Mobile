@@ -10,7 +10,7 @@ namespace d3d9
 {
 	template <class Interface>
 	struct KindOf;
-#include "../build/gen/d3d9_kinds.inl" // InterfaceKind, and KindOf for each interface
+#include "d3d9_kinds.inl" // InterfaceKind, and KindOf for each interface
 
 	struct PictureLock; // picture_locks.h
 
