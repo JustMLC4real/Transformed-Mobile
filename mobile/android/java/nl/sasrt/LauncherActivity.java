@@ -1,7 +1,6 @@
 package nl.sasrt;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -14,16 +13,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.DocumentsContract;
-import android.text.InputType;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
 import java.util.Locale;
-import java.util.function.Consumer;
 import nl.sasrt.chip.ChipTest;
 import nl.sasrt.common.Lying;
 import nl.sasrt.common.SystemBars;
@@ -91,6 +87,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   private Options options;
   private GameFiles files;
   private MenuView menu;
+  private Typing typing;
   private String menuMadeFor; // its language and screen
   private Mods mods;
   private Release update; // a newer version of the app, or null
@@ -238,6 +235,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
     FrameLayout frame = new FrameLayout(this);
     frame.addView(menu);
     setContentView(frame);
+    typing = new Typing(this, menu);
     chipTest.setFrame(frame);
     menu.requestFocus();
   }
@@ -528,34 +526,8 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   @Override
   public void searchMods() {
-    AlertDialog.Builder dialog =
-        new AlertDialog.Builder(this).setNegativeButton(say("ALL MODS"), (shown, button) -> search(""));
-    askText(dialog, say("SEARCH"), mods().search(), EditorInfo.IME_ACTION_SEARCH, this::search);
-  }
-
-  /** Lets the player type something, over the menu. */
-  private void askText(
-      AlertDialog.Builder builder, String title, String now, int keyboardAction, Consumer<String> then) {
-    EditText text = new EditText(this);
-    text.setSingleLine();
-    text.setInputType(InputType.TYPE_CLASS_TEXT);
-    text.setImeOptions(keyboardAction | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-    text.setText(now);
-    text.selectAll();
-    String go = keyboardAction == EditorInfo.IME_ACTION_SEARCH ? title : say("OK");
-    AlertDialog dialog = builder.setTitle(title)
-                             .setView(text)
-                             .setPositiveButton(go, (shown, button) -> then.accept(text.getText().toString()))
-                             .create();
-    text.setOnEditorActionListener((view, action, event) -> {
-      then.accept(text.getText().toString());
-      dialog.dismiss();
-      return true;
-    });
-    dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-    dialog.setOnDismissListener(gone -> SystemBars.hide(getWindow()));
-    dialog.show();
-    text.requestFocus();
+    typing.ask(say("SEARCH"), mods().search(), EditorInfo.IME_ACTION_SEARCH,
+        new String[] {say("SEARCH"), say("ALL MODS"), say("BACK")}, this::search, () -> search(""));
   }
 
   private void search(String text) {
@@ -648,7 +620,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
 
   @Override
   public void chooseName() {
-    askText(new AlertDialog.Builder(this), say("YOUR NAME"), options.online.name(), EditorInfo.IME_ACTION_DONE, name -> {
+    typing.ask(say("YOUR NAME"), options.online.name(), EditorInfo.IME_ACTION_DONE, say("OK"), say("BACK"), name -> {
       options.online.setName(name);
       menu.invalidate();
     });
@@ -661,7 +633,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
           new String[] {say("OK")}, menu::invalidate);
       return;
     }
-    askText(new AlertDialog.Builder(this), say("FRIEND'S CODE"), "", EditorInfo.IME_ACTION_GO, typed -> {
+    typing.ask(say("FRIEND'S CODE"), "", EditorInfo.IME_ACTION_GO, say("PLAY"), say("BACK"), typed -> {
       String code = Online.code(typed);
       if (code.isEmpty()) {
         menu.ask(say("FRIEND'S CODE"), say("A code has %s letters and digits.", Online.CODE_LENGTH),

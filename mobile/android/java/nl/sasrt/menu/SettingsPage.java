@@ -494,7 +494,7 @@ final class SettingsPage extends MenuPage {
 
   private void fillFriendCodeRow() {
     row.name = say("Friend's code");
-    row.help = say("Goes straight to a friend's game. Your friend sees the code in the lobby, after choosing Invite.");
+    row.help = say("Goes straight to a friend's game. Your friend sees the code in the lobby, under the title.");
     row.label = say("Enter");
     row.open = menu.host::joinFriend;
   }

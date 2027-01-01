@@ -85,10 +85,14 @@ public final class Online {
     return name.replaceAll("[^A-Za-z0-9 ._-]", "").replaceAll(" +", " ").trim();
   }
 
-  /** As the service makes them, or "" when this can't be one. */
+  /** As the service makes them, or "" when there is none; also from a whole message of Invitation, which ends with it. */
   public static String code(String typed) {
-    String code = typed.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-    return code.length() == CODE_LENGTH ? code : "";
+    String all = typed.toUpperCase(Locale.ROOT).trim();
+    String code = all.replaceAll("[^A-Z0-9]", "");
+    if (code.length() != CODE_LENGTH) {
+      code = all.substring(all.lastIndexOf(' ') + 1);
+    }
+    return code.matches("[A-Z0-9]{" + CODE_LENGTH + "}") ? code : "";
   }
 
   /** For the game; with a space at the end, as it goes before other settings. */
@@ -96,8 +100,13 @@ public final class Online {
     if (!isOn()) {
       return "";
     }
-    String text = IS_ON + WAYS[way()] + " SASRT_ONLINE_NAME=" + name().replace(" ", "%20") + " ";
+    String text = IS_ON + WAYS[way()] + " SASRT_ONLINE_NAME=" + inOptions(name())
+        + " SASRT_ONLINE_INVITE=" + inOptions(Words.say("The code for your friend: %s", "#")) + " ";
     return way() == INTERNET ? text + "SASRT_ONLINE_SERVER=" + server + " " : text;
+  }
+
+  private static String inOptions(String text) {
+    return text.replace(" ", "%20");
   }
 
   /** What is added to go to a friend's lobby at once. */

@@ -118,6 +118,8 @@ namespace
 		}
 	}
 
+	const unsigned long long kNoSuchLobby = 1;
+
 	void Take(const OnlineEvent& event)
 	{
 		switch (event.m_kind)
@@ -145,10 +147,8 @@ namespace
 			Tell(LobbyDataUpdate_t{event.m_lobby, event.m_lobby, 1});
 			break;
 		case OnlineEvent::kIsInvited:
-			if (event.m_isGood && event.m_lobby)
-			{
-				Tell(GameLobbyJoinRequested_t{CSteamID(event.m_lobby), CSteamID()});
-			}
+			// (when there is none with that code it tries one that isn't there, and says so as the PC version does)
+			Tell(GameLobbyJoinRequested_t{CSteamID(event.m_lobby ? event.m_lobby : kNoSuchLobby), CSteamID()});
 			break;
 		}
 	}
@@ -252,9 +252,9 @@ const char* ISteamFriends::GetFriendPersonaName(CSteamID player)
 
 void ISteamFriends::ActivateGameOverlay(const char* page)
 {
-	if (!strcmp(page, "LobbyInvite"))
+	if (!strcmp(page, "LobbyInvite") || !strcmp(page, "Friends")) // (there is no list of friends to show)
 	{
-		OnlineShowCode();
+		OnlineInvite();
 	}
 }
 

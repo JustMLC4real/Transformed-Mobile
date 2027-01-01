@@ -12,6 +12,12 @@ final class QuestionPage extends MenuPage {
   private static final float BUTTON_STEP = 56;
   private static final float BUTTON_HEIGHT = 42;
 
+  private static final float TYPING_TOP = 18;
+  private static final float TYPING_HEIGHT = 208;
+  private static final float FIELD_HEIGHT = 50;
+  private static final float FIELD_LETTERS = 20;
+  private static final long CURSOR_BLINK = 500000000; // ns
+
   QuestionPage(MenuView menu) {
     super(menu);
   }
@@ -23,6 +29,10 @@ final class QuestionPage extends MenuPage {
     painter.fill.setColor(Color.argb((int) (186 * entrance), 2, 8, 34));
     canvas.drawRect(0, -layout.above, layout.width, MenuLayout.HEIGHT + layout.above, painter.fill);
     painter.fill.setColor(Color.BLACK);
+    if (question.typed != null) {
+      drawTyping(canvas, question, entrance);
+      return;
+    }
     int count = question.buttons.length;
     float middle = layout.width / 2;
     float left = middle - HALF_WIDTH;
@@ -45,5 +55,38 @@ final class QuestionPage extends MenuPage {
           () -> menu.answer(number));
     }
     canvas.restore();
+  }
+
+  /** At the top, where the keyboard leaves it in sight. */
+  private void drawTyping(Canvas canvas, Question question, float entrance) {
+    float left = layout.isTurned() ? layout.left : layout.width / 2 - HALF_WIDTH;
+    float right = left + 2 * HALF_WIDTH;
+    float top = TYPING_TOP - layout.above - (1 - entrance) * 40;
+    float bottom = top + TYPING_HEIGHT;
+    painter.drawPanel(canvas, left, top, right, bottom, question.title);
+    float fieldTop = top + 66;
+    float fieldBottom = fieldTop + FIELD_HEIGHT;
+    items.add(left + 34, fieldTop, right - 34, fieldBottom, "", question.typeOn);
+    painter.drawValue(canvas, left + 34, fieldTop, right - 34, fieldBottom);
+    String typed = painter.din.known(question.typed.get());
+    float middle = (left + right) / 2;
+    float y = fieldBottom - 16;
+    float room = TEXT_ROOM - 30;
+    painter.drawFitted(canvas, painter.din, typed, middle, y, FIELD_LETTERS, room, Letters.ROUND_X, Color.WHITE);
+    if (System.nanoTime() / CURSOR_BLINK % 2 == 0) {
+      float end = middle + Math.min(painter.din.width(typed, FIELD_LETTERS), room) / 2 + 5;
+      painter.fill.setColor(Color.WHITE);
+      canvas.drawRect(end, fieldTop + 11, end + 2.5f, fieldBottom - 11, painter.fill);
+      painter.fill.setColor(Color.BLACK);
+    }
+    int count = question.buttons.length;
+    float wide = (right - left - 68 - (count - 1) * 12) / count;
+    for (int i = 0; i < count; i++) {
+      int number = i;
+      float buttonLeft = left + 34 + i * (wide + 12);
+      button(canvas, buttonLeft, bottom - 24 - BUTTON_HEIGHT, buttonLeft + wide, bottom - 24, question.buttons[i], i == 0,
+          "", () -> menu.answer(number));
+    }
+    menu.postInvalidateDelayed(CURSOR_BLINK / 2000000); // (for the letters as well)
   }
 }

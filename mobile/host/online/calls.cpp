@@ -3,14 +3,13 @@
 #include "guest.h"
 #include "online_calls.h"
 #include <cstdlib>
+#include <cstring>
 
 using namespace online;
 
 namespace
 {
-	const int64_t kNoteTime = 20000; // ms
-
-	std::atomic<int64_t> g_codeUntil{0}, g_notFoundUntil{0}; // how long the app shows that
+	std::atomic<bool> g_wantsToInvite{false};
 	std::atomic<uint32_t> g_invitation{0}; // the question for the friend's lobby
 
 	const char* FromEnvironment(const char* name)
@@ -27,6 +26,18 @@ namespace
 			text.replace(at, 3, " ");
 		}
 		return text;
+	}
+
+	// What the lobby says under its title, in the player's language: the app gives it, with a # for the code.
+	std::string Invitation(const std::string& code)
+	{
+		static const std::string s_text = WithSpaces(FromEnvironment("SASRT_ONLINE_INVITE"));
+		const size_t at = s_text.find('#');
+		if (code.empty() || at == std::string::npos)
+		{
+			return code;
+		}
+		return s_text.substr(0, at) + code + s_text.substr(at + 1);
 	}
 
 	// Racers and tracks have the same numbers only for those with the same mods.
@@ -167,10 +178,6 @@ namespace
 			event->m_kind = OnlineEvent::kIsInvited;
 			event->m_lobby = client->LobbyInList(0);
 			Log("online: the friend's lobby is %s", event->m_lobby ? "there" : "not there");
-			if (!event->m_lobby)
-			{
-				g_notFoundUntil = Milliseconds() + kNoteTime;
-			}
 		}
 		return 1;
 	}
@@ -207,7 +214,11 @@ namespace
 	const char* h_OnlineLobbyText(u64 lobby, const char* name)
 	{
 		Client* const client = GetClient();
-		return client ? Keep(client->LobbyText(lobby, name)) : "";
+		if (!client)
+		{
+			return "";
+		}
+		return Keep(strcmp(name, "invite") ? client->LobbyText(lobby, name) : Invitation(client->LobbyText(lobby, kCode)));
 	}
 
 	void h_OnlineLeave(u64 lobby)
@@ -294,16 +305,16 @@ namespace
 		return 1;
 	}
 
-	void h_OnlineShowCode()
+	void h_OnlineInvite()
 	{
-		g_codeUntil = Milliseconds() + kNoteTime;
+		g_wantsToInvite = true;
 	}
 
 #define ONLINE(name) {"Online" #name, (void*)&h_Online##name}
 	const Export onlineCalls[] = {ONLINE(IsOn), ONLINE(IsReady), ONLINE(Number), ONLINE(Name), ONLINE(NameOf),
 		ONLINE(NextEvent), ONLINE(AskForList), ONLINE(CreateLobby), ONLINE(JoinLobby), ONLINE(LobbyInList),
 		ONLINE(LobbyText), ONLINE(Leave), ONLINE(SetText), ONLINE(SetLimit), ONLINE(SetGameServer), ONLINE(GameServer),
-		ONLINE(Owner), ONLINE(Member), ONLINE(Send), ONLINE(NextSize), ONLINE(Next), ONLINE(ShowCode)};
+		ONLINE(Owner), ONLINE(Member), ONLINE(Send), ONLINE(NextSize), ONLINE(Next), ONLINE(Invite)};
 	EXPORTS(onlineCalls);
 } // namespace
 
@@ -315,13 +326,8 @@ void SetOnlineAway(bool isAway)
 	}
 }
 
-std::string OnlineNote()
+std::string CodeToSend()
 {
-	const int64_t now = Milliseconds();
 	Client* const client = g_client;
-	if (client && now < g_codeUntil)
-	{
-		return client->LobbyText(client->CurrentLobby(), kCode);
-	}
-	return now < g_notFoundUntil ? "?" : "";
+	return g_wantsToInvite.exchange(false) && client ? client->LobbyText(client->CurrentLobby(), kCode) : "";
 }

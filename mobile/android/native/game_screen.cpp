@@ -189,9 +189,9 @@ JAVA(jint, frames)(JNIEnv*, jclass)
 	return g_frames;
 }
 
-JAVA(jstring, onlineNote)(JNIEnv* env, jclass)
+JAVA(jstring, codeToSend)(JNIEnv* env, jclass)
 {
-	return env->NewStringUTF(OnlineNote().c_str());
+	return env->NewStringUTF(CodeToSend().c_str());
 }
 
 JAVA(jint, testLevel)(JNIEnv*, jclass)

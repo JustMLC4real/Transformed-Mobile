@@ -65,6 +65,11 @@ final class MenuLayout {
     canvas.translate(0, above);
   }
 
+  /** The keyboard then lies over the right of the picture, and else over what is below. */
+  boolean isTurned() {
+    return isTurned;
+  }
+
   float x(MotionEvent event) {
     return x(event, 0);
   }

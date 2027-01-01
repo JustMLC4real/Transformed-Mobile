@@ -9,6 +9,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import java.io.IOException;
+import java.util.function.Supplier;
 import nl.sasrt.common.DeviceMotor;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.GameFiles;
@@ -292,6 +293,14 @@ public final class MenuView extends View {
     return question;
   }
 
+  /** Lets the player type something over the page: Typing has the keyboard. */
+  public void askToType(
+      String title, Supplier<String> typed, Runnable typeOn, String[] buttons, Runnable... actions) {
+    Question asked = ask(title, "", buttons, actions);
+    asked.typed = typed;
+    asked.typeOn = typeOn;
+  }
+
   /** A text of somebody else, for in a question. */
   public String known(String text) {
     return painter.din.known(text);
@@ -315,7 +324,8 @@ public final class MenuView extends View {
     }
   }
 
-  void answer(int button) {
+  /** Does what one of the question's buttons does. */
+  public void answer(int button) {
     Sound.make(Sound.QUESTION_OFF);
     Question answered = question;
     question = null;

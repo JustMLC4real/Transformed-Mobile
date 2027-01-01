@@ -81,6 +81,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   private boolean isHeld; // the screen may not turn along, as the player steers by tilting the device
   private File gameFolder;
   private final GamePads pads = new GamePads();
+  private final Invitation invitation = new Invitation(this, GameActivity::codeToSend);
   private TestPause testPause; // only in the device's test
   private boolean isTestPaused;
   /** For each finger: its number, x, y and flags. */
@@ -110,7 +111,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   private static native int frames();
 
   /** What to tell about playing together: a code for a friend, "?" when a friend's code is not known, or "". */
-  private static native String onlineNote();
+  private static native String codeToSend();
 
   /** Of the device's test: which level is drawn (-1: the race has not begun), and how far it is, from 0 to 1. */
   private static native int testLevel();
@@ -182,11 +183,16 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
   protected void onResume() {
     super.onResume();
     active(true);
+    if (allOptions().contains(Online.IS_ON)) {
+      Options.chooseWords(this);
+      invitation.start();
+    }
   }
 
   @Override
   protected void onPause() {
     active(false);
+    invitation.stop();
     super.onPause();
     if (isTest() && !isFinishing()) {
       stopTest(); // (a test that was left has nothing to say)
@@ -308,7 +314,6 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         addTestBar(picture);
       } else {
         addReadout(picture);
-        addOnlineNote(picture);
       }
     } catch (IOException e) {
       throw new RuntimeException(e);
@@ -324,15 +329,6 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
       Readout readout =
           new Readout(this, GameActivity::frames, Integer.parseInt(wanted.group(1)), pictureHeight(), isTurned);
       picture.addView(readout, readout.place());
-    }
-  }
-
-  private void addOnlineNote(FrameLayout picture) throws IOException {
-    if (allOptions().contains(Online.IS_ON)) {
-      Options.chooseWords(this);
-      int width = Math.max(getWindow().getDecorView().getWidth(), pictureHeight());
-      OnlineNote note = new OnlineNote(this, GameActivity::onlineNote, width, pictureHeight(), isTurned);
-      picture.addView(note, note.place());
     }
   }
 
