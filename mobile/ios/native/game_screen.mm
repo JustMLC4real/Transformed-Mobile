@@ -270,7 +270,9 @@ void StartGameScreen(const GameFolders& folders, const std::string& options, std
 	setenv("SASRT_LIBRARIES", folders.parts.c_str(), 1);
 	Log("options: %s", options.c_str());
 	std::vector<std::string> arguments = ReadOptions(options);
-	setenv("SASRT_SAVE", SaveFolder(folders.files).c_str(), 1);
+	const std::string save = SaveFolder(folders.files);
+	setenv("SASRT_SAVE", save.c_str(), 1);
+	Log("progress: %s", save.substr(save.rfind('/') + 1).c_str());
 	if (std::find(arguments.begin(), arguments.end(), "-chiptest") != arguments.end())
 	{
 		g_saveFolder = folders.files + "/save"; // (the renderer keeps its files beside it)
