@@ -47,5 +47,8 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>GCSupportsControllerUserInteraction</key><true/>
+	<key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
+	<key>GCSupportsGameMode</key><true/>
+	<key>LSSupportsGameMode</key><true/>
 </dict>
 </plist>
