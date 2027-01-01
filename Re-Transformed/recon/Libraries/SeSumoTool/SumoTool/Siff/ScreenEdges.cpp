@@ -32,7 +32,10 @@ namespace ScreenEdges
 			{ 0x87A1C2F4, -100, 100 },  // its line
 			{ 0x7AD5639F, 100, 100 },  // its right end
 			{ 0x99CAF466, -100, -100 },  // BUTTON_BAR\WAITING_GROUP
+			{ 0x78552553, 0, 200 },  // its bar, up to the other side
 			{ 0x36C47138, -100, -100 },  // BUTTON_BAR\COUNTDOWN_TIMER
+			{ 0xEF93A953, 0, 200 },  // its bars
+			{ 0xCCC774C5, 0, 200 },
 			{ 0x14A35FB0, 100, 100 },  // BUTTON_BAR\PARTY_MENU
 			{ 0x59A932D4, 100, 100 },  // VOICE
 			{ 0x47D57BC1, 100, 100 },  // SAVING_ICON\MAINGROUP
@@ -147,6 +150,21 @@ namespace ScreenEdges
 			{ 0xE0986CC2, 0.200f, 0.0f, 0.040f, -100.0f },
 			{ 0xB3DF2BD6, 0.538f, 0.0f, 0.906f, 100.0f },  // "PRESS START"
 		};
+
+		// Of those: bars that fill, from no width at all. They become wider in proportion, so that empty stays empty.
+		const unsigned int kFilling[] = { 0x78552553, 0xEF93A953, 0xCCC774C5 };
+
+		bool IsFilling(unsigned int id)
+		{
+			for (unsigned int i = 0; i < sizeof(kFilling) / sizeof(kFilling[0]); ++i)
+			{
+				if (kFilling[i] == id)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
 
 		const unsigned int kGroup = 0x504F5247;  // 'GROP'
 		const unsigned int kGouraud = 0x44524F47;  // 'GORD'
@@ -408,7 +426,11 @@ namespace ScreenEdges
 		{
 			const float left = WayToSide(side.m_left, across);
 			const float right = WayToSide(side.m_right, across);
-			const float wider = right != left ? (right - left) / shape.m_pFrames->m_width : 0.0f;
+			float wider = right != left ? (right - left) / shape.m_pFrames->m_width : 0.0f;
+			if (IsFilling(side.m_id))
+			{
+				wider *= frame.m_scaleX;
+			}
 			frame.m_scaleX += wider;
 			frame.m_x += left + shape.m_origin[0] * wider;
 		}
