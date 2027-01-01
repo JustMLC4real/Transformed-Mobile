@@ -632,6 +632,9 @@ Zoals bij JustVK: de tekenthread noteert wat Metal moet doen (`ios/justmtl/notes
 - iPhone 7 Plus, koel, Ocean View op Low, om en om: de tekenthread is 32% bezet in plaats van 42 en 43%, alle threads samen evenveel (131 en 134% tegen 135 en 136). Beelden per seconde gelijk (50,0 en 50,7 tegen 50,4 en 50,8): daar is de videochip de rem.
 - Zonder grens en met een klein 3D-beeld ook gelijk: 100,9, 101,0 en 100,2 tegen 99,9 en 104,3. Op een warme telefoon is het nog niet gemeten.
 - Beeld aan de startlijn (twee banen): niet meer verschil dan tussen twee ritten op dezelfde manier. Chiptest in beide standen 19 van 19.
+- Duurtest op 1 januari 2027: vier hele races achter elkaar met uitslag (bijna 16 minuten, 45.000 beelden), zes keer weg uit de app en terug tijdens een race, een race met twee mods, en vijftien keer stoppen en opnieuw beginnen. Daarbij kwamen twee oudere fouten boven, die los staan van de thread:
+  - **Crash bij opnieuw beginnen** als het spel midden in een beeld was gestopt: beelden die alleen de stand nog vasthield gingen weg na de `Painter` en vroegen hem toch nog iets. `Device9::~Device9` maakt dat nu eerst af. Gedeelde code; Android heeft er geen last van, want daar stopt het hele programma.
+  - **Zo'n 60 MB die na elke keer spelen achterbleef** (iOS): vooral de omgezette bestanden van een baan, die het spel nooit teruggeeft. Het spel heeft nu een eigen heap die na afloop weggaat (`host/image/game_memory.cpp`). Na acht keer opnieuw beginnen staat er nog steeds rond de 550 MB.
 - Hielp niet, dus niet gebouwd: een hogere voorrang voor de threads (QoS, of een vaste tijd per beeld), en een beeld dat helemaal wordt overgetekend niet eerst terughalen (`MTLLoadActionDontCare`).
 
 ## Het startscherm op iOS

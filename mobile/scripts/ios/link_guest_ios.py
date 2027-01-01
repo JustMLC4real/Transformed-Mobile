@@ -17,8 +17,9 @@ from hold_constructors import SECTION, SEGMENT  # noqa: E402
 IMAGE = BUILD / 'game.dylib'
 WITH_NAMES = BUILD / 'game_with_names.dylib'
 
-# iOS has these too, but the host's are wanted: they take the names of files that Windows would, and Visual C++'s clock.
-FROM_HOST_ANYWAY = ('fopen', 'remove', 'rename', 'clock')
+# iOS has these too, but the host's are wanted: they take the names of files that Windows would, and Visual C++'s clock; and give
+# the game a heap of its own, which goes when it ends (host/image/game_memory.cpp).
+FROM_HOST_ANYWAY = ('fopen', 'remove', 'rename', 'clock', 'malloc', 'calloc', 'posix_memalign')
 
 # What take_out_ios.py empties has to be put back in the memory, and iOS lets nobody write where the program itself is.
 TO_VARIABLES = [f'-Wl,-rename_section,__TEXT,{section},__DATA,{renamed}'

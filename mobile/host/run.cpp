@@ -121,6 +121,7 @@ void StartGame(const char* imagePath, const std::vector<std::string>& arguments,
 	if (!s_isLoaded)
 	{
 		s_isLoaded = true;
+		MakeGameHeap();
 		LoadGame(imagePath, (std::string(imagePath) + ".map").c_str());
 		if (loaded)
 		{
