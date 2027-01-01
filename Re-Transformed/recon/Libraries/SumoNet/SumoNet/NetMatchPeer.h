@@ -82,7 +82,7 @@ public:
 	void UpdatePing();  // 0x004763F0
 	void ReadPeerData(SumoNet::NetInPacket* packet);  // 0x00476DF0
 	void KickMe();  // 0x00476820
-	void send_packet(int type, const SumoNet::NetOutPacket* packet) { RaceNetDebugPrintf("Sending type %d to (%d) %016llx\n", type, m_id.m_uData,
+	void send_packet(int type, const SumoNet::NetOutPacket* packet) { RaceNetDebugPrintfOfPacket("Sending type %d to (%d) %016llx\n", type, m_id.m_uData,
 		m_address.m_id.m_steamId); if (!m_outPacket.AddPacket(type,
 		*packet)) { RaceNetDebugPrintf("NetMatchPeer::send_packet: warning packet flushed early\n"); flush_packet(); m_outPacket.AddPacket(type, *packet); } }
 	NetMatchPeer();  // 0x00475DE0

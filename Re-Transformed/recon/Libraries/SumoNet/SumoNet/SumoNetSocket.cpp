@@ -35,7 +35,7 @@ namespace SumoNet
 		{
 			return false;
 		}
-		RaceNetDebugPrintf("Sending %d to %016llx on Port (%d)\n", size, to.m_id.m_steamId, m_channel);
+		RaceNetDebugPrintfOfPacket("Sending %d to %016llx on Port (%d)\n", size, to.m_id.m_steamId, m_channel);
 		if (!SteamNetworking()->SendP2PPacket(CSteamID(to.m_id.m_steamId), data, size, k_EP2PSendUnreliable, m_channel))
 		{
 			RaceNetDebugPrintf("FAILED TO SEND P2P\n");

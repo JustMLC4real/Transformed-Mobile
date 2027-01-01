@@ -414,7 +414,7 @@ namespace SumoNet
 		{
 			return;
 		}
-		RaceNetDebugPrintf("Flush Packets...\n");
+		RaceNetDebugPrintfOfPacket("Flush Packets...\n");
 		SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
 		match->m_pSocket->Send(m_address, m_outPacket.m_buffer, m_outPacket.m_payload.GetByteSize() + SumoNet::NetOutCoalescePacket::HEADER_BYTES);
 		const int packetBytes = (m_outPacket.GetPayloadBitSize() + 7) / 8 - m_outPacket.GetVoiceByteSize();
@@ -607,7 +607,7 @@ namespace SumoNet
 		m_pingIds[m_pingIndex] = static_cast<unsigned char>(id);
 		packet.Write(id, 6);
 		send_packet(SumoNet::NetPacket::Type_Ping, &packet);
-		RaceNetDebugPrintf("Sending ping id %d (time = %d)\n", id, time);
+		RaceNetDebugPrintfOfPacket("Sending ping id %d (time = %d)\n", id, time);
 	}
 
 	// A ping is answered with its id.
@@ -617,7 +617,7 @@ namespace SumoNet
 		const int id = packet.Read(6);
 		ack.Write(id, 6);
 		send_packet(SumoNet::NetPacket::Type_PingReply, &ack);
-		RaceNetDebugPrintf("Got Ping id %d Sending Ack\n", id);
+		RaceNetDebugPrintfOfPacket("Got Ping id %d Sending Ack\n", id);
 	}
 
 	// The answer to a ping: half the time it took, by the id's kept time, is the latency. While the
@@ -636,7 +636,7 @@ namespace SumoNet
 			kQuality_Droppable = 5
 		};
 		const unsigned int id = packet.Read(6);
-		RaceNetDebugPrintf("Got Ping Ack id %d\n", id);
+		RaceNetDebugPrintfOfPacket("Got Ping Ack id %d\n", id);
 		int index = 0;
 		while (m_pingIds[index] != id)
 		{
@@ -653,7 +653,7 @@ namespace SumoNet
 		{
 			latency = 1;
 		}
-		RaceNetDebugPrintf("NetMatchPeer: Latency measurement of %d ms\n", latency);
+		RaceNetDebugPrintfOfPacket("NetMatchPeer: Latency measurement of %d ms\n", latency);
 		if (latency < 1)
 		{
 			return;
