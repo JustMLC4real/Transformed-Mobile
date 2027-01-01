@@ -1,4 +1,5 @@
 #include "readout.h"
+#include "battery_heat.h"
 #include "game_screen.h"
 #include "guest.h"
 #include "menu/letters.h"
@@ -26,6 +27,10 @@ namespace
 
 	std::string Warmth()
 	{
+		if (const std::optional<float> degrees = BatteryDegrees())
+		{
+			return "   " + std::to_string(std::lround(*degrees)) + "°C";
+		}
 		return "   HEAT " + std::to_string(int(NSProcessInfo.processInfo.thermalState) + 1) + "/4";
 	}
 } // namespace

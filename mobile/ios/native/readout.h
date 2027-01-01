@@ -1,5 +1,5 @@
 // Numbers in the game's own letters at the top of the picture: how many frames a second the game draws, how much memory it takes,
-// and how warm iOS says the device is, of 4 (it tells an app no degrees).
+// and how warm the battery is; where that can't be read, how hot iOS says the device is, of 4.
 #pragma once
 #include "apple.h"
 #include <string>

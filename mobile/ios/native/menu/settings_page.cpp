@@ -262,9 +262,8 @@ namespace menu
 			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
 				m_options.HasQuickStart(), &Options::SetQuickStart),
 			{Say("Show numbers"),
-				Say("At the top of the screen: the frames a second, the memory that the game takes, and how hot the "
-					"device is, "
-					"from 1 to 4."),
+				Say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the "
+					"battery is."),
 				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
 				[this](int way) { m_options.StepReadout(way); }, {}},
 			SwitchRow("Unlock everything",
