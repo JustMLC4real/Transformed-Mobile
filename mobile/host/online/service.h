@@ -50,8 +50,8 @@ namespace online
 		void TakeHello(const Address& from, Reader& packet, int64_t now);
 		void TakeFind(const Address& from, Reader& packet);
 		void TakeGame(Player& player, uint8_t* data, size_t size, int64_t now);
-		void TakeMail(Player& player, Reader& packet);
-		void TakeMessage(Player& player, Reader& message);
+		void TakeMail(Player& player, Reader& packet, int64_t now);
+		void TakeMessage(Player& player, Reader& message, int64_t now);
 		void Tell(Player& player, Reader& message);
 		void GiveList(Player& player, Reader& message);
 

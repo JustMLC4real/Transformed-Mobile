@@ -63,8 +63,10 @@ namespace
 			return m_numbers;
 		}
 
+		void CutOff(bool isCut) { m_isCut = isCut; }
+
 	private:
-		bool IsLost() { return static_cast<int>(rand() % 100) < m_lost; }
+		bool IsLost() { return m_isCut || static_cast<int>(rand() % 100) < m_lost; }
 
 		void Run()
 		{
@@ -111,7 +113,7 @@ namespace
 
 		const int m_lost;
 		Socket m_socket;
-		std::atomic<bool> m_goesOn{true};
+		std::atomic<bool> m_goesOn{true}, m_isCut{false};
 		std::mutex m_lock;
 		Service::Numbers m_numbers = {};
 		std::thread m_thread;
@@ -256,6 +258,35 @@ namespace
 		Check(Until([&] { return c->Owner(lobby) == c->Number(); }, 20000), "and the last one after that, when the app goes to the background");
 		c->Leave(lobby);
 		Check(Until([&] { return server.GetNumbers().m_lobbies == 0; }), "an empty lobby is gone");
+	}
+
+	// Android takes the network from an app in the background within seconds.
+	void TryAway(uint16_t port, bool tellsSo)
+	{
+		Server server(port, 0);
+		Phone a("Anna", port);
+		const uint64_t lobby = MakeLobby(a);
+		const std::string code = a->LobbyText(lobby, kCode);
+		if (tellsSo)
+		{
+			a->SetAway(true);
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		server.CutOff(true);
+		std::this_thread::sleep_for(std::chrono::seconds(14)); // (the service forgets others after 10)
+		server.CutOff(false);
+		a->SetAway(false);
+		if (!tellsSo)
+		{
+			Check(!a->LobbyText(lobby, kCode).size() && !a->IsReady(), "who loses the service hears that it is gone");
+			Check(Until([&] { return a->IsReady(); }), "and can play again later");
+			return;
+		}
+		Phone b("Bo", port);
+		Check(Until([&] { return FindLobby(b, {{kCode, code}}) == lobby; }) && b.Answer(b->JoinLobby(lobby)).m_isGood,
+			"a lobby is still there when its maker was away to send the code");
+		Check(a->IsReady() && Until([&] { return a->Members(lobby).size() == 2; }) && b->Owner(lobby) == a->Number(),
+			"and its maker is still in it");
 	}
 
 	void TryNobody()
@@ -403,12 +434,14 @@ namespace
 int main()
 {
 	srand(1);
-	std::thread rubbish(TryRubbish);
+	std::thread rubbish(TryRubbish), away(TryAway, 28003, true), lost(TryAway, 28004, false);
 	rubbish.join();
 	TryInternet(28001, 0);
 	TryInternet(28002, 20);
 	TryNobody();
 	TryNearby();
+	away.join();
+	lost.join();
 #ifndef _WIN32
 	TryLostSockets();
 #endif

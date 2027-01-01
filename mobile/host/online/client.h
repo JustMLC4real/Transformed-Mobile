@@ -52,7 +52,7 @@ namespace online
 
 		// Is there a way to play now: a network; or a service, as long as it wasn't looked for in vain? It is only looked
 		// for when the player wants something of it.
-		bool IsReady() const { return m_isReady; }
+		bool IsReady();
 
 		uint64_t Number() const { return m_number; } // the player's; the same as long as the game runs
 
@@ -143,6 +143,7 @@ namespace online
 		void TakeState(Reader& message);
 		void TakeList(Reader& message, const Address& from);
 		void Update(int64_t now);
+		void TellAway(int64_t now);
 		void UpdateAnswers(int64_t now);
 		void UpdateFinding(int64_t now);
 		void Want();
@@ -168,7 +169,10 @@ namespace online
 		State m_state = kAway;
 		Address m_service;
 		uint64_t m_nonce = 0, m_cookie = 0, m_token = 0;
-		int64_t m_heard = 0, m_awaySince = 0, m_nextHello = 0, m_nextLook = 0;
+		int64_t m_heard = 0, m_awaySince = 0, m_mayBeAway = 0, m_nextHello = 0, m_nextLook = 0;
+		bool m_isAway = false; // and the service knows
+		bool m_lostLobby = false; // and the game doesn't know yet
+		int64_t m_toldOfLoss = 0;
 		std::vector<Address> m_addresses; // of the service, to try one after the other
 		size_t m_address = 0;
 		bool m_addressesAreNew = false;

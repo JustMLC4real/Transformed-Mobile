@@ -53,7 +53,7 @@ namespace online
 		void DontWait(intptr_t socket) { fcntl(static_cast<int>(socket), F_SETFL, O_NONBLOCK); }
 
 		// After a packet was asked for in vain: whether that is because of the socket itself.
-		bool IsGone() { return errno == EBADF || errno == ENOTCONN || errno == ENOTSOCK || errno == EPIPE; }
+		bool IsGone() { return errno == EBADF || errno == ECONNABORTED || errno == ENOTCONN || errno == ENOTSOCK || errno == EPIPE; }
 #endif
 
 		Address FromSystem(const sockaddr_storage& from)

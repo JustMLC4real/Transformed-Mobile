@@ -12,7 +12,8 @@ namespace online
 		const int64_t kTryAddressFor = 2500;	 // before the next one
 		const int64_t kServiceIsGoneAfter = 8000;
 		const int64_t kPlayerIsGoneAfter = 6000;  // in the background, when others wait for this one
-		const int64_t kAloneIsGoneAfter = 180000; // when nobody does: to send a friend the code
+		const int64_t kAwayFrom = 500;
+		const int64_t kTellsOfLoss = 2000;
 		const int64_t kWantedFor = 60000;	// the service, after the last that was asked of it outside a lobby
 		const int64_t kVainFor = 20000;		// how long the game hears that there is none, after it was looked for in vain
 		const int kMostPacketsInBox = 1024;
@@ -49,6 +50,21 @@ namespace online
 		{
 			m_options.m_say(text);
 		}
+	}
+
+	// Steam would tell the game that it isn't logged on any more, and then the game leaves the lobby and says why. It asks
+	// each frame, but not while the app is in the background.
+	bool Client::IsReady()
+	{
+		const std::lock_guard<std::mutex> guard(m_lock);
+		if (m_lostLobby)
+		{
+			const int64_t now = Milliseconds();
+			m_toldOfLoss = m_toldOfLoss ? m_toldOfLoss : now;
+			m_lostLobby = now - m_toldOfLoss < kTellsOfLoss;
+			m_toldOfLoss = m_lostLobby ? m_toldOfLoss : 0;
+		}
+		return m_isReady && !m_lostLobby;
 	}
 
 	void Client::SetAway(bool isAway)
@@ -101,8 +117,8 @@ namespace online
 				return;
 			}
 		}
-		const int64_t mayBeAway = m_current.m_members.size() == 1 ? kAloneIsGoneAfter : kPlayerIsGoneAfter;
-		if (m_awaySince && now - m_awaySince > mayBeAway)
+		TellAway(now);
+		if (m_isAway && now - m_awaySince > m_mayBeAway)
 		{
 			if (m_state == kIsIn)
 			{
@@ -140,7 +156,7 @@ namespace online
 		}
 		if (m_state == kIsIn)
 		{
-			if (now - m_heard > kServiceIsGoneAfter)
+			if (now - m_heard > kServiceIsGoneAfter && !m_isAway)
 			{
 				Lose("the service doesn't answer any more");
 			}
@@ -156,6 +172,23 @@ namespace online
 		}
 		UpdateFinding(now);
 		UpdateAnswers(now);
+	}
+
+	// The game waits for the app before each frame, and mostly goes on at once: that isn't being away.
+	void Client::TellAway(int64_t now)
+	{
+		const bool isAway = m_awaySince && (m_isAway || now - m_awaySince > kAwayFrom);
+		if (isAway == m_isAway)
+		{
+			return;
+		}
+		m_isAway = isAway;
+		m_heard = now; // (the service has time to answer when the network was gone)
+		m_mayBeAway = m_current.m_members.size() == 1 ? kLobbyWaitsFor : kPlayerIsGoneAfter;
+		if (m_state == kIsIn && m_current.m_number)
+		{
+			Put(Writer().Number(kGoAway).Number<uint8_t>(isAway));
+		}
 	}
 
 	// ---- the service
@@ -184,6 +217,7 @@ namespace online
 		}
 		m_state = kAway;
 		m_service = Address();
+		m_lostLobby = m_lostLobby || (why && m_current.m_number);
 		m_current = Current();
 		m_before.clear();
 		m_boxes.clear();

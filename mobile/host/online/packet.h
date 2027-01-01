@@ -24,6 +24,7 @@ namespace online
 	const size_t kLeastHello = 64; // a hello or a find is never smaller than its answer, so nobody can use the service
 								   // to send a lot to somebody else
 	const int kMostMembers = 10;
+	const int64_t kLobbyWaitsFor = 180000; // ms, for a player who was alone in it and went to send a friend the code
 	const char kCode[] = "code"; // the name of a lobby's code among its data
 
 	// The first byte of a packet. What follows, in this order:
@@ -57,7 +58,8 @@ namespace online
 		kSetLimit,		// most members u8
 		kSetGameServer, // server u64
 		kGetList,		// question, number of filters u8, and for each: key, value
-		kTell			// to u64, from the server of the race? u8, channel u16, the game's packet
+		kTell,			// to u64, from the server of the race? u8, channel u16, the game's packet
+		kGoAway			// is it so? u8: the app is in the background, where the system may take the network from it
 	};
 
 	// From the service:

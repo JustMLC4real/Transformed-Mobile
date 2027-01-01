@@ -67,6 +67,7 @@ namespace online
 		std::string m_name;
 		Address m_address;
 		int64_t m_heard;
+		int64_t m_awayUntil = 0; // (kGoAway)
 		Mail m_mail;
 		LobbyPointer m_lobby;
 		int m_place = 0; // in the lobby
@@ -188,7 +189,7 @@ namespace online
 		}
 		else
 		{
-			TakeMail(player, packet);
+			TakeMail(player, packet, now);
 		}
 	}
 
@@ -305,7 +306,7 @@ namespace online
 		for (const auto& one : m_players)
 		{
 			Player& player = *one.second;
-			if (now - player.m_heard > kGoneAfter)
+			if (now - player.m_heard > kGoneAfter && now > player.m_awayUntil)
 			{
 				gone.push_back(one.first);
 				continue;
@@ -382,7 +383,7 @@ namespace online
 		player.m_mail.Put(message.m_bytes); // (who takes nothing any more is dropped soon)
 	}
 
-	void Service::TakeMail(Player& player, Reader& packet)
+	void Service::TakeMail(Player& player, Reader& packet, int64_t now)
 	{
 		const uint64_t token = player.m_token;
 		for (const std::vector<uint8_t>& message : player.m_mail.Read(packet))
@@ -392,11 +393,11 @@ namespace online
 				return;
 			}
 			Reader reader(message.data(), message.size());
-			TakeMessage(player, reader);
+			TakeMessage(player, reader, now);
 		}
 	}
 
-	void Service::TakeMessage(Player& player, Reader& message)
+	void Service::TakeMessage(Player& player, Reader& message, int64_t now)
 	{
 		Lobby* const lobby = player.m_lobby.get();
 		const bool isOwner = lobby && lobby->m_owner == player.m_place;
@@ -437,6 +438,9 @@ namespace online
 		}
 		case kLeaveLobby:
 			Leave(player);
+			break;
+		case kGoAway:
+			player.m_awayUntil = message.Number<uint8_t>() && lobby && lobby->Count() == 1 ? now + kLobbyWaitsFor : 0;
 			break;
 		case kSetData:
 		{
