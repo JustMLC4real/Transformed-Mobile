@@ -1,4 +1,5 @@
 #include "socket.h"
+#include <cerrno>
 #include <chrono>
 #include <cstring>
 #include <random>
@@ -43,11 +44,16 @@ namespace online
 			u_long isOn = 1;
 			ioctlsocket(socket, FIONBIO, &isOn);
 		}
+
+		bool IsGone() { return false; }
 #else
 		const auto CloseSocket = close;
 		const auto Poll = poll;
 
 		void DontWait(intptr_t socket) { fcntl(static_cast<int>(socket), F_SETFL, O_NONBLOCK); }
+
+		// After a packet was asked for in vain: whether that is because of the socket itself.
+		bool IsGone() { return errno == EBADF || errno == ENOTCONN || errno == ENOTSOCK || errno == EPIPE; }
 #endif
 
 		Address FromSystem(const sockaddr_storage& from)
@@ -160,6 +166,7 @@ namespace online
 	{
 		Close();
 		m_isOnlyV4 = isOnlyV4;
+		m_isBroken = false;
 		m_socket = static_cast<intptr_t>(socket(isOnlyV4 ? AF_INET : AF_INET6, SOCK_DGRAM, IPPROTO_UDP));
 		if (m_socket < 0)
 		{
@@ -212,11 +219,13 @@ namespace online
 		const auto take = [&]
 		{
 			socklen_t size = sizeof address;
-			return static_cast<int>(
+			const int length = static_cast<int>(
 				recvfrom(m_socket, static_cast<char*>(data), most, 0, reinterpret_cast<sockaddr*>(&address), &size));
+			m_isBroken = length < 0 && IsGone();
+			return length;
 		};
 		int length = take();
-		if (length < 0 && wait > 0)
+		if (length < 0 && wait > 0 && !m_isBroken)
 		{
 			pollfd waiting = {};
 			waiting.fd = m_socket;

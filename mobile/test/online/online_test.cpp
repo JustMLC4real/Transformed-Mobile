@@ -4,6 +4,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 using namespace online;
 
@@ -247,7 +252,8 @@ namespace
 				  15000),
 			"when the owner goes, the one after it takes over");
 		b->SetAway(true);
-		Check(Until([&] { return c->Owner(lobby) == c->Number(); }, 12000), "and the last one after that, when the app goes to the background");
+		// (should its goodbye get lost, the service waits 10 seconds more)
+		Check(Until([&] { return c->Owner(lobby) == c->Number(); }, 20000), "and the last one after that, when the app goes to the background");
 		c->Leave(lobby);
 		Check(Until([&] { return server.GetNumbers().m_lobbies == 0; }), "an empty lobby is gone");
 	}
@@ -280,6 +286,42 @@ namespace
 		Check(Until([&] { return FindLobby(a) == second; }) && a.Answer(a->JoinLobby(second)).m_isGood,
 			"then the other can make one");
 	}
+
+#ifndef _WIN32
+	// Makes every UDP socket of this process useless, as iOS does with those of an app that sleeps.
+	void TakeSocketsAway()
+	{
+		const int nothing = open("/dev/null", O_RDWR);
+		for (int file = STDERR_FILENO + 1; file < 256; ++file)
+		{
+			int kind = 0;
+			socklen_t size = sizeof kind;
+			if (!getsockopt(file, SOL_SOCKET, SO_TYPE, &kind, &size) && kind == SOCK_DGRAM)
+			{
+				dup2(nothing, file);
+			}
+		}
+		close(nothing);
+	}
+
+	void TryLostSockets()
+	{
+		printf("-- sockets that the system takes away\n");
+		Phone a("Anna", 0, 1, ""), b("Bo", 0, 1, "");
+		const uint64_t lobby = MakeLobby(a);
+		Check(Until([&] { return FindLobby(b) == lobby; }) && b.Answer(b->JoinLobby(lobby)).m_isGood, "two are in a lobby");
+		TakeSocketsAway();
+		const char text[] = "hello";
+		GamePacket got;
+		const bool arrives = Until(
+			[&]
+			{
+				b->Send(a->Number(), false, 1234, text, sizeof text, false);
+				return a->Next(false, 1234, &got);
+			});
+		Check(arrives && b->Owner(lobby) == a->Number(), "they get new ones, and go on in it");
+	}
+#endif
 
 	// Anything may come from the internet. Nothing of it may crash the service, or give a place in it.
 	void TryRubbish()
@@ -367,6 +409,9 @@ int main()
 	TryInternet(28002, 20);
 	TryNobody();
 	TryNearby();
+#ifndef _WIN32
+	TryLostSockets();
+#endif
 	printf(g_wrong ? "%d WRONG\n" : "all right\n", g_wrong);
 	return g_wrong != 0;
 }

@@ -51,10 +51,14 @@ namespace online
 		// Waits at most that long for a packet, in ms; its size, or -1 when there was none.
 		int Receive(void* data, size_t most, Address* from, int wait) const;
 
+		// Receive found that it can't be used any more: iOS takes an app's sockets away while the app sleeps.
+		bool IsBroken() const { return m_isBroken; }
+
 	private:
 		static constexpr intptr_t kNone = -1;
 		intptr_t m_socket = kNone;
 		bool m_isOnlyV4 = false;
+		mutable bool m_isBroken = false;
 	};
 
 	int64_t Milliseconds(); // of a clock that only goes forward

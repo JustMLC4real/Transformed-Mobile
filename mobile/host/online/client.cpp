@@ -84,6 +84,11 @@ namespace online
 				}
 				size = m_socket.Receive(data, sizeof data, &from, 0);
 			}
+			if (m_socket.IsBroken()) // (Update opens another one; the service knows this player by more than the address)
+			{
+				const std::lock_guard<std::mutex> guard(m_lock);
+				m_socket.Close();
+			}
 		}
 	}
 
@@ -262,9 +267,9 @@ namespace online
 		}
 		m_serviceGoesOn = true;
 		m_ownService = std::thread(
-			[this]
+			[this, port]
 			{
-				const Socket& socket = *m_ownSocket;
+				Socket& socket = *m_ownSocket;
 				Service::Options options;
 				options.m_answersFind = true;
 				options.m_mostPlayers = kMostMembers;
@@ -274,6 +279,10 @@ namespace online
 					uint8_t data[2048];
 					Address from;
 					const int size = socket.Receive(data, sizeof data, &from, 10);
+					if (socket.IsBroken() && !socket.Open(port, true))
+					{
+						std::this_thread::sleep_for(std::chrono::milliseconds(200));
+					}
 					if (size > 0)
 					{
 						service.Take(from, data, static_cast<size_t>(size), Milliseconds());
