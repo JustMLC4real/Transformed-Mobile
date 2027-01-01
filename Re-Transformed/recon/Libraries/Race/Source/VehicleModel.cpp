@@ -2028,7 +2028,7 @@ void VehicleModel::OnSetRegionLogo(SlRenderContext& context, void*)
 		switch (SumoPlatform::GetInstance()->m_localeRegion)
 		{
 		case SumoPlatformRegion_NorthAmerica:
-			logo = logos[kLogo_Red];
+			logo = logos[kLogo_Orange];  // red in the original, but the console had the same one there as in Japan
 			break;
 		case SumoPlatformRegion_Asia:
 		case SumoPlatformRegion_China:
