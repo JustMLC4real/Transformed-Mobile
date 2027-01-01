@@ -12,6 +12,9 @@ final class FilesPage extends MenuPage {
   private static final float CHOICE_TOP = 468;
   private static final float CHOICE_BOTTOM = 514;
   private static final float CHOICE_WIDE = 210; // of it: what it is now
+  /** The buttons for the player's progress, beside each other at the top. */
+  private static final float SAVE_WIDTH = 260;
+  private static final float SAVE_GAP = 12;
   /** What there is to say about another iOS version when its buttons don't fit. */
   static final String NO_TOUCH =
       "This iOS version does not have the buttons that the app knows, so you get the Windows ones. Choose iOS version 2.0 for the iOS buttons.";
@@ -151,10 +154,21 @@ final class FilesPage extends MenuPage {
 
   /** The last items: the first thing on this page is choosing the files. */
   private void drawSaveButtons(Canvas canvas) {
-    float right = layout.right;
-    button(canvas, right - 532, 46, right - 272, 98, say("EXPORT SAVE"), false,
+    float high = LABEL;
+    for (String label : new String[] {say("EXPORT SAVE"), say("LOAD SAVE"), say("DELETE SAVE")}) {
+      high = Math.min(high, LABEL * (SAVE_WIDTH - BESIDE_LABEL) / painter.bold.width(label, LABEL));
+    }
+    saveButton(canvas, 2, say("EXPORT SAVE"), high,
         say("Puts your progress in a file, for another device or the PC version"), menu.host::exportSave);
-    button(canvas, right - 260, 46, right, 98, say("LOAD SAVE"), false,
+    saveButton(canvas, 1, say("LOAD SAVE"), high,
         say("Takes your progress from such a file, also from the PC version"), menu.host::importSave);
+    saveButton(canvas, 0, say("DELETE SAVE"), high, say("Deletes your progress, to start the game from the beginning"),
+        menu.host::deleteSave);
+  }
+
+  /** The one with so many others at its right. */
+  private void saveButton(Canvas canvas, int others, String label, float high, String help, Runnable action) {
+    float right = layout.right - others * (SAVE_WIDTH + SAVE_GAP);
+    button(canvas, right - SAVE_WIDTH, 46, right, 98, label, high, false, help, action);
   }
 }

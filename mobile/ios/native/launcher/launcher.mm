@@ -747,7 +747,7 @@ namespace
 		[self chooseSave];
 		return;
 	}
-	[_menu ask:{Say("LOAD SAVE"), Say("Choose a file, or go back to the progress you had before you last loaded one."),
+	[_menu ask:{Say("LOAD SAVE"), Say("Choose a file, or get back the progress that you last replaced or deleted."),
 				   {Say("CHOOSE FILE"), Say("GET PREVIOUS ONE BACK"), Say("BACK")},
 				   {[me] { [me chooseSave]; }, [me] { [me replaceSaveBy:""]; }}}];
 }

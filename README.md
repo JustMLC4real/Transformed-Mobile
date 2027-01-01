@@ -39,7 +39,7 @@ New versions come through the app itself. Your files, settings and saves stay.
 - The game can be on an SD card
 - Five picture levels, from Very low to Ultra, and a test that tells which one fits your device
 - The DLC that comes with the PC version: Outrun Bay, Metal Sonic and Ryo Hazuki
-- You can load your save from the PC version, and export it again
+- You can load your save from the PC version, export it again, or delete it to start over
 - JustVK, a renderer made for this game: faster and lighter than DXVK, which is still there to choose
 - A graphics driver of your own, such as Turnip
 - Racing together: up to ten players with this app in the same Wi-Fi network, or over the internet. The server for the internet is in `mobile/server`, for whoever wants to run one. What it knows about you is in [Privacy](mobile/PRIVACY.md)

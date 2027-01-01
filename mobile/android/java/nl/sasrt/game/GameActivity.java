@@ -473,7 +473,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     if (options == null || !options.contains(Options.ALL_UNLOCKED)) {
       return made(own);
     }
-    File unlocked = made(new File(getFilesDir(), "save_unlocked"));
+    File unlocked = made(SaveFile.unlockedFolder(this));
     SaveFile.copyIfNew(own, unlocked); // (with the player's controls, volumes and times)
     return unlocked;
   }

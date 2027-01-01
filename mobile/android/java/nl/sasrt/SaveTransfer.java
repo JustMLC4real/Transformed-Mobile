@@ -6,7 +6,7 @@ import java.io.IOException;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.SaveFile;
 
-/** The player's progress as a file (SaveFile): put somewhere, or taken from there, with what has to be asked. */
+/** The player's progress as a file (SaveFile): put somewhere, taken from there or deleted, with what has to be asked. */
 final class SaveTransfer {
   private final LauncherActivity launcher;
   private final GameStarter gameStarter;
@@ -56,7 +56,7 @@ final class SaveTransfer {
       return;
     }
     launcher.menu().ask(Words.say("LOAD SAVE"),
-        Words.say("Choose a file, or go back to the progress you had before you last loaded one."),
+        Words.say("Choose a file, or get back the progress that you last replaced or deleted."),
         new String[] {Words.say("CHOOSE FILE"), Words.say("GET PREVIOUS ONE BACK"), Words.say("BACK")},
         this::chooseFile, () -> replaceBy(null));
   }
@@ -104,25 +104,48 @@ final class SaveTransfer {
         new String[] {Words.say("LOAD"), Words.say("BACK")}, () -> replaceBy(save));
   }
 
-  /**
-   * By this save, or by the previous one when it is null. The game must not run then: it would write its own over it.
-   */
+  /** By this save, or by the previous one when it is null. */
   private void replaceBy(byte[] save) {
+    change(Words.say("LOAD SAVE"), Words.say("Your progress is loaded. It is there when you start the game."), file -> {
+      if (save == null) {
+        file.restorePrevious();
+      } else {
+        file.replaceBy(save);
+      }
+    });
+  }
+
+  // ---- away
+
+  void offerToDelete() {
+    if (!new SaveFile(launcher).isAnyThere()) {
+      launcher.tell(Words.say("DELETE SAVE"), Words.say("There is no progress on this device yet."));
+      return;
+    }
+    launcher.menu().ask(Words.say("DELETE YOUR SAVE?"),
+        Words.say("You start the game from the beginning. LOAD SAVE can bring back the last save that you deleted."),
+        new String[] {Words.say("DELETE"), Words.say("KEEP IT")},
+        () -> change(Words.say("DELETE SAVE"),
+            Words.say("Your progress is deleted. The game starts from the beginning."), SaveFile::delete));
+  }
+
+  // ---- both
+
+  private interface Change {
+    void make(SaveFile file) throws IOException;
+  }
+
+  /** Once the game has stopped: it would write its own progress over it. */
+  private void change(String title, String done, Change change) {
     gameStarter.onceStopped(() -> new Thread(() -> {
-      String end;
+      String end = done;
       try {
-        SaveFile file = new SaveFile(launcher);
-        if (save == null) {
-          file.restorePrevious();
-        } else {
-          file.replaceBy(save);
-        }
-        end = Words.say("Your progress is loaded. It is there when you start the game.");
+        change.make(new SaveFile(launcher));
       } catch (IOException | RuntimeException e) {
         end = failure(e);
       }
       String told = end;
-      launcher.later.post(() -> launcher.tell(Words.say("LOAD SAVE"), told));
+      launcher.later.post(() -> launcher.tell(title, told));
     }).start());
   }
 }

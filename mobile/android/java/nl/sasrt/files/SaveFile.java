@@ -23,10 +23,19 @@ public final class SaveFile {
 
   private final File current;
   private final File previous;
+  /** The one that the game goes on with while everything is unlocked, and that one before it was deleted. */
+  private final File unlocked;
+  private final File previousUnlocked;
 
   public SaveFile(Context context) {
     current = new File(context.getFilesDir(), "save/" + NAME);
     previous = new File(context.getFilesDir(), "save_before.bin");
+    unlocked = new File(unlockedFolder(context), NAME);
+    previousUnlocked = new File(context.getFilesDir(), "save_unlocked_before.bin");
+  }
+
+  public static File unlockedFolder(Context context) {
+    return new File(context.getFilesDir(), "save_unlocked");
   }
 
   /** Starts another folder's save as a copy of this one's, unless it has one already. */
@@ -42,9 +51,14 @@ public final class SaveFile {
     return current.length() == SIZE;
   }
 
-  /** Whether there is one that was replaced by another. */
+  /** The same, or only the one with everything unlocked. */
+  public boolean isAnyThere() {
+    return exists() || unlocked.length() == SIZE;
+  }
+
+  /** Whether there is one that was replaced by another, or deleted. */
   public boolean hasPrevious() {
-    return previous.length() == SIZE;
+    return previous.length() == SIZE || previousUnlocked.length() == SIZE;
   }
 
   /**
@@ -99,6 +113,31 @@ public final class SaveFile {
 
   /** The previous one back, and the other kept in its place. */
   public void restorePrevious() throws IOException {
-    replaceBy(Files.readAllBytes(previous.toPath()));
+    swap(current, previous);
+    swap(unlocked, previousUnlocked);
+  }
+
+  private static void swap(File now, File before) throws IOException {
+    if (before.length() != SIZE) {
+      return;
+    }
+    byte[] wanted = Files.readAllBytes(before.toPath());
+    if (now.length() == SIZE) {
+      SafeFiles.write(before, Files.readAllBytes(now.toPath()));
+    }
+    SafeFiles.write(now, wanted);
+  }
+
+  /** Both away, so that the game starts from the beginning; they are kept as the previous ones. */
+  public void delete() throws IOException {
+    putAway(current, previous);
+    putAway(unlocked, previousUnlocked);
+  }
+
+  private static void putAway(File now, File before) throws IOException {
+    if (now.length() == SIZE) {
+      SafeFiles.write(before, Files.readAllBytes(now.toPath()));
+    }
+    Files.deleteIfExists(now.toPath());
   }
 }

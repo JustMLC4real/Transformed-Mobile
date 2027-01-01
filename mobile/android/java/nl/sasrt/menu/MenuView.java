@@ -62,6 +62,8 @@ public final class MenuView extends View {
 
     void importSave();
 
+    void deleteSave();
+
     void saveLog();
 
     Mods mods();

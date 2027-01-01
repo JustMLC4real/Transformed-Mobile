@@ -655,6 +655,11 @@ public class LauncherActivity extends Activity implements MenuView.Host {
   }
 
   @Override
+  public void deleteSave() {
+    saveTransfer.offerToDelete();
+  }
+
+  @Override
   public void saveLog() {
     logTransfer.offer();
   }
