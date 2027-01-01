@@ -1,6 +1,7 @@
 // The Hornet of the arcade game Daytona USA is never still while it drives: its body rocks over the middle between the axles,
 // which shows most at the bumper, and the faster it goes the quicker. The wheels stay on the road. The wave and how quickly it
-// goes by are those of the arcade game (revision A).
+// goes by are those of the arcade game (revision A), and it goes as far as there with a damaged car: twice as far as with a whole
+// one. AGES's car is shorter for its width, and so the same angle shows less at its bumper than it does there.
 //
 // Only when the start screen asked for it (SART_HORNETSHAKE=1).
 #include "HornetShake.h"
@@ -16,10 +17,11 @@
 namespace
 {
 	const int kPlaces = 32;
-	// How far the car is turned at each place of the wave: 65536 is all the way round, so this is a third of a degree at most.
+	// How far a whole car is turned at each place of the wave: 65536 is all the way round, so this is a third of a degree at most.
 	const float kWave[kPlaces] = { 4, 8, 20, 32, 40, 48, 52, 56, 58, 56, 52, 48, 40, 32, 16, 4,
 		-8, -16, -24, -32, -40, -48, -52, -56, -58, -56, -52, -48, -40, -32, -16, -4 };
 	const float kWholeTurn = 65536.0f;
+	const float kAsDamaged = 2.0f;
 	const float kArcadeFramesPerSecond = 60.0f;
 	const float kMetresPerSecondToKmh = 3.6f;
 
@@ -62,7 +64,7 @@ void HornetShake::Turn(const RacerInfo& racer, SlSimdMath::SlMatrix4& car) const
 	const int place = static_cast<int>(m_place);
 	const float past = m_place - static_cast<float>(place);
 	const float height = kWave[place % kPlaces] * (1.0f - past) + kWave[(place + 1) % kPlaces] * past;
-	const float angle = height / kWholeTurn * 2.0f * kPi;
+	const float angle = kAsDamaged * height / kWholeTurn * 2.0f * kPi;
 	SlVec right, up, forward;
 	QuaternionRows(QuaternionAxisAngle(SlVec(1.0f, 0.0f, 0.0f, 0.0f), angle * 0.5f), right, up, forward);
 	const SlMat turned = Multiply(SlMat(right, up, forward, SlVec(0.0f, 0.0f, 0.0f, 1.0f)), car);
