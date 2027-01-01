@@ -49,6 +49,7 @@ public:
 #include "kRumbleType.h"
 #include "GenHashTable_AnimationHashes.h"
 #include "GameDatabase.h"
+#include "HornetShake.h"
 #include "MessageReceiver.h"
 #include "Libraries/Race/Source/RacingGame/uAnimFlags.h"
 #include "SlPhysics/Common/Car/CarControlsUpdateParams.h"
@@ -536,6 +537,7 @@ public:
 	int m_launchDirectionOverride; // +0xEB90
 	int m_launchSetting; // +0xEB94
 	int m_replay; // +0xEB98
+	HornetShake m_hornetShake; // not in the original
 };
 
 class SeGraphNode;

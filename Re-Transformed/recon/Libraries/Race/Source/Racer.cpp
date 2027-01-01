@@ -2525,6 +2525,7 @@ void Racer::UpdateVehiclePositions(const SlSimdMath::SlMatrix4& transform)
 			n2.Store(final.r2);
 			n3.Store(final.r3);
 		}
+		m_hornetShake.Turn(*m_pRacerInfo, final.AsMatrix4());  // not in the original: when the start screen asked for it
 	}
 	if ((m_statusController.m_activeStatusMask & status_AllStar) != 0)
 	{
@@ -6078,6 +6079,7 @@ void Racer::OnUpdateNodeTransform(float dt)
 	}
 	if (mode == eDriveMode_Car)
 	{
+		m_hornetShake.Update(*m_pRacerInfo, GetVehicleSpeedMps(), dt);  // not in the original
 		UpdateVehiclePositions(m_models[eVehicleType_Car].m_pBody->m_worldTransform);
 	}
 	if (m_driveMode == eDriveMode_Plane)
