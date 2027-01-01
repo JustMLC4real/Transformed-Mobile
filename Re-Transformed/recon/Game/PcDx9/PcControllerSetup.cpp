@@ -55,22 +55,22 @@ void SlGamepadVirtual_AddGamepadDefaults(SlGamepadVirtual_Platform* pad, SlInput
 void PcControllerSetup_AttachPad(SlInputDevice* device)
 {
 	const unsigned int player = device->m_instanceGuid.Data1 & 0xFF;
-	if (player >= 4 || m_Gamepad == 0)
+	if (player >= 4 || SlInput::m_Gamepad == 0)
 	{
 		return;
 	}
-	for (unsigned int i = 0; i < m_Gamepad->size(); ++i)
+	for (unsigned int i = 0; i < SlInput::m_Gamepad->size(); ++i)
 	{
-		SlInputDevice* const pad = (*m_Gamepad)[i];
+		SlInputDevice* const pad = (*SlInput::m_Gamepad)[i];
 		if (strcmp(pad->GetClassName(), "SlGamepadVirtual_Platform") == 0 && static_cast<SlGamepadVirtual_Platform*>(pad)->UsesDevice(device) != 0)
 		{
 			return;
 		}
 	}
 	SlGamepadMenu_Platform* const menu = static_cast<SlGamepadMenu_Platform*>(g_InputDevicesByPad[player]);
-	if (player == 0 && m_Gamepad->size() != 0)
+	if (player == 0 && SlInput::m_Gamepad->size() != 0)
 	{
-		SlGamepadVirtual_AddGamepadDefaults(static_cast<SlGamepadVirtual_Platform*>((*m_Gamepad)[0]), device);
+		SlGamepadVirtual_AddGamepadDefaults(static_cast<SlGamepadVirtual_Platform*>((*SlInput::m_Gamepad)[0]), device);
 	}
 	else
 	{

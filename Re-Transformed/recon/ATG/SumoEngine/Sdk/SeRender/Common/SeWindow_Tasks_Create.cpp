@@ -320,8 +320,8 @@ void SeWindowNode::PhoneSceneScale(const SlResPtr<SlTexture>& target)
 	const int percent = target.Get() == g_SlDefaultColourTarget.Get() ? h_SceneScale() : 100;
 	m_settings.m_scaleTargets = percent != 100;
 	// (whole fours of pixels, a little over so that nothing is lost in the rounding: the half and quarter size steps then fit)
-	const float width = target->m_width * (m_rect.m_width / g_MouseRangeX);
-	const float height = target->m_height * (m_rect.m_height / g_MouseRangeY);
+	const float width = target->m_width * (m_rect.m_width / SeWindowManager::ms_vcDimensions[0]);
+	const float height = target->m_height * (m_rect.m_height / SeWindowManager::ms_vcDimensions[1]);
 	m_settings.m_targetScaleX = percent == 100 || width < 8.0f ? 1.0f : (floorf(width * percent / 400.0f + 0.5f) * 4.0f + 0.25f) / width;
 	m_settings.m_targetScaleY = percent == 100 || height < 8.0f ? 1.0f : (floorf(height * percent / 400.0f + 0.5f) * 4.0f + 0.25f) / height;
 }

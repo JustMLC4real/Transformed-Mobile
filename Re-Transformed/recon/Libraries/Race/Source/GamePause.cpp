@@ -2781,7 +2781,7 @@ void PauseMenu::TouchMenu_AreaPressed(unsigned int area)
 #ifdef SASRT_MOBILE
 extern "C" int h_CameBack();
 extern "C" int h_BackKey();
-void GameManager_OnPlatformEvent(int event, void*, void*);
+void EventCallbackFunc(int event, void*, void*);
 
 // The racer who plays by touch or by tilting, when they may pause; -1 without one. Their controls have no key for it.
 static int GetTouchRacer(PauseHandler* handler)
@@ -2807,7 +2807,7 @@ void PauseHandler::Update()
 	// not in the original: the app was away; as when Steam's overlay opens
 	if (h_CameBack() != 0)
 	{
-		GameManager_OnPlatformEvent(6, 0, 0);
+		EventCallbackFunc(6, 0, 0);
 	}
 #endif
 	PauseHandler_PauseTest();  // not in the original: a test run's pause key (SART_PAUSETEST)

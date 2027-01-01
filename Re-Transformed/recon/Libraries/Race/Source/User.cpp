@@ -66,7 +66,7 @@ void UserControlOptions::FollowControl(bool isDriving)
 	const bool isTouched = screen != 0 && screen->m_eventCounts[0] != 0;
 	s_isOldTouch = isTouched && (!isDriving || s_isOldTouch);
 
-	const SlInputDevice* const first = m_Gamepad != 0 && m_Gamepad->size() != 0 ? (*m_Gamepad)[0] : 0;
+	const SlInputDevice* const first = SlInput::m_Gamepad != 0 && SlInput::m_Gamepad->size() != 0 ? (*SlInput::m_Gamepad)[0] : 0;
 	const SlGamepadVirtual_Platform* const pad = static_cast<const SlGamepadVirtual_Platform*>(first);
 	const bool isPressed = pad != 0 && pad->m_isPadPressed;
 
