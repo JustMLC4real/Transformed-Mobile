@@ -2,6 +2,7 @@
 // (SlSceneShortcut::kVisibilityList) and then half of what it still hides, each time another half: which of those pictures
 // a thing is in tells its number.
 #include "SlAlwaysDrawn.h"
+#include "SlModel/Common/SlModelLibrary.h"
 #include "SlModel/Common/SlPvsData.h"
 #include "SlSceneShortcuts.h"
 #include <stdio.h>
@@ -197,12 +198,12 @@ namespace
 
 bool SlAlwaysDrawn::IsPart(unsigned int model, unsigned int command, unsigned int instance)
 {
-	return g_SeVisibilityData != 0 && IsDrawn({g_SeVisibilityData->m_nameHash, model, command, instance});
+	return SlModelLibrary::m_pActivePvs != 0 && IsDrawn({SlModelLibrary::m_pActivePvs->m_nameHash, model, command, instance});
 }
 
 bool SlAlwaysDrawn::IsObject(unsigned int number)
 {
-	return g_SeVisibilityData != 0 && IsDrawn({g_SeVisibilityData->m_nameHash, kObject, 0, number});
+	return SlModelLibrary::m_pActivePvs != 0 && IsDrawn({SlModelLibrary::m_pActivePvs->m_nameHash, kObject, 0, number});
 }
 
 unsigned int SlAlwaysDrawn::AskedFor()

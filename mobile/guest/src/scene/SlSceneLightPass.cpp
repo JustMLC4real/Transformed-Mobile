@@ -209,7 +209,7 @@ namespace
 	// What one of the engine's own texture stages held, to give back after the light has used the stage.
 	struct StageBefore
 	{
-		SlSamplerWords sampler;
+		SlSamplerStateBlock sampler;
 		SlTexture* texture;
 		unsigned int lockedStages;
 	};
@@ -815,7 +815,7 @@ namespace
 		// The point and spot lights; it also leaves in the shared constants what the original does.
 		void DrawOtherLights()
 		{
-			SlModelLibrary::SetWorldMatrix(m_context, g_SlMatrix4_Identity);
+			SlModelLibrary::SetWorldMatrix(m_context, sSlMatrix4Identity);
 			SlSimdMath::SlVector4 ambient = g_SlVector4_Zero;
 			for (unsigned int i = 0; i < m_scene->GetType1LightCount(); ++i)
 			{
@@ -909,7 +909,7 @@ namespace
 				linear.SetMinFilter(SlTextureFilter_Linear);
 				linear.SetMagFilter(SlTextureFilter_Linear);
 				linear.SetMipFilter(SlTextureFilter_Linear);
-				SlRenderer_SetSamplerTexture(m_context, kVolume2Stage, &linear, &m_tasks.volumes->m_giTexture2);
+				SlRenderer_SetSampler(m_context, kVolume2Stage, &linear, &m_tasks.volumes->m_giTexture2);
 			}
 		}
 
@@ -925,7 +925,7 @@ namespace
 			m_device->SetSamplerState(kShadowStage, D3DSAMP_MIPMAPLODBIAS, 0);
 			if (m_hasBorrowedStage)
 			{
-				SlRenderContext_ApplySampler(
+				SlSampler_Platform_Set(
 					m_context, kVolume2Stage, &m_stageBefore.sampler, SlResPtr<SlTexture>(m_stageBefore.texture));
 				m_context.m_lockedStages = m_stageBefore.lockedStages;
 			}

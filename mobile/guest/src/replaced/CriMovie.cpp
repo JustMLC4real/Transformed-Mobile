@@ -10,7 +10,7 @@ extern "C"
 
 struct CriSmpMvSound;
 struct _criheap_struct;
-_criheap_struct* g_criSmpMv_Heap;
+_criheap_struct* g_sHeap;
 
 CriSmpMvSound* criSmpMvSoundPc_Create()
 {

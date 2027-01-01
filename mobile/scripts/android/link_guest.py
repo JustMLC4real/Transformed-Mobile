@@ -86,6 +86,9 @@ def main():
     objects = [path for path in map(object_file, sources()) if path.exists()]
     wanted = wanted_from_host(objects)
     (BUILD / 'undefined.txt').write_text('\n'.join(wanted))
+    of_the_game = [name for name in wanted if name.startswith('_Z')]  # (the host's are all plain C)
+    if of_the_game:
+        sys.exit('the game calls what it does not have: ' + ', '.join(of_the_game))
     link([*objects, make_imports(wanted)], WITH_NAMES, '-Wl,-z,defs')
     write_function_names()
     run(TOOLCHAIN / 'bin/llvm-strip.exe', '--strip-all', '-o', IMAGE, WITH_NAMES, check=True)

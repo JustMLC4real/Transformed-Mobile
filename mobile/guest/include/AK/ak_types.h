@@ -111,7 +111,8 @@ enum AkCallbackType
 	AK_MusicSyncExit = 0x800,
 	AK_MusicSyncGrid = 0x1000,
 	AK_MusicSyncUserCue = 0x2000,
-	AK_MusicSyncPoint = 0x4000
+	AK_MusicSyncPoint = 0x4000,
+	AK_MusicSyncAll = 0xFF00
 };
 
 struct AkCallbackInfo
