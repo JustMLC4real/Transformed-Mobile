@@ -45,6 +45,7 @@ namespace
 		DropGameObjects();
 		ForgetWindow();
 		ForgetInput();
+		ForgetOnline();
 		FreeGameMemory();
 		PutGameMemoryBack();
 		Log("the game can start anew");

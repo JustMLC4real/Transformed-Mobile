@@ -9,6 +9,7 @@ bool EndGameThreads();    // windows/kernel_objects.cpp: also the game's handles
 void DropGameObjects();   // d3d9/objects.cpp: all that the game still has of Direct3D
 void ForgetWindow();      // windows/user.cpp
 void ForgetInput();       // windows/input.cpp
+void ForgetOnline();      // online/calls.cpp
 void FreeGameMemory();    // windows/kernel_system.cpp
 void PutGameMemoryBack(); // image/game_memory.cpp: the game's variables, as they were before its first line ran, and an empty heap
 

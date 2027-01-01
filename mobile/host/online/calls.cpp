@@ -1,9 +1,12 @@
 #include "calls.h"
 #include "client.h"
 #include "guest.h"
+#include "next_game.h"
 #include "online_calls.h"
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <mutex>
 
 using namespace online;
 
@@ -28,18 +31,6 @@ namespace
 		return text;
 	}
 
-	// What the lobby says under its title, in the player's language: the app gives it, with a # for the code.
-	std::string Invitation(const std::string& code)
-	{
-		static const std::string s_text = WithSpaces(FromEnvironment("SASRT_ONLINE_INVITE"));
-		const size_t at = s_text.find('#');
-		if (code.empty() || at == std::string::npos)
-		{
-			return code;
-		}
-		return s_text.substr(0, at) + code + s_text.substr(at + 1);
-	}
-
 	// Racers and tracks have the same numbers only for those with the same mods.
 	uint64_t ContentNumber()
 	{
@@ -53,36 +44,63 @@ namespace
 
 	std::atomic<Client*> g_client{nullptr}; // once the game asked for it
 
-	// There is none when the player didn't choose to play with others. Only for the game's own calls: the choice isn't
-	// known yet when the app begins to ask what to tell the player.
-	Client* GetClient()
+	// What the player chose for this game. On iOS the process may have another game after it (ForgetOnline).
+	struct Choice
 	{
-		static Client* const s_client = []() -> Client*
+		std::unique_ptr<Client> m_client; // null when the player didn't choose to play with others
+		std::string m_invite = WithSpaces(FromEnvironment("SASRT_ONLINE_INVITE"));
+		std::string m_friendsCode = FromEnvironment("SASRT_ONLINE_CODE"); // until it was asked for
+	};
+
+	std::mutex g_choosing;
+	Choice* g_choice; // (stays when the process ends with the game)
+
+	std::unique_ptr<Client> MakeClient()
+	{
+		const std::string way = FromEnvironment("SASRT_ONLINE");
+		Client::Options options;
+		if (way == "internet")
 		{
-			const std::string way = FromEnvironment("SASRT_ONLINE");
-			Client::Options options;
-			if (way == "internet")
+			options.m_server = FromEnvironment("SASRT_ONLINE_SERVER");
+			const size_t colon = options.m_server.find(':');
+			if (colon != std::string::npos)
 			{
-				options.m_server = FromEnvironment("SASRT_ONLINE_SERVER");
-				const size_t colon = options.m_server.find(':');
-				if (colon != std::string::npos)
-				{
-					options.m_port = static_cast<uint16_t>(atoi(options.m_server.c_str() + colon + 1));
-					options.m_server.erase(colon);
-				}
+				options.m_port = static_cast<uint16_t>(atoi(options.m_server.c_str() + colon + 1));
+				options.m_server.erase(colon);
 			}
-			if (way != "wifi" && options.m_server.empty())
-			{
-				return nullptr;
-			}
-			options.m_name = CleanName(WithSpaces(FromEnvironment("SASRT_ONLINE_NAME")));
-			options.m_content = ContentNumber();
-			options.m_say = [](const std::string& text) { Log("%s", text.c_str()); };
-			Log("online: %s", way.c_str()); // (the server's name isn't for a log that players share)
-			g_client = new Client(options);	// (till the end of the process)
-			return g_client;
-		}();
-		return s_client;
+		}
+		if (way != "wifi" && options.m_server.empty())
+		{
+			return nullptr;
+		}
+		options.m_name = CleanName(WithSpaces(FromEnvironment("SASRT_ONLINE_NAME")));
+		options.m_content = ContentNumber();
+		options.m_say = [](const std::string& text) { Log("%s", text.c_str()); };
+		Log("online: %s", way.c_str()); // (the server's name isn't for a log that players share)
+		return std::make_unique<Client>(options);
+	}
+
+	// Only for the game's own calls: the choice isn't known yet when the app begins to ask what to tell the player.
+	Choice& GetChoice()
+	{
+		const std::lock_guard<std::mutex> guard(g_choosing);
+		if (!g_choice)
+		{
+			g_choice = new Choice;
+			g_choice->m_client = MakeClient();
+			g_client = g_choice->m_client.get();
+		}
+		return *g_choice;
+	}
+
+	Client* GetClient() { return GetChoice().m_client.get(); }
+
+	// What the lobby says under its title, in the player's language: the app gives it, with a # for the code.
+	std::string Invitation(const std::string& code)
+	{
+		const std::string& text = GetChoice().m_invite;
+		const size_t at = text.find('#');
+		return code.empty() || at == std::string::npos ? code : text.substr(0, at) + code + text.substr(at + 1);
 	}
 
 	// The game may hold a few at a time.
@@ -98,11 +116,11 @@ namespace
 	// Asks for the friend's lobby once there is a way to.
 	void LookForFriend(Client& client)
 	{
-		static std::string s_code = FromEnvironment("SASRT_ONLINE_CODE");
-		if (!s_code.empty() && client.IsReady())
+		std::string& code = GetChoice().m_friendsCode;
+		if (!code.empty() && client.IsReady())
 		{
-			g_invitation = client.AskForList({{kCode, s_code}});
-			s_code.clear();
+			g_invitation = client.AskForList({{kCode, code}});
+			code.clear();
 		}
 	}
 
@@ -320,14 +338,26 @@ namespace
 
 void SetOnlineAway(bool isAway)
 {
+	const std::lock_guard<std::mutex> guard(g_choosing);
 	if (Client* const client = g_client)
 	{
 		client->SetAway(isAway);
 	}
 }
 
+void ForgetOnline()
+{
+	const std::lock_guard<std::mutex> guard(g_choosing);
+	g_client = nullptr;
+	delete g_choice;
+	g_choice = nullptr;
+	g_invitation = 0;
+	g_wantsToInvite = false;
+}
+
 std::string CodeToSend()
 {
+	const std::lock_guard<std::mutex> guard(g_choosing);
 	Client* const client = g_client;
 	return g_wantsToInvite.exchange(false) && client ? client->LobbyText(client->CurrentLobby(), kCode) : "";
 }
