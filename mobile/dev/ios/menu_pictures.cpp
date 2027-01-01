@@ -58,6 +58,13 @@ namespace
 			const menu::Page page = pages.Current();
 			pages.HasWholeScreen() ? parts.DrawClearBackground(canvas, layout.screen)
 										 : parts.DrawBackground(canvas, layout.screen);
+			if (pages.HasList()) // (drawn nowhere yet: the page tells of the first thing in it)
+			{
+				canvas.Save();
+				canvas.ClipTo({});
+				pages.DrawList(canvas);
+				canvas.Restore();
+			}
 			pages.Draw(canvas);
 			if (page == menu::Page::kHome)
 			{

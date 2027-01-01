@@ -370,6 +370,10 @@ struct ListPiece
 	}
 	_clearBackground.hidden = !isClear;
 	[self renewList];
+	if (isNewPage && _pages->BeginsInList())
+	{
+		[self drawListNow]; // (the line at the bottom tells of the first thing in it, which would still be that of the page before)
+	}
 	[self renewCopying];
 	[_page setNeedsDisplay];
 	TurnMenuMusic(MusicOf(*_pages));

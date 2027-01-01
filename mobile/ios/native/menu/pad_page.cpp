@@ -57,6 +57,7 @@ namespace menu
 
 	void PadPage::Open()
 	{
+		FindPad(); // (without one there is no list)
 		m_waiting = -1;
 	}
 
