@@ -108,15 +108,34 @@ namespace
 	return CAMetalLayer.class;
 }
 
-- (void)tell:(NSSet<UITouch*>*)touches flags:(int)flags
+// HostTouch's flags for a finger.
+- (int)flagsOf:(UITouch*)touch
+{
+	constexpr int kMoves = 1, kGoesDown = 2, kGoesUp = 4, kTouches = 8;
+	switch (touch.phase)
+	{
+	case UITouchPhaseBegan:
+		return kGoesDown | kTouches;
+	case UITouchPhaseEnded:
+	case UITouchPhaseCancelled:
+		return kGoesUp;
+	default:
+		return kMoves | kTouches;
+	}
+}
+
+// All fingers on the screen, each time: one that isn't told of has gone up for the game, and iOS itself only tells which changed.
+- (void)tellFingersOf:(UIEvent*)event
 {
 	const double scale = self.contentScaleFactor;
 	int values[10 * 4];
 	int count = 0;
-	for (UITouch* touch in touches)
+	for (UITouch* const touch in [event touchesForView:self])
 	{
+		const int flags = [self flagsOf:touch];
+		const bool isUp = touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled;
 		auto place = std::find(_fingers.begin(), _fingers.end(), touch);
-		if (place == _fingers.end())
+		if (place == _fingers.end() && !isUp)
 		{
 			place = std::find(_fingers.begin(), _fingers.end(), nil);
 		}
@@ -124,8 +143,10 @@ namespace
 		{
 			continue;
 		}
-		const bool isUp = flags & 4;
-		*place = isUp ? nil : touch;
+		if (!isUp)
+		{
+			*place = touch;
+		}
 		const CGPoint at = [touch locationInView:self];
 		int* const finger = values + 4 * count++;
 		finger[0] = int(place - _fingers.begin()) + 1;
@@ -133,32 +154,37 @@ namespace
 		finger[2] = int(std::lround(at.y * scale));
 		finger[3] = flags;
 	}
+	for (auto& touch : _fingers) // (now, as a finger that came down meanwhile may not take the place of one that went up)
+	{
+		if (touch && (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled))
+		{
+			touch = nil;
+		}
+	}
 	if (count)
 	{
 		HostTouch(values, count);
 	}
 }
 
-// (the flags are those of HostTouch)
-
 - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
-	[self tell:touches flags:2 | 8];
+	[self tellFingersOf:event];
 }
 
 - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
-	[self tell:touches flags:1 | 8];
+	[self tellFingersOf:event];
 }
 
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
-	[self tell:touches flags:4];
+	[self tellFingersOf:event];
 }
 
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
-	[self tell:touches flags:4];
+	[self tellFingersOf:event];
 }
 
 @end
