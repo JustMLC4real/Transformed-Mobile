@@ -121,20 +121,28 @@ public final class ModFiles {
     return "";
   }
 
-  /** The folders of its versions, when some have the same files: the game can have only one then. Else empty. */
+  /**
+   * The folders of its versions, when some have the same files: the game can have only one then. Else empty. What is in
+   * none of the packs' folders (versionOf: "") goes with each, unless it is one of those that are the same.
+   */
   public static List<String> versions(List<String> paths) {
     Map<String, Set<String>> versionsOfPlace = new HashMap<>();
     Set<String> versions = new TreeSet<>();
-    boolean hasSame = false;
+    Set<String> same = new HashSet<>();
     for (String path : paths) {
       for (String place : placesOf(path)) {
         Set<String> found = versionsOfPlace.computeIfAbsent(place, key -> new HashSet<>());
         found.add(versionOf(path));
         versions.add(versionOf(path));
-        hasSame |= found.size() > 1;
+        if (found.size() > 1) {
+          same.addAll(found);
+        }
       }
     }
-    return hasSame ? new ArrayList<>(versions) : new ArrayList<>();
+    if (!same.contains("")) {
+      versions.remove("");
+    }
+    return same.isEmpty() ? new ArrayList<>() : new ArrayList<>(versions);
   }
 
   /** What a mod has that sets how many race. */

@@ -142,15 +142,15 @@ final class ModShop {
       return false;
     }
     List<String> versions = ModFiles.versions(inside);
+    String fileName = file.optString("_sFile").replaceFirst("\\.\\w+$", "");
     if (mod.id == CONSOLE_RACERS && versions.isEmpty()) {
       addConsoleRacers(file, "", choices);
     } else if (versions.isEmpty()) {
       String about = file.optString("_sDescription");
-      String name = file.optString("_sFile").replaceFirst("\\.\\w+$", "");
-      choices.add(new Mod.Choice(file, about.isEmpty() ? name : about, ""));
+      choices.add(new Mod.Choice(file, about.isEmpty() ? fileName : about, ""));
     }
     for (String version : versions) {
-      String name = nameOf(version);
+      String name = version.isEmpty() ? fileName : nameOf(version);
       if (mod.id == CONSOLE_RACERS && name.equals(BOTH_CONSOLE_RACERS)) {
         addConsoleRacers(file, version, choices);
         continue;
