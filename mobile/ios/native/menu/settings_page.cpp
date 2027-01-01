@@ -142,7 +142,7 @@ namespace menu
 		const Part parts[] = {
 			{Say("GAME"), Say("Languages, quick start and what is unlocked")},
 			{Say("CONTROLS"), Say("Touch buttons, controllers and vibration")},
-			{Say("GRAPHICS"), Say("What draws the game")},
+			{Say("GRAPHICS"), Say("What draws the game, and how AGES looks")},
 			{Say("ONLINE"), Say("Race together with others")},
 		};
 		constexpr int kParts = int(std::size(parts));
@@ -275,13 +275,6 @@ namespace menu
 				"The language of this start screen. It does not have your device's language, so Automatic is English."),
 			LanguageRow(true, "Game language", "Texts and speech in the game. Device follows your device.",
 				"Texts and speech in the game. It does not have your device's language, so Automatic is English."),
-			{Say("Dreamcast logo"),
-				Say("On AGES. Blue as on PAL consoles, orange as on NTSC. Automatic follows your country."),
-				m_options.LogoColourLabel(), m_options.CanStepLogoColour(-1), m_options.CanStepLogoColour(1), false,
-				[this](int way) { m_options.StepLogoColour(way); }, {}},
-			SwitchRow("Hornet shake",
-				"AGES's car rocks as the Hornet in the arcade game Daytona USA, quicker the faster it goes.",
-				m_options.HasHornetShake(), &Options::SetHornetShake),
 			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
 				m_options.HasQuickStart(), &Options::SetQuickStart),
 			SwitchRow("Unlock everything",
@@ -345,6 +338,13 @@ namespace menu
 					"battery is."),
 				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
 				[this](int way) { m_options.StepReadout(way); }, {}},
+			{Say("Dreamcast logo"),
+				Say("On AGES. Blue as on PAL consoles, orange as on NTSC. Automatic follows your country."),
+				m_options.LogoColourLabel(), m_options.CanStepLogoColour(-1), m_options.CanStepLogoColour(1), false,
+				[this](int way) { m_options.StepLogoColour(way); }, {}},
+			SwitchRow("Hornet shake",
+				"AGES's car rocks as the Hornet in the arcade game Daytona USA, quicker the faster it goes.",
+				m_options.HasHornetShake(), &Options::SetHornetShake),
 		};
 	}
 

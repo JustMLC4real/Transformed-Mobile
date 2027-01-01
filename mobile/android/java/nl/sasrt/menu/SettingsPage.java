@@ -30,10 +30,7 @@ final class SettingsPage extends MenuPage {
   private enum General {
     LAUNCHER_LANGUAGE,
     GAME_LANGUAGE,
-    DREAMCAST_LOGO,
-    HORNET_SHAKE,
     QUICK_START,
-    READOUT,
     UNLOCK_ALL,
     CREDITS,
     CONTROLS,
@@ -42,6 +39,9 @@ final class SettingsPage extends MenuPage {
     PAD_BUTTONS,
     GRAPHICS_DRIVER,
     RENDERER,
+    READOUT,
+    DREAMCAST_LOGO,
+    HORNET_SHAKE,
     TOGETHER,
     PLAYER_NAME,
     FRIEND_CODE
@@ -49,10 +49,9 @@ final class SettingsPage extends MenuPage {
 
   /** What they are in: few enough in each to see all at once. */
   private static final General[][] PARTS = {
-      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.HORNET_SHAKE,
-          General.QUICK_START, General.UNLOCK_ALL, General.CREDITS},
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.QUICK_START, General.UNLOCK_ALL, General.CREDITS},
       {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
-      {General.GRAPHICS_DRIVER, General.RENDERER, General.READOUT},
+      {General.GRAPHICS_DRIVER, General.RENDERER, General.READOUT, General.DREAMCAST_LOGO, General.HORNET_SHAKE},
       {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
   private static final int GAME_PART = 0;
   private static final int CONTROLS_PART = 1;
@@ -254,7 +253,7 @@ final class SettingsPage extends MenuPage {
   private void drawParts(Canvas canvas, float panelLeft) {
     String[] names = {say("GAME"), say("CONTROLS"), say("GRAPHICS"), say("ONLINE")};
     String[] helps = {say("Languages, quick start and what is unlocked"), say("Touch buttons, controllers and vibration"),
-        say("What draws the game"), say("Race together with others")};
+        say("What draws the game, and how AGES looks"), say("Race together with others")};
     float space = 8;
     float left = panelLeft + 18;
     float width = (layout.right - 18 - left + space) / names.length;

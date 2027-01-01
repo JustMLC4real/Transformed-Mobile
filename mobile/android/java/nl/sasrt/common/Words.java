@@ -117,7 +117,7 @@ public final class Words {
     {"ONLINE", "ONLINE", "EN LIGNE", "ONLINE", "ONLINE", "EN LÍNEA"},
     {"Languages, quick start and what is unlocked", "Talen, snel opstarten en wat ontgrendeld is", "Langues, démarrage rapide et ce qui est débloqué", "Sprachen, Schnellstart und was freigeschaltet ist", "Lingue, avvio rapido e cosa è sbloccato", "Idiomas, inicio rápido y lo que está desbloqueado"},
     {"Touch buttons, controllers and vibration", "Touchknoppen, controllers en trillen", "Boutons tactiles, manettes et vibrations", "Touch-Tasten, Controller und Vibration", "Pulsanti touch, controller e vibrazione", "Botones táctiles, mandos y vibración"},
-    {"What draws the game", "Wat het spel tekent", "Ce qui dessine le jeu", "Was das Spiel zeichnet", "Ciò che disegna il gioco", "Lo que dibuja el juego"},
+    {"What draws the game, and how AGES looks", "Wat het spel tekent, en hoe AGES eruitziet", "Ce qui dessine le jeu, et l'apparence d'AGES", "Was das Spiel zeichnet und wie AGES aussieht", "Ciò che disegna il gioco e l'aspetto di AGES", "Lo que dibuja el juego y el aspecto de AGES"},
     {"Race together with others", "Samen met anderen racen", "Faire la course avec d'autres", "Zusammen mit anderen Rennen fahren", "Gareggiare insieme ad altri", "Correr junto a otros"},
     {"Launcher language", "Launchertaal", "Langue du lanceur", "Launcher-Sprache", "Lingua del launcher", "Idioma del lanzador"},
     {"Game language", "Speltaal", "Langue du jeu", "Spielsprache", "Lingua del gioco", "Idioma del juego"},
