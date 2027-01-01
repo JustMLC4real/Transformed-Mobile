@@ -104,6 +104,14 @@ namespace justvk
 		MakeBackBuffer();
 	}
 
+	// Pictures that only the state still holds go after the painter, so they may not turn to it any more. (The game can end in the
+	// middle of a frame.)
+	Device9::~Device9()
+	{
+		m_painter.EndPass();
+		g_device9 = nullptr;
+	}
+
 	void Device9::SetDefaults()
 	{
 		memset(m_state.render, 0, sizeof(m_state.render));

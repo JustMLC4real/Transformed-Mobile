@@ -16,6 +16,7 @@ namespace justvk
 	{
 	public:
 		Device9(IDirect3D9* parent, HWND window, const D3DPRESENT_PARAMETERS& parameters);
+		~Device9();
 
 		// ---- for the resources
 
