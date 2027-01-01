@@ -490,6 +490,21 @@ namespace HudOverlay
 		sprintf_s(text, size, "%d%s", position, suffix != 0 ? suffix : "");
 	}
 
+	// A mod can bring texts in Japanese (guest/src/Mods.cpp), and this screen's letters are those of Europe's languages.
+	bool HasEasternLetters(const char* text)
+	{
+		const unsigned char kFirst = 0xE3;  // what the three bytes of such a letter begin with, or more (UTF-8)
+		for (; *text != 0; ++text)
+		{
+			if (static_cast<unsigned char>(*text) >= kFirst)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// (the first text is the English one)
 	const char* TapText(const char* text)
 	{
 		while (*text == '\xEF' || *text == '\x80')
@@ -504,6 +519,6 @@ namespace HudOverlay
 				return head.m_pTexts[i].m_pMobile;
 			}
 		}
-		return text;
+		return head.m_textCount != 0 && HasEasternLetters(text) ? head.m_pTexts[0].m_pMobile : text;
 	}
 }
