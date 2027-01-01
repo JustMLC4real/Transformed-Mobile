@@ -144,7 +144,13 @@ namespace menu
 				Say("From the next start of the game on"), [this, isOn] { Turn(!isOn); }, !isOn);
 			AddButton(canvas, items, {middle + 7, top, right, bottom}, Say("DELETE"),
 				Say("Removes this mod from the device. The game itself stays as it is."), [this] { AskToDelete(); });
-			DrawState(canvas, Say(isOn ? "This mod is on." : "This mod is off."), left, right, bottom, isOn ? kGreen : kWhite);
+			std::string state = Say(isOn ? "This mod is on." : "This mod is off.");
+			if (all.library.HasSave(*m_mod))
+			{
+				state += " " + Say(isOn ? "You play on with this progress. Your own comes back when you turn this off."
+										: "You play with your own progress.");
+			}
+			DrawState(canvas, state, left, right, bottom, isOn ? kGreen : kWhite);
 		}
 		else if (!all.problem.empty())
 		{
@@ -157,15 +163,27 @@ namespace menu
 		}
 		else if (page->choices.empty())
 		{
-			DrawState(canvas, Say("This mod does not work in this app."), left, right, top, kGold);
+			DrawState(canvas,
+				Say("This mod only changes a part of the game that Windows needs. There is nothing for it to do here."), left, right, top,
+				kGold);
+		}
+		else if (page->choices[0].racers)
+		{
+			AddButton(canvas, items, whole, Say("CHOOSE"), Say("From the next start of the game on"),
+				[this, page] { Choose(*page); }, true);
+			DrawState(canvas, Say(isFetching ? "Another mod is still being downloaded."
+											 : "The app does this by itself, without a download."), left, right, bottom, kWhite);
 		}
 		else
 		{
 			const int64_t size = std::max<int64_t>(1, page->choices[0].size >> 20);
 			AddButton(canvas, items, whole, Say("DOWNLOAD") + "   " + std::to_string(size) + " MB",
 				Say("Gets this mod and turns it on. The game's own files stay as they are."), [this, page] { Choose(*page); }, true);
-			DrawState(canvas, Say(isFetching ? "Another mod is still being downloaded." : "Unpacking goes by itself."), left, right,
-				bottom, kWhite);
+			DrawState(canvas,
+				Say(isFetching				   ? "Another mod is still being downloaded."
+					: page->isPartlyForWindows ? "A part of this mod is a program for Windows, and does nothing here."
+											   : "Unpacking goes by itself."),
+				left, right, bottom, kWhite);
 		}
 	}
 
@@ -186,6 +204,10 @@ namespace menu
 			return;
 		}
 		Question question = {Say("WHICH ONE?"), Say("This mod comes in more than one version."), {}, {}};
+		if (page.choices[0].racers)
+		{
+			question = {Say("HOW MANY RACERS?"), Say("Yourself included. In the game itself there are 10."), {}, {}};
+		}
 		for (const mods::Choice& choice : page.choices)
 		{
 			question.buttons.push_back(m_parts.bold.Known(choice.name));
@@ -203,7 +225,10 @@ namespace menu
 
 	void ModPage::AskToDelete()
 	{
-		m_kit.host.ask({Say("DELETE THIS MOD?"), Say("You can download it again later."), {Say("DELETE"), Say("KEEP IT")},
+		const bool hasSave = m_kit.host.mods->library.HasSave(*m_mod);
+		m_kit.host.ask({Say("DELETE THIS MOD?"),
+			Say(hasSave ? "What you reached with it goes too. Your own progress stays." : "You can download it again later."),
+			{Say("DELETE"), Say("KEEP IT")},
 			{[all = m_kit.host.mods, mod = m_mod] { all->library.Delete(*mod); }}});
 	}
 

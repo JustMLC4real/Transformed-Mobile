@@ -16,7 +16,7 @@ namespace mods
 	class Mods : public std::enable_shared_from_this<Mods>
 	{
 	public:
-		explicit Mods(const std::string& gameFolder);
+		Mods(const std::string& gameFolder, const std::string& ownFiles); // ownFiles: the app's own folder
 		~Mods();
 
 		const std::string gameFolder;

@@ -6,10 +6,17 @@
 
 namespace mods
 {
+	// Of these mods (their folders, with a '/' between them, as the game gets them) the folder of the last one with a saved game;
+	// nothing when none has one.
+	std::string FolderWithSave(const std::string& gameFolder, const std::string& folders);
+
+	// Where the game plays on with the saved game of such a mod: the player's own stays as it is.
+	std::string SaveFolderOf(const std::string& ownFiles, const std::string& folder);
+
 	class ModLibrary
 	{
 	public:
-		explicit ModLibrary(const std::string& gameFolder);
+		ModLibrary(const std::string& gameFolder, const std::string& ownFiles);
 
 		std::string FolderOf(const Mod& mod) const;
 		std::vector<ModPointer> All() const; // the newest first
@@ -17,10 +24,11 @@ namespace mods
 		bool Has(const Mod& mod) const { return Find(mod) < m_mods.size(); }
 
 		bool IsOn(const Mod& mod) const;
+		bool HasSave(const Mod& mod) const;
 
 		void Add(ModPointer mod); // its files are in its folder now
 		void Turn(const Mod& mod, bool on);
-		void Delete(const Mod& mod);
+		void Delete(const Mod& mod); // and what the player reached with its saved game
 		ModPointer RivalOf(const Mod& mod) const; // another one that is on and has some of the same files, or nullptr
 
 		// For the game, to go after its other options: the folders of those that are on, in their order.
@@ -36,7 +44,7 @@ namespace mods
 		size_t Find(const Mod& mod) const; // past the end when it isn't there
 		void Save() const;
 
-		const std::string m_folder;
+		const std::string m_folder, m_ownFiles;
 		std::vector<Kept> m_mods;
 	};
 } // namespace mods

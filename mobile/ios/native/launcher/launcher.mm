@@ -600,7 +600,7 @@ namespace
 	static std::shared_ptr<mods::Mods> s_mods;
 	if (!s_mods || s_mods->gameFolder != _files->Folder())
 	{
-		s_mods = std::make_shared<mods::Mods>(_files->Folder());
+		s_mods = std::make_shared<mods::Mods>(_files->Folder(), _setup.files);
 	}
 	_mods = s_mods;
 	__weak Launcher* const me = self;

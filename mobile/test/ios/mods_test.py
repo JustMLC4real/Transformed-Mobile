@@ -10,6 +10,7 @@ import http.server
 import os
 import pathlib
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -35,7 +36,23 @@ MODS = {
     'versions.zip': ['Red/Data/ui/car.stz', 'Blue + White/Data/ui/car.stz', 'Data/ui/both.stz'],
     'windows.zip': ['ui/car.stz', 'Patch.EXE'],
     'nothing.zip': ['notes/readme.txt'],
+    'more.zip': ['Data/Movies/Intro.usm', 'Data/Movies/notes.txt', 'Data/Sound/music/a.pck', 'Data/Sound/b.pck'],
+    'save.zip': ['212480/remote/ast_save.bin'],
+    'bad_save.zip': ['remote/ast_save.bin', 'ui/car.stz'],
+    'look.zip': ['ReShade.ini', 'Warm Preset.ini', 'Cold Preset.ini', 'dxgi.dll'],
+    'apart.zip': ['characters/avatar/avatar.cpu.spc', 'characters/mii/mii.cpu.spc'],
 }
+
+
+def saved_game():
+    """One that the game takes: the sum of what follows, the kind of file, a sum of the data, and how many bytes of data."""
+    size, used = 600064, 64
+    numbers = [2, 0, used, *([7] * (used // 4))]
+    return struct.pack(f'<{len(numbers) + 1}I', sum(numbers), *numbers).ljust(size, b'\0')
+
+
+CONTENTS = {('save.zip', '212480/remote/ast_save.bin'): saved_game(),
+            ('look.zip', 'ReShade.ini'): b'[GENERAL]\r\nPresetPath=.\\Presets\\Cold Preset.ini\r\nx=1\r\n'}
 
 
 def build():
@@ -43,7 +60,7 @@ def build():
     files_test.OUT.mkdir(parents=True, exist_ok=True)
     menu_words.main()
     sources = [*(NATIVE / 'files' / name for name in FILES), *(NATIVE / 'mods').glob('*.cpp'), *(NATIVE / 'mods').glob('*.mm'),
-               *(NATIVE / 'menu' / name for name in ('canvas.cpp', 'words.cpp')),
+               *(NATIVE / 'menu' / name for name in ('canvas.cpp', 'words.cpp')), NATIVE / 'launcher/save_file.cpp',
                *(HOST / 'art' / name for name in ('bytes.cpp', 'deflate64.cpp')),
                PORT / 'test/ios/mods_test.mm', *library_sources()]
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
@@ -64,7 +81,7 @@ def make_mods():
         shutil.rmtree(folder, ignore_errors=True)
         for file in files:
             (folder / file).parent.mkdir(parents=True, exist_ok=True)
-            (folder / file).write_text(file * 20000)
+            (folder / file).write_bytes(CONTENTS.get((name, file), (file * 20000).encode()))
         kind = ['--format', '7zip'] if name.endswith('.7z') else ['--format', 'zip']
         subprocess.run(['bsdtar', *kind, '-cf', SITE / name, *sorted({file.split('/')[0] for file in files})], cwd=folder, check=True)
         data = (SITE / name).read_bytes()

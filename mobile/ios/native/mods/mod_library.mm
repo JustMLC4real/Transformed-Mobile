@@ -1,8 +1,10 @@
 #include "mods/mod_library.h"
+#include "files/mod_places.h"
 #include "mods/record.h"
 #include <algorithm>
 #include <filesystem>
 #include <set>
+#include <sstream>
 
 namespace mods
 {
@@ -30,7 +32,25 @@ namespace mods
 		}
 	} // namespace
 
-	ModLibrary::ModLibrary(const std::string& gameFolder) : m_folder(gameFolder + "/mods")
+	std::string FolderWithSave(const std::string& gameFolder, const std::string& folders)
+	{
+		std::istringstream names(folders);
+		std::string with;
+		for (std::string name; std::getline(names, name, '/');)
+		{
+			std::error_code error;
+			with = std::filesystem::exists(gameFolder + "/mods/" + name + "/" + files::kSaveOfMod, error) ? name : with;
+		}
+		return with;
+	}
+
+	std::string SaveFolderOf(const std::string& ownFiles, const std::string& folder)
+	{
+		return ownFiles + "/save_" + folder;
+	}
+
+	ModLibrary::ModLibrary(const std::string& gameFolder, const std::string& ownFiles)
+		: m_folder(gameFolder + "/mods"), m_ownFiles(ownFiles)
 	{
 		NSData* const json = [NSData dataWithContentsOfFile:@((m_folder + kList).c_str())];
 		id const list = json ? [NSJSONSerialization JSONObjectWithData:json options:0 error:nil] : nil;
@@ -94,6 +114,12 @@ namespace mods
 		return at < m_mods.size() && m_mods[at].isOn;
 	}
 
+	bool ModLibrary::HasSave(const Mod& mod) const
+	{
+		std::error_code error;
+		return std::filesystem::exists(FolderOf(mod) + "/" + files::kSaveOfMod, error);
+	}
+
 	void ModLibrary::Add(ModPointer mod)
 	{
 		if (Has(*mod))
@@ -122,6 +148,7 @@ namespace mods
 		Save();
 		std::error_code error;
 		std::filesystem::remove_all(folder, error);
+		std::filesystem::remove_all(SaveFolderOf(m_ownFiles, NameOfFolder(mod)), error);
 	}
 
 	ModPointer ModLibrary::RivalOf(const Mod& mod) const

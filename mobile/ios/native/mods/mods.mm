@@ -64,7 +64,10 @@ namespace mods
 		}
 	};
 
-	Mods::Mods(const std::string& gameFolder) : gameFolder(gameFolder), library(gameFolder), m_work(std::make_unique<Work>()) {}
+	Mods::Mods(const std::string& gameFolder, const std::string& ownFiles)
+		: gameFolder(gameFolder), library(gameFolder, ownFiles), m_work(std::make_unique<Work>())
+	{
+	}
 
 	Mods::~Mods() = default;
 
@@ -209,6 +212,33 @@ namespace mods
 		}
 	}
 
+	// Makes the folder of a mod; false when it was stopped. show: is told how far it is, from 0 to 1.
+	static bool Get(const Choice& mod, const std::string& packed, const std::string& folder, const std::atomic<bool>& isStopped,
+		const std::function<void(float part)>& show)
+	{
+		if (mod.racers)
+		{
+			files::WriteRacers(folder, mod.racers);
+			return true;
+		}
+		if (files::FreeSpace(NSTemporaryDirectory().UTF8String) < mod.size * 2)
+		{
+			files::Fail("there is not enough free space on the device.");
+		}
+		const auto goOn = [&](int64_t bytes)
+		{
+			show((1 - kForUnpacking) * float(bytes) / float(mod.size));
+			return !isStopped;
+		};
+		if (!FetchFromShop(mod, packed, goOn))
+		{
+			return false;
+		}
+		files::UnpackMod(packed, {mod.version, mod.character}, folder,
+			[&](int64_t bytes, int64_t of) { show(1 - kForUnpacking + kForUnpacking * float(bytes) / float(of)); });
+		return true;
+	}
+
 	void Mods::Fetch(ModPointer mod, const Choice& chosen)
 	{
 		if (m_fetching)
@@ -239,21 +269,9 @@ namespace mods
 			std::error_code error;
 			try
 			{
-				if (files::FreeSpace(NSTemporaryDirectory().UTF8String) < choice.size * 2)
-				{
-					files::Fail("there is not enough free space on the device.");
-				}
 				std::filesystem::remove_all(unfinished, error);
-				const auto goOn = [&](int64_t bytes)
+				if (Get(choice, packed, unfinished, *isStopped, show))
 				{
-					show((1 - kForUnpacking) * float(bytes) / float(choice.size));
-					return !*isStopped;
-				};
-				if (FetchFromShop(choice, packed, goOn))
-				{
-					files::UnpackMod(packed, choice.version, unfinished,
-						[&](int64_t bytes, int64_t of)
-						{ show(1 - kForUnpacking + kForUnpacking * float(bytes) / float(of)); });
 					std::filesystem::remove_all(folder, error);
 					isThere = !rename(unfinished.c_str(), folder.c_str());
 				}

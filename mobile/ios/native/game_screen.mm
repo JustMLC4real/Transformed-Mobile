@@ -4,7 +4,9 @@
 #include "app/play_watch.h"
 #include "chip/chip_test.h"
 #include "d3d9/scene_scale.h"
+#include "files/mod_places.h"
 #include "launcher/save_file.h"
+#include "mods/mod_library.h"
 #include "player_program.h"
 #include "processor_speed.h"
 #include "run.h"
@@ -91,29 +93,38 @@ namespace
 		}
 	}
 
-	// The player's own saved game, or one that leaves it alone: for the device's test, and with everything unlocked. That one begins
-	// as a copy, for the player's volumes and times.
-	std::string SaveFolder(const std::string& files)
+	// Begins as a copy of this one, when it isn't there yet.
+	std::string FolderFrom(const std::string& folder, const std::string& save)
+	{
+		const std::string own = folder + "/" + SaveFile::kName;
+		mkdir(folder.c_str(), 0770);
+		const std::string data = access(own.c_str(), F_OK) ? ReadFile(save) : "";
+		if (SaveFile::IsGood(data))
+		{
+			WriteFile(own, data);
+		}
+		return folder;
+	}
+
+	// The player's own saved game, or one that leaves it alone: for the device's test, with the saved game of a mod, and with
+	// everything unlocked (from the player's own, for the volumes and times).
+	std::string SaveFolder(const std::string& own)
 	{
 		if (getenv("SASRT_TEST"))
 		{
-			return files + "/save_test";
+			return own + "/save_test";
+		}
+		const char* const chosen = getenv("SASRT_MODS");
+		const std::string mod = mods::FolderWithSave(g_gameFolder, chosen ? chosen : "");
+		if (!mod.empty())
+		{
+			return FolderFrom(mods::SaveFolderOf(own, mod), g_gameFolder + "/mods/" + mod + "/" + files::kSaveOfMod);
 		}
 		if (!getenv("SART_UNLOCKALL"))
 		{
-			return files + "/save";
+			return own + "/save";
 		}
-		const std::string unlocked = files + "/save_unlocked", name = std::string("/") + SaveFile::kName;
-		mkdir(unlocked.c_str(), 0770);
-		if (access((unlocked + name).c_str(), F_OK))
-		{
-			const SaveFile save(files);
-			if (save.IsThere())
-			{
-				WriteFile(unlocked + name, ReadFile(save.Path()));
-			}
-		}
-		return unlocked;
+		return FolderFrom(own + "/save_unlocked", SaveFile(own).Path());
 	}
 
 	void SetHasGame(bool has)

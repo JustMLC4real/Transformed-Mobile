@@ -27,6 +27,8 @@ namespace mods
 		std::string name;
 		int64_t size = 0;
 		std::string url, md5, version;
+		std::string character; // only those that are called so; nothing: all of them
+		int racers = 0;        // in a race; then there is nothing to download
 	};
 
 	// What only its own page has.
@@ -34,5 +36,6 @@ namespace mods
 	{
 		std::string about;
 		std::vector<Choice> choices; // more than one: the player has to choose; none: nothing that the game can use
+		bool isPartlyForWindows = false; // and that part does nothing here
 	};
 } // namespace mods

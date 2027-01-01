@@ -8,9 +8,9 @@ namespace files
 {
 	namespace
 	{
-		// The folders that the PC version's packs have.
+		// The folders that the PC version's packs have, and the two beside them.
 		const std::set<std::string> kFolders = {"characters", "config", "fecharacters", "frontend", "gamedata", "gamemodes",
-			"genericfx", "levels", "localcharacters", "ui", "weapons"};
+			"genericfx", "levels", "localcharacters", "movies", "sound", "ui", "weapons"};
 		const char* const kForWindows[] = {".exe", ".dll", ".asi", ".bat", ".ps1"};
 
 		bool EndsWith(const std::string& text, const std::string& end)
@@ -54,6 +54,21 @@ namespace files
 			return parts;
 		}
 
+		// movies/a.usm or sound/b.pck, and nothing else that is in those folders.
+		bool IsForNothing(const std::string& place)
+		{
+			const size_t slash = place.find('/');
+			const std::string folder = place.substr(0, slash), file = place.substr(slash + 1);
+			const bool isMovie = folder == "movies", isSound = folder == "sound";
+			return (isMovie || isSound) && (file.find('/') != std::string::npos || file.size() < 5 || !EndsWith(file, isMovie ? ".usm" : ".pck"));
+		}
+
+		// Settings of ReShade, which most makers of a look for the game use.
+		bool IsPreset(const std::string& file)
+		{
+			return file == "reshade.ini" || (EndsWith(file, ".ini") && file.find("preset") != std::string::npos);
+		}
+
 		// A character in a folder of its own, without the folder that this belongs in: name/name.cpu.spc.
 		std::string CharacterFileOf(const std::vector<std::string>& parts)
 		{
@@ -68,19 +83,22 @@ namespace files
 		}
 	} // namespace
 
+	const std::string kSaveOfMod = "save/ast_save.bin", kPresetsOfMod = "look/";
+
 	bool CanUseMod(const std::vector<std::string>& paths)
 	{
-		bool hasFiles = false;
-		for (const std::string& path : paths)
-		{
-			const std::string name = Small(Tidy(path));
-			if (std::any_of(std::begin(kForWindows), std::end(kForWindows), [&](const char* end) { return EndsWith(name, end); }))
+		return std::any_of(paths.begin(), paths.end(), [](const std::string& path) { return !PlacesOfModFile(path).empty(); });
+	}
+
+	bool HasWindowsPart(const std::vector<std::string>& paths)
+	{
+		return std::any_of(paths.begin(), paths.end(),
+			[](const std::string& path)
 			{
-				return false;
-			}
-			hasFiles |= !PlacesOfModFile(path).empty();
-		}
-		return hasFiles;
+				const std::string name = Small(Tidy(path));
+				return std::any_of(
+					std::begin(kForWindows), std::end(kForWindows), [&](const char* end) { return EndsWith(name, end); });
+			});
 	}
 
 	std::vector<std::string> PlacesOfModFile(const std::string& path)
@@ -89,6 +107,10 @@ namespace files
 		if (std::find(parts.begin(), parts.end(), "..") != parts.end())
 		{
 			return {};
+		}
+		if (parts.back() == "ast_save.bin")
+		{
+			return {kSaveOfMod};
 		}
 		for (size_t i = 0; i + 1 < parts.size(); ++i)
 		{
@@ -99,8 +121,12 @@ namespace files
 				{
 					place += "/" + parts[next];
 				}
-				return {place};
+				return IsForNothing(place) ? std::vector<std::string>{} : std::vector<std::string>{place};
 			}
+		}
+		if (IsPreset(parts.back()))
+		{
+			return {kPresetsOfMod + parts.back()};
 		}
 		const std::string character = CharacterFileOf(parts);
 		if (character.empty())
@@ -131,20 +157,30 @@ namespace files
 	std::vector<std::string> VersionsOfMod(const std::vector<std::string>& paths)
 	{
 		std::map<std::string, std::set<std::string>> versionsOfPlace;
+		std::set<std::string> versions;
 		for (const std::string& path : paths)
 		{
 			for (const std::string& place : PlacesOfModFile(path))
 			{
 				versionsOfPlace[place].insert(VersionOfModFile(path));
+				versions.insert(VersionOfModFile(path));
 			}
 		}
-		std::set<std::string> versions;
+		std::set<std::string> rivals;
 		for (const auto& [place, found] : versionsOfPlace)
 		{
 			if (found.size() > 1)
 			{
-				versions.insert(found.begin(), found.end());
+				rivals.insert(found.begin(), found.end());
 			}
+		}
+		if (rivals.empty())
+		{
+			return {};
+		}
+		if (!rivals.count("")) // (what is in no folder goes with each of them)
+		{
+			versions.erase("");
 		}
 		return {versions.begin(), versions.end()};
 	}

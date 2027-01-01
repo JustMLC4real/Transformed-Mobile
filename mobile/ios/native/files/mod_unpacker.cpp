@@ -2,6 +2,7 @@
 #include "files/disk.h"
 #include "files/mod_places.h"
 #include "files/supply.h"
+#include "launcher/save_file.h"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -49,9 +50,36 @@ namespace files
 			}
 			return size;
 		}
+
+		// Of several presets the one that ReShade's own settings name becomes the look (guest/src/scene/SlSceneLook.cpp).
+		void ChooseLook(const std::string& folder)
+		{
+			const std::filesystem::path presets = folder + "/" + kPresetsOfMod, own = presets / "reshade.ini";
+			if (!std::filesystem::is_directory(presets))
+			{
+				return;
+			}
+			std::filesystem::path used = own;
+			for (const auto& entry : std::filesystem::directory_iterator(presets))
+			{
+				used = entry.path() != own ? entry.path() : used;
+			}
+			const std::string settings = ReadFile(own.string());
+			const size_t line = settings.rfind("PresetPath=", 0) == 0 ? 0 : settings.find("\nPresetPath=");
+			if (line != std::string::npos)
+			{
+				const size_t start = settings.find('=', line) + 1;
+				std::string name = settings.substr(start, settings.find_first_of("\r\n", start) - start);
+				name = name.substr(name.find_last_of("\\/") + 1);
+				std::transform(name.begin(), name.end(), name.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; });
+				used = !name.empty() && std::filesystem::exists(presets / name) ? presets / name : used;
+			}
+			std::filesystem::rename(used, folder + "/look.ini");
+			std::filesystem::remove_all(presets);
+		}
 	} // namespace
 
-	void UnpackMod(const std::string& packed, const std::string& version, const std::string& folder,
+	void UnpackMod(const std::string& packed, const ModPart& part, const std::string& folder,
 		const std::function<void(int64_t, int64_t)>& progress)
 	{
 		const FileList files = FilesInPacked(packed);
@@ -65,16 +93,16 @@ namespace files
 		int64_t size = 0;
 		for (const auto& file : files)
 		{
-			const size_t places = PlacesOfModFile(file->path).size();
+			const std::vector<std::string> places = PlacesOfModFile(file->path);
 			const std::string its = VersionOfModFile(file->path);
 			const bool isOfAll = std::find(versions.begin(), versions.end(), its) == versions.end();
-			if (places && (isOfAll || its == version))
+			if (!places.empty() && (isOfAll || its == part.version) && places[0].find("/" + part.character) != std::string::npos)
 			{
 				wanted.push_back(file);
-				size += file->size * int64_t(places);
+				size += file->size * int64_t(places.size());
 			}
 		}
-		if (wanted.empty() || !CanUseMod(names))
+		if (wanted.empty())
 		{
 			Fail("there is nothing in it for the game");
 		}
@@ -88,6 +116,21 @@ namespace files
 		{
 			done += Unpack(*file, folder);
 			progress(done, size);
+		}
+		const std::string save = folder + "/" + kSaveOfMod;
+		if (std::filesystem::exists(save) && !SaveFile::IsGood(ReadFile(save)))
+		{
+			FailDamaged();
+		}
+		ChooseLook(folder);
+	}
+
+	void WriteRacers(const std::string& folder, int racers)
+	{
+		std::filesystem::create_directories(folder);
+		if (!WriteFile(folder + "/racers.txt", std::to_string(racers)))
+		{
+			Fail("there is not enough free space on the device.");
 		}
 	}
 } // namespace files
