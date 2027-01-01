@@ -265,8 +265,15 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 	case RaceNetMessageFactory::kMessage_RaceComplete:
 		return false;
 	case RaceNetMessageFactory::kMessage_LaunchWeapon:
+	{
+		const int kFromNobody = 4;  // (NetMessage_LaunchWeapon.cpp: such as those of the track)
+		if ((static_cast<NetMessage_LaunchWeapon&>(said).m_flags & kFromNobody) != 0)
+		{
+			return true;
+		}
 		racer = static_cast<NetMessage_LaunchWeapon&>(said).m_racer;
 		break;
+	}
 	case RaceNetMessageFactory::kMessage_ContinualFiring:
 		static_cast<NetMessage_ContinualFiring&>(said).GetParameters(value, racer, other);
 		break;
@@ -286,7 +293,28 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 		racer = static_cast<NetMessage_StartBoostLevel&>(said).GetRacerIndex();
 		break;
 	case RaceNetMessageFactory::kMessage_RespotRacer:
+	{
 		racer = static_cast<NetMessage_RespotRacer&>(said).GetRacerIndex();
+		SlSimdMath::SlVector4 place[3];
+		float speed = 0.0f;
+		bool keepsSpeed = false;
+		unsigned int kind = 0;
+		unsigned int driveMode = 0;
+		int lap = -1;
+		static_cast<NetMessage_RespotRacer&>(said).GetParameters(place[0], place[1], place[2], speed, keepsSpeed, kind, lap, driveMode);
+		// (the lap goes along: nobody gets to the last one by a respot)
+		const Racer* const car = RaceHandler::GetCar(racer);
+		if (car == 0 || car->m_pRacerStats == 0 || lap > car->m_pRacerStats->m_currentLap + 1)
+		{
+			return false;
+		}
+		break;
+	}
+	// what somebody runs into is told by the own game
+	case RaceNetMessageFactory::kMessage_PhantomRacerCollision:
+	case RaceNetMessageFactory::kMessage_RacerWeaponPodCollision:
+	case RaceNetMessageFactory::kMessage_BeginWeaponPodAttract:
+		racer = static_cast<NetMessage_RacerCollision&>(said).m_racerId;
 		break;
 	case RaceNetMessageFactory::kMessage_RacerChangeNavLine:
 		racer = static_cast<NetMessage_ChangeNavLine&>(said).GetRacerIndex();
@@ -313,11 +341,11 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 		{
 			static_cast<NetMessage_RaceModeEvent2&>(said).GetParameters(racer, event, value, other);
 		}
-		if (event == eRaceModeEvent_GameWon)
+		if (event == eRaceModeEvent_GameWon || event == eRaceModeEvent_Finished)
 		{
 			return false;
 		}
-		if (event != eRaceModeEvent_Eliminated && event != eRaceModeEvent_Finished)
+		if (event != eRaceModeEvent_Eliminated)
 		{
 			return true;
 		}

@@ -20,6 +20,7 @@
 #include "NetMatch.h"
 #include "Libraries/Race/Source/INetMessageFactory.h"
 #include "NetMatchPeer.h"
+#include "Libraries/Race/Source/NetworkLogFileEvent.h"
 #include "NetPlay.h"
 #include <stdlib.h>
 #include <string.h>
@@ -278,6 +279,7 @@ void SumoNet::NetMessageManagerOnline::OnMessageReceived(SumoNet::NetInPacket& p
 	message->Read(packet);
 	if (ms_maySay != 0 && !ms_maySay(*message, sender))
 	{
+		RaceNetDebugPrintf("Refused a message of type %u\n", type);
 		m_pFactory->DestroyMessage(message);
 		return;
 	}
