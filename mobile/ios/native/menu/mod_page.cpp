@@ -159,7 +159,7 @@ namespace menu
 		}
 		else if (!page)
 		{
-			DrawState(canvas, Say("Getting the mods..."), left, right, top, kWhite);
+			DrawState(canvas, Say("Getting this mod..."), left, right, top, kWhite);
 		}
 		else if (page->choices.empty())
 		{

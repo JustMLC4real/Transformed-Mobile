@@ -236,7 +236,7 @@ public final class MenuView extends View {
       invalidate();
       return true;
     }
-    if (from == Page.PADS || from == Page.BUTTONS) {
+    if (from == Page.PADS || from == Page.BUTTONS || from == Page.CREDITS) {
       show(Page.SETTINGS);
       settingsPage.showGeneral(true);
       items.focus = settingsPage.itemOf(from);
@@ -261,8 +261,6 @@ public final class MenuView extends View {
   /** The main menu's item that leads to a page. */
   private static int homeItemOf(Page page) {
     switch (page) {
-      case CREDITS:
-        return 4; // (after the tabs)
       case FILES:
         return 3;
       case MODS:

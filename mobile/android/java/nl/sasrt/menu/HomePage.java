@@ -68,16 +68,14 @@ public final class HomePage extends MenuPage {
   /** What is needed now and then: at the top, with letters that are alike and not higher than those of the tabs. */
   private void drawButtons(Canvas canvas) {
     float high = Math.min(LABEL, nameHeight);
-    for (String label : new String[] {say("CREDITS"), say("UPDATES"), say("SAVE LOG")}) {
+    for (String label : new String[] {say("UPDATES"), say("SAVE LOG")}) {
       high = Math.min(high, LABEL * (BUTTON_WIDTH - BESIDE_LABEL) / painter.bold.width(label, LABEL));
     }
     float left = layout.right - BUTTON_WIDTH;
-    button(canvas, left, 46, layout.right, 98, say("CREDITS"), high, false, say("Who made this app and the game"),
-        () -> menu.show(MenuView.Page.CREDITS));
-    button(canvas, left, 110, layout.right, 162, say("UPDATES"), high, false,
+    button(canvas, left, 46, layout.right, 98, say("UPDATES"), high, false,
         say("Looks whether there is a new version of this app"), menu.host::lookForUpdate);
     if (status.update != null) { // there is a new one: a star on its corner
-      painter.drawPicture(canvas, painter.pictures.star, left + 2, 114, 38, 255);
+      painter.drawPicture(canvas, painter.pictures.star, left + 2, 50, 38, 255);
     }
     button(canvas, layout.left, 46, layout.left + BUTTON_WIDTH, 98, say("SAVE LOG"), high, false,
         say("Puts what happened at the last start in a file, for when something goes wrong"), menu.host::saveLog);

@@ -182,7 +182,7 @@ final class ModPage extends MenuPage {
       });
       drawState(canvas, mods.problem, left, right, bottom, MenuPainter.GOLD);
     } else if (page == null) {
-      drawState(canvas, say("Getting the mods..."), left, right, top, Color.WHITE);
+      drawState(canvas, say("Getting this mod..."), left, right, top, Color.WHITE);
     } else if (page.choices.isEmpty()) {
       drawState(canvas, say("This mod only changes a part of the game that Windows needs. There is nothing for it to do here."), left, right, top, MenuPainter.GOLD);
     } else {

@@ -34,6 +34,7 @@ final class SettingsPage extends MenuPage {
     QUICK_START,
     READOUT,
     UNLOCK_ALL,
+    CREDITS,
     CONTROLS,
     TOUCH_BUTTONS,
     TOUCH_SHAKE,
@@ -47,11 +48,12 @@ final class SettingsPage extends MenuPage {
 
   /** What they are in: few enough in each to see all at once. */
   private static final General[][] PARTS = {
-      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.QUICK_START, General.READOUT,
-          General.UNLOCK_ALL},
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.DREAMCAST_LOGO, General.QUICK_START, General.UNLOCK_ALL,
+          General.CREDITS},
       {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
-      {General.GRAPHICS_DRIVER, General.RENDERER}, {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
-  private static final int LANGUAGE_PART = 0;
+      {General.GRAPHICS_DRIVER, General.RENDERER, General.READOUT},
+      {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
+  private static final int GAME_PART = 0;
   private static final int CONTROLS_PART = 1;
 
   /** How many buttons are above the settings of a level. */
@@ -107,12 +109,14 @@ final class SettingsPage extends MenuPage {
   }
 
   int languageItem() {
-    return open(LANGUAGE_PART, General.LAUNCHER_LANGUAGE);
+    return open(GAME_PART, General.LAUNCHER_LANGUAGE);
   }
 
   /** The row that leads to a page. */
   int itemOf(MenuView.Page page) {
-    return open(CONTROLS_PART, page == MenuView.Page.PADS ? General.PAD_BUTTONS : General.TOUCH_BUTTONS);
+    return page == MenuView.Page.CREDITS
+        ? open(GAME_PART, General.CREDITS)
+        : open(CONTROLS_PART, page == MenuView.Page.PADS ? General.PAD_BUTTONS : General.TOUCH_BUTTONS);
   }
 
   @Override
@@ -377,6 +381,9 @@ final class SettingsPage extends MenuPage {
       case UNLOCK_ALL:
         fillUnlockAllRow();
         break;
+      case CREDITS:
+        fillCreditsRow();
+        break;
       case CONTROLS:
         fillControlsRow();
         break;
@@ -426,6 +433,13 @@ final class SettingsPage extends MenuPage {
     row.canGoLower = colour.canStep(-1);
     row.canGoHigher = colour.canStep(1);
     row.step = colour::step;
+  }
+
+  private void fillCreditsRow() {
+    row.name = say("Credits");
+    row.help = say("Who made this app and the game");
+    row.label = say("Show");
+    row.open = () -> menu.show(MenuView.Page.CREDITS);
   }
 
   private void fillControlsRow() {
