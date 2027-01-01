@@ -110,7 +110,8 @@ namespace SumoNet
 				const bool targetFirst = sourceEnd > targetEnd;
 				const bool sourceFirst = sourceEnd < targetEnd;
 				const unsigned int next = sourceFirst ? sourceEnd : targetEnd;
-				unsigned char part = static_cast<unsigned char>(0xFF >> (static_cast<unsigned char>(at - sourceEnd) + 8)) & *source;
+				// (the original shifts by the places to skip and 256, which only a PC takes as the places alone)
+				unsigned char part = static_cast<unsigned char>(0xFF >> (static_cast<int>(at) - sourceEnd + 8)) & *source;
 				if (sourceFirst)
 				{
 					part <<= leftShift;
