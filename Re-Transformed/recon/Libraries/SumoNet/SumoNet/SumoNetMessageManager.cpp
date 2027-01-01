@@ -166,6 +166,14 @@ SumoNet::NetMessageManagerOnline::~NetMessageManagerOnline()
 
 void SumoNet::NetMessageManagerOnline::SendMessage(SumoNet::NetMessage* message, int deliveryType)
 {
+	// Not in the original, where every game tells that a racer spun on the track: what the others refuse isn't done here
+	// either, or the games no longer agree (on its lives). The driver's own game tells it.
+	if (ms_maySay != 0 && m_pMatch->m_pMyPeer != 0 && !ms_maySay(*message, m_pMatch->m_pMyPeer))
+	{
+		RaceNetDebugPrintf("Left a message of type %u to its driver\n", static_cast<unsigned int>(message->m_type));
+		m_pFactory->DestroyMessage(message);
+		return;
+	}
 	SumoNet::NetSizedOutPacket<256> packet;
 	unsigned int value = deliveryType;
 	SumoNet::BitPacker::PackBits(value, 1, packet.m_pData, packet.m_bitPos);

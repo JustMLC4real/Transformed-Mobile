@@ -36,8 +36,13 @@ bool RaceNetPlay::IsDrivenBy(int racer, const SumoNet::NetMatchPeer* peer)
 	}
 	const SumoNet::NetMatchSetupState* const setup = match->GetSetupState();
 	const SumoNet::NetMatchPeer* const driver = setup->IsHumanPlayer(racer, 0) ? match->GetPeer(setup->GetPlayerId(racer, 0).GetPeerId()) : 0;
+	if (driver != 0)
+	{
+		return peer == driver;
+	}
 	const Racer* const car = RaceHandler::GetCar(racer);
-	return driver != 0 ? peer == driver : car != 0 && !car->IsLocallyControlled();
+	const bool isMe = peer == match->m_pMyPeer;
+	return car != 0 && (car->IsLocallyControlled() != 0) == isMe;
 }
 
 RaceNetPlay::RaceNetPlay(int a, int b, int localIndex) : SumoNet::NetPlay(a, b)

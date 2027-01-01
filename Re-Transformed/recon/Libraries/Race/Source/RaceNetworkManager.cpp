@@ -294,11 +294,14 @@ static bool RaceNetworkManager_MaySay(const SumoNet::NetMessage& message, const 
 	case RaceNetMessageFactory::kMessage_LaunchWeapon:
 	{
 		const int kFromNobody = 4;  // (NetMessage_LaunchWeapon.cpp: such as those of the track)
-		if ((static_cast<NetMessage_LaunchWeapon&>(said).m_flags & kFromNobody) != 0)
+		const NetMessage_LaunchWeapon& weapon = static_cast<NetMessage_LaunchWeapon&>(said);
+		// (an explosion is told by who was hit, and is of who fired: WeaponObject::Explode)
+		const bool explosion = weapon.m_type >= kWPN_EXPLOSION_BOMB && weapon.m_type <= kWPN_EXPLOSION_ALL_STAR_MINE;
+		if (explosion || (weapon.m_flags & kFromNobody) != 0)
 		{
 			return true;
 		}
-		racer = static_cast<NetMessage_LaunchWeapon&>(said).m_racer;
+		racer = weapon.m_racer;
 		break;
 	}
 	case RaceNetMessageFactory::kMessage_ContinualFiring:
