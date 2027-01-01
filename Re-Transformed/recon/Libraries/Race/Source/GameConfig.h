@@ -7,6 +7,7 @@
 #include "WeaponFxDefinitionType.h"
 #include "SlCore/Common/SlColour.h"
 #include "GenHashTable_GameHashes.h"
+#include "Libraries/Race/Source/GameManager.h"
 
 class RacerInfo;
 class TrackInfo;
@@ -14,17 +15,17 @@ class TrackInfo;
 class GameConfig
 {
 public:
-	void CompleteGrid(std::vector<SlStringT<char> >&);  // 0x006A6FE0
+	void CompleteGrid(std::vector<SlStringT<char> >& names);  // 0x006A6FE0
 	GameConfig();  // 0x006A5E90
 	void Reset();  // 0x006A5CE0
-	int SetEventInfo(const SlStringT<char>&);  // 0x006A5DD0
-	int SetEventInfo(unsigned int);  // 0x006A5E00
-	void SetReplayMode(EReplayMode);  // 0x006A5E30
+	int SetEventInfo(const SlStringT<char>& name);  // 0x006A5DD0
+	int SetEventInfo(unsigned int id);  // 0x006A5E00
+	void SetReplayMode(EReplayMode mode);  // 0x006A5E30
 	int IsAllAI();  // 0x006A5E40
-	void AddCar(const SlStringT<char>&, EControlTypes, unsigned int);  // 0x006A6880
-	void AddCar(unsigned int, EControlTypes, unsigned int);  // 0x006A6B80
-	void AddTrack(const SlStringT<char>&, bool);  // 0x006A6CD0
-	void AddTrack(unsigned int, bool);  // 0x006A6E00
+	void AddCar(const SlStringT<char>& name, EControlTypes type, unsigned int flag);  // 0x006A6880
+	void AddCar(unsigned int hash, EControlTypes type, unsigned int flag);  // 0x006A6B80
+	void AddTrack(const SlStringT<char>& name, bool mirrored);  // 0x006A6CD0
+	void AddTrack(unsigned int hash, bool mirrored);  // 0x006A6E00
 	void CompleteGrid();  // 0x006A6EF0
 
 	EventInfo* m_pEvent; // +0x0
@@ -60,10 +61,9 @@ public:
 	EReplayMode m_replayMode; // +0x114
 };
 
-extern GameConfig g_GameConfig;  // 0x00BC7430
 inline bool GameConfig_IsApprovalsViewerEvent()  // 0x006A7460, a header inline (SumoHash("ApprovalsViewer"))
 {
-	const EventInfo* const event = g_GameConfig.m_pEvent;
+	const EventInfo* const event = GameManager::m_GameConfig.m_pEvent;
 	bool result = false;
 	if (event != 0)
 	{
@@ -96,8 +96,8 @@ public:
 	~RacerInfo();  // 0x006A5E70
 	// operator=(const RacerInfo&);  // 0x006A5F30
 	RacerInfo();  // 0x006A6850
-	unsigned int GetMiniMapIcon(int);  // 0x006D9970
-	void Populate(Column*);  // 0x006DAEA0
+	unsigned int GetMiniMapIcon(int mode);  // 0x006D9970
+	void Populate(Column* column);  // 0x006DAEA0
 
 	unsigned int m_hash; // +0x0
 	const char* m_pDisplayName; // +0x4

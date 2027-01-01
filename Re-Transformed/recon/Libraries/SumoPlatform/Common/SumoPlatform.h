@@ -34,16 +34,16 @@ public:
 	};
 
 	void Shutdown();  // 0x0048B610
-	void AddEventListener(void (*function)(int, void*, void*), void* user);  // 0x0048B8B0
+	void AddEventCallbackFunc(void (*function)(int, void*, void*), void* user);  // 0x0048B8B0
 	static SlThread_Platform ms_UpdateThread;  // 0x00BC1C04
 	static int m_bIsRunning;  // 0x00E9A96C
 	static SlSemaphoreSlow ms_EndThreadSemaphore;  // 0x00EC1B94
 	static SumoPlatform* GetInstance();  // 0x004173C0
 	SumoPlatform();  // 0x0048B3B0
-	int PreInit(SumoPlatformPreInitData&);  // 0x0048B440
-	int Init(SumoPlatformInitData&);  // 0x0048B500
-	int ShowSignInUI(unsigned int, unsigned int);  // 0x0048B830
-	int ShowUI(int, unsigned int, void*);  // 0x0048B860
+	int PreInit(SumoPlatformPreInitData& data);  // 0x0048B440
+	int Init(SumoPlatformInitData& data);  // 0x0048B500
+	int ShowSignInUI(unsigned int, unsigned int flags);  // 0x0048B830
+	int ShowUI(int type, unsigned int, void*);  // 0x0048B860
 
 	SlMutex m_lock; // +0x0
 	std::vector<SumoPlatformListener> m_eventListeners; // +0x1C
@@ -56,6 +56,7 @@ public:
 	int m_localeCountry; // +0x2F0
 	SumoUserManager m_userManager; // +0x2F4
 	AchievementSystem m_achievements; // +0x328
+	static SumoPlatform* ms_pSingletonObj;  // 0x00E9A968
 };
 
 extern int g_bExitGameRequestReceived;  // 0x00BC3E24 (any update may set it)

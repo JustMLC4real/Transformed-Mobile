@@ -9,9 +9,9 @@
 #include "SlMaths/Common/SlMathsConstants.h"
 #include <xmmintrin.h>
 
-float g_CarInAirSetup_aftertouchMax = 0.43633232f;  // 0x00BC33D8 25 degrees (in radians) per second
+float g_CarInAirSetup_aftertouchMax = 25.0f * kDegreesToRadians;  // 0x00BC33D8 25 degrees (in radians) per second
 // tuning defaults kept in writable data
-float g_CarInAirSetup_aftertouchAccel = 0.34906584f;  // 0x00BC3404 20 degrees (in radians) per second per second
+float g_CarInAirSetup_aftertouchAccel = 20.0f * kDegreesToRadians;  // 0x00BC3404 20 degrees (in radians) per second per second
 
 CarInAirSetup::CarInAirSetup()
 {
@@ -266,7 +266,7 @@ CarGeneralSetup::CarGeneralSetup()
 	m_bulletCollisionMask = 0;
 	m_collisionType = 1;
 	m_collisionFlags = 0xFFFFFFFF;
-	m_collisionGroup = 0;
+	m_wallMaterial = 0;
 	m_groundMaterial = 0xFFFFFFFF;
 	m_trackGravityMaterials = 0;
 	m_suspensionFlags = 0;

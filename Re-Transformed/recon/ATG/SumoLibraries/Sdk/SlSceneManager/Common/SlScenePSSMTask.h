@@ -1,5 +1,5 @@
 #pragma once
-#include "SlModelWorkInstance.h"
+#include "SlModelInstanceData.h"
 #include "SlSceneManager/PcDx9/SlScenePSSMTask_Platform.h"
 #include "SlMaths/Common/SlCullSphere.h"
 #include "SlSceneViewState.h"
@@ -12,7 +12,7 @@ class SlSceneEntity;
 class SlSceneManager;
 class SlSceneSortList;
 class SlVertexDeclaration;
-struct SlModelWorkInstance;
+struct SlModelInstanceData;
 namespace SlSimdMath { class SlVector4; }
 
 class SlScenePSSMTask : public SlSceneTask
@@ -21,17 +21,17 @@ public:
 	int Id() const;  // 0x00643D70
 	static int ClassId() { static int s_id = SlSceneRtti::CreateId(); return s_id; }
 	void Invalidate();  // 0x00642F90
-	void SetLightMatrix(const SlSimdMath::SlMatrix4&);  // 0x00642FC0
+	void SetLightMatrix(const SlSimdMath::SlMatrix4& matrix);  // 0x00642FC0
 	bool FollowsLight(const SlSimdMath::SlMatrix4&);  // not in the original
-	void EstimateWorldSphere(SlRenderContext&, SlSceneManager*);  // 0x006430C0
-	void Init(SlRenderContext&, unsigned int, unsigned int);  // 0x006431A0
+	void EstimateWorldSphere(SlRenderContext&, SlSceneManager* manager);  // 0x006430C0
+	void Init(SlRenderContext& context, unsigned int size, unsigned int splits);  // 0x006431A0
 	void UpdateSplits(SlRenderContext&, SlSceneManager*);  // 0x00643350
 	SlScenePSSMTask();  // 0x00643B90
-	int Is(unsigned int);  // 0x00643DA0
-	void RenderScene(SlRenderContext&, SlSceneManager*, unsigned int, float);  // 0x00643F20
-	void ThreadProcess(SlRenderContext&, SlSceneSortList*, unsigned int);  // 0x006440C0
-	void Process(SlRenderContext&, SlSceneManager*);  // 0x00644370
-	void RangeTestCallback(const SlSimdMath::SlVector4&, float, SlCullSphere*, SlSceneEntity*, SlSceneViewState);  // 0x00644760
+	int Is(unsigned int id);  // 0x00643DA0
+	void RenderScene(SlRenderContext& context, SlSceneManager* manager, unsigned int split, float minimumSize);  // 0x00643F20
+	void ThreadProcess(SlRenderContext& context, SlSceneSortList* list, unsigned int minimumSize);  // 0x006440C0
+	void Process(SlRenderContext& context, SlSceneManager* manager);  // 0x00644370
+	void RangeTestCallback(const SlSimdMath::SlVector4&, float, SlCullSphere*, SlSceneEntity* entity, SlSceneViewState);  // 0x00644760
 
 	SlSimdMath::SlMatrix4 m_lightMatrix; // +0x110
 	SlSimdMath::SlMatrix4 m_lightSource; // +0x150
@@ -54,7 +54,7 @@ public:
 	SlResPtr<SlVertexDeclaration> m_vertexDeclaration; // +0x470
 	SlScenePSSMTask_Platform m_platform; // +0x474
 	int m_autoSplitDistances; // +0x480
-	SlModelWorkInstance m_instances[512]; // +0x490
+	SlModelInstanceData m_instances[512]; // +0x490
 	unsigned int m_lightLayerMask; // +0x22490
 	SlCullSphere m_worldSphere; // +0x224A0
 	// Not in the original (one column of splits, so the texture's height capped a split at the most a texture can be

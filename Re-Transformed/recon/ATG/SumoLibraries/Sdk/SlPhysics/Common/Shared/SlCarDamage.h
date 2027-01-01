@@ -1,5 +1,5 @@
 #pragma once
-#include "CarDamageWheel.h"
+#include "CarDamageBentAxle.h"
 #include "CarPhysics.h"
 #include "SlPhysics/Common/SlPhysicsManagerClass.h"
 
@@ -28,13 +28,13 @@ public:
 			manager->RemoveBody(m_pBody);
 		}
 	}
-	CarDamage(CarPhysics&);  // 0x004D80D0
+	CarDamage(CarPhysics& car);  // 0x004D80D0
 
 	CarPhysics* m_pCar; // +0x4
 	float m_savedLinearDamping; // +0x8
 	float m_savedAngularDamping; // +0xC
 	unsigned int m_restoreDamping; // +0x10
-	CarDamageWheel m_wheels[4]; // +0x14
+	CarDamageBentAxle m_wheels[4]; // +0x14
 	SlBody* m_pWheelBodies[4]; // +0x44
 	SlBody* m_pBody; // +0x54
 };

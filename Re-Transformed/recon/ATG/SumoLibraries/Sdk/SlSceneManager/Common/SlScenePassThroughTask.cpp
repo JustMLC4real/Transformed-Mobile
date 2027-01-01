@@ -48,7 +48,7 @@ void SlScenePassThroughTask::Process(SlRenderContext& context, SlSceneManager*)
 	float* const constants = m_material->LockConstants(context, 0);
 	int width;
 	int height;
-	m_renderTarget.m_colour[0].m_texture->m_platform.GetSize(&width, &height);
+	m_renderTarget.m_colour[0].m_texture->m_platform.GetRenderSize(&width, &height);
 	constants[0] = 0.5f / static_cast<float>(width);
 	constants[1] = 0.5f / static_cast<float>(height);
 	constants[2] = 0.0f;
@@ -67,7 +67,8 @@ void SlScenePassThroughTask::Process(SlRenderContext& context, SlSceneManager*)
 	state.m_bits2.m_cullEnable = 0;
 	if (m_blend != 0)
 	{
-		state.m_masks[0] = SlRenderStateMask0_BlendEnable | SlRenderStateMask0_SrcBlend | SlRenderStateMask0_DestBlend | SlRenderStateMask0_DepthEnable | SlRenderStateMask0_DepthWriteEnable | SlRenderStateMask0_CullCounterClockwise | SlRenderStateMask0_CullEnable;
+		state.m_masks[0] = SlRenderStateMask0_BlendEnable | SlRenderStateMask0_SrcBlend | SlRenderStateMask0_DestBlend | SlRenderStateMask0_DepthEnable |
+			SlRenderStateMask0_DepthWriteEnable | SlRenderStateMask0_CullCounterClockwise | SlRenderStateMask0_CullEnable;
 		state.m_bits.m_blendEnable = SlRenderStateBlendEnable_Target0;
 		state.m_bits2.m_blendEnable = 0;
 		state.m_bits.m_srcBlend = SlBlendFactor_SrcAlpha;

@@ -16,23 +16,23 @@ public:
 	SeManagerBase* GetManager() const;  // 0x0045EE20
 	int GetManagerListVisible();  // 0x0045EE40
 	unsigned int GetMetaFileSerialise() const;  // 0x0045EE50
-	void SetMetaFileSerialise(unsigned int);  // 0x0045EE60
+	void SetMetaFileSerialise(unsigned int serialise);  // 0x0045EE60
 	SE_RTTI* GetSE_RTTIPtr() const;
 	static SE_RTTI m_SE_RTTI;  // 0x00E9F1A8
 	int IsTranslucent();  // 0x0045FC10
-	static void OnCreateStaticData(SlRenderContext&, void*);  // 0x0045EE70
-	static void OnDestroyStaticData(SlRenderContext&, void*);  // 0x0045F110
+	static void OnCreateStaticData(SlRenderContext& context, void*);  // 0x0045EE70
+	static void OnDestroyStaticData(SlRenderContext& context, void*);  // 0x0045F110
 	LavaShader1DefinitionNode();  // 0x0045F1C0
 	~LavaShader1DefinitionNode();  // 0x0045F2F0
-	void OnRegisterAttributes(SeAttribute*, SeMenu*);  // 0x0045F460
+	void OnRegisterAttributes(SeAttribute* attributes, SeMenu*);  // 0x0045F460
 	int OnCreate();  // 0x0045F950
-	void CreateDepthMaterialTask(SlRenderContext&, void*);  // 0x0045F970
+	void OnCreateTask(SlRenderContext& context, void*);  // 0x0045F970
 	int OnPostLoadResolve();  // 0x0045FA50
 	int OnScheduledForDeletion();  // 0x0045FB30
 	void OnScheduledForDeletionTask(SlRenderContext&, void*);  // 0x0045FB80
-	void OnCreateTask(SlRenderContext&, void*);  // 0x0045FC20
-	void SetColourShader(SlRenderContext&);  // 0x0045FDE0
-	void UnSetColourShader(SlRenderContext&);  // 0x0045FEB0
+	void OnUpdateMaterial(SlRenderContext& context, void*);  // 0x0045FC20
+	void SetColourShader(SlRenderContext& context);  // 0x0045FDE0
+	void UnSetColourShader(SlRenderContext& context);  // 0x0045FEB0
 
 	unsigned int m_uiRocks; // +0x80
 	unsigned int m_uiGradient; // +0x84
@@ -57,4 +57,5 @@ public:
 	WaterShaderTextureName m_unknown120; // +0x120
 	WaterShaderTextureName m_unknown140; // +0x140
 	WaterShaderTextureName m_unknown160; // +0x160
+	static SlResPtr<SlMaterial2> sm_pMaterial;  // 0x00EC0040
 };

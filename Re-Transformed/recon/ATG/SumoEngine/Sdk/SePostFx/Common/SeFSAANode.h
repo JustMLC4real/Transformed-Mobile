@@ -22,7 +22,7 @@ public:
 	static SE_RTTI m_SE_RTTI;  // 0x00EB7150
 };
 
-#include "SeFSAAParams.h"
+#include "SeFSAAParameters.h"
 #include "SeSceneGraph/Common/SeInstanceNode.h"
 
 class SeManagerBase;
@@ -49,7 +49,7 @@ public:
 	SeFSAAInstanceNode() {}
 	static SE_RTTI m_SE_RTTI;  // 0x00EB8920
 
-	void OnUpdateForSceneManagerTask(SlRenderContext&, void*);  // 0x00536740
+	void OnUpdateForSceneManagerTask(SlRenderContext&, void* data);  // 0x00536740
 
-	SeFSAAParams m_params; // +0x80
+	SeFSAAParameters m_params; // +0x80
 };

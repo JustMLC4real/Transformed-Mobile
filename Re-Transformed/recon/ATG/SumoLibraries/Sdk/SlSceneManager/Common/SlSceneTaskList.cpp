@@ -7,7 +7,7 @@
 #include "SlSceneAllocator.h"
 
 // the task leaves the list, which lets its reference go
-void SlSceneTaskList::Remove(const SlSceneRef<SlSceneTask>& task)
+void SlSceneTaskList::RemoveTask(const SlSceneRef<SlSceneTask>& task)
 {
 	m_tasks.remove(task.Get());
 	SlSceneRef<SlSceneTask>::Release(task.Get());
@@ -57,13 +57,13 @@ SlSceneTaskList::~SlSceneTaskList()
 	ClearTasks();
 }
 
-void SlSceneTaskList::Add(const SlSceneRef<SlSceneTask>& task)
+void SlSceneTaskList::AddTask(const SlSceneRef<SlSceneTask>& task)
 {
 	m_tasks.push_back(task.Get());
 	InterlockedIncrement(&task->m_refCount);
 }
 
-void SlSceneTaskList::AddFront(const SlSceneRef<SlSceneTask>& task)
+void SlSceneTaskList::AddTaskFront(const SlSceneRef<SlSceneTask>& task)
 {
 	m_tasks.push_front(task.Get());
 	InterlockedIncrement(&task->m_refCount);

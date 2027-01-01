@@ -17,16 +17,16 @@ public:
 	virtual ~WeaponTargetLocator(); // 0x00814AD0
 
 	void DestroyBody();  // 0x008147B0
-	bool IsPointInFOV(const SlSimdMath::SlVector4&);  // 0x008147C0
+	bool IsPointInFOV(const SlSimdMath::SlVector4& point);  // 0x008147C0
 	void Reset();  // 0x00814B10
-	bool IsCarInFront(Racer*);  // 0x00814BC0
+	bool IsCarInFront(Racer* racer);  // 0x00814BC0
 	void CalculateFOVPlanes();  // 0x00814C50
-	void GetWeaponTransform(SlSimdMath::SlMatrix4&);  // 0x00814E40
+	void GetWeaponTransform(SlSimdMath::SlMatrix4& transform);  // 0x00814E40
 	WeaponTargetLocator();  // 0x00814EC0
 	WeaponTarget* UpdatePotentialTargets();  // 0x00814F70
 	void UpdateTargetLocator(float);  // 0x008151C0
 
-	const WeaponAutoAimSetup* m_pSetup; // +0x10
+	const WeaponTargetLocatorSetup* m_pSetup; // +0x10
 	int m_planesBuilt; // +0x14
 	SlSimdMath::SlVector4 m_planes[4]; // +0x20
 	Racer* m_pRacer; // +0x60

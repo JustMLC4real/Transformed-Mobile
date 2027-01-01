@@ -17,11 +17,10 @@ namespace
 	const unsigned int kMaxItems = 48;
 	const unsigned int kMaxListItems = 48;
 	const unsigned int kNumLists = 8;
-	const unsigned int kFlag_Activate = 0x100;
 
 	// the callback lists
 	// Guessed: the names.
-	enum
+	enum CallbackType
 	{
 		kList_PreIntegrate = 0,
 		kList_PostIntegrate = 1,
@@ -417,7 +416,7 @@ void ServiceList::AddService(ServiceBase* service, const char* name, void* objec
 	item.m_flags = flags;
 	service->SetServiceObject(object);
 	m_items[m_numItems] = item;
-	if ((flags & kFlag_Activate) != 0)
+	if ((flags & service_item::kCallback_Activate) != 0)
 	{
 		RegisterServiceCallbacks(m_items[m_numItems]);
 	}

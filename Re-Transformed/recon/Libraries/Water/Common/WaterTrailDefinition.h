@@ -22,14 +22,14 @@ public:
 	SeManagerBase* GetManager() const;  // 0x00457500
 	int GetManagerListVisible();  // 0x00457520
 	unsigned int GetMetaFileSerialise() const;  // 0x00457530
-	void SetMetaFileSerialise(unsigned int);  // 0x00457540
+	void SetMetaFileSerialise(unsigned int serialise);  // 0x00457540
 	SE_RTTI* GetSE_RTTIPtr() const;
 	static SE_RTTI m_SE_RTTI;  // 0x00EB0D78
-	static void OnCreateStaticData(SlRenderContext&, void*);  // 0x00457550
-	static void OnDestroyStaticData(SlRenderContext&, void*);  // 0x00457740
+	static void OnCreateStaticData(SlRenderContext& context, void*);  // 0x00457550
+	static void OnDestroyStaticData(SlRenderContext& context, void*);  // 0x00457740
 	WaterTrailDefinitionNode();  // 0x004577E0
 	~WaterTrailDefinitionNode();  // 0x004578C0
-	void OnRegisterAttributes(SeAttribute*, SeMenu*);  // 0x004579A0
+	void OnRegisterAttributes(SeAttribute* attributes, SeMenu*);  // 0x004579A0
 	int OnPostLoadResolve();  // 0x00457D60
 	int OnScheduledForDeletion();  // 0x00457DE0
 
@@ -48,5 +48,6 @@ public:
 	unsigned int m_debugFlags; // +0xEC
 	SlStringT<char> m_unknownF0; // +0xF0
 	SlStringT<char> m_unknown110; // +0x110
+	static SlResPtr<SlMaterial2> sm_pMaterial;  // 0x00EC0030
 };
-void __fastcall WaterTrailDefinition_InstanceMaterial(SlResPtr<SlMaterial2>& material, int, const WaterTrailDefinitionNode* definition, SlRenderContext& context);
+void __fastcall WaterTrailDefinitionNode_CreateMaterial(SlResPtr<SlMaterial2>& material, int, const WaterTrailDefinitionNode* definition, SlRenderContext& context);

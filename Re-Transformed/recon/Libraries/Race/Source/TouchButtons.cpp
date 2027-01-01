@@ -144,7 +144,7 @@ namespace HUD
 		scenes->SetNewTexture(parts->m_dome, TouchLayout::kPicture_None);
 		scenes->SetNewTexture(parts->m_sign, TouchLayout::kPicture_None);
 		SetShown(group, true);
-		SetObjectOverride2(id, x, y);
+		SetPosition(id, x, y);
 		SetObjectOverride8(id, narrow, scale);
 		SumoTool_ShowBesideArea(group);
 	}
@@ -208,7 +208,7 @@ namespace HUD
 	// 1 when it moved
 	int TabletObject::MoveTo(float x, float y)
 	{
-		CObjectEntry* const area = ToolSceneManager()->GetSumoObject(g_HUDObjectNames[m_object2C].m_hashes[m_viewColumn]);
+		CObjectEntry* const area = ToolSceneManager()->GetSumoObject(g_HUDObjectNames[m_baseObject].m_hashes[m_viewColumn]);
 		if (area == 0 || TouchEdits::WheelStays())
 		{
 			return 0;
@@ -236,7 +236,7 @@ namespace HUD
 		m_movedY += dy;
 		m_x += dx;
 		m_y += dy;
-		SetOverride2(m_x, m_y);
+		SetPosition(m_x, m_y);
 		return 1;
 	}
 
@@ -257,7 +257,7 @@ namespace HUD
 		m_y = y + m_movedY;
 		m_scaleX = scale;
 		m_scaleY = scale;
-		SetOverride2(m_x, m_y);
+		SetPosition(m_x, m_y);
 		SetOverride8(scale, scale);
 		SumoTool_ShowBesideArea(g_HUDObjectNames[m_eObjectID].m_hashes[m_viewColumn]);
 		return true;
@@ -302,7 +302,7 @@ namespace HUD
 			{
 				g_displayPlaces[i].Keep(*state);
 			}
-			SetObjectOverride2(kDisplays[i], x, y);
+			SetPosition(kDisplays[i], x, y);
 			SetObjectOverride8(kDisplays[i], scale, scale);
 			SumoTool_ShowBesideArea(display);
 		}

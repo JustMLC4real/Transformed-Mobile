@@ -29,7 +29,7 @@ public:
 };
 
 #include "SlSceneManager/Common/SlSceneRef.h"
-#include "Libraries/Race/Source/RacingGame/DriftZoneVertPair.h"
+#include "Libraries/Race/Source/RacingGame/driftNode.h"
 #include "SlMaths/Common/SlVector4.h"
 #include "SeParticle/Common/SeParticleReference.h"
 #include "SlSceneManager/Common/SlResPtr.h"
@@ -65,8 +65,8 @@ public:
 	virtual void Stop(); // 0x00665DF0
 	virtual void Render(); // 0x0075B850
 
-	void OnUpdatedWorldMatrixTask(SlRenderContext&, void*);  // 0x00665E60
-	void SetRenderBuffer(SlRenderContext&, void*);  // 0x00665DC0
+	void OnUpdatedWorldMatrixTask(SlRenderContext&, void* data);  // 0x00665E60
+	void SetRenderBuffer(SlRenderContext&, void* data);  // 0x00665DC0
 	static SE_RTTI m_SE_RTTI;  // 0x00EB7F98
 
 	void GenerateVerts(SlRenderContext&, SlSimdMath::SlVector4*, unsigned int*, SlSimdMath::SlVector4*);  // 0x00665EA0
@@ -75,15 +75,15 @@ public:
 	SeInstanceNodeDriftZone();  // 0x00666640
 	void OnScheduledForDeletionTask(SlRenderContext&, void*);  // 0x006669C0
 	void FindTex();  // 0x00666DB0
-	void RenderTask1(SlRenderContext&);  // 0x00666F60
-	void RenderTask(SlRenderContext&);  // 0x00667580
+	void RenderTask1(SlRenderContext& context);  // 0x00666F60
+	void RenderTask(SlRenderContext& context);  // 0x00667580
 
 	int m_started; // +0x160
 	SlSceneRef<SeSceneManagerTask> m_sceneTask; // +0x164
 	// as SeInstanceNodeVapourTrail's: the matched symbol GetTextureUAt uses them the same way
 	float m_textureLength; // +0x168
 	float m_textureScale; // +0x16C
-	DriftZoneVertPair m_pairs[100]; // +0x170
+	driftNode m_pairs[100]; // +0x170
 	unsigned int m_renderBuffer; // +0x1430
 	unsigned int m_renderBuffer1; // +0x1434
 	unsigned int m_vertexColour; // +0x1438

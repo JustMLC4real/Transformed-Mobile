@@ -19,7 +19,7 @@
 
 namespace
 {
-	const float kNoLimit = 3.4028235e+37f;
+	const float kNoLimit = SL_F32_MAX;
 	const float kNewShotTime = 0.01f;
 	const float kMinShake = 0.01f;
 	// the view's height over width (9 / 16)
@@ -35,7 +35,7 @@ SlCameraTrackSide::SlCameraTrackSide()
 	, m_canSee(0)
 	, m_lastPosition(SlSimdMath::SlVec(g_SlVector4_Origin))
 	, m_up(SlSimdMath::SlVec(g_SlVector4_YAxis))
-	, m_matrix(::g_SlMatrix4_Identity)
+	, m_matrix(::sSlMatrix4Identity)
 	, m_shakeIntensity(0.0f)
 	, m_shot(0)
 {

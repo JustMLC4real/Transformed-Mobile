@@ -18,8 +18,8 @@ class SeMenu;
 
 // The SumoTool managers: the scene manager is a single static object; the texture
 // manager and the renderer are kept in the object.
-SceneManager g_SceneManager;  // 0x00EC1EC8 (descriptive name)
-EmSumoToolNode* g_pEmSumoToolNode = 0;  // 0x00E9A98C
+SceneManager g_scene_manager;  // 0x00EC1EC8 (descriptive name)
+EmSumoToolNode* EmSumoToolNode::s_pSumoToolNode = 0;  // 0x00E9A98C
 EmSumoToolManager* EmSumoToolManager::ms_pSE_RTTI_SINGLETON;  // 0x00E9A3FC
 
 SeManagerBase* EmSumoToolManager::GetManager() const
@@ -49,7 +49,7 @@ void EmSumoToolManager::SetMetaFileSerialise(unsigned int serialise)
 
 SceneManager* EmSumoToolManager::GetSceneManager()
 {
-	return &g_SceneManager;
+	return &g_scene_manager;
 }
 
 ST_EmRuntimeTextureManager* EmSumoToolManager::GetTextureManager()
@@ -121,7 +121,7 @@ void EmSumoToolManager::OnPostManagersInitialised()
 	node->ModifyNodeBaseFlags(SeNodeBaseFlag_System, 0);
 	m_node->OnCreate();
 	const bool onTop = g_SlDisplay_isWidescreen != 1;
-	g_pEmSumoToolNode = m_node.Get();
+	EmSumoToolNode::s_pSumoToolNode = m_node.Get();
 	void* (* const alloc)(unsigned int, unsigned int, int, int) = SlGlobalMalloc;
 	if (alloc != 0)
 	{
@@ -133,7 +133,7 @@ void EmSumoToolManager::OnPostManagersInitialised()
 		SumoToolGlobalFree = release;
 	}
 	SiffRendererEm_Initialise();
-	g_SceneManager.m_defaultLists.m_onTop = onTop;
+	g_scene_manager.m_defaultLists.m_onTop = onTop;
 	const SePtr<SeGraphNode> root(SeSceneManager::ms_pSE_RTTI_SINGLETON->GetRootNode());
 	if (root.Get() != 0)
 	{

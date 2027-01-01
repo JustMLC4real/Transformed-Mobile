@@ -4,7 +4,6 @@
 #include "SlParticleContainer.h"
 #include "SlMaths/Common/SlSimd.h"
 #include "SlMaths/Common/SlVector4.h"
-#include "SlParticleAffector.h"
 #include "SlParticle.h"
 #include "SlMaths/Common/SlMatrix4Helpers.h"
 #include <math.h>
@@ -24,27 +23,27 @@ namespace
 // drifting velocity and position, minus its position scaled by the definition's
 // frequency; the trilinear sample times the strength, the definition's amount
 // and the frame time is added to the velocity.
-extern const float g_SlParticle_NoiseTable1[256] =
+const float SlNoise::m_ValuesAltA[256] =
 {
 #include "program_tables/g_SlParticle_NoiseTable1.inc"
 }; // 0x009F4A08
 
-extern const float g_SlParticle_NoiseTable2[256] =
+const float SlNoise::m_ValuesAltB[256] =
 {
 #include "program_tables/g_SlParticle_NoiseTable2.inc"
 }; // 0x009F4E08
 
-extern const float g_SlParticle_NoiseTable3[256] =
+const float SlNoise::m_ValuesAltC[256] =
 {
 #include "program_tables/g_SlParticle_NoiseTable3.inc"
 }; // 0x009F5208
 
-extern const unsigned char g_SlParticle_NoiseHashY[256] =
+const unsigned char SlNoise::m_ScrambleTable[256] =
 {
 #include "program_tables/g_SlParticle_NoiseHashY.inc"
 };  // 0x009F5608
 
-extern const unsigned char g_SlParticle_NoiseHashZ[256] =
+const unsigned char SlNoise::m_ScrambleTableAltA[256] =
 {
 #include "program_tables/g_SlParticle_NoiseHashZ.inc"
 }; // 0x009F5708
@@ -131,7 +130,7 @@ int SlParticlePlane::RayIntersect(float* t, const SlSimdMath::SlVector4& origin,
 }
 
 // the basic affector's task (data: the container, the affector): 1 when the buffer has no particles
-unsigned int SlParticle_AffectorTask_Basic(void* data)
+unsigned int SLP::AffectorUpdate_Basic_ThreadFunc_Platform(void* data)
 {
 	using namespace SlSimdMath;
 	const SlParticleContainer* const container = static_cast<const AffectorTaskData*>(data)->m_pContainer;
@@ -140,7 +139,7 @@ unsigned int SlParticle_AffectorTask_Basic(void* data)
 	const SlDefinitionParticleAffector_Basic* const definition = static_cast<const SlDefinitionParticleAffector_Basic*>(affector->m_pDefinition.Get());
 	const SlVec step(dt, dt, dt, 0.0f);
 	const SlVec strength = SlVec::Splat(affector->m_strength);
-	const SlParticleContainerBuffer& buffer = container->m_buffers[g_SlParticle_BufferIndex.Get()];
+	const SlParticleContainerBuffer& buffer = container->m_buffers[SlParticle::ms_ContainerWriteBuffer.Get()];
 	if (buffer.m_streams[kStream_Age] == 0)
 	{
 		return 1;
@@ -330,13 +329,13 @@ unsigned int SlParticle_AffectorTask_Basic(void* data)
 }
 
 // the collision affector's task (data: the container, the affector)
-unsigned int SlParticle_AffectorTask_Collision(void* data)
+unsigned int SLP::AffectorUpdate_Collision_ThreadFunc_Platform(void* data)
 {
 	using namespace SlSimdMath;
 	const SlParticleContainer* const container = static_cast<const AffectorTaskData*>(data)->m_pContainer;
 	const SlInstanceParticleAffector* const affector = static_cast<const AffectorTaskData*>(data)->m_pAffector;
 	const SlDefinitionParticleAffector_Collision* const definition = static_cast<const SlDefinitionParticleAffector_Collision*>(affector->m_pDefinition.Get());
-	const SlParticleContainerBuffer& buffer = container->m_buffers[g_SlParticle_BufferIndex.Get()];
+	const SlParticleContainerBuffer& buffer = container->m_buffers[SlParticle::ms_ContainerWriteBuffer.Get()];
 	const unsigned int count = buffer.m_count;
 	if (count == 0 || buffer.m_streams[kStream_Age] == 0)
 	{
@@ -532,14 +531,14 @@ unsigned int SlParticle_AffectorTask_Collision(void* data)
 	}
 }
 
-unsigned int SlParticle_AffectorTask_Turbulance(void* data)
+unsigned int SLP::AffectorUpdate_Turbulance_ThreadFunc_Platform(void* data)
 {
 	using namespace SlSimdMath;
 	const SlParticleContainer* const container = static_cast<const AffectorTaskData*>(data)->m_pContainer;
 	const SlInstanceParticleAffector_Turbulance* const affector =
 		static_cast<const SlInstanceParticleAffector_Turbulance*>(static_cast<const AffectorTaskData*>(data)->m_pAffector);
 	const SlDefinitionParticleAffector_Turbulance* const definition = static_cast<const SlDefinitionParticleAffector_Turbulance*>(affector->m_pDefinition.Get());
-	const SlParticleContainerBuffer& buffer = container->m_buffers[g_SlParticle_BufferIndex.Get()];
+	const SlParticleContainerBuffer& buffer = container->m_buffers[SlParticle::ms_ContainerWriteBuffer.Get()];
 	const unsigned int count = buffer.m_count;
 	if (count == 0 || buffer.m_streams[kStream_Age] == 0)
 	{
@@ -566,10 +565,10 @@ unsigned int SlParticle_AffectorTask_Turbulance(void* data)
 		const int y1 = static_cast<int>(floorY + 1.0f);
 		const int z0 = static_cast<int>(floorZ);
 		const int z1 = static_cast<int>(floorZ + 1.0f);
-		const int h00 = z0 + y0 + g_SlParticle_NoiseHashY[y0 & 0xFF] + g_SlParticle_NoiseHashZ[z0 & 0xFF];
-		const int h10 = z0 + y1 + g_SlParticle_NoiseHashY[y1 & 0xFF] + g_SlParticle_NoiseHashZ[z0 & 0xFF];
-		const int h11 = z1 + y1 + g_SlParticle_NoiseHashY[y1 & 0xFF] + g_SlParticle_NoiseHashZ[z1 & 0xFF];
-		const int h01 = z1 + y0 + g_SlParticle_NoiseHashY[y0 & 0xFF] + g_SlParticle_NoiseHashZ[z1 & 0xFF];
+		const int h00 = z0 + y0 + SlNoise::m_ScrambleTable[y0 & 0xFF] + SlNoise::m_ScrambleTableAltA[z0 & 0xFF];
+		const int h10 = z0 + y1 + SlNoise::m_ScrambleTable[y1 & 0xFF] + SlNoise::m_ScrambleTableAltA[z0 & 0xFF];
+		const int h11 = z1 + y1 + SlNoise::m_ScrambleTable[y1 & 0xFF] + SlNoise::m_ScrambleTableAltA[z1 & 0xFF];
+		const int h01 = z1 + y0 + SlNoise::m_ScrambleTable[y0 & 0xFF] + SlNoise::m_ScrambleTableAltA[z1 & 0xFF];
 		const unsigned int i000 = (x0 + h00) & 0xFF;
 		const unsigned int i100 = (x1 + h00) & 0xFF;
 		const unsigned int i010 = (x0 + h10) & 0xFF;
@@ -578,14 +577,14 @@ unsigned int SlParticle_AffectorTask_Turbulance(void* data)
 		const unsigned int i101 = (x1 + h01) & 0xFF;
 		const unsigned int i011 = (x0 + h11) & 0xFF;
 		const unsigned int i111 = (x1 + h11) & 0xFF;
-		const SlVec l000(g_SlParticle_NoiseTable[i000], g_SlParticle_NoiseTable1[i000], g_SlParticle_NoiseTable2[i000], g_SlParticle_NoiseTable3[i000]);
-		const SlVec l100(g_SlParticle_NoiseTable[i100], g_SlParticle_NoiseTable1[i100], g_SlParticle_NoiseTable2[i100], g_SlParticle_NoiseTable3[i100]);
-		const SlVec l010(g_SlParticle_NoiseTable[i010], g_SlParticle_NoiseTable1[i010], g_SlParticle_NoiseTable2[i010], g_SlParticle_NoiseTable3[i010]);
-		const SlVec l110(g_SlParticle_NoiseTable[i110], g_SlParticle_NoiseTable1[i110], g_SlParticle_NoiseTable2[i110], g_SlParticle_NoiseTable3[i110]);
-		const SlVec l001(g_SlParticle_NoiseTable[i001], g_SlParticle_NoiseTable1[i001], g_SlParticle_NoiseTable2[i001], g_SlParticle_NoiseTable3[i001]);
-		const SlVec l101(g_SlParticle_NoiseTable[i101], g_SlParticle_NoiseTable1[i101], g_SlParticle_NoiseTable2[i101], g_SlParticle_NoiseTable3[i101]);
-		const SlVec l011(g_SlParticle_NoiseTable[i011], g_SlParticle_NoiseTable1[i011], g_SlParticle_NoiseTable2[i011], g_SlParticle_NoiseTable3[i011]);
-		const SlVec l111(g_SlParticle_NoiseTable[i111], g_SlParticle_NoiseTable1[i111], g_SlParticle_NoiseTable2[i111], g_SlParticle_NoiseTable3[i111]);
+		const SlVec l000(SlNoise::m_Values[i000], SlNoise::m_ValuesAltA[i000], SlNoise::m_ValuesAltB[i000], SlNoise::m_ValuesAltC[i000]);
+		const SlVec l100(SlNoise::m_Values[i100], SlNoise::m_ValuesAltA[i100], SlNoise::m_ValuesAltB[i100], SlNoise::m_ValuesAltC[i100]);
+		const SlVec l010(SlNoise::m_Values[i010], SlNoise::m_ValuesAltA[i010], SlNoise::m_ValuesAltB[i010], SlNoise::m_ValuesAltC[i010]);
+		const SlVec l110(SlNoise::m_Values[i110], SlNoise::m_ValuesAltA[i110], SlNoise::m_ValuesAltB[i110], SlNoise::m_ValuesAltC[i110]);
+		const SlVec l001(SlNoise::m_Values[i001], SlNoise::m_ValuesAltA[i001], SlNoise::m_ValuesAltB[i001], SlNoise::m_ValuesAltC[i001]);
+		const SlVec l101(SlNoise::m_Values[i101], SlNoise::m_ValuesAltA[i101], SlNoise::m_ValuesAltB[i101], SlNoise::m_ValuesAltC[i101]);
+		const SlVec l011(SlNoise::m_Values[i011], SlNoise::m_ValuesAltA[i011], SlNoise::m_ValuesAltB[i011], SlNoise::m_ValuesAltC[i011]);
+		const SlVec l111(SlNoise::m_Values[i111], SlNoise::m_ValuesAltA[i111], SlNoise::m_ValuesAltB[i111], SlNoise::m_ValuesAltC[i111]);
 		const SlVec front = Lerp(Lerp(l000, l100, fx), Lerp(l010, l110, fx), fy);
 		const SlVec back = Lerp(Lerp(l001, l101, fx), Lerp(l011, l111, fx), fy);
 		(Lerp(front, back, fz) * scale + SlVec(*velocity)).Store(*velocity);

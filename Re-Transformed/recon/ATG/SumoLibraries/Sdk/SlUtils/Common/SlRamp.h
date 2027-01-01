@@ -14,8 +14,8 @@ namespace SlSimdMath { class SlVector4; }
 class SlRampf32
 {
 public:
-	void GetValue(float, float*) const;  // 0x0061DA00
-	void Init(unsigned char, unsigned int);  // 0x0064FF20
+	void GetValue(float position, float* value) const;  // 0x0061DA00
+	void Init(unsigned char keyCount, unsigned int withLookup);  // 0x0064FF20
 	void ShutDown();  // 0x00650000
 
 	float* m_pPositions; // +0x0
@@ -81,7 +81,7 @@ public:
 	~SlRampVector4();  // 0x00401C90
 	void GetValue(const SlSimdMath::SlVector4& position, SlSimdMath::SlVector4* value) const; // 0x00625960 inline (SlRampVector4.inl)
 	void ShutDown();  // 0x00650060
-	int SetKeyTime(unsigned int index, const SlSimdMath::SlSimdFloat& time); // 0x006505D0
+	int SetElementPosition(unsigned int index, const SlSimdMath::SlSimdFloat& time); // 0x006505D0
 	void Init(unsigned char keyCount, unsigned int withLookup);  // 0x006506A0
 	void MoveKeyDown(unsigned int low, unsigned int high);  // 0x006500D0  key high goes to low
 	void MoveKeyUp(unsigned int low, unsigned int high);  // 0x00650180  key low goes to high

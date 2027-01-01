@@ -59,13 +59,13 @@ namespace
 	};
 }
 
-unsigned int g_Mine_Model = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish.model");  // 0x00BDF424
-unsigned int g_WeaponOnAnimHash_3 = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_on.anim");  // 0x00BDF428
+unsigned int g_ui_se_entity_pufferfish_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish.model");  // 0x00BDF424
+unsigned int g_ui_se_anim_clip_pufferfish_weaponon_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_on.anim");  // 0x00BDF428
 
-unsigned int g_WeaponIdleAnimHash_3 = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_idle.anim");  // 0x00BDF42C
-unsigned int g_IntoIdle01AnimHash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|into_idle01.anim");  // 0x00BDF430
-unsigned int g_WeaponIdle02AnimHash_2 = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_idle02.anim");  // 0x00BDF434
-unsigned int g_WeaponOffAnimHash_2 = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_off.anim");  // 0x00BDF438
+unsigned int g_ui_se_anim_clip_pufferfish_weaponidle_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_idle.anim");  // 0x00BDF42C
+unsigned int g_ui_se_anim_clip_pufferfish_intoidle01_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|into_idle01.anim");  // 0x00BDF430
+unsigned int g_ui_se_anim_clip_pufferfish_weaponidle02_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_idle02.anim");  // 0x00BDF434
+unsigned int g_ui_se_anim_clip_pufferfish_weaponoff_Hash = FnvHashString("assets/default/weapons/scenes/puffer_entity.mb:se_entity_root_pufferfish|se_animator_puffer|se_anim_stream_puffer|weapon_off.anim");  // 0x00BDF438
 
 // Guessed: the k* names.
 
@@ -289,7 +289,7 @@ void WeaponObject_Mine::CalculateScaleTransform(SlSimdMath::SlMatrix4& out, cons
 	MultiplyStored(out, weapon->m_model).Store(out);
 }
 
-SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfacePoint()
+SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfaceNormal()
 {
 	SlSimdMath::SlVector4 normal(m_normal);
 	if (m_pWeapon->m_pOwnerRacer == 0 || m_pWeapon->m_pOwnerRacer->m_driveMode != eDriveMode_Car)
@@ -312,7 +312,7 @@ SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfacePoint()
 	return normal;
 }
 
-SlSimdMath::SlVector4 WeaponObject_Mine::LimitToTrackWidth(const SlSimdMath::SlVector4& position)
+SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfacePoint(const SlSimdMath::SlVector4& position)
 {
 	const Racer* const owner = m_pWeapon->m_pOwnerRacer;
 	SlSimdMath::SlVec normal;
@@ -361,12 +361,12 @@ SlSimdMath::SlMatrix4 WeaponObject_Mine::GetTransform()
 	return m_pWeapon->m_model;
 }
 
-int WeaponObject_Mine::GetDriverStatusDuration()
+int WeaponObject_Mine::GetDriverStatusAnim()
 {
 	return m_pSetup->m_driverStatusEffect;
 }
 
-float WeaponObject_Mine::GetDriverStatusAnim()
+float WeaponObject_Mine::GetDriverStatusDuration()
 {
 	return m_pSetup->m_driverStatusDuration;
 }
@@ -386,7 +386,7 @@ int WeaponObject_Mine::RepositionOnWater(SlSimdMath::SlVector4* position)
 }
 
 // the point across the track from the position along the track's up axis, one radius each way
-SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfaceNormal(NavRacingLineLocation* location, const SlSimdMath::SlVector4& position)
+SlSimdMath::SlVector4 WeaponObject_Mine::LimitToTrackWidth(NavRacingLineLocation* location, const SlSimdMath::SlVector4& position)
 {
 	using namespace SlSimdMath;
 	const SlVector4 unchanged = position;
@@ -417,7 +417,7 @@ SlSimdMath::SlVector4 WeaponObject_Mine::CalcSurfaceNormal(NavRacingLineLocation
 
 SlSimdMath::SlVector4 WeaponObject_Mine::CalculateSinMovementOffset(float time, float distance)
 {
-	const SlSimdMath::SlVector4 normal = CalcSurfacePoint();
+	const SlSimdMath::SlVector4 normal = CalcSurfaceNormal();
 	const SlSimdMath::SlVector4 side = m_side;
 	SlSimdMath::SlVector4 offset = m_pWeapon->m_sinMovement.CalculateSinMovementOffset(time, normal, side);
 	offset = SlSimdMath::SlVec::Splat(distance) * normal + offset;
@@ -524,12 +524,12 @@ void WeaponObject_Mine::Init_Mine(WeaponLaunchProperties* props, SlSimdMath::SlV
 	if (m_dropped == 0)
 	{
 		InitialiseTargeting(props);
-		const WeaponSetup_Mine* const s = m_pSetup;
-		m_scaleStart = s->m_projStartScale;
-		m_scaleEnd = s->m_projModelScale;
-		m_scale = s->m_projStartScale;
-		m_scaleTime = s->m_projScaleUpTime;
-		m_pWeapon->m_armTime = s->m_fwdFireTimeToPrimed;
+		const WeaponSetup_Mine* const forward = m_pSetup;
+		m_scaleStart = forward->m_projStartScale;
+		m_scaleEnd = forward->m_projModelScale;
+		m_scale = forward->m_projStartScale;
+		m_scaleTime = forward->m_projScaleUpTime;
+		m_pWeapon->m_armTime = forward->m_fwdFireTimeToPrimed;
 		m_pWeapon->m_armDelay = m_pSetup->m_fwdFireChargeUpDuration;
 		m_pWeapon->m_dropBack = m_pSetup->m_fwdFireChargeUpOffsetDistance;
 	}
@@ -544,43 +544,43 @@ void WeaponObject_Mine::Init_Mine(WeaponLaunchProperties* props, SlSimdMath::SlV
 		m_pWeapon->m_dropBack = m_pSetup->m_rearFireChargeUpOffsetDistance;
 	}
 	weapon = m_pWeapon;
-	const WeaponSetup_Mine* s = m_pSetup;
-	weapon->m_age = s->m_time;
+	const WeaponSetup_Mine* current = m_pSetup;
+	weapon->m_age = current->m_time;
 	weapon->m_lifetime = weapon->m_age;
-	weapon->m_hitRadius = m_dropped == 0 ? s->m_projHitRadius : s->m_hitRadius;
-	weapon->m_hitRadius = m_dropped == 0 ? s->m_projHitRadius : s->m_hitRadius;
+	weapon->m_hitRadius = m_dropped == 0 ? current->m_projHitRadius : current->m_hitRadius;
+	weapon->m_hitRadius = m_dropped == 0 ? current->m_projHitRadius : current->m_hitRadius;
 	weapon->m_modelScale = m_scale;
-	weapon->m_defaultAsForwardStick = s->m_defaultAsForwardStick;
-	weapon->m_unknownC0 = s->m_unknown3C;
-	weapon->m_unknownC4 = s->m_unknown40;
-	weapon->m_unknownC8 = s->m_unknown44;
+	weapon->m_defaultAsForwardStick = current->m_defaultAsForwardStick;
+	weapon->m_unknownC0 = current->m_unknown3C;
+	weapon->m_unknownC4 = current->m_unknown40;
+	weapon->m_unknownC8 = current->m_unknown44;
 	weapon->m_pAnimation = 0;
-	m_innerTrackingRadius = s->m_innerTrackingRadius;
+	m_innerTrackingRadius = current->m_innerTrackingRadius;
 	m_pFacing = 0;
-	m_outerTrackingRadius = s->m_outerTrackingRadius;
-	m_homingStartDelay = s->m_homingStartDelay;
+	m_outerTrackingRadius = current->m_outerTrackingRadius;
+	m_homingStartDelay = current->m_homingStartDelay;
 	m_reevaluateTimer = 0;
-	m_reevaluateTargetTime = s->m_reevaluateTargetTime;
-	m_hoverLow = s->m_rearInitialOffset;
-	m_hoverHigh = s->m_rearFinalOffset;
-	m_hoverTime = s->m_rearOffsetTime;
-	m_acceleration = s->m_projAcceleration;
-	m_maxSpeed = s->m_projMaxSpeed;
+	m_reevaluateTargetTime = current->m_reevaluateTargetTime;
+	m_hoverLow = current->m_rearInitialOffset;
+	m_hoverHigh = current->m_rearFinalOffset;
+	m_hoverTime = current->m_rearOffsetTime;
+	m_acceleration = current->m_projAcceleration;
+	m_maxSpeed = current->m_projMaxSpeed;
 	SlVec(g_SlVector4_Zero).Store(m_groundOffset);
 	m_hoverAge = 0.0f;
 	m_age = 0.0f;
 	m_stallTime = 0;
 	SlVec::Splat(0.0f).Store(weapon->m_vector20);
 	m_start = m_pWeapon->m_position;
-	s = m_pSetup;
+	current = m_pSetup;
 	SlVec(g_SlVector4_Zero).Store(m_velocity);
-	m_homingAcceleration = s->m_homingAcceleration;
-	m_topSpeed = s->m_homingMaxSpeed;
-	m_deceleration = s->m_homingDeceleration;
-	m_bounces = s->m_reflectOnCollision;
-	m_damping = s->m_reflectRestitution;
+	m_homingAcceleration = current->m_homingAcceleration;
+	m_topSpeed = current->m_homingMaxSpeed;
+	m_deceleration = current->m_homingDeceleration;
+	m_bounces = current->m_reflectOnCollision;
+	m_damping = current->m_reflectRestitution;
 	m_fallSpeed = 0.0f;
-	m_maxBounces = s->m_reflectMaxBounces;
+	m_maxBounces = current->m_reflectMaxBounces;
 	m_bounceCount = 0;
 	SetupLaunchDirection(*direction);
 	weapon = m_pWeapon;
@@ -636,7 +636,8 @@ void WeaponObject_Mine::Init_Mine(WeaponLaunchProperties* props, SlSimdMath::SlV
 		m_pWeapon->PickRandomSafeRacingLineForDriveMode(racer->m_driveMode, 0);
 	}
 	m_pWeapon->m_tracker.UpdatePosition(m_pWeapon->m_position, 0);
-	m_pWeapon->m_tracker.m_navObjectInfo.Setup(eNavObjectType_CameoAttacker, 2.0f, 0.0f, 200.0f, NavObjectInfo::kKind_Static | NavObjectInfo::kClass_High | NavObjectInfo::kFlag_Level1, 50.0f);
+	m_pWeapon->m_tracker.m_navObjectInfo.Setup(eNavObjectType_CameoAttacker, 2.0f, 0.0f, 200.0f, NavObjectInfo::kKind_Static | NavObjectInfo::kClass_High |
+		NavObjectInfo::kFlag_Level1, 50.0f);
 	const SlVec placed = SlVec(m_pWeapon->m_position);
 	placed.Store(m_position);
 	placed.Store(m_delta);
@@ -707,8 +708,8 @@ void WeaponObject_Mine::UpdateTrackTarget(float dt, int mode)
 		{
 			m_pWeapon->m_tracker.UpdatePosition(m_position, 0);
 			NavRacingLineLocation location(m_pWeapon->m_tracker.m_location);
-			const SlVector4 limited = LimitToTrackWidth(m_position);
-			const SlVector4 surface = CalcSurfaceNormal(&location, limited);
+			const SlVector4 limited = CalcSurfacePoint(m_position);
+			const SlVector4 surface = LimitToTrackWidth(&location, limited);
 			m_position = surface;
 		}
 		else
@@ -725,7 +726,7 @@ void WeaponObject_Mine::UpdateTrackTarget(float dt, int mode)
 			SetY(SlVec(m_position), SlVec(water.m_surface)).Store(m_position);
 		}
 	}
-	const SlVector4 normal = CalcSurfacePoint();
+	const SlVector4 normal = CalcSurfaceNormal();
 	if (mode != kMove_Air)
 	{
 		const float ratio = m_hoverAge / m_hoverTime;
@@ -997,14 +998,14 @@ GameEffectAnimation* WeaponObject_Mine::CreateAnimEffect(WeaponObject* weapon)
 	{
 		return 0;
 	}
-	animation->Instance(g_Mine_Model, 0);
+	animation->Instance(g_ui_se_entity_pufferfish_Hash, 0);
 	if (animation->m_pRoot != 0)
 	{
-		animation->AddAnimation(g_WeaponOnAnimHash_3, 0);
-		animation->AddAnimation(g_WeaponIdleAnimHash_3, 1);
-		animation->AddAnimation(g_IntoIdle01AnimHash, 0);
-		animation->AddAnimation(g_WeaponIdle02AnimHash_2, 1);
-		animation->AddAnimation(g_WeaponOffAnimHash_2, 0);
+		animation->AddAnimation(g_ui_se_anim_clip_pufferfish_weaponon_Hash, 0);
+		animation->AddAnimation(g_ui_se_anim_clip_pufferfish_weaponidle_Hash, 1);
+		animation->AddAnimation(g_ui_se_anim_clip_pufferfish_intoidle01_Hash, 0);
+		animation->AddAnimation(g_ui_se_anim_clip_pufferfish_weaponidle02_Hash, 1);
+		animation->AddAnimation(g_ui_se_anim_clip_pufferfish_weaponoff_Hash, 0);
 		{
 			// the model added as a child of the weapon effects parent
 			const SePtr<SeGraphNode> child(animation->m_pRoot.Get());
@@ -1219,8 +1220,8 @@ void WeaponObject_Mine::Update_Mine(float dt)
 					{
 						m_pWeapon->m_tracker.UpdatePosition(p, 0);
 						NavRacingLineLocation location(m_pWeapon->m_tracker.m_location);
-						o = LimitToTrackWidth(p);
-						dir = CalcSurfaceNormal(&location, o);
+						o = CalcSurfacePoint(p);
+						dir = LimitToTrackWidth(&location, o);
 						p = SlVec(dir);
 					}
 					else
@@ -1237,7 +1238,7 @@ void WeaponObject_Mine::Update_Mine(float dt)
 						p = SetY(SlVec(p), SlVec(water.m_surface));
 					}
 				}
-				o = CalcSurfacePoint();
+				o = CalcSurfaceNormal();
 				if (m_pWeapon->m_surfaceType != WeaponSurfaceTypes_Air)
 				{
 					const float ratio = m_hoverAge / m_hoverTime;
@@ -1268,12 +1269,12 @@ void WeaponObject_Mine::Update_Mine(float dt)
 				(-SlVec(m.row[0])).Store(m.row[0]);
 				(-SlVec(m.row[2])).Store(m.row[2]);
 			}
-			WeaponObject* const w = m_pWeapon;
-			w->m_position = p;
+			WeaponObject* const mine = m_pWeapon;
+			mine->m_position = p;
 			m_position = m_pWeapon->m_position;
 			m_start = p;
 			m_waterPosition = p;
-			w->m_pPhysicsBody->ResetWorldTransform(m.AsMatrix4());
+			mine->m_pPhysicsBody->ResetWorldTransform(m.AsMatrix4());
 			CopyMatrix(m_pWeapon->m_model, m.AsMatrix4());
 		}
 		UpdateEffect(m_pWeapon->m_pAnimation, m_pWeapon);

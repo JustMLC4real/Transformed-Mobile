@@ -1,6 +1,6 @@
 #pragma once
 #include "WeaponObjectSetup.h"
-#include "Libraries/Race/Source/RacingGame/WeaponAutoAimSetup.h"
+#include "Libraries/Race/Source/RacingGame/WeaponTargetLocatorSetup.h"
 #include "WeaponLaunchSetupData.h"
 
 class SlXMLAttribute;
@@ -11,7 +11,7 @@ public:
 	WeaponSetup_Mine();  // 0x008B3040
 	~WeaponSetup_Mine() {}  // 0x006CD2A0: only the members and the bases to let go of
 	// operator=(WeaponSetup_Mine const&);  // 0x007F1CA0
-	void Serialise(SlXMLAttribute*, const char*, unsigned int);  // 0x008B2550
+	void Serialise(SlXMLAttribute* parent, const char* name, unsigned int flags);  // 0x008B2550
 
 	const char* m_pDebugName; // +0x0
 	float m_time; // +0x4
@@ -69,7 +69,7 @@ public:
 	float m_reloadTime; // +0x124
 	WeaponLaunchSetupData m_launchVectorsFront; // +0x128
 	WeaponLaunchSetupData m_launchVectorsRear; // +0x14C
-	WeaponAutoAimSetup m_autoAim; // +0x170
+	WeaponTargetLocatorSetup m_autoAim; // +0x170
 	unsigned int m_rearFireProjectiles; // +0x1C8
 	int m_driverStatusEffect; // +0x1CC
 	float m_driverStatusDuration; // +0x1D0

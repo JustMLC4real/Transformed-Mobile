@@ -16,6 +16,8 @@
 #include "SlMaths/Common/SlVector4.h"
 #include "Libraries/Race/Source/Frontend/WTBaseNodeInfo.h"
 
+class BoostSystemSetup;
+
 // The DLC pack a racer or track comes with (the database column "DLCPack"; 0 none). Guessed: the names, after those
 // checks.
 enum DLCPack
@@ -93,8 +95,8 @@ class CharacterVOInfo;
 class CharacterXPInfo;
 class EventInfo;
 class ExcelData;
-class FruitMachineAwardInfo;
-class FruitMachineChallengeInfo;
+class FruitMachineAwardsInfo;
+class FruitMachineChallengesInfo;
 class GPInfo;
 class GameCompleteInfo;
 class GameInfo;
@@ -151,15 +153,15 @@ public:
 	static std::vector<CharacterVOInfo> m_CharacterVOData;
 	static std::vector<CharacterReactionAnims> m_CharacterReactAnims;
 	static std::vector<AnnouncerShout> m_AnnouncerDatabase;
-	static StickerInfo* GetStickerFromName(const char*);  // 0x006D9570
+	static StickerInfo* GetStickerFromName(const char* name);  // 0x006D9570
 	static HUDSetup* m_HUDSetup;  // 0x00BD0370
 	static unsigned int m_bMetalSonicAndOutrunDLCAvailable;  // 0x00BD0374
 	static BonusXPInfo* m_pBonusXPInfo;  // 0x00BD0168
 	static CharacterAnimationData* m_pCharacterAnimationData;  // 0x00BD0158
 	static CharacterXPInfo* m_pCharacterXPInfo;  // 0x00BD0164
 	static EventInfo* m_pEventData;  // 0x00BD0270
-	static FruitMachineAwardInfo* m_pFruitMachineAwardsInfo;  // 0x00BD01E0
-	static FruitMachineChallengeInfo* m_pFruitMachineChallengesInfo;  // 0x00BD01DC
+	static FruitMachineAwardsInfo* m_pFruitMachineAwardsInfo;  // 0x00BD01E0
+	static FruitMachineChallengesInfo* m_pFruitMachineChallengesInfo;  // 0x00BD01DC
 	static GPInfo* m_pGPInfo[12];  // 0x00BD0218
 	static GameCompleteInfo* m_pGameCompleteInfo;  // 0x00BD0160
 	static PPEventInfo* m_pPPEventsInfo;  // 0x00BD01F0
@@ -283,42 +285,42 @@ public:
 	static void SetupRacerModsData();  // 0x006D8BC0
 	static void SetupEventData();  // 0x006D9050
 	static void SetupVersusData();  // 0x006D90F0
-	static TrackInfo* FindTrackByDirectoryName(const char*);  // 0x006D91E0
-	static PositionXPInfo* GetPositionXPInfo(unsigned int);  // 0x006D9240
+	static TrackInfo* FindTrackByDirectoryName(const char* directory);  // 0x006D91E0
+	static PositionXPInfo* GetPositionXPInfo(unsigned int position);  // 0x006D9240
 	static GameCompleteInfo* GetGameCompleteInfo();  // 0x006D9270
 	static BonusXPInfo* GetBonusXPInfo();  // 0x006D9280
-	static CharacterXPInfo* GetCharacterXPInfoByIndex(unsigned int);  // 0x006D9290
-	static RacerModsInfo* GetRacerModsInfo(unsigned int);  // 0x006D92A0
-	static TrackInfo* GetTrackFromIndex(unsigned int);  // 0x006D92E0
-	static unsigned int GetTrackIndex(const char*);  // 0x006D9300
-	static unsigned int GetRacerIndex(const RacerInfo*);  // 0x006D9360
-	static EventInfo* GetEvent(unsigned int);  // 0x006D9390
-	static GameInfo* GetGame(unsigned int);  // 0x006D93D0
-	static GameInfo* GetGameByIndex(unsigned int);  // 0x006D9410
-	static TrackInfo* GetTrack(unsigned int);  // 0x006D9420
-	static GPInfo* GetGP(unsigned int);  // 0x006D9460
-	static RacerInfo* GetRacer(unsigned int);  // 0x006D9490
-	static RacerInfo* GetRacerFromIndex(unsigned int);  // 0x006D94D0
-	static RacerInfo* GetRacerFromNetworkID(int);  // 0x006D94F0
-	static TrackInfo* GetTrackFromNetworkID(int);  // 0x006D9530
-	static StickerInfo* GetStickerFromOrderIndex(unsigned int);  // 0x006D95F0
+	static CharacterXPInfo* GetCharacterXPInfoByIndex(unsigned int index);  // 0x006D9290
+	static RacerModsInfo* GetRacerModsInfo(unsigned int hash);  // 0x006D92A0
+	static TrackInfo* GetTrackFromIndex(unsigned int index);  // 0x006D92E0
+	static unsigned int GetTrackIndex(const char* directory);  // 0x006D9300
+	static unsigned int GetRacerIndex(const RacerInfo* racer);  // 0x006D9360
+	static EventInfo* GetEvent(unsigned int hash);  // 0x006D9390
+	static GameInfo* GetGame(unsigned int hash);  // 0x006D93D0
+	static GameInfo* GetGameByIndex(unsigned int index);  // 0x006D9410
+	static TrackInfo* GetTrack(unsigned int hash);  // 0x006D9420
+	static GPInfo* GetGP(unsigned int hash);  // 0x006D9460
+	static RacerInfo* GetRacer(unsigned int hash);  // 0x006D9490
+	static RacerInfo* GetRacerFromIndex(unsigned int index);  // 0x006D94D0
+	static RacerInfo* GetRacerFromNetworkID(int networkId);  // 0x006D94F0
+	static TrackInfo* GetTrackFromNetworkID(int id);  // 0x006D9530
+	static StickerInfo* GetStickerFromOrderIndex(unsigned int order);  // 0x006D95F0
 	static void SetupScoringSystemData();  // 0x006DA7D0
 	static void SetupFrontEndData();  // 0x006DA8C0
 	static void SetupGameData();  // 0x006DA9A0
-	static EventInfo* GetEvent(const SlStringT<char>&);  // 0x006DAA90
-	static TrackInfo* GetTrack(const char*);  // 0x006DAAF0
-	static WeaponAudioInfo* GetWeaponAudio(int);  // 0x006DAB50
-	static RumbleInfo* GetRumbleInfo(int);  // 0x006DABA0
-	static VehicleAudioInfo* GetVehicleAudio(unsigned int);  // 0x006DABF0
-	static CharacterVOInfo* GetCharacterVO(unsigned int);  // 0x006DAC90
-	static AllStarWeaponAudioInfo* GetAllStarWeaponAudio(unsigned int);  // 0x006DAD40
-	static CharacterReactionAnims* GetCharacterReactAnims(unsigned int);  // 0x006DADE0
-	static AudioEngCfgInfo* GetEngineConfig(unsigned int);  // 0x006DAE40
+	static EventInfo* GetEvent(const SlStringT<char>& name);  // 0x006DAA90
+	static TrackInfo* GetTrack(const char* name);  // 0x006DAAF0
+	static WeaponAudioInfo* GetWeaponAudio(int hash);  // 0x006DAB50
+	static RumbleInfo* GetRumbleInfo(int id);  // 0x006DABA0
+	static VehicleAudioInfo* GetVehicleAudio(unsigned int hash);  // 0x006DABF0
+	static CharacterVOInfo* GetCharacterVO(unsigned int hash);  // 0x006DAC90
+	static AllStarWeaponAudioInfo* GetAllStarWeaponAudio(unsigned int hash);  // 0x006DAD40
+	static CharacterReactionAnims* GetCharacterReactAnims(unsigned int hash);  // 0x006DADE0
+	static AudioEngCfgInfo* GetEngineConfig(unsigned int hash);  // 0x006DAE40
 	static void SetupGameSpreadSheets();  // 0x006DCA60
 	static void LoadAnimationSpreadsheets();  // 0x006DE1B0
 	static void SetupWorldTourChapterData();  // 0x006DE3A0
-	static RacerInfo* FindRacerByDirectoryName(const char*);  // 0x006DEA70
-	static RacerInfo* GetRacer(const char*);  // 0x006DEBB0
+	static RacerInfo* FindRacerByDirectoryName(const char* directory);  // 0x006DEA70
+	static RacerInfo* GetRacer(const char* name);  // 0x006DEBB0
 	static void SetupRacerData();  // 0x006DEC10
 	static void SetupAudioEngCfgData();  // 0x006E18E0
 	static void SetupVehicleAudioData();  // 0x006E19A0
@@ -335,17 +337,18 @@ public:
 	static void LoadGameDatabases();  // 0x006E3ED0
 	static bool UpdateLoading();  // 0x006E4E80
 	static void CleanUp();  // 0x006E5C20
+	static BoostSystemSetup* m_boostSetup;  // 0x00BD036C
 };
 
 AllStarWeaponAudioInfo* GameDatabase_GetAllStarWeaponAudio(int index);  // 0x006DAD00
-int GameDatabase_GetNumAllStarWeaponAudio();  // 0x006DACE0
+int GameDatabase_GetAllStarWeaponCount();  // 0x006DACE0
 
 class Column;
 
 class AllStarWeaponAudioInfo
 {
 public:
-	void Populate(Column*);  // 0x006D6340
+	void Populate(Column* column);  // 0x006D6340
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_displayName; // +0x4
@@ -357,7 +360,7 @@ public:
 class AudioEngCfgInfo
 {
 public:
-	void Populate(Column*);  // 0x006DC5A0
+	void Populate(Column* column);  // 0x006DC5A0
 
 	unsigned int m_nameHash; // +0x0
 	iSEngAuSimConfig m_config; // +0x4
@@ -366,7 +369,7 @@ public:
 class BonusXPInfo
 {
 public:
-	void Populate(Column*);  // 0x006D4E80
+	void Populate(Column* column);  // 0x006D4E80
 
 	int m_bonusXP[13]; // +0x0
 };
@@ -377,7 +380,7 @@ const unsigned int kBonusXP_PerClass = 4;
 class CharacterReactionAnims
 {
 public:
-	void Populate(Column*);  // 0x006E13D0
+	void Populate(Column* column);  // 0x006E13D0
 
 	unsigned int m_nameHash; // +0x0
 	int m_animHashes[27][10]; // +0x4
@@ -386,7 +389,7 @@ public:
 class CharacterVOInfo
 {
 public:
-	void Populate(Column*);  // 0x006D64E0
+	void Populate(Column* column);  // 0x006D64E0
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_reactions[27]; // +0x4
@@ -397,7 +400,7 @@ public:
 class EventInfo
 {
 public:
-	void Populate(Column*);  // 0x006D51C0
+	void Populate(Column* column);  // 0x006D51C0
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_displayName; // +0x4
@@ -452,7 +455,7 @@ public:
 class PPEventInfo
 {
 public:
-	void Populate(Column*);  // 0x006D5780
+	void Populate(Column* column);  // 0x006D5780
 
 	unsigned int m_nameHash; // +0x0
 	unsigned int m_eventType; // +0x4
@@ -465,10 +468,10 @@ public:
 	int m_maxPlayersOverride; // +0x20
 };
 
-class FruitMachineAwardInfo
+class FruitMachineAwardsInfo
 {
 public:
-	void Populate(Column*);  // 0x006D55A0
+	void Populate(Column* column);  // 0x006D55A0
 
 	const char* m_pName; // +0x0
 	unsigned int m_nameHash; // +0x4
@@ -485,7 +488,7 @@ public:
 class GameCompleteInfo
 {
 public:
-	void Populate(Column*);  // 0x006D4F80
+	void Populate(Column* column);  // 0x006D4F80
 
 	float m_values[19]; // +0x0
 };
@@ -493,8 +496,8 @@ public:
 class GPInfo
 {
 public:
-	void Populate(Column*);  // 0x006D5A60
-	void PopulateEvent(Column*, int);  // 0x006D5B50
+	void Populate(Column* column);  // 0x006D5A60
+	void PopulateEvent(Column* column, int round);  // 0x006D5B50
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_displayName; // +0x4
@@ -564,12 +567,12 @@ public:
 	PlaneHandlingMultipliers m_normalPlane; // +0x3C
 };
 
-class RacerBoatStatCurves
+class RacerPhysicsBoatStatMulSetup
 {
 public:
-	RacerBoatStatCurves();  // 0x006D7520
+	RacerPhysicsBoatStatMulSetup();  // 0x006D7520
 	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x006D7870
-	~RacerBoatStatCurves();  // 0x006D8F00
+	~RacerPhysicsBoatStatMulSetup();  // 0x006D8F00
 
 	SlCoreDataCurve m_speedMul; // +0x0
 	SlCoreDataCurve m_dragPowerMul; // +0x28
@@ -645,12 +648,12 @@ public:
 	RacerCameraZoomDelta m_allStarZoom; // +0x1190
 };
 
-class RacerCarStatCurves
+class RacerPhysicsCarStatMulSetup
 {
 public:
-	RacerCarStatCurves();  // 0x006D6EE0
+	RacerPhysicsCarStatMulSetup();  // 0x006D6EE0
 	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x006D7260
-	~RacerCarStatCurves();  // 0x006D8DF0
+	~RacerPhysicsCarStatMulSetup();  // 0x006D8DF0
 
 	SlCoreDataCurve m_speedMul; // +0x0
 	SlCoreDataCurve m_fwdFrictionMul; // +0x28
@@ -670,7 +673,7 @@ public:
 class RacerModsInfo
 {
 public:
-	void Populate(Column*);  // 0x006D5130
+	void Populate(Column* column);  // 0x006D5130
 
 	unsigned int m_nameHash; // +0x0
 	unsigned int m_displayHash; // +0x4
@@ -682,10 +685,10 @@ public:
 	unsigned int m_textureHash; // +0x1C
 };
 
-class RacerPlaneStatCurves
+class RacerPhysicsPlaneStatMulSetup
 {
 public:
-	RacerPlaneStatCurves();  // 0x006D7B00
+	RacerPhysicsPlaneStatMulSetup();  // 0x006D7B00
 	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x006D7E50
 
 	SlCoreDataCurve m_speedMul; // +0x0
@@ -712,12 +715,12 @@ public:
 	SlAeroplaneSetup m_planeSetup; // +0xB70
 	RacerHoverSetup m_hoverSetup; // +0xD60
 	PlaneHandlingMultipliersPair m_planeMultipliers; // +0x1068
-	RacerCarStatCurves m_carRacingCurves; // +0x10E0
-	RacerCarStatCurves m_carArenaCurves; // +0x12E8
-	RacerBoatStatCurves m_boatRacingCurves; // +0x14F0
-	RacerBoatStatCurves m_boatArenaCurves; // +0x16D0
-	RacerPlaneStatCurves m_planeRacingCurves; // +0x18B0
-	RacerPlaneStatCurves m_planeArenaCurves; // +0x1A90
+	RacerPhysicsCarStatMulSetup m_carRacingCurves; // +0x10E0
+	RacerPhysicsCarStatMulSetup m_carArenaCurves; // +0x12E8
+	RacerPhysicsBoatStatMulSetup m_boatRacingCurves; // +0x14F0
+	RacerPhysicsBoatStatMulSetup m_boatArenaCurves; // +0x16D0
+	RacerPhysicsPlaneStatMulSetup m_planeRacingCurves; // +0x18B0
+	RacerPhysicsPlaneStatMulSetup m_planeArenaCurves; // +0x1A90
 };
 
 class RacerSetupOverrides
@@ -741,7 +744,7 @@ public:
 class RumbleInfo
 {
 public:
-	void Populate(Column*);  // 0x006D63C0
+	void Populate(Column* column);  // 0x006D63C0
 
 	int m_id; // +0x0
 	const char* m_events[21]; // +0x4
@@ -750,7 +753,7 @@ public:
 class StickerInfo
 {
 public:
-	void Populate(Column*);  // 0x006D4D10
+	void Populate(Column* column);  // 0x006D4D10
 
 	unsigned int m_nameHash; // +0x0
 	int m_order; // +0x4
@@ -779,8 +782,8 @@ public:
 		kMusicType_PerLap
 	};
 
-	void PopulateMusicValues(Column*);  // 0x006E2660
-	void Populate(Column*);  // 0x006E2B50
+	void PopulateMusicValues(Column* column);  // 0x006E2660
+	void Populate(Column* column);  // 0x006E2B50
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_pDisplayName; // +0x4
@@ -870,7 +873,7 @@ public:
 class VersusCharacterInfo
 {
 public:
-	void Populate(Column*, unsigned int);  // 0x006D5660
+	void Populate(Column* column, unsigned int index);  // 0x006D5660
 
 	int m_rivals[20]; // +0x0
 	char m_sheetName[64]; // +0x50
@@ -880,7 +883,7 @@ public:
 class WeaponAudioInfo
 {
 public:
-	void Populate(Column*);  // 0x006D62E0
+	void Populate(Column* column);  // 0x006D62E0
 
 	int m_type; // +0x0
 	const char* m_events[20]; // +0x4
@@ -889,10 +892,10 @@ public:
 class WTChapterInfo
 {
 public:
-	void Populate(Column*);  // 0x006D5C00
-	void PopulateNode(Column*, int, WTEventInfo*);  // 0x006D5D80
-	void PopulateLinks(Column*, unsigned int);  // 0x006D61C0
-	void PopulateGrid(Column*, unsigned int);  // 0x006DC480
+	void Populate(Column* column);  // 0x006D5C00
+	void PopulateNode(Column* column, int numEvents, WTEventInfo* events);  // 0x006D5D80
+	void PopulateLinks(Column* column, unsigned int node);  // 0x006D61C0
+	void PopulateGrid(Column* column, unsigned int node);  // 0x006DC480
 
 	unsigned int m_nameHash; // +0x0
 	const char* m_displayName; // +0x4
@@ -919,10 +922,10 @@ public:
 	unsigned int m_warpGateImageHash; // +0x11E4
 };
 
-class FruitMachineChallengeInfo
+class FruitMachineChallengesInfo
 {
 public:
-	void Populate(Column*);  // 0x006D56F0
+	void Populate(Column* column);  // 0x006D56F0
 
 	const char* m_pName; // +0x0
 	unsigned int m_nameHash; // +0x4

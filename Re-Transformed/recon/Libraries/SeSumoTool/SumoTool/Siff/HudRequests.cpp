@@ -66,15 +66,15 @@ namespace HudRequests
 		{
 			if (request.m_held)
 			{
-				g_SceneManager.SetObjectKeyframeByHash(request.m_part, request.m_names[0], request.m_names[1], request.m_share, request.m_children);
+				g_scene_manager.SetObjectKeyframeByHash(request.m_part, request.m_names[0], request.m_names[1], request.m_share, request.m_children);
 			}
 			else if (isDone && request.m_loops != -1)
 			{
-				g_SceneManager.SetToKeyframe(request.m_part, request.m_names[2], request.m_children);
+				g_scene_manager.SetToKeyframe(request.m_part, request.m_names[2], request.m_children);
 			}
 			else
 			{
-				g_SceneManager.PlayObjectAnimByHash(request.m_part, request.m_names[0], request.m_names[1], request.m_names[2],
+				g_scene_manager.PlayObjectAnimByHash(request.m_part, request.m_names[0], request.m_names[1], request.m_names[2],
 					request.m_type, request.m_loops, request.m_children);
 			}
 		}
@@ -83,11 +83,11 @@ namespace HudRequests
 		{
 			if (request.m_on)
 			{
-				g_SceneManager.ShowObject(request.m_part, request.m_children);
+				g_scene_manager.ShowObject(request.m_part, request.m_children);
 			}
 			else
 			{
-				g_SceneManager.HideObject(request.m_part, request.m_children);
+				g_scene_manager.HideObject(request.m_part, request.m_children);
 			}
 		}
 
@@ -95,15 +95,15 @@ namespace HudRequests
 		{
 			if (request.m_names[0] == 0)
 			{
-				g_SceneManager.ChangeTextObjectString(request.m_part, request.m_pGenerator);
+				g_scene_manager.ChangeTextObjectString(request.m_part, request.m_pGenerator);
 			}
 			else if (request.m_names[1] != 0)
 			{
-				g_SceneManager.ChangeTextObjectString(request.m_part, request.m_names[0], request.m_names[1]);
+				g_scene_manager.ChangeTextObjectString(request.m_part, request.m_names[0], request.m_names[1]);
 			}
 			else
 			{
-				g_SceneManager.ChangeTextObjectString(request.m_part, request.m_names[0]);
+				g_scene_manager.ChangeTextObjectString(request.m_part, request.m_names[0]);
 			}
 		}
 
@@ -111,11 +111,11 @@ namespace HudRequests
 		{
 			if (request.m_names[1] != 0)
 			{
-				g_SceneManager.SetNewTexture(request.m_part, request.m_names[0], request.m_names[1]);
+				g_scene_manager.SetNewTexture(request.m_part, request.m_names[0], request.m_names[1]);
 			}
 			else
 			{
-				g_SceneManager.SetNewTexture(request.m_part, request.m_names[0]);
+				g_scene_manager.SetNewTexture(request.m_part, request.m_names[0]);
 			}
 		}
 
@@ -252,7 +252,7 @@ namespace HudRequests
 	KeptScene::KeptScene(unsigned int scene)
 	{
 		std::vector<CObjectEntry*> objects;
-		CollectParts(g_object_manager.m_tree.m_pRoot, g_SceneManager.m_scenes.Find(scene), objects);
+		CollectParts(g_object_manager.m_tree.m_pRoot, g_scene_manager.m_scenes.Find(scene), objects);
 		m_parts.resize(objects.size());
 		for (size_t i = 0; i < objects.size(); ++i)
 		{

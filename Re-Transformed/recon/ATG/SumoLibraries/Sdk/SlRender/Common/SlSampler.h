@@ -28,13 +28,13 @@ public:
 		m_state.m_bits.m_srgb = 0;
 		m_state.m_bits.m_depthCompare = 0;
 	}
-	void SetTexture(SlRenderContext&, const SlResPtr<SlTexture>&);  // 0x00447CB0
+	void SetTexture(SlRenderContext&, const SlResPtr<SlTexture>& texture);  // 0x00447CB0
 	~SlSampler();  // 0x00447BE0
-	void SetSamplerState(SlRenderContext&, const SlSamplerState&);  // 0x00447D20
+	void SetSamplerState(SlRenderContext&, const SlSamplerState& state);  // 0x00447D20
 
 	SlResPtr<SlTexture> m_texture; // +0xC
 	unsigned int m_stage; // +0x10
-	SlSamplerWords m_state; // +0x14
+	SlSamplerStateBlock m_state; // +0x14
 	SlSampler* m_pOwner; // +0x1C
 	char m_unknown20[0x8]; // up to the class size 0x28
 };

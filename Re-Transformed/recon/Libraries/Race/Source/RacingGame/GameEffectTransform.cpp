@@ -255,7 +255,8 @@ void GameEffectTransform::Init()
 	}
 	for (unsigned int i = 0; i < 3; ++i)
 	{
-		const SePtr<SeDefinitionParticleSystemNode> particleDefinition = SeParticleManager::ms_pSE_RTTI_SINGLETON->FindDefinition(m_pRacerInfo->m_pTransformParticleEffectObjects[i]);
+		const SePtr<SeDefinitionParticleSystemNode> particleDefinition =
+			SeParticleManager::ms_pSE_RTTI_SINGLETON->FindDefinition(m_pRacerInfo->m_pTransformParticleEffectObjects[i]);
 		if (particleDefinition.Get() != 0)
 		{
 			const SePtr<SeInstanceParticleSystemNode> instance = particleDefinition->Instance(0, 0, 1);
@@ -272,7 +273,7 @@ void GameEffectTransform::Init()
 			const SePtr<SeInstanceTransformNode> entity(m_pRacer->GetEntity(static_cast<eVehicleTypes>(i)));
 			if (entity.Get() != 0)
 			{
-				const SePtr<SeGraphNode> node = entity->FindNodeByName(m_pRacerInfo->m_pTransformEffectLocator);
+				const SePtr<SeGraphNode> node = entity->FindFirstDecendantByPartialName(m_pRacerInfo->m_pTransformEffectLocator);
 				if (node.Get() != 0 && node->DerivesFrom(SeInstanceTransformNode::m_SE_RTTI) != 0)
 				{
 					m_locators[i] = node;

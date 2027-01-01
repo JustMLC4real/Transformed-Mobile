@@ -285,7 +285,7 @@ namespace
 	};
 	DC_LAYOUT(CallbackObject, 0x4C);
 
-	const DataConvert::Layout* FindObjectLayout(unsigned int type)
+	const DataConvert::SetupPointerTable* FindObjectLayout(unsigned int type)
 	{
 		switch (type)
 		{
@@ -353,7 +353,7 @@ namespace
 	};
 	DC_LAYOUT(ScreenHeader, 0x40);
 
-	const DataConvert::Layout* const kAllLayouts[] =
+	const DataConvert::SetupPointerTable* const kAllLayouts[] =
 	{
 		&kTexture, &kTextureEntry, &kTexturePack, &kSiffStringEntry, &kTextHeader, &kGlyph, &kFontData, &kFontPointer, &kFontHeader,
 		&kCKeyFrameEntry, &kCKeyFrameChunk, &kSceneDefinition, &kSceneLibrary, &kMessageBoxObject, &kScissorObject, &kMarkerObject,
@@ -363,7 +363,7 @@ namespace
 }
 
 // The quick lookup library ('ULKQ') has none: no file of the game holds one.
-const DataConvert::Layout* DataConvert::FindSumoToolLayout(unsigned int id)
+const DataConvert::SetupPointerTable* DataConvert::FindSumoToolLayout(unsigned int id)
 {
 	switch (id)
 	{
@@ -377,12 +377,12 @@ const DataConvert::Layout* DataConvert::FindSumoToolLayout(unsigned int id)
 	return 0;
 }
 
-const DataConvert::Layout* DataConvert::GetScreenFileLayout()
+const DataConvert::SetupPointerTable* DataConvert::GetScreenFileLayout()
 {
 	return &kScreenHeader;
 }
 
-const DataConvert::Layout* const* DataConvert::GetSumoToolLayouts(unsigned int* count)
+const DataConvert::SetupPointerTable* const* DataConvert::GetSumoToolLayouts(unsigned int* count)
 {
 	*count = sizeof(kAllLayouts) / sizeof(kAllLayouts[0]);
 	return kAllLayouts;

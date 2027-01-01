@@ -35,10 +35,10 @@ void PcControllerSetup::FindPhysicalDevices()
 			m_unmappedDevices.push_back(device);
 		}
 	}
-	for (int i = static_cast<int>(g_pInputDevices != 0 ? g_pInputDevices->size() : 0) - 1; i >= 0; --i)
+	for (int i = static_cast<int>(SlInput::m_Gamepad != 0 ? SlInput::m_Gamepad->size() : 0) - 1; i >= 0; --i)
 	{
-		const unsigned int count = static_cast<unsigned int>(g_pInputDevices->size());
-		SlInputDevice* const pad = static_cast<unsigned int>(i) < count ? (*g_pInputDevices)[i] : 0;
+		const unsigned int count = static_cast<unsigned int>(SlInput::m_Gamepad->size());
+		SlInputDevice* const pad = static_cast<unsigned int>(i) < count ? (*SlInput::m_Gamepad)[i] : 0;
 		pad->Remove(false);
 	}
 	memset(&m_orientationSensor, 0, sizeof(m_orientationSensor));
@@ -55,22 +55,22 @@ void SlGamepadVirtual_AddGamepadDefaults(SlGamepadVirtual_Platform* pad, SlInput
 void PcControllerSetup_AttachPad(SlInputDevice* device)
 {
 	const unsigned int player = device->m_instanceGuid.Data1 & 0xFF;
-	if (player >= 4 || g_pInputDevices == 0)
+	if (player >= 4 || m_Gamepad == 0)
 	{
 		return;
 	}
-	for (unsigned int i = 0; i < g_pInputDevices->size(); ++i)
+	for (unsigned int i = 0; i < m_Gamepad->size(); ++i)
 	{
-		SlInputDevice* const pad = (*g_pInputDevices)[i];
+		SlInputDevice* const pad = (*m_Gamepad)[i];
 		if (strcmp(pad->GetClassName(), "SlGamepadVirtual_Platform") == 0 && static_cast<SlGamepadVirtual_Platform*>(pad)->UsesDevice(device) != 0)
 		{
 			return;
 		}
 	}
 	SlGamepadMenu_Platform* const menu = static_cast<SlGamepadMenu_Platform*>(g_InputDevicesByPad[player]);
-	if (player == 0 && g_pInputDevices->size() != 0)
+	if (player == 0 && m_Gamepad->size() != 0)
 	{
-		SlGamepadVirtual_AddGamepadDefaults(static_cast<SlGamepadVirtual_Platform*>((*g_pInputDevices)[0]), device);
+		SlGamepadVirtual_AddGamepadDefaults(static_cast<SlGamepadVirtual_Platform*>((*m_Gamepad)[0]), device);
 	}
 	else
 	{

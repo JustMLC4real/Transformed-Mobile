@@ -16,7 +16,7 @@ class NetMatchPeer
 public:
 	// the peer data properties PeerDataChanged / WritePeerData send, All for every one (Guessed: the names, from
 	// the fields each writes)
-	enum
+	enum EPeerDataType
 	{
 		kProperty_Private = 0,
 		kProperty_Players = 1,
@@ -64,11 +64,11 @@ public:
 			PeerDataChanged(kProperty_Status);
 		}
 	}
-	void ResetPlayerCharacter(int);  // 0x004775F0
-	void SetPlayerCharacter(int, const SumoNet::NetCharacter&);  // 0x00477560
-	void Flush();  // 0x00477410
-	void SetupPlayers(SumoNet::NetInPacket& packet);  // 0x00477260
-	void flush_packet();  // 0x00477350
+	void ResetPlayerCharacter(int player);  // 0x004775F0
+	void SetPlayerCharacter(int player, const SumoNet::NetCharacter& character);  // 0x00477560
+	void flush_packet();  // 0x00477410
+	void ReadPlayers(SumoNet::NetInPacket& packet);  // 0x00477260
+	void send_voice();  // 0x00477350
 	void set_my_data();  // 0x004762B0
 	// Guessed: the name (as NetPartyPeer).
 	void SetDataChangedCallback(DataChangedCallback callback, void* data)
@@ -76,24 +76,26 @@ public:
 		m_pfnDataChanged = callback;
 		m_pDataChangedData = data;
 	}
-	void Kick(int reason);  // 0x00476930
-	void Reset();  // 0x004760A0
+	void KickYou(int reason);  // 0x00476930
+	void reset();  // 0x004760A0
 	~NetMatchPeer();  // 0x00475ED0
-	void SendPing();  // 0x004763F0
+	void UpdatePing();  // 0x004763F0
 	void ReadPeerData(SumoNet::NetInPacket* packet);  // 0x00476DF0
-	void SendLeave();  // 0x00476820
-	void send_packet(int type, const SumoNet::NetOutPacket* packet) { RaceNetDebugPrintf("Sending type %d to (%d) %016llx\n", type, m_id.m_uData, m_address.m_id.m_steamId); if (!m_outPacket.AddPacket(type, *packet)) { RaceNetDebugPrintf("NetMatchPeer::send_packet: warning packet flushed early\n"); Flush(); m_outPacket.AddPacket(type, *packet); } }
+	void KickMe();  // 0x00476820
+	void send_packet(int type, const SumoNet::NetOutPacket* packet) { RaceNetDebugPrintf("Sending type %d to (%d) %016llx\n", type, m_id.m_uData,
+		m_address.m_id.m_steamId); if (!m_outPacket.AddPacket(type,
+		*packet)) { RaceNetDebugPrintf("NetMatchPeer::send_packet: warning packet flushed early\n"); flush_packet(); m_outPacket.AddPacket(type, *packet); } }
 	NetMatchPeer();  // 0x00475DE0
 	const SumoNet::NetId& GetId() const;  // 0x00475F20
 	int GetIdleTime() const;  // 0x00475F30
 	void ClearHeartBeatTime();
 	void ClearIdleTime();
 	int GetLatency() const;  // 0x00475F80
-	static void RecvVoiceFlagsCallback(int, SumoNet::NetInPacket&, void*, void*);  // 0x00475FB0
-	void SetId(SumoNet::NetId);  // 0x004763C0
-	void ReceivePing(SumoNet::NetInPacket&);  // 0x00476560
-	void ReceivePingAck(SumoNet::NetInPacket&);  // 0x00476660
-	void PeerDataChanged(int);  // 0x00476A60
+	static void RecvVoiceFlagsCallback(int, SumoNet::NetInPacket& packet, void* peer, void*);  // 0x00475FB0
+	void SetId(SumoNet::NetId id);  // 0x004763C0
+	void ReadPing(SumoNet::NetInPacket& packet);  // 0x00476560
+	void ReadPingAck(SumoNet::NetInPacket& packet);  // 0x00476660
+	void PeerDataChanged(int property);  // 0x00476A60
 	int GetStatus() const;  // 0x00477520
 	bool IsDying() const { return m_status == kStatus_Kicked || m_status == kStatus_Gone; }
 	bool IsLocalPlaying() const { return m_status == kStatus_Playing && !m_flags.m_lobbyReturn; }
@@ -109,18 +111,18 @@ public:
 	SumoNet::NetVoicePeer& GetVoice() { return m_voice; }
 	void Update() {}
 	int GetNumPlayers() const;  // 0x00477530
-	SumoNet::NetMatchPlayer* GetPlayer(int);  // 0x00477540
-	void SetPlayerVote(int, int);  // 0x00477650
-	void ResetPlayerVote(int);  // 0x004776D0
-	int IncrementPlayerScore(int, int);  // 0x00477710
-	void SetPlayerRankStats(int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);  // 0x00477750
-	void SetPlayerStickers(int, int, int, int);  // 0x004777C0
-	void SetUnlockedCharacters(unsigned int);  // 0x00477830
-	void SetLobbyReturnRequest(bool);  // 0x00477860
+	SumoNet::NetMatchPlayer* GetPlayer(int index);  // 0x00477540
+	void SetPlayerVote(int player, int vote);  // 0x00477650
+	void ResetPlayerVote(int player);  // 0x004776D0
+	int IncrementPlayerScore(int player, int amount);  // 0x00477710
+	void SetPlayerRankStats(int player, unsigned int a, unsigned int b, unsigned int c, unsigned int d, unsigned int e);  // 0x00477750
+	void SetPlayerStickers(int player, int first, int second, int third);  // 0x004777C0
+	void SetUnlockedCharacters(unsigned int characters);  // 0x00477830
+	void SetLobbyReturnRequest(bool request);  // 0x00477860
 	bool IsLobbyReturnRequested() const;  // 0x004778A0
-	void SetGameEnded(bool);  // 0x004778B0
+	void SetGameEnded(bool ended);  // 0x004778B0
 	bool IsGameEnded() const;  // 0x00477900
-	void SetLobbyReady(bool);  // 0x00477910
+	void SetLobbyReady(bool ready);  // 0x00477910
 	bool IsLobbyReady() const;  // 0x00477950
 
 	unsigned int m_heartBeatTime; // +0x0

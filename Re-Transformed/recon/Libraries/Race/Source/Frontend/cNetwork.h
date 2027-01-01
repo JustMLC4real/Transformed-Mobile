@@ -5,7 +5,7 @@ class cNetwork
 public:
 	// Guessed: the names (the state comment in cNetwork.cpp). The online state, in m_networkState; Failed has no
 	// writer.
-	enum
+	enum ENetFEState
 	{
 		kNetworkState_Idle = 0,
 		kNetworkState_Start = 1,
@@ -26,9 +26,9 @@ public:
 	static unsigned int m_uSelectedTrack;
 	~cNetwork();
 	bool GetIsPartyPlayMode();  // 0x0072EB40
-	void Reset(bool);  // 0x0072EB80
+	void Reset(bool fullReset);  // 0x0072EB80
 	void Update();  // 0x0072EC00
-	void SetNetworkState(int);  // 0x007E9780
+	void SetNetworkState(int state);  // 0x007E9780
 
 	bool m_unknown0; // +0x0
 	int m_networkState; // +0x4

@@ -50,7 +50,7 @@ namespace HUD
 #ifdef SASRT_MOBILE
 		m_medals = 0;
 #endif
-		ClearText();
+		InternalReset();
 	}
 
 	HUDObject_GMTimeAttackWT::~HUDObject_GMTimeAttackWT()
@@ -126,7 +126,7 @@ namespace HUD
 		const CurrentKeyFrameState* const state = scenes->GetObjectState(delta);
 		if (state != 0 && (scenes->GetOverrideType(delta) & OverrideType_Position) == 0)
 		{
-			SetObjectOverride2(HUD::HUD_OBJ_TIME_CENTRAL_LAP_WT, state->m_x + toMiddle, state->m_y);
+			SetPosition(HUD::HUD_OBJ_TIME_CENTRAL_LAP_WT, state->m_x + toMiddle, state->m_y);
 		}
 	}
 #endif
@@ -310,8 +310,8 @@ namespace HUD
 		ToolSceneManager()->SetNewTexture(timeAttackWtHead3, kTexture_Blank);
 	}
 
-	// 0x007146E0 folded into HUD::HUDObject_GMTimeAttack::ClearText on PC (identical code)
-	void HUDObject_GMTimeAttackWT::ClearText()
+	// 0x007146E0 folded into HUD::HUDObject_GMTimeAttack::InternalReset on PC (identical code)
+	void HUDObject_GMTimeAttackWT::InternalReset()
 	{
 		sprintf_s(m_text0->m_pBuffer, m_text0->m_uSize, "");
 		sprintf_s(m_time->m_pBuffer, m_time->m_uSize, "");
@@ -325,6 +325,6 @@ namespace HUD
 	void HUDObject_GMTimeAttackWT::Reset()
 	{
 		Hide(1);
-		ClearText();
+		InternalReset();
 	}
 }

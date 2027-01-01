@@ -59,7 +59,7 @@ namespace HUD
 
 	// The tablet buttons' constructors: a TabletObject named after the button with its three HUD
 	// objects (area, button, frame; no extra object) and the usual show / hide animations.
-	TabletObject::TabletObject(const char* name, unsigned int index, ObjectID object, int object2C, int button, int object30,
+	TabletObject::TabletObject(const char* name, unsigned int index, ObjectID object, int baseObject, int button, int stickObject,
 		GenHashTable_HUDHashes showA, GenHashTable_HUDHashes showB,
 		GenHashTable_HUDHashes hideA, GenHashTable_HUDHashes hideB)
 		: HUDObject(name, index, object, showA, showB, hideA, hideB)
@@ -69,8 +69,8 @@ namespace HUD
 		m_scaleX = 1.0f;
 		m_buttonObject = button;
 		m_scaleY = 1.0f;
-		m_object2C = object2C;
-		m_object30 = object30;
+		m_baseObject = baseObject;
+		m_stickObject = stickObject;
 		m_pressed = 0;
 #ifdef SASRT_MOBILE
 		m_slide = 0.0f;
@@ -109,7 +109,7 @@ namespace HUD
 			return true;
 		}
 		// its middle stays where it is when it gets larger
-		CObjectEntry* const area = ToolSceneManager()->GetSumoObject(g_HUDObjectNames[m_object2C].m_hashes[m_viewColumn]);
+		CObjectEntry* const area = ToolSceneManager()->GetSumoObject(g_HUDObjectNames[m_baseObject].m_hashes[m_viewColumn]);
 		CObjectEntry* const group = ToolSceneManager()->GetSumoObject(g_HUDObjectNames[m_eObjectID].m_hashes[m_viewColumn]);
 		float scaleX = 1.0f;
 		float scaleY = 1.0f;
@@ -162,7 +162,7 @@ namespace HUD
 #ifdef SASRT_MOBILE
 				SumoTool_ShowBesideArea(g_HUDObjectNames[m_eObjectID].m_hashes[m_viewColumn]);  // off the screen's corners
 #endif
-				SetOverride2(x, y);
+				SetPosition(x, y);
 				m_x = x;
 				m_y = y;
 			}
@@ -409,7 +409,7 @@ namespace HUD
 	{
 		float dy = 0.0f;
 		float dx = 0.0f;
-		const unsigned int areaHash = g_HUDObjectNames[m_object2C].m_hashes[m_viewColumn];
+		const unsigned int areaHash = g_HUDObjectNames[m_baseObject].m_hashes[m_viewColumn];
 		CObjectEntry* const area = ToolSceneManager()->GetSumoObject(areaHash);
 		if (area != 0)
 		{

@@ -257,7 +257,7 @@ namespace HUD
 		}
 	}
 
-	void HUDObject_ScoringMoveText::QueueMove(const char* text, float value)
+	void HUDObject_ScoringMoveText::QueueString(const char* text, float value)
 	{
 		if (m_on != 0 && text != 0)
 		{

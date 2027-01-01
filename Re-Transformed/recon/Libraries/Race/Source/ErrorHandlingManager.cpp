@@ -81,7 +81,8 @@ PopUpDialogDef PopupList[83] = {
 	{ Hash("kTIMEATTACKWARNING"), Hash("SAVELOADTEXT"), 50, Hash("WARNING"), Hash("TIMEATTACKWARNINGBODY"),{ Hash("MSG_BOX_MC_LOAD_ERROR_OPT1"), 0, 0, 0, 0 } },
 	{ Hash("kPARTYPLAYWARNING"), Hash("SAVELOADTEXT"), 50, Hash("WARNING"), Hash("PARTYPLAYWARNINGBODY"),{ Hash("MSG_BOX_MC_LOAD_ERROR_OPT1"), 0, 0, 0, 0 } },
 	{ Hash("kRESETDEFAULTS"), Hash("SAVELOADTEXT"), 50, Hash("RESETDEFAULTSTITLE"), Hash("RESETDEFAULTSBODY"),{ Hash("MSG_BOX_NO"), Hash("MSG_BOX_YES"), 0, 0, 0 } },
-	{ Hash("kMATCHMAKINGPOPUPQUIT"), Hash("SAVELOADTEXT"), 50, Hash("MATCHMAKINGPOPUPQUITTITLE"), Hash("MATCHMAKINGPOPUPQUITBODY"),{ Hash("MSG_BOX_NO"), Hash("MSG_BOX_YES"), 0, 0, 0 } },
+	{ Hash("kMATCHMAKINGPOPUPQUIT"), Hash("SAVELOADTEXT"), 50, Hash("MATCHMAKINGPOPUPQUITTITLE"), Hash("MATCHMAKINGPOPUPQUITBODY"),
+		{ Hash("MSG_BOX_NO"), Hash("MSG_BOX_YES"), 0, 0, 0 } },
 	{ Hash("kPARTYPOPUPQUIT"), Hash("SAVELOADTEXT"), 50, Hash("PARTYPOPUPQUITTITLE"), Hash("PARTYPOPUPQUITBODY"),{ Hash("MSG_BOX_NO"), Hash("MSG_BOX_YES"), 0, 0, 0 } },
 	{ Hash("kPARTY_NODRC"), Hash("MENUSCENE"), 50, Hash("PARTY_NODRC_HEADING"), Hash("PARTY_NODRC_BODY"),{ Hash("PARTY_NODRC_OPT1"), 0, 0, 0, 0 } },
 	{ Hash("kPARTY_TOOFEWPLAYERS"), Hash("MENUSCENE"), 50, Hash("PARTY_TOOFEWPLAYERS_HEADING"), Hash("PARTY_TOOFEWPLAYERS_BODY"),{ Hash("PARTY_TOOFEWPLAYERS_OPT1"), 0, 0, 0, 0 } },
@@ -110,57 +111,100 @@ PopUpDialogDef PopupList[83] = {
 	{ Hash("kRESTART_GP"), Hash("HEADER"), 50, Hash("RESTART_GP_HEADER"), Hash("CONFIRM_RESTART_GP"),{ Hash("NO"), Hash("YES"), 0, 0, 0 } },
 	{ Hash("kFORCE_SIGN_IN_WARNING"), Hash("SAVELOADTEXT"), 50, Hash("WARNING"), Hash("FORCED_SIGN_IN_MESSAGE"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("FRIENDLIST_EMPTY"), Hash("SAVELOADTEXT"), 50, Hash("FRIENDLISTEMPTY_HEADING"), Hash("FRIENDLISTEMPTY_BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("KDIALOG_GUEST_AUTOSAVE_WARNING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_HEADER"), Hash("MSG_BOX_SYSTEM_DISABLED"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("KDIALOG_GUEST_AUTOSAVE_WARNING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_HEADER"), Hash("MSG_BOX_SYSTEM_DISABLED"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("kINFOSAVEWARNING"), Hash("POP_UP_SAVINIG_ICON"), 50, Hash("WARNING"), Hash("SAVE_ICON_STRING"),{ Hash("OKAY"), 0, 0, 0, 0 } },
-	{ Hash("kSIGNIN_CHANGE"), Hash("SAVELOADTEXT"), 25, Hash("MSG_BOX_PROFILE_CHANGED_HEADER_NON360"), Hash("MSG_BOX_PROFILE_CHANGED_TEXT_NON360"),{ Hash("MSG_BOX_PROFILE_CHANGED_INVITE_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kSIGNIN_CHANGE"), Hash("SAVELOADTEXT"), 25, Hash("MSG_BOX_PROFILE_CHANGED_HEADER_NON360"), Hash("MSG_BOX_PROFILE_CHANGED_TEXT_NON360"),
+		{ Hash("MSG_BOX_PROFILE_CHANGED_INVITE_OPT1"), 0, 0, 0, 0 } },
 	{ Hash("kCONTROLLER_REMOVED"), Hash("SAVELOADTEXT"), 0, Hash("WARNING"), Hash("PS_NO_CONTROLLER"),{ Hash("MSG_BOX_PROFILE_CHANGED_INVITE_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_SAVE_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0 } },
-	{ Hash("kDIALOG_DEVICE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DEVICE_ERROR_HEADER"), Hash("MSG_BOX_MC_DEVICE_ERROR_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT3"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_DEVICE_ERROR_LOAD"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DEVICE_ERROR_HEADER"), Hash("MSG_BOX_MC_DEVICE_ERROR_LOAD_TEXT"),{ Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT2"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_PROFILE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_PROFILE_ERROR_HEADER"), Hash("MSG_BOX_MC_PROFILE_ERROR_TEXT"),{ Hash("PROFILE_SIGNIN"), Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT1"), 0, 0, 0 } },
-	{ Hash("kDIALOG_PROFILE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_PROFILE_ERROR_HEADER"), Hash("MSG_BOX_MC_PROFILE_ERROR_TEXT"),{ Hash("MSG_BOX_MC_PROFILE_ERROR_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_ERROR_HEADER"), Hash("MSG_BOX_MC_LOAD_ERROR_TEXT"),{ Hash("MSG_BOX_MC_LOAD_ERROR_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_SUCCESS"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_SUCCESS_HEADER"), Hash("MSG_BOX_MC_LOAD_SUCCESS_TEXT"),{ Hash("MSG_BOX_MC_LOAD_SUCCESS_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_CREATE_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_TEXT"),{ Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_OPT3"), 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_NO_MEMORY_STICK"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_HEADER"), Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_TEXT"),{ Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_OPT1"), Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_NO_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_NO_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_NO_SAVE_TEXT"),{ Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_LOAD_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0, 0 } },
-	{ Hash("kDIALOG_SAVE_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0 } },
-	{ Hash("kDIALOG_DELETE_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_OPT1"), Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_DELETE_SUCCESS"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_DELETE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NOT_ENOUGH_SPACE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_HEADER"), Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_OPT1"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_SAVE_NOT_CURRENT"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_HEADER"), Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT1"), Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT2"), Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT3"), 0, 0 } },
-	{ Hash("kDIALOG_CONFIRM_OVERWRITE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_OVERWRITE_HEADER"), Hash("MSG_BOX_MC_DIALOG_OVERWRITE_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_OVERWRITE_OPT1"), Hash("MSG_BOX_MC_DIALOG_OVERWRITE_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_WARNING_AUTOSAVE_OFF"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_HEADER"), Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT2"), Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT1"), 0, 0, 0 } },
-	{ Hash("kDIALOG_REQUEST_REALLY_LOAD_DATA"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_HEADER"), Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_OPT1"), Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_SAVE_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0 } },
+	{ Hash("kDIALOG_DEVICE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DEVICE_ERROR_HEADER"), Hash("MSG_BOX_MC_DEVICE_ERROR_TEXT"),
+		{ Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT3"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_DEVICE_ERROR_LOAD"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DEVICE_ERROR_HEADER"), Hash("MSG_BOX_MC_DEVICE_ERROR_LOAD_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT2"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_PROFILE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_PROFILE_ERROR_HEADER"), Hash("MSG_BOX_MC_PROFILE_ERROR_TEXT"),
+		{ Hash("PROFILE_SIGNIN"), Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT1"), 0, 0, 0 } },
+	{ Hash("kDIALOG_PROFILE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_PROFILE_ERROR_HEADER"), Hash("MSG_BOX_MC_PROFILE_ERROR_TEXT"),
+		{ Hash("MSG_BOX_MC_PROFILE_ERROR_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_ERROR_HEADER"), Hash("MSG_BOX_MC_LOAD_ERROR_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_ERROR_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_SUCCESS"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_SUCCESS_HEADER"), Hash("MSG_BOX_MC_LOAD_SUCCESS_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_SUCCESS_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_CREATE_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CREATE_SAVE_OPT3"), 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_NO_MEMORY_STICK"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_HEADER"),
+		Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_TEXT"),{ Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_OPT1"), Hash("MSG_BOX_MC_LOAD_NO_MEMORY_STICK_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_NO_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_NO_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_NO_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_NO_SAVE_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_LOAD_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0, 0 } },
+	{ Hash("kDIALOG_SAVE_CORRUPT_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_HEADER"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT1"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT2"), Hash("MSG_BOX_MC_LOAD_CORRUPT_SAVE_OPT3"), 0, 0 } },
+	{ Hash("kDIALOG_DELETE_SAVE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_TEXT"),
+		{ Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_OPT1"), Hash("MSG_BOX_MC_DIALOG_DELETE_SAVE_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_DELETE_SUCCESS"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_TEXT"),
+		{ Hash("MSG_BOX_MC_DIALOG_DELETE_SUCCESS_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_DELETE_ERROR"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_HEADER"), Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_TEXT"),
+		{ Hash("MSG_BOX_MC_DIALOG_DELETE_ERROR_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NOT_ENOUGH_SPACE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_HEADER"),
+		Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_NOT_ENOUGH_SPACE_OPT1"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_SAVE_NOT_CURRENT"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_HEADER"),
+		Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT1"), Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT2"),
+		Hash("MSG_BOX_MC_DIALOG_SAVE_NOT_CURRENT_OPT3"), 0, 0 } },
+	{ Hash("kDIALOG_CONFIRM_OVERWRITE"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_OVERWRITE_HEADER"), Hash("MSG_BOX_MC_DIALOG_OVERWRITE_TEXT"),
+		{ Hash("MSG_BOX_MC_DIALOG_OVERWRITE_OPT1"), Hash("MSG_BOX_MC_DIALOG_OVERWRITE_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_WARNING_AUTOSAVE_OFF"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_HEADER"),
+		Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT2"),
+		Hash("MSG_BOX_MC_DIALOG_WARNING_AUTOSAVE_OFF_OPT1"), 0, 0, 0 } },
+	{ Hash("kDIALOG_REQUEST_REALLY_LOAD_DATA"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_HEADER"),
+		Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_TEXT"),{ Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_OPT1"), Hash("MSG_BOX_MC_DIALOG_REALLY_LOAD_DATA_OPT2"), 0,
+		0, 0 } },
 	{ Hash("kDIALOG_NOW_SAVING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_SAVING_HEADER"), Hash("MSG_BOX_SAVING_TEXT"),{ 0, 0, 0, 0, 0 } },
 	{ Hash("kDIALOG_NOW_LOADING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_LOADING_HEADER"), Hash("MSG_BOX_LOADING_TEXT"),{ 0, 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_WARN_DEVICE_REMOVED"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_360_DEVICE_REMOVED_HEADER"), Hash("MSG_BOX_360_DEVICE_REMOVED_TEXT"),{ Hash("MSG_BOX_360_DEVICE_REMOVED_OPT1"), Hash("MSG_BOX_360_DEVICE_REMOVED_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_WARN_DEVICE_REMOVED_LOAD"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_360_DEVICE_REMOVED_HEADER"), Hash("MSG_BOX_360_DEVICE_REMOVED_LOAD_TEXT"),{ Hash("MSG_BOX_360_DEVICE_REMOVED_OPT1"), Hash("MSG_BOX_360_DEVICE_REMOVED_LOAD_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_CONFIRM_CONTINUE_WITHOUT_SAVING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_HEADER"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_TEXT"),{ Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_OPT1"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_CONFIRM_CONTINUE_WITHOUT_LOADING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_HEADER"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_TEXT"),{ Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_OPT1"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_OPT2"), 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_LOST_CONNECTION"), Hash("NETWORKTEXT"), 40, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NET_LOST_CONNECTION_PS3_BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_LOST_CONNECTION_RETURNING"), Hash("NETWORKTEXT"), 30, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NET_LOST_CONNECTION_RETURNING_PC_BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_GAME_ERROR"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_GAME_TEXT"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_LOBBY_ERROR"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_LOBBY_TEXT"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_WARN_DEVICE_REMOVED"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_360_DEVICE_REMOVED_HEADER"), Hash("MSG_BOX_360_DEVICE_REMOVED_TEXT"),
+		{ Hash("MSG_BOX_360_DEVICE_REMOVED_OPT1"), Hash("MSG_BOX_360_DEVICE_REMOVED_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_WARN_DEVICE_REMOVED_LOAD"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_360_DEVICE_REMOVED_HEADER"),
+		Hash("MSG_BOX_360_DEVICE_REMOVED_LOAD_TEXT"),{ Hash("MSG_BOX_360_DEVICE_REMOVED_OPT1"), Hash("MSG_BOX_360_DEVICE_REMOVED_LOAD_OPT2"), 0, 0, 0 } },
+	{ Hash("kDIALOG_CONFIRM_CONTINUE_WITHOUT_SAVING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_HEADER"),
+		Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_TEXT"),{ Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_OPT1"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_SAVING_OPT2"), 0, 0,
+		0 } },
+	{ Hash("kDIALOG_CONFIRM_CONTINUE_WITHOUT_LOADING"), Hash("SAVELOADTEXT"), 50, Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_HEADER"),
+		Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_TEXT"),{ Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_OPT1"), Hash("MSG_BOX_MC_CONFIRM_WITHOUT_LOADING_OPT2"), 0,
+		0, 0 } },
+	{ Hash("kDIALOG_NETWORK_LOST_CONNECTION"), Hash("NETWORKTEXT"), 40, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NET_LOST_CONNECTION_PS3_BODY"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_LOST_CONNECTION_RETURNING"), Hash("NETWORKTEXT"), 30, Hash("MSG_BOX_NETWORK_ERROR_HEADER"),
+		Hash("MSG_BOX_NET_LOST_CONNECTION_RETURNING_PC_BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_GAME_ERROR"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_GAME_TEXT"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_LOBBY_ERROR"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_LOBBY_TEXT"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("kDIALOG_HOST_KICKED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_HOST_KICK"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("kDIALOG_NO_HOST"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_HOST_LEFT"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_PEERS_LEFT"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_PLAYERS_LEFT_TEXT"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_RACE_STATE"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_RETURN_LOBBY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_MATCH_NOT_FOUND"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_JOINING_MATCH_UNSPECIFIED"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_MATCH_FULL"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_JOINING_MATCH_FULL"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NOTGOLDENABLED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_NOTGOLDNON360_HEADER"), Hash("MSG_BOX_NETWORK_NOTGOLDNON360BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_CHAT_RESTRICTED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_CHAT_RESTRICT_TITLE"), Hash("MSG_BOX_CHAT_RESTRICT_BODY"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_PARENTAL_RESTRICTED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_ONLINE_RESTRICT_TITLE"), Hash("MSG_BOX_ONLINE_RESTRICT"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
-	{ Hash("kDIALOG_NETWORK_UNABLETOPOST"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_FAIL_LEADERBOARD"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_PEERS_LEFT"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_PLAYERS_LEFT_TEXT"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_RACE_STATE"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_RETURN_LOBBY"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_MATCH_NOT_FOUND"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_JOINING_MATCH_UNSPECIFIED"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_MATCH_FULL"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_ERROR_JOINING_MATCH_FULL"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NOTGOLDENABLED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_NOTGOLDNON360_HEADER"), Hash("MSG_BOX_NETWORK_NOTGOLDNON360BODY"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_CHAT_RESTRICTED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_CHAT_RESTRICT_TITLE"), Hash("MSG_BOX_CHAT_RESTRICT_BODY"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_PARENTAL_RESTRICTED"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_ONLINE_RESTRICT_TITLE"), Hash("MSG_BOX_ONLINE_RESTRICT"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
+	{ Hash("kDIALOG_NETWORK_UNABLETOPOST"), Hash("NETWORKTEXT"), 50, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_NETWORK_FAIL_LEADERBOARD"),
+		{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("kSTEAM_NOT_RUNNING"), Hash("NETWORKTEXT"), 0, Hash("MSG_BOX_NETWORK_ERROR_HEADER"), Hash("MSG_BOX_STEAM_CLIENT_FAILED"),{ Hash("MSG_BOX_OK"), 0, 0, 0, 0 } },
 	{ Hash("kQUIT_APP"), Hash("HEADER"), 0, Hash("QUIT_HEADER"), Hash("CONFIRM_QUIT"),{ Hash("NO"), Hash("YES"), 0, 0, 0 } }
 };  // 0x00BC7F28
 
-int g_PopUpDialogCount = 83;  // 0x00B66680
-int g_PopUpSceneResourceCount = 2;  // 0x00B66684
-PopUpSceneResource g_PopUpSceneResources[2] =
+int PopUpManager::gs_PopUpListSize = 83;  // 0x00B66680
+int gs_ResourceSize = 2;  // 0x00B66684
+PopUpSceneResource gs_Resources[2] =
 {
 	{ "ui\\frontend\\saveload\\saveload", Hash("SAVELOADTEXT") },
 	{ "ui\\frontend\\saveload\\network", Hash("NETWORKTEXT") }
@@ -188,9 +232,9 @@ void PopUpManager::CloseDialog()
 	}
 }
 
-int PopUpManager::FindDialog(unsigned int id, const void** dialog)
+int PopUpManager::FindPopup(unsigned int id, const void** dialog)
 {
-	for (int i = 0; i < g_PopUpDialogCount; ++i)
+	for (int i = 0; i < gs_PopUpListSize; ++i)
 	{
 		if (PopupList[i].m_id == id)
 		{
@@ -229,7 +273,7 @@ void PopUpManager::TouchMenu_SelectionChanged(unsigned int button)
 		{
 			if (button != static_cast<unsigned int>(m_highlighted))
 			{
-				PopupHelper::StepHighlighter(button, static_cast<unsigned int>(m_highlighted));
+				PopupHelper::PlayHighlighterChange_Touch(button, static_cast<unsigned int>(m_highlighted));
 				m_highlighted = button;
 				m_touchedAgain = 0;
 			}
@@ -310,43 +354,43 @@ void PopUpManager::SetReturnFocus(unsigned int focus)
 	}
 }
 
-void PopUpManager::LoadPopupResources(ResourceList* list)
+void PopUpManager::LoadResources(ResourceList* list)
 {
 	if (list != 0)
 	{
-		for (int i = 0; i < g_PopUpSceneResourceCount; ++i)
+		for (int i = 0; i < gs_ResourceSize; ++i)
 		{
-			const SlStringT<char> name(g_PopUpSceneResources[i].m_resource);
+			const SlStringT<char> name(gs_Resources[i].m_resource);
 			list->AddResource(name, eResourceType_SumoTool, false);
 		}
 	}
 	else
 	{
-		for (int i = 0; i < g_PopUpSceneResourceCount; ++i)
+		for (int i = 0; i < gs_ResourceSize; ++i)
 		{
-			const SlStringT<char> name(g_PopUpSceneResources[i].m_resource);
+			const SlStringT<char> name(gs_Resources[i].m_resource);
 			g_pResourceManager->LoadResource(name, eResourceType_SumoTool, false);
 		}
 	}
 }
 
-int PopUpManager::CreatePopupScenes()
+int PopUpManager::IsLoading()
 {
 	int loading = 0;
-	for (int i = 0; i < g_PopUpSceneResourceCount; ++i)
+	for (int i = 0; i < gs_ResourceSize; ++i)
 	{
-		const SlStringT<char> name(g_PopUpSceneResources[i].m_resource);
+		const SlStringT<char> name(gs_Resources[i].m_resource);
 		loading |= g_pResourceManager->IsLoading(name);
 	}
 	if (loading != 0)
 	{
 		return loading;
 	}
-	for (int i = 0; i < g_PopUpSceneResourceCount; ++i)
+	for (int i = 0; i < gs_ResourceSize; ++i)
 	{
-		if (!EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->IsSceneCreated(g_PopUpSceneResources[i].m_sceneHash))
+		if (!EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->IsSceneCreated(gs_Resources[i].m_sceneHash))
 		{
-			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->CreateScene(g_PopUpSceneResources[i].m_sceneHash, true, 0);
+			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->CreateScene(gs_Resources[i].m_sceneHash, true, 0);
 		}
 	}
 	return loading;
@@ -404,7 +448,7 @@ void PopUpManager::DisplayDialog()
 // bits 1 / 0 of the channel's word, or the stick past 0.4) move the highlighter, the confirm button
 // presses the highlighted button, and the back button (the two are swapped where the device says so)
 // presses the back button. A pressed button closes and completes the dialog before the callback gets it.
-void PopUpManager::UpdateGamepad()
+void PopUpManager::HandleInput()
 {
 	if (m_current.m_displayed == 0)
 	{
@@ -614,7 +658,8 @@ SeManagerBase* PopUpManager::GetManager() const
 	return 0;
 }
 
-int PopUpManager::PostOpenRequest(unsigned int id, void (*onClose)(void*, int), void* data, int pad, unsigned int closeLower, void (*onCancel)(void*), int defaultButton, int allPads)
+int PopUpManager::PostOpenRequest(unsigned int id, void (*onClose)(void*, int), void* data, int pad, unsigned int closeLower, void (*onCancel)(void*),
+	int defaultButton, int allPads)
 {
 	if (id == Hash("kDIALOG_NOW_SAVING") || id == Hash("kDIALOG_NOW_LOADING"))
 	{
@@ -624,7 +669,7 @@ int PopUpManager::PostOpenRequest(unsigned int id, void (*onClose)(void*, int), 
 	Se_TSortedDataArray<StackDlg>& queue = m_requests;
 	StackDlg request;
 	request.m_displayed = 0;
-	const int found = FindDialog(id, &request.m_pDialogRecord);
+	const int found = FindPopup(id, &request.m_pDialogRecord);
 	if (found != 0 && request.m_dialog->m_textSheet == Hash("WIIUERROR"))
 	{
 		request.m_onClose = onClose;
@@ -722,7 +767,7 @@ void PopUpManager::PostCloseRequest(unsigned int id)
 // The shown dialog back on the queue (no caller found): the pop-up goes off (its scene too when
 // the dialog has no last button), the update step and the shown flag are cleared and the dialog's
 // record is queued again and the queue sorted.
-void PopUpManager::RequeueShownDialog()
+void PopUpManager::SupressCurrent()
 {
 	if (m_current.m_displayed == 0)
 	{
@@ -816,7 +861,7 @@ void PopUpManager::OnUpdate()
 		}
 		if (m_openCounter != 0)
 		{
-			RequeueShownDialog();
+			SupressCurrent();
 			return;
 		}
 		if (m_requests.GetSize() > 0 && m_current.m_dialog->m_priority > m_requests.At(0).m_dialog->m_priority)
@@ -836,14 +881,14 @@ void PopUpManager::OnUpdate()
 		}
 		if (m_inputState == kInputState_Open)
 		{
-			UpdateGamepad();
+			HandleInput();
 			return;
 		}
 		break;
 	}
 }
 
-void PopUpManager::UpdateRenderLists()
+void PopUpManager::SwitchedToViewports()
 {
 	if (RaceHandler::m_pWorld == 0)
 	{
@@ -859,7 +904,7 @@ void PopUpManager::UpdateRenderLists()
 	if (m_current.m_displayed != 0)
 	{
 		m_current.m_defaultButton = renderList;
-		RequeueShownDialog();
+		SupressCurrent();
 	}
 }
 
@@ -872,7 +917,7 @@ void PopUpManager::FlushRequests()
 	if (m_current.m_displayed != 0)
 	{
 		m_current.m_defaultButton = 0;
-		RequeueShownDialog();
+		SupressCurrent();
 	}
 	SlInputDevice* const kept = m_pKeptGamepad;
 	m_pKeptGamepad = 0;

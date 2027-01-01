@@ -20,7 +20,8 @@
 // target, filled from the scene task's (width, height, format) triples as render targets
 // (width, height, format, and a field set to 1), then created together by
 // SlTexture_Platform::Create into the given pointers. The last argument is not used here.
-void SlSceneTaskHelper_Platform::CreateRenderTargets(SlRenderContext& context, unsigned int count, SlSceneTaskHelper::TextureCreationParams* requests, SlResPtr<SlTexture>* textures, unsigned int)
+void SlSceneTaskHelper_Platform::CreateRenderTargets(SlRenderContext& context, unsigned int count, SlSceneTaskHelper::TextureCreationParams* requests,
+	SlResPtr<SlTexture>* textures, unsigned int)
 {
 	SlTextureCreationParams* const params = new (_alloca(count * sizeof(SlTextureCreationParams))) SlTextureCreationParams[count];
 	for (unsigned int i = 0; i < count; ++i)
@@ -52,24 +53,24 @@ SlResPtr<SlTexture> SlTexture_CreateRenderTarget(SlRenderContext& context, unsig
 SlResPtr<SlPrimitive> SlSceneTaskHelper_Platform::CreateQuadPrim(SlRenderContext& context)
 {
 	SlResPtr<SlVertexDeclaration> declaration = SlVertexDeclaration_Create();
-	SlVertexElement* const elements = declaration.Get()->SetNumElements(context, 2);
+	SlVertexAttribute* const elements = declaration.Get()->Open(context, 2);
 	elements[0].Set(0, 0, SlVertexElementType_Float, 2, SlVertexElementUsage_Position);  // stream 0, offset 0: the position (two floats)
 	elements[1].Set(0, 8, SlVertexElementType_Float, 2, SlVertexElementUsage_TexCoord);  // offset 8: the texture coordinate (two floats)
-	declaration.Get()->Create(context);
+	declaration.Get()->Close(context);
 	SlVertexStreamCreationParams vertexParams;
 	vertexParams.vertexCount = 18;
-	vertexParams.stride = declaration.Get()->GetStreamStride(0);
+	vertexParams.stride = declaration.Get()->GetStride(0);
 	vertexParams.dynamic = 0;
 	const SlResPtr<SlVertexStream> vertexStream = SlVertexStream_Create();
 	vertexStream.Get()->Create(context, &vertexParams);
-	SlVertexStreamLockResult vertexLock = { vertexStream.Get()->m_stride, 0 };
+	SlVertexLock vertexLock = { vertexStream.Get()->m_stride, 0 };
 	vertexStream.Get()->m_platform.Lock(context, 0, 0, &vertexLock);
 	SlIndexStreamCreationParams indexParams;
 	indexParams.indexCount = 48;
 	indexParams.dynamic = 0;
 	const SlResPtr<SlIndexStream> indexStream = SlIndexStream_Create();
 	indexStream.Get()->Create(context, &indexParams);
-	SlIndexStreamLockResult indexLock = { indexStream.Get()->m_indexSize, 0 };
+	SlIndexLock indexLock = { indexStream.Get()->m_indexSize, 0 };
 	indexStream.Get()->m_platform.Lock(context, 0, 0, &indexLock);
 	float* vertex = static_cast<float*>(vertexLock.data);
 	float y = 1.0f;

@@ -94,7 +94,7 @@ namespace
 	{
 #ifdef SASRT_MOBILE
 		UserManager* const users = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager;
-		return users->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions.GetActiveAltControl() ==
+		return users->GetUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions.GetActiveAltControl() ==
 			UserControlOptions::kAltControl_Pad;
 #else
 		return false;
@@ -108,7 +108,7 @@ namespace
 		const unsigned int rows[] = { kRow_InGameControls, kRow_Vibration, kRow_ControllerType, kRow_ButtonPos };
 		for (unsigned int row : rows)
 		{
-			cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(row);
+			cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(row);
 		}
 #endif
 	}
@@ -129,7 +129,7 @@ cOptionsController::cOptionsController()
 	m_layout = 5;
 	m_controlType = g_ASNProfile->m_altControl;
 #ifdef SASRT_MOBILE
-	const UserControlOptions& options = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions;
+	const UserControlOptions& options = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions;
 	m_controlType = options.IsTiltChosen() ? UserControlOptions::kAltControl_Tilt : UserControlOptions::kAltControl_Touch;
 #endif
 	m_steeringAssist = static_cast<unsigned int>(g_ASNProfile->m_lastPlayers);
@@ -137,7 +137,7 @@ cOptionsController::cOptionsController()
 }
 
 // the controller screen for a pad type: its layout, the console pointer sets hidden, coming on
-void cOptionsController::ShowControllerScreen(unsigned int padType)
+void cOptionsController::AnimControllerOn(unsigned int padType)
 {
 	if (!ToolSceneManager()->IsSceneCreated(Hash("CONTROLLER_OPTIONS")))
 	{
@@ -194,7 +194,7 @@ void cOptionsController::SetupMenu()
 #endif
 	if (!hasChoice)
 	{
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_InGameControls);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_InGameControls);
 	}
 	else
 	{
@@ -279,7 +279,7 @@ void cOptionsController::PostUpdate()
 				g_ASNProfile->m_lastPlayers = m_steeringAssist;
 				g_ASNProfile->m_difficulty2 = m_buttonPosition;
 				UserControlOptions& options =
-					GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions;
+					GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice)->m_controlOptions;
 				options.m_invertFlight = g_ASNProfile->m_invertFlight;
 				options.m_rumble = g_ASNProfile->m_userFlags;
 				options.m_invertStunts = g_ASNProfile->m_invertStunts;
@@ -370,7 +370,7 @@ void cOptionsController::UpdatePadAnim()
 	case kPadAnim_Wait:
 		if (m_state == kSceneState_Update)
 		{
-			ShowControllerScreen(static_cast<unsigned int>(PartyManager::GetMemberPadType(PartyManager::GetMasterMember())));
+			AnimControllerOn(static_cast<unsigned int>(PartyManager::GetMemberPadType(PartyManager::GetMasterMember())));
 			UpdateControlMethod();
 			m_padAnimStep = kPadAnim_Showing;
 		}
@@ -467,16 +467,16 @@ void cOptionsController::ShowControlRows(int controlType)
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\POINTERS_TOUCH"), true);
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\TILT_GROUP"), true);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_Vibration);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_ControllerType);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_ButtonPos);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_SteeringAssist);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_ControllerType);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_ButtonPos);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_SteeringAssist);
 		break;
 	case UserControlOptions::kAltControl_Tilt:
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\CONTROL_MESSAGE_GROUP"), true);
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\POINTERS_TOUCH"), true);
 		ToolSceneManager()->ShowObject(Hash("CONTROLLER_OPTIONS\\TILT_GROUP"), true);
 		ShowButtonPosition();
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_Vibration);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_Vibration);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_ControllerType);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_ButtonPos);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_SteeringAssist);
@@ -488,15 +488,15 @@ void cOptionsController::ShowControlRows(int controlType)
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\CONTROL_MESSAGE_GROUP"), true);
 		ToolSceneManager()->ShowObject(Hash("CONTROLLER_OPTIONS\\POINTERS_TOUCH"), true);
 		ToolSceneManager()->HideObject(Hash("CONTROLLER_OPTIONS\\TILT_GROUP"), true);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_Vibration);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_Vibration);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_ControllerType);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(kRow_ButtonPos);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(kRow_ButtonPos);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->ShowRow(kRow_SteeringAssist);
 		break;
 	default:
 		return;
 	}
-	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideRow(1001);
+	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pVerticalMenu->HideOption(1001);
 	m_tiltOn = 0;
 	HideRowsOfApp();
 }
@@ -725,7 +725,7 @@ void cOptionsController::PreUpdate()
 		{
 			pad = 0;
 		}
-		ShowControllerScreen(static_cast<unsigned int>(PartyManager::GetMemberPadType(pad)));
+		AnimControllerOn(static_cast<unsigned int>(PartyManager::GetMemberPadType(pad)));
 		UpdateControlMethod();
 		ShowControlRows(IsPadUsed() ? UserControlOptions::kAltControl_Pad : m_controlType);
 		SetupHeaderAndButtons();

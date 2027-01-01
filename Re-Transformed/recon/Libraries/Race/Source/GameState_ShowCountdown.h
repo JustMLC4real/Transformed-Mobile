@@ -24,12 +24,12 @@ public:
 
 	GameState_ShowCountdown() {}  // 0x00704830
 	void EnableRollingStartCameras();  // 0x00803E40
-	void UpdateGridStartCamera(GameCameraChase*, int);  // 0x00803EC0
+	void UpdateGridStartCamera(GameCameraChase* chase, int racer);  // 0x00803EC0
 	void TriggerCountDownAnim();  // 0x008041D0
 	float GetTotalTimeRemaining();  // 0x00804480
-	static void Serialise(SlXMLAttribute*, unsigned int);  // 0x008044E0
+	static void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x008044E0
 	int TakeRevRequest();  // 0x00804A20
-	void UpdateRollingStartCamera(GameCameraChase*, int);  // 0x00804A30
+	void UpdateRollingStartCamera(GameCameraChase* chase, int);  // 0x00804A30
 	void UpdateCamera();  // 0x00804B10
 
 	char m_sceneCreated; // +0x18
@@ -41,4 +41,11 @@ public:
 	int m_cameraStage[10]; // +0x38
 	int m_flagManMoved; // +0x60
 	int m_revRequest; // +0x64
+	static float ms_fFreeCamTwist[4];  // 0x00B96B68
+	static float ms_fHeightDelta[4];  // 0x00B96B78
+	static float ms_fLatDelta[4];  // 0x00B96B88
+	static float ms_fLongDelta[4];  // 0x00B96B98
+	static float ms_fDistDelta[4];  // 0x00B96BA8
+	static float ms_fElevDelta[4];  // 0x00B96BB8
+	static float ms_fFOVDelta[4];  // 0x00B96BC8
 };

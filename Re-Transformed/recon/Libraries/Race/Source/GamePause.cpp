@@ -199,7 +199,7 @@ namespace
 }
 
 // the one audio debug menu the pause handler opens (constructed at start-up, destroyed at exit)
-AudioDebugMenu g_AudioDebugMenu;  // 0x00BD6C80
+AudioDebugMenu gs_AudioDebug;  // 0x00BD6C80
 
 // Pausing, the controller screen and the difficulty panel
 
@@ -585,9 +585,9 @@ void PauseMenu::TouchMenu_AreaReleased(unsigned int area)
 
 void PauseHandler::Render()
 {
-	if (GameManager::ms_pSE_RTTI_SINGLETON->m_audioDebug != 0 && g_AudioDebugMenu.m_request == AudioDebugMenu::kRequest_Open)
+	if (GameManager::ms_pSE_RTTI_SINGLETON->m_audioDebug != 0 && gs_AudioDebug.m_request == AudioDebugMenu::kRequest_Open)
 	{
-		g_AudioDebugMenu.RenderMenu();
+		gs_AudioDebug.RenderMenu();
 	}
 }
 
@@ -597,7 +597,7 @@ bool PauseHandler::IsPaused()
 	{
 		return false;
 	}
-	return m_pActiveMenu != 0 || MobilePauseMenu::IsOpen() || g_AudioDebugMenu.m_request == AudioDebugMenu::kRequest_Open;
+	return m_pActiveMenu != 0 || MobilePauseMenu::IsOpen() || gs_AudioDebug.m_request == AudioDebugMenu::kRequest_Open;
 }
 
 void PauseHandler::AudioStartPause()
@@ -689,7 +689,7 @@ void PauseHandler::ChangeFlightAssist(void* value)
 
 // the controller screen's pointer set for the racer's control (pad, tilt or touch) and its
 // default or advanced configuration
-void PauseHandler::ShowControllerConfig(Racer* racer)
+void PauseHandler::ChangeControllerConfigGFX(Racer* racer)
 {
 	unsigned int pointers = Hash("CONTROLLER_OPTIONS\\POINTERS_360");
 	::User* const user = racer->m_pUser;
@@ -997,7 +997,7 @@ void PauseHandler::DisplaySRInfo()
 	ToolSceneManager()->SetNewTexture(Hash("DIFFICULTY_SELECT\\MEDAL_ICON"), (Hash(texture)));
 }
 
-unsigned int PauseHandler::GetPauseRenderList()
+unsigned int PauseHandler::GetRenderListHash()
 {
 	if (RaceHandler::IsFullScreen() == 0 && RaceHandler::m_pWorld != 0)
 	{
@@ -1157,8 +1157,8 @@ bool PauseHandler::CanRacerPause(Racer* racer)
 	{
 		return 0;
 	}
-	const EventInfo* const event = g_GameConfig.m_pEvent;
-	if ((event != 0 && event->m_nameHash == HASH_ApprovalsViewer) || g_GameConfig.m_replayMode == EReplayMode_Playing || g_GameConfig.IsAllAI() != 0 ||
+	const EventInfo* const event = GameManager::m_GameConfig.m_pEvent;
+	if ((event != 0 && event->m_nameHash == HASH_ApprovalsViewer) || GameManager::m_GameConfig.m_replayMode == EReplayMode_Playing || GameManager::m_GameConfig.IsAllAI() != 0 ||
 		RaceHandler::m_eRaceSituation != eRaceSituation_Racing)
 	{
 		return 0;
@@ -1196,7 +1196,7 @@ void PauseHandler::StopTheClock()
 void PauseHandler::StartTheClock()
 {
 	SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_running = 1;
-	SeClockManager::ms_pSE_RTTI_SINGLETON->Resume();
+	SeClockManager::ms_pSE_RTTI_SINGLETON->UnPause();
 }
 
 // the "little pause" (a pop-up over the race): stats, physics, the clock and rumble stop
@@ -1241,7 +1241,7 @@ void PauseHandler::EndLittlePause(unsigned int withAudio)
 	if (!Network_IsNetworkGame())
 	{
 		SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_running = 1;
-		SeClockManager::ms_pSE_RTTI_SINGLETON->Resume();
+		SeClockManager::ms_pSE_RTTI_SINGLETON->UnPause();
 	}
 	if (withAudio != 0)
 	{
@@ -1313,7 +1313,7 @@ void PauseHandler::EndPauseImmediately(unsigned int showHud, unsigned int restar
 	if (!Network_IsNetworkGame() && restart != 0)
 	{
 		SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_running = 1;
-		SeClockManager::ms_pSE_RTTI_SINGLETON->Resume();
+		SeClockManager::ms_pSE_RTTI_SINGLETON->UnPause();
 	}
 	SecondaryScreenManager::ms_pSE_RTTI_SINGLETON->SetPaused(0);
 	if (m_racer != -1)
@@ -1411,7 +1411,7 @@ void PauseHandler::EndPause(void*)
 	if (!Network_IsNetworkGame())
 	{
 		SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_running = 1;
-		SeClockManager::ms_pSE_RTTI_SINGLETON->Resume();
+		SeClockManager::ms_pSE_RTTI_SINGLETON->UnPause();
 	}
 	if (RaceHandler::m_eRaceSituation != eRaceSituation_Countdown)
 	{
@@ -1512,7 +1512,7 @@ void PauseHandler::ChangeConfiguration(void* value)
 		return;
 	}
 	car->m_pUser->m_controlOptions.m_advanced = advanced;
-	ShowControllerConfig(car);
+	ChangeControllerConfigGFX(car);
 	HUD::HUDInstance* const hud = RaceHandler::m_pWorld->m_pHUDManager->m_instances[car->m_view];
 	HUD::MsgParam show(0);
 	HUD::MsgParam hide(0);
@@ -1606,7 +1606,7 @@ void PauseMenu::Init(PauseHandler* handler, PauseMenu* parent, bool animate, boo
 			small = false;
 		}
 	}
-	const unsigned int renderList = PauseHandler::GetPauseRenderList();
+	const unsigned int renderList = PauseHandler::GetRenderListHash();
 	::cVerticalMenuHelper::SetDetails(m_pMenuHelper, renderList, small, 1, 0, static_cast<int>(Hash("HEADER")), 0, 0);
 	if (m_initCallback != 0)
 	{
@@ -1712,7 +1712,7 @@ void PauseMenu::Awaken()
 }
 
 // the first racer that may pause and holds its pause control, or -1
-int PauseHandler::GetPausingRacer()
+int PauseHandler::TestRequestPause()
 {
 	for (int i = 0; i < RaceHandler::m_iNumActiveRacers; ++i)
 	{
@@ -1840,7 +1840,7 @@ void PauseHandler::StartPauseScreens(unsigned int renderList)
 	{
 		ToolSceneManager()->PlayObjectAnimByHash(Hash("GRADS\\MAINGROUP"), Hash("OFF"), Hash("ON"), PLAYBACK_LINEAR, true);
 	}
-	const unsigned int headerList = GetPauseRenderList();
+	const unsigned int headerList = GetRenderListHash();
 	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pHeader->SetDetails(Hash("HEADER"), Hash("GAME_PAUSED"), 0, 1, headerList);
 	if (PartyManager::IsInitialised() != 0)
 	{
@@ -2103,7 +2103,7 @@ void PauseHandler::OnControllerOptionInit(PauseMenu* menu, unsigned int stage)
 	menu->ChangeOptionValue(HASH_FLIGHT_ASSIST, options.m_flightAssist);
 	menu->ChangeOptionValue(HASH_OPTIONS_CONTROLLERTYPE, (options.m_advanced & 0xFFFF) | 2 << PauseMenuOption::kThree_CountShift);
 	// the in-game controls' texts: the pad (with pads), tilt and touch where available
-	const unsigned int devices = g_pInputDevices != 0 ? g_pInputDevices->size() : 0;
+	const unsigned int devices = SlInput::m_Gamepad != 0 ? SlInput::m_Gamepad->size() : 0;
 	const unsigned int pad = devices != 0 ? HASH_CONTROLS_DEFAULT : 0;
 	const unsigned int tilt = IsTiltSensorAvailable() ? HASH_CONTROLS_TILT : 0;
 	const unsigned int touch = IsTouchScreenAvailable() ? HASH_CONTROLS_TOUCH : 0;
@@ -2135,7 +2135,7 @@ void PauseHandler::OnControllerOptionInit(PauseMenu* menu, unsigned int stage)
 	ToolSceneManager()->PlayObjectAnimByHash(Hash("CONTROLLER_OPTIONS\\MAINGROUP"), Hash("OFF"), Hash("ON"), PLAYBACK_LINEAR, true);
 	if (car != 0)
 	{
-		ShowControllerConfig(car);
+		ChangeControllerConfigGFX(car);
 	}
 	if (options.GetActiveAltControl() != UserControlOptions::kAltControl_Tilt)
 	{
@@ -2319,7 +2319,7 @@ void PauseMenu::Callback(unsigned int option, unsigned int confirmed)
 			// (the answers and the render list are looked up but never used)
 			Hash("NO");
 			Hash("YES");
-			m_pHandler->GetPauseRenderList();
+			m_pHandler->GetRenderListHash();
 			PopUpManager::ms_pSE_RTTI_SINGLETON->PostOpenRequest(GetOption(index)->m_confirmText, PauseMenuPopupCallback::Callback, this,
 				RaceHandler::GetCar(m_pHandler->m_racer)->m_control, 0, 0,
 				-1, 0);
@@ -2528,7 +2528,8 @@ void PauseMenu::Update()
 		Callback(m_selected, 0);
 		return;
 	}
-	if (type == PauseMenuOptionType_Three && (((buttons & cFrontEndManager::Button_Accept) != 0 && !compact) || (buttons & (cFrontEndManager::Button_Left | cFrontEndManager::Button_Right)) != 0))
+	if (type == PauseMenuOptionType_Three && (((buttons & cFrontEndManager::Button_Accept) != 0 && !compact) ||
+		(buttons & (cFrontEndManager::Button_Left | cFrontEndManager::Button_Right)) != 0))
 	{
 		const unsigned short count = option->m_choiceCount;
 		short value = static_cast<short>((((buttons & (cFrontEndManager::Button_Left | cFrontEndManager::Button_Accept)) != 0) ? 1 : -1) + option->m_choice);
@@ -2666,7 +2667,8 @@ void PauseHandler::SetDifficulty(unsigned int move, bool arrived)
 		{
 			sprintf_s(from, sizeof(from), "%d_TO_%d_START", selected + 1, selected + 2);
 		}
-		EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(from), Hash(from), PLAYBACK_LINEAR, true);
+		EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(from), Hash(from),
+			PLAYBACK_LINEAR, true);
 	}
 	else
 	{
@@ -2687,11 +2689,13 @@ void PauseHandler::SetDifficulty(unsigned int move, bool arrived)
 		sprintf_s(to, sizeof(to), "%d_TO_%d_END", first, last + 1);
 		if (arrived)
 		{
-			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(to), Hash(to), PLAYBACK_LINEAR, true);
+			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(to), Hash(to),
+				PLAYBACK_LINEAR, true);
 		}
 		else
 		{
-			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(from), Hash(to), PLAYBACK_LINEAR, true);
+			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->PlayObjectAnimByHash(Hash("DIFFICULTY_SELECT\\DIFF_SELECT_PANEL"), Hash(from),
+				Hash(to), PLAYBACK_LINEAR, true);
 		}
 	}
 	EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->ShowObject(Hash("DIFFICULTY_SELECT\\HILITE"), true);
@@ -2838,9 +2842,9 @@ void PauseHandler::Update()
 		MobilePauseMenu::Update();
 		return;
 	}
-	if (m_forced == 0 && m_pActiveMenu == 0 && g_AudioDebugMenu.m_request != AudioDebugMenu::kRequest_Open)
+	if (m_forced == 0 && m_pActiveMenu == 0 && gs_AudioDebug.m_request != AudioDebugMenu::kRequest_Open)
 	{
-		int racer = GetPausingRacer();
+		int racer = TestRequestPause();
 #ifdef SASRT_MOBILE
 		if (racer < 0)
 		{
@@ -2854,9 +2858,9 @@ void PauseHandler::Update()
 		}
 		if (GameManager::ms_pSE_RTTI_SINGLETON->m_audioDebug != 0)
 		{
-			g_AudioDebugMenu.Reset();
-			g_AudioDebugMenu.m_request = AudioDebugMenu::kRequest_Open;
-			g_AudioDebugMenu.m_pad = racer;
+			gs_AudioDebug.Reset();
+			gs_AudioDebug.m_request = AudioDebugMenu::kRequest_Open;
+			gs_AudioDebug.m_pad = racer;
 			StopTheClock();
 			return;
 		}
@@ -2888,9 +2892,9 @@ void PauseHandler::Update()
 			Racer* const racer = RaceHandler::GetCar(m_racer);
 			if (racer != 0)
 			{
-				ShowControllerConfig(racer);
+				ChangeControllerConfigGFX(racer);
 			}
-			cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar->RefreshButtonPrompts(member, 0xFFFFFFFF);
+			cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar->UpdateAfterPadChange(member, 0xFFFFFFFF);
 		}
 	}
 	if (m_pActiveMenu == 0)
@@ -2984,8 +2988,8 @@ void PauseHandler::Update()
 				{
 					g_ASNProfile->m_difficulty = selected;
 				}
-				g_GameConfig.m_difficulty = selected;
-				g_GameConfig.m_aiDifficulty = selected;
+				GameManager::m_GameConfig.m_difficulty = selected;
+				GameManager::m_GameConfig.m_aiDifficulty = selected;
 				EndPauseImmediately(0, 0);
 				if (Network_IsNetworkGame())
 				{
@@ -3025,14 +3029,14 @@ void PauseHandler::Update()
 			m_fadeSoundPlayed = 1;
 		}
 	}
-	if (GameManager::ms_pSE_RTTI_SINGLETON->m_audioDebug != 0 && g_AudioDebugMenu.m_request == AudioDebugMenu::kRequest_Open)
+	if (GameManager::ms_pSE_RTTI_SINGLETON->m_audioDebug != 0 && gs_AudioDebug.m_request == AudioDebugMenu::kRequest_Open)
 	{
-		g_AudioDebugMenu.UpdateMenu(SeClockManager::ms_pSE_RTTI_SINGLETON->m_realFrameTime);
+		gs_AudioDebug.UpdateMenu(SeClockManager::ms_pSE_RTTI_SINGLETON->m_realFrameTime);
 	}
-	if (g_AudioDebugMenu.m_request == AudioDebugMenu::kRequest_PauseMenu)
+	if (gs_AudioDebug.m_request == AudioDebugMenu::kRequest_PauseMenu)
 	{
 		// the audio debug menu closed into the pause menu
-		StartPause(g_AudioDebugMenu.m_pad, 1, 0);
+		StartPause(gs_AudioDebug.m_pad, 1, 0);
 		const int mode = GetGameMode();
 		PauseMenu* menu;
 		if (mode == eGameMode_PartyPlay)
@@ -3045,12 +3049,12 @@ void PauseHandler::Update()
 		}
 		menu->Init(this, 0, true, true, true, 0);
 
-		g_AudioDebugMenu.Reset();
+		gs_AudioDebug.Reset();
 	}
-	else if (g_AudioDebugMenu.m_request == AudioDebugMenu::kRequest_Exit)
+	else if (gs_AudioDebug.m_request == AudioDebugMenu::kRequest_Exit)
 	{
 		StartTheClock();
-		g_AudioDebugMenu.Reset();
+		gs_AudioDebug.Reset();
 	}
 }
 
@@ -3073,7 +3077,7 @@ void PauseHandler::RestartRace(void*)
 	m_step = 1;
 	if (ToolSceneManager()->IsSceneCreated(Hash("DIFFICULTY_SELECT")) == 0)
 	{
-		ToolSceneManager()->CreateScene(Hash("DIFFICULTY_SELECT"), true, GetPauseRenderList());
+		ToolSceneManager()->CreateScene(Hash("DIFFICULTY_SELECT"), true, GetRenderListHash());
 	}
 	m_difficulty = 0;
 	if (g_ASNProfile != 0)
@@ -3143,14 +3147,19 @@ PauseHandler::PauseHandler()
 	m_fadeTime = 0.0f;
 
 	// controller options
-	m_controllerMenu.AddOption(&PauseHandler::ChangeTiltValue, HASH_IN_GAME_CONTROLS, 0, PauseMenuOptionType_Three, HASH_OPTIONS_CONTROLLERTYPE_DESC);        // IN_GAME_CONTROLS, OPTIONS_CONTROLLERTYPE_DESC
-	m_controllerMenu.AddOption(&PauseHandler::ChangeInverseYValue, HASH_OPTIONS_INVERT_FLIGHT, 0, PauseMenuOptionType_Toggle, HASH_INVERT_Y_DESC);    // OPTIONS_INVERT_FLIGHT, INVERT_Y_DESC
+	// IN_GAME_CONTROLS, OPTIONS_CONTROLLERTYPE_DESC
+	m_controllerMenu.AddOption(&PauseHandler::ChangeTiltValue, HASH_IN_GAME_CONTROLS, 0, PauseMenuOptionType_Three, HASH_OPTIONS_CONTROLLERTYPE_DESC);
+	// OPTIONS_INVERT_FLIGHT, INVERT_Y_DESC
+	m_controllerMenu.AddOption(&PauseHandler::ChangeInverseYValue, HASH_OPTIONS_INVERT_FLIGHT, 0, PauseMenuOptionType_Toggle, HASH_INVERT_Y_DESC);
 	m_controllerMenu.AddOption(&PauseHandler::ChangeRumbleValue, HASH_RUMBLE, 0, PauseMenuOptionType_Toggle, HASH_RUMBLE_DESC);      // RUMBLE, RUMBLE_DESC
-	m_controllerMenu.AddOption(&PauseHandler::ChangeStuntInverse, HASH_OPTIONS_INVERT_STUNTS, 0, PauseMenuOptionType_Toggle, HASH_INVERT_STUNT_DESC);     // OPTIONS_INVERT_STUNTS, INVERT_STUNT_DESC
+	// OPTIONS_INVERT_STUNTS, INVERT_STUNT_DESC
+	m_controllerMenu.AddOption(&PauseHandler::ChangeStuntInverse, HASH_OPTIONS_INVERT_STUNTS, 0, PauseMenuOptionType_Toggle, HASH_INVERT_STUNT_DESC);
 	m_controllerMenu.AddOption(&PauseHandler::ChangeFlightAssist, HASH_FLIGHT_ASSIST, 0, PauseMenuOptionType_Toggle, HASH_FLIGHT_ASSIST_DESC);
-	m_controllerMenu.AddOption(&PauseHandler::ChangeConfiguration, HASH_OPTIONS_CONTROLLERTYPE, 0, PauseMenuOptionType_Three, HASH_CONFIGURATION_DESC);    // OPTIONS_CONTROLLERTYPE, CONFIGURATION_DESC
+	// OPTIONS_CONTROLLERTYPE, CONFIGURATION_DESC
+	m_controllerMenu.AddOption(&PauseHandler::ChangeConfiguration, HASH_OPTIONS_CONTROLLERTYPE, 0, PauseMenuOptionType_Three, HASH_CONFIGURATION_DESC);
 	m_controllerMenu.AddOption(&PauseHandler::ChangeButtonPosition, HASH_BUTTON_POS, 0, PauseMenuOptionType_Three, HASH_BUTTON_POS_DESC);   // BUTTON_POS, BUTTON_POS_DESC
-	m_controllerMenu.AddOption(&PauseHandler::ChangePilotAid, HASH_STEERING_ASSIST, 0, PauseMenuOptionType_Three, HASH_STEERING_ASSIST_DESC);         // STEERING_ASSIST, STEERING_ASSIST_DESC
+	// STEERING_ASSIST, STEERING_ASSIST_DESC
+	m_controllerMenu.AddOption(&PauseHandler::ChangePilotAid, HASH_STEERING_ASSIST, 0, PauseMenuOptionType_Three, HASH_STEERING_ASSIST_DESC);
 	m_tiltTexts[0] = HASH_CONTROLS_DEFAULT;        // CONTROLS_DEFAULT
 	m_tiltTexts[1] = HASH_CONTROLS_TILT;        // CONTROLS_TILT
 	m_tiltTexts[2] = HASH_CONTROLS_TOUCH;        // CONTROLS_TOUCH
@@ -3209,7 +3218,8 @@ PauseHandler::PauseHandler()
 	m_audioMenu.AddOption(&PauseHandler::ChangeMusicVolume, HASH_MUSIC, 100, PauseMenuOptionType_Slider, HASH_MUSIC_DESC);         // MUSIC, MUSIC_DESC
 	m_audioMenu.AddOption(&PauseHandler::ChangeVoiceVolume, HASH_VOICE, 100, PauseMenuOptionType_Slider, HASH_VOICE_DESC);         // VOICE, VOICE_DESC
 	m_audioMenu.AddOption(&PauseHandler::ChangeCrowdVolume, HASH_CROWD, 100, PauseMenuOptionType_Slider, HASH_CROWD_DESC);         // CROWD, CROWD_DESC
-	m_audioMenu.AddOption(&PauseHandler::ChangeMicrophoneEnabled, HASH_MICROPHONE_ENABLED, 1, PauseMenuOptionType_Toggle, HASH_MICROPHONE_ENABLED_DESC);     // MICROPHONE_ENABLED(_DESC)
+	// MICROPHONE_ENABLED(_DESC)
+	m_audioMenu.AddOption(&PauseHandler::ChangeMicrophoneEnabled, HASH_MICROPHONE_ENABLED, 1, PauseMenuOptionType_Toggle, HASH_MICROPHONE_ENABLED_DESC);
 	m_audioMenu.AddOption(&PauseHandler::ChangeMicrophoneVolume, HASH_MICROPHONE_VOLUME, 100, PauseMenuOptionType_Slider, HASH_MICROPHONE_VOLUME_DESC);    // MICROPHONE_VOLUME(_DESC)
 	m_audioMenu.AddOption(&PauseHandler::ChangePushToTalk, HASH_PUSH_TO_TALK, 1, PauseMenuOptionType_Toggle, HASH_PUSH_TO_TALK);            // PUSH_TO_TALK
 	m_audioMenu.m_initCallback = &PauseHandler::OnAudioOptionInit;

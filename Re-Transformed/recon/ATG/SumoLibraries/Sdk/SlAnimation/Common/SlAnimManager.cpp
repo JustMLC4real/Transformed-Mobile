@@ -37,9 +37,9 @@ namespace
 	{
 		SlSkeletonPose* pose;
 		SlAnimCompletion* completion;
-		unsigned int count2;
+		unsigned int branchCount;
 		SlAnimBlendBranch* branch;
-		unsigned int count;
+		unsigned int leafCount;
 		SlAnimBlendLeaf* leaf;
 	};
 }
@@ -68,7 +68,7 @@ SlAnimManager::State SlAnimManager::ms_State;  // 0x00BC4368 the job queue
 
 // The pose evaluated now, on this thread, with a free evaluator (waiting for one when every
 // evaluator is in use).
-void SlAnimManager::EvaluateImmediate(SlSkeletonPose* pose, unsigned int count, SlAnimBlendLeaf* leaf, unsigned int count2,
+void SlAnimManager::EvaluateImmediate(SlSkeletonPose* pose, unsigned int leafCount, SlAnimBlendLeaf* leaf, unsigned int branchCount,
 	SlAnimBlendBranch* branch, SlAnimCompletion* completion)
 {
 	int evaluator;
@@ -96,13 +96,13 @@ void SlAnimManager::EvaluateImmediate(SlSkeletonPose* pose, unsigned int count, 
 			}
 		} while (static_cast<unsigned int>(ms_State.m_freeEvaluators.CompareExchange(~(1u << evaluator) & mask, mask)) != mask);
 	}
-	ms_Evaluator[evaluator].Evaluate2(pose, count2, branch, count, leaf, completion);
+	ms_Evaluator[evaluator].Evaluate2(pose, branchCount, branch, leafCount, leaf, completion);
 	_InterlockedOr(&SlAnimManager::ms_State.m_freeEvaluators.m_value, 1 << evaluator);
 }
 
-// The frame's sync: every job of the frame finished, the temporary heap emptied, and the ring
+// The frame's jobs end: every job of the frame finished, the temporary heap emptied, and the ring
 // opened for the next frame's jobs.
-void SlAnimManager::Sync()
+void SlAnimManager::EndSync()
 {
 	while (ms_State.m_busy.Get() > 0)
 	{
@@ -209,7 +209,7 @@ void SlAnimManager::InternalWaitForComplete(SlAnimCompletion* completion)
 	if (slot.m_state.CompareExchange(kSlot_Claimed, tagged) == tagged)
 	{
 		ms_State.m_semaphore.Signal();
-		EvaluateImmediate(job->pose, job->count, job->leaf, job->count2, job->branch, job->completion);
+		EvaluateImmediate(job->pose, job->leafCount, job->leaf, job->branchCount, job->branch, job->completion);
 		if (ms_State.m_busy.Decrement() == 0)
 		{
 			ms_State.m_gates.Signal(ms_nMaxThreads);
@@ -230,7 +230,7 @@ void SlAnimManager::InternalWaitForComplete(SlAnimCompletion* completion)
 		}
 		else
 		{
-			EvaluateImmediate(other->pose, other->count, other->leaf, other->count2, other->branch, other->completion);
+			EvaluateImmediate(other->pose, other->leafCount, other->leaf, other->branchCount, other->branch, other->completion);
 			if (ms_State.m_busy.Decrement() == 0)
 			{
 				ms_State.m_gates.Signal(ms_nMaxThreads);
@@ -251,7 +251,7 @@ void SlAnimManager::Shutdown()
 {
 	if (ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open) == kSync_Open)
 	{
-		Sync();
+		EndSync();
 	}
 	ms_State.m_semaphore.Wait();
 	ms_State.m_exiting = 1;
@@ -276,13 +276,13 @@ void SlAnimManager::Shutdown()
 	SlAnimAllocator::TempAllocShutdown();
 }
 
-// The frame's jobs end: the ring closes (syncing first if it was open), the frame's own busy
+// The frame's sync: the ring closes (its jobs ended first if it was open), the frame's own busy
 // count is dropped and the ring opens again; with auto sync the next frame's sync follows.
-void SlAnimManager::EndSync()
+void SlAnimManager::Sync()
 {
 	if (ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open) == kSync_Open)
 	{
-		Sync();
+		EndSync();
 	}
 	ms_State.m_semaphore.Wait();
 	if (ms_State.m_busy.Decrement() == 0)
@@ -292,7 +292,7 @@ void SlAnimManager::EndSync()
 	ms_State.m_syncState.Set(kSync_Open);
 	if (ms_State.m_autoSync)
 	{
-		Sync();
+		EndSync();
 	}
 }
 
@@ -362,7 +362,7 @@ unsigned int SlAnimManager::AnimThread(void* thread)
 			if (job != 0)
 			{
 				// evaluator 0 is the immediate one; worker `gate` owns the next
-				ms_Evaluator[gate + 1].Evaluate2(job->pose, job->count2, job->branch, job->count, job->leaf, job->completion);
+				ms_Evaluator[gate + 1].Evaluate2(job->pose, job->branchCount, job->branch, job->leafCount, job->leaf, job->completion);
 				if (ms_State.m_busy.Decrement() == 0)
 				{
 					ms_State.m_gates.Signal(ms_nMaxThreads);
@@ -380,7 +380,7 @@ void* SlAnimManager::AllocJobs(unsigned int count, unsigned int alignment)
 	int state = ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open);
 	if (state == kSync_Open)
 	{
-		Sync();
+		EndSync();
 	}
 	else
 	{
@@ -396,19 +396,19 @@ void* SlAnimManager::AllocJobs(unsigned int count, unsigned int alignment)
 // The pose evaluated by a worker thread: the job is queued in the next ring slot, the caller's
 // completion word gets the slot and tag, and the workers are woken. Without workers, without a
 // completion word, while exiting, or with the ring or heap full, it is evaluated now.
-void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBlendLeaf* leaf, unsigned int count2,
+void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int leafCount, SlAnimBlendLeaf* leaf, unsigned int branchCount,
 	SlAnimBlendBranch* branch, SlAnimCompletion* completion)
 {
 	volatile int* const word = &completion->m_state;
 	if (ms_nMaxThreads == 0 || completion == 0 || ms_State.m_exiting != 0)
 	{
-		EvaluateImmediate(pose, count, leaf, count2, branch, completion);
+		EvaluateImmediate(pose, leafCount, leaf, branchCount, branch, completion);
 		return;
 	}
 	InterlockedExchange(word, 0);
 	if (ms_State.m_syncState.CompareExchange(kSync_Closing, kSync_Open) == kSync_Open)
 	{
-		Sync();
+		EndSync();
 	}
 	ms_State.m_semaphore.Wait();
 	int queued;
@@ -421,7 +421,7 @@ void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBl
 	if (queued == 0)
 	{
 		ms_State.m_semaphore.Signal();
-		EvaluateImmediate(pose, count, leaf, count2, branch, completion);
+		EvaluateImmediate(pose, leafCount, leaf, branchCount, branch, completion);
 		return;
 	}
 	Job* const job = static_cast<Job*>(AllocJobs(1, 16));
@@ -429,15 +429,15 @@ void SlAnimManager::Evaluate2(SlSkeletonPose* pose, unsigned int count, SlAnimBl
 	{
 		ms_State.m_slotsFree.Increment();
 		ms_State.m_semaphore.Signal();
-		EvaluateImmediate(pose, count, leaf, count2, branch, completion);
+		EvaluateImmediate(pose, leafCount, leaf, branchCount, branch, completion);
 		return;
 	}
 	ms_State.m_busy.Increment();
 	job->pose = pose;
 	job->completion = completion;
-	job->count2 = count2;
+	job->branchCount = branchCount;
 	job->branch = branch;
-	job->count = count;
+	job->leafCount = leafCount;
 	job->leaf = leaf;
 	const int ringSize = ms_State.m_ringSize;
 	int index;

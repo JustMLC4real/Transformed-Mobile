@@ -65,7 +65,7 @@ void SeResourceHandle::WaitForRegistered()
 	m_registered.Wait();
 }
 
-SlJobProgress::SlJobProgress()
+SlDecompressStats::SlDecompressStats()
 {
 	InterlockedExchange(&m_refCount.m_value, 1);
 }
@@ -161,11 +161,11 @@ int SeResourceManager::LoadMuxFile(SePtr<SeBinaryFile>& file, SlStringT<char> na
 	{
 		return 0;
 	}
-	SlJobProgress* const progress = new (g_SlDecompressAllocator.m_pAllocHigh(sizeof(SlJobProgress), 4)) SlJobProgress;
+	SlDecompressStats* const progress = new (g_SlDecompressAllocator.m_pAllocHigh(sizeof(SlDecompressStats), 4)) SlDecompressStats;
 	SlDecompBatch_MuxFile* const batch = new (g_SlDecompressAllocator.m_pAllocHigh(sizeof(SlDecompBatch_MuxFile), 4)) SlDecompBatch_MuxFile;
 	file->m_pJob->m_pBuffers = SlDecompBufferSet::Create(false);
-	batch->SetProgress(progress);
-	batch->SetInstallCallback(false);
+	batch->SetStats(progress);
+	batch->SetPerformInstall(false);
 	batch->Start(true, file->m_pJob->m_pBuffers, path, false, device, 2);
 
 	// the progress is reported until the batch has been seen to be done twice
@@ -173,11 +173,11 @@ int SeResourceManager::LoadMuxFile(SePtr<SeBinaryFile>& file, SlStringT<char> na
 	int doneCount = 0;
 	do
 	{
-		const unsigned __int64 completed = progress->GetCompleted();
+		const unsigned __int64 completed = progress->GetCompDone();
 		double fraction = static_cast<double>(completed);
 		if (fraction != 0.0)
 		{
-			const unsigned __int64 queued = progress->GetQueued();
+			const unsigned __int64 queued = progress->GetCompTarget();
 			fraction /= static_cast<double>(queued);
 		}
 		const int percent = static_cast<int>(floor(fraction * 100.0f + 0.5));
@@ -186,7 +186,7 @@ int SeResourceManager::LoadMuxFile(SePtr<SeBinaryFile>& file, SlStringT<char> na
 			SlDebugPrintf(SlDebugLevel_Info, "%2d%%", percent);
 		}
 		shown = percent;
-		if (batch->IsDone(false))
+		if (batch->HasFinished(false))
 		{
 			++doneCount;
 		}
@@ -253,12 +253,14 @@ void SeResourceManager::ResourceHandler(SePtr<SeResourceHandle> job)
 		{
 			SlDebugPrintf(SlDebugLevel_Info, "SeResourceManager::ResourceHandler: Waiting for Render Thread to register data for Binary File: %s.", job->m_fileName.AsChar());
 			job->WaitForRegistered();
-			SlDebugPrintf(SlDebugLevel_Info, "SeResourceManager::ResourceHandler: Waiting for Render Thread to register data for Binary File: %s <done>.", job->m_fileName.AsChar());
+			SlDebugPrintf(SlDebugLevel_Info, "SeResourceManager::ResourceHandler: Waiting for Render Thread to register data for Binary File: %s <done>.",
+				job->m_fileName.AsChar());
 			if (file->m_pJob->m_result == 1)
 			{
 				SlDebugPrintfNoLevel("****************************************************************************************************************************************************************\n");
 				SlDebugPrintfNoLevel("%s(%d)\n", "..\\..\\Common\\SeResource_BinaryLoader.cpp", 309);
-				SlDebugPrintf(SlDebugLevel_Error, "SeResourceManager::ResourceHandler File:%s has one or more chunks with a version number not as :%d as expected. Please reconvert this file with the latest tools.", job->m_fileName.AsChar(), Sl_File_Version);
+				SlDebugPrintf(SlDebugLevel_Error,
+					"SeResourceManager::ResourceHandler File:%s has one or more chunks with a version number not as :%d as expected. Please reconvert this file with the latest tools.", job->m_fileName.AsChar(), Sl_File_Version);
 				SlDebugPrintfNoLevel("****************************************************************************************************************************************************************\n");
 				SeMessageBase* const message = static_cast<SeMessageBase*>(SeMessageManager::ms_pSE_RTTI_SINGLETON->AllocMessage(0, 0));
 				if (message != 0)
@@ -266,7 +268,7 @@ void SeResourceManager::ResourceHandler(SePtr<SeResourceHandle> job)
 					message->m_name = "InvalidFileVersion";
 					message->m_pSender = SeApp::ms_pSingleton;
 					message->m_parameter = file->GetName();
-					SeMessageManager::ms_pSE_RTTI_SINGLETON->QueueTimed(message);
+					SeMessageManager::ms_pSE_RTTI_SINGLETON->PostMessageToEngineThread(message);
 				}
 				file = 0;
 			}

@@ -1,16 +1,19 @@
 #pragma once
 #include "SlMaths/Common/SlVector4.h"
 
-unsigned int SlParticle_AffectorTask_Basic(void* data);  // 0x0061EE10
-unsigned int SlParticle_AffectorTask_Collision(void* data);  // 0x0061FD50
-unsigned int SlParticle_AffectorTask_Turbulance(void* data);  // 0x00620890
+namespace SLP
+{
+	unsigned int AffectorUpdate_Basic_ThreadFunc_Platform(void* data);  // 0x0061EE10
+	unsigned int AffectorUpdate_Collision_ThreadFunc_Platform(void* data);  // 0x0061FD50
+	unsigned int AffectorUpdate_Turbulance_ThreadFunc_Platform(void* data);  // 0x00620890
+}
 
 class SlParticlePlane
 {
 public:
-	void FromPoints(const SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&);  // 0x0061EC50
-	void Distance(const SlSimdMath::SlVector4&, SlSimdMath::SlVector4*) const;  // 0x0061ED10
-	int RayIntersect(float*, const SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&) const;  // 0x0061ED50
+	void FromPoints(const SlSimdMath::SlVector4& p0, const SlSimdMath::SlVector4& p1, const SlSimdMath::SlVector4& p2);  // 0x0061EC50
+	void Distance(const SlSimdMath::SlVector4& point, SlSimdMath::SlVector4* distance) const;  // 0x0061ED10
+	int RayIntersect(float* t, const SlSimdMath::SlVector4& origin, const SlSimdMath::SlVector4& direction) const;  // 0x0061ED50
 
 	SlSimdMath::SlVector4 m_plane; // +0x0
 };

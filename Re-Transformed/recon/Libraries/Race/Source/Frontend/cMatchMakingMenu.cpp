@@ -130,7 +130,7 @@ unsigned int g_DrcSceneObjects[32] =
 	Hash("OFF_START"),
 	Hash("OFF_END")
 };  // 0x00C523C0
-unsigned int g_cMatchMakingMenu_HelpTexts[3] =
+unsigned int MatchMenuHelpHashes[3] =
 {
 	Hash("HIGHLIGHT_MATCH_RACE"),
 	Hash("HIGHLIGHT_MATCH_ARENA"),
@@ -393,7 +393,7 @@ void cMatchMakingMenu::Navigate(unsigned int move)
 	}
 	if (move != 0)
 	{
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar->SetHelpText(g_cMatchMakingMenu_HelpTexts[m_uiSelectedPos], Hash("MENUSCENE"));
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar->SetHelpText(MatchMenuHelpHashes[m_uiSelectedPos], Hash("MENUSCENE"));
 		cFrontEndScene::PlaySound(cFrontEndScene::kSound_Navigate, OutputRouting_Main);
 		OverrideInfo();
 		UpdateScreenRank();
@@ -401,7 +401,7 @@ void cMatchMakingMenu::Navigate(unsigned int move)
 }
 
 // without a cached rank the leaderboard is read again, otherwise the rank is shown
-void cMatchMakingMenu::RefreshRank()
+void cMatchMakingMenu::GetLeaderboard()
 {
 	if (m_cache[cMiniLeaderboard::m_uLeaderboardID][kCache_Rank] == -1)
 	{
@@ -499,7 +499,7 @@ void cMatchMakingMenu::PreUpdate()
 		touch->SetDefaultPadAndTracker();
 		touch->Start();
 		cButtonBar* const bar = cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar;
-		bar->SetText(Hash("MENUSCENE"), g_cMatchMakingMenu_HelpTexts[m_uiSelectedPos], true, 3, false, "{A}", Hash("SELECT"), "{B}",
+		bar->SetText(Hash("MENUSCENE"), MatchMenuHelpHashes[m_uiSelectedPos], true, 3, false, "{A}", Hash("SELECT"), "{B}",
 			Hash("BACK"), "{Y}", Hash("LICENCE"), 0);
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pButtonBar->TriggerOn(false, true, true, true, 0, 0);
 		cFrontEndScene::PlaySound(cFrontEndScene::kSound_SmallPaneOn, OutputRouting_Main);
@@ -521,13 +521,13 @@ void cMatchMakingMenu::PreUpdate()
 	::cMiniLeaderboard::SetCallingScreen("cMatchMakingMenu");
 	if (cMiniLeaderboard::SetLeaderboard(LeaderboardMode_Matchmaking, m_uiSelectedPos, true))
 	{
-		RefreshRank();
+		GetLeaderboard();
 	}
 	if (!cMiniLeaderboard::m_bOn)
 	{
 		cMiniLeaderboard::m_bShow = true;
 	}
-	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice);
+	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice);
 	if (user != 0 && user->GetMatchmakingPlayedFlag() != 0)
 	{
 		user->ClearMatchmakingPlayedFlags();
@@ -842,6 +842,6 @@ void cMatchMakingMenu::Update()
 	}
 	if (cMiniLeaderboard::SetLeaderboard(LeaderboardMode_Matchmaking, m_uiSelectedPos, true))
 	{
-		RefreshRank();
+		GetLeaderboard();
 	}
 }

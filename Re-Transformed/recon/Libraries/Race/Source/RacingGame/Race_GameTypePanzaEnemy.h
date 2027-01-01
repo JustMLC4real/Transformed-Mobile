@@ -19,7 +19,7 @@ public:
 
 	// the enemy's state (m_state): Update runs the Update_* function of each (guessed names). 4 is asked for on a hit
 	// (SetBehaviour keeps the state then) and only moves; 6 is hidden.
-	enum State
+	enum WaveBehavior_States
 	{
 		kState_Init = 0,
 		kState_Introduce = 1,
@@ -39,26 +39,26 @@ public:
 		kWaveState_InPlay = 2
 	};
 
-	void SetupProjectileFromEnemy(int, int);
-	void OnCreate(int, int);
+	void SetupProjectileFromEnemy(int slot, int column);
+	void OnCreate(int wave, int kind);
 	void Update_Init(float);
-	void Update_Fight(float);
+	void Update_Fight(float dt);
 	void Update_Escape(float);
 	void Update_Die(float);  // 0x007ACE50 folded into AllStarMechanics_WaveObject::Deactivate on PC
-	void Move(float);
+	void Move(float dt);
 	~Panza_WaveObject();  // 0x007A8B20
 	Panza_WaveObject();  // 0x007AB8E0
 	float GetSplineLength(SeInstanceSplineNode*);  // 0x0089BCB0
-	void FaceTarget(const SlSimdMath::SlVector4&, float, bool);  // 0x0089BD30
-	SlSimdMath::SlVector4& MoveHomingToTarget(SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&, float, float);  // 0x0089C090
+	void FaceTarget(const SlSimdMath::SlVector4& target, float, bool away);  // 0x0089BD30
+	SlSimdMath::SlVector4& MoveHomingToTarget(SlSimdMath::SlVector4& step, const SlSimdMath::SlVector4& target, float speed, float dt);  // 0x0089C090
 	void CheckHitByWeapon();  // 0x0089C320
-	void SetupProjectileTarget(unsigned int);  // 0x0089C390
-	void SetBehaviour(int);  // 0x0089C5A0
-	void FightGrunt(float);  // 0x0089C790
-	void MoveBullet(float);  // 0x0089C980
-	void MoveSpline(float);  // 0x0089CA70
-	void Update_Introduce(float);  // 0x0089CD00
-	void Update(float);  // 0x0089CD60
+	void SetupProjectileTarget(unsigned int racerIndex);  // 0x0089C390
+	void SetBehaviour(int behaviour);  // 0x0089C5A0
+	void FightGrunt(float dt);  // 0x0089C790
+	void MoveBullet(float dt);  // 0x0089C980
+	void MoveSpline(float dt);  // 0x0089CA70
+	void Update_Introduce(float dt);  // 0x0089CD00
+	void Update(float dt);  // 0x0089CD60
 
 	Race_GameTypePanza* m_pMode; // +0x560
 	int m_created; // +0x564

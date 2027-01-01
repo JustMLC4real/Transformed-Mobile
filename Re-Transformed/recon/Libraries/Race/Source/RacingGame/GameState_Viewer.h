@@ -1,5 +1,5 @@
 #pragma once
-#include "AnimList.h"
+#include "ViewerAnimInfo.h"
 #include "Libraries/Race/Source/GenHashTable_AnimationHashes.h"
 #include "Libraries/Race/Source/StateBase.h"
 
@@ -16,12 +16,12 @@ public:
 	void HideCars();  // 0x0083D520
 	void ShowCars();  // 0x0083D6A0
 	void SetupTooltips();  // 0x0083D760
-	bool AnimExists(GenHashTable_AnimationHashes, const char**);  // 0x0083D890
+	bool AnimExists(GenHashTable_AnimationHashes hash, const char** set);  // 0x0083D890
 	GameState_Viewer();  // 0x0083D920
-	void PlayAnim(int, bool, bool);  // 0x0083D9C0
+	void PlayAnim(int index, bool loop, bool resetVehicle);  // 0x0083D9C0
 	void CreateAnimList();  // 0x0083DBD0
 	void UpdateVehiclePositions();  // 0x0083E2B0
-	void SetTrackDisplay(int);  // 0x0083E9A0
+	void ShowSurface(int display);  // 0x0083E9A0
 	void UpdateDebugRaceControls();  // 0x0083EAC0
 
 	unsigned char m_tooltipsOn; // +0x10
@@ -32,9 +32,9 @@ public:
 	int m_cycleMode; // +0x1C
 	int m_transforming; // +0x20
 	int m_cursor; // +0x24
-	AnimList* m_pAnimList; // +0x28
-	AnimList m_vehicleLists[128]; // +0x2C
-	AnimList m_driverLists[128]; // +0x42C
+	ViewerAnimInfo* m_pAnimList; // +0x28
+	ViewerAnimInfo m_vehicleLists[128]; // +0x2C
+	ViewerAnimInfo m_driverLists[128]; // +0x42C
 	AnimationControllerStream* m_pDriverStream; // +0x82C
 	AnimationControllerStream* m_pAltDriverStream; // +0x830
 	AnimationControllerStream* m_pVehicleStream; // +0x834

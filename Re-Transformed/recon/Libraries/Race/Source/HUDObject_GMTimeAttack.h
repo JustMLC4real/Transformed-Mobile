@@ -12,10 +12,10 @@ public:
 	virtual void Update(float) override; // 0x007153A0
 	virtual void StartTransition(unsigned int) {} // 0x0068CB30
 
-	void ClearText();  // 0x007146E0
-	HUDObject_GMTimeAttack(unsigned int);  // 0x00715100
-	void SetTimes(float, float, float, float);  // 0x00715420
-	void SetText(float, float, int);  // 0x007155B0
+	void InternalReset();  // 0x007146E0
+	HUDObject_GMTimeAttack(unsigned int index);  // 0x00715100
+	void SetTimes(float time, float, float, float target);  // 0x00715420
+	void SetText(float time, float best, int split);  // 0x007155B0
 
 	CSizedStringGen* m_time; // +0x2C
 	CSizedStringGen* m_text1; // +0x30

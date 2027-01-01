@@ -5,7 +5,7 @@ class SlXMLAttribute;
 class HoverPlaneParams
 {
 public:
-	void Serialise(SlXMLAttribute*, unsigned int);  // 0x007FBFF0
+	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x007FBFF0
 
 	unsigned int m_renderDebug; // +0x0
 	float m_rayLengthMin; // +0x4
@@ -38,4 +38,4 @@ public:
 	float m_distOffTrackForRespot; // +0x70
 };
 
-void HoverPlaneParams_SerialiseShared(SlXMLAttribute* attribute, unsigned int flags);  // 0x007FC4D0
+void HoverPlaneParams_SerialiseSetup(SlXMLAttribute* attribute, unsigned int flags);  // 0x007FC4D0

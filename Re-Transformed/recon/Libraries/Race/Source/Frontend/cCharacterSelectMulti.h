@@ -2,6 +2,7 @@
 #include "SeCore/Common/SePtr.h"
 #include "vector"
 #include "cFrontEndScene.h"
+#include <vector>
 
 class CSizedStringGen;
 class RacerInfo;
@@ -29,35 +30,35 @@ public:
 	unsigned int GetNumSelectingPlayers();  // 0x008461B0
 	int IsDRCPlayerInParty() { return 0; }  // always 0
 	int GetNumScreens();  // 0x008461D0
-	int HasSwitchFinished();  // 0x00846200
+	int GetNonSelectingPlayerIdx();  // 0x00846200
 	void FillOutOldPlayerArray();  // 0x00846230
 	unsigned int FindNewPlayerPadIndex();  // 0x00846270
-	void PlayModAudio(unsigned int, RacerInfo*);  // 0x008462D0
-	bool IsMainGroupAnimFinished();  // 0x00846530
-	bool IsOnRandomSlot(unsigned int);  // 0x008465C0
-	static int GetRandomSlotWidth();  // 0x008465E0
-	bool DoesPlayerNeedToPick(unsigned int);  // 0x00846600
-	void GetPlayerScreenInfo(unsigned int, char**, unsigned int&, bool&, unsigned int&);  // 0x00846640
-	bool IsCharacterMii(unsigned int);  // 0x00846740
-	bool IsCharacterAvailable(unsigned int);  // 0x00846770
+	void PlayModAudio(unsigned int mod, RacerInfo* racer);  // 0x008462D0
+	bool HasSwitchFinished();  // 0x00846530
+	bool IsOnRandomSlot(unsigned int pad);  // 0x008465C0
+	static int GetRandomButtonSize();  // 0x008465E0
+	bool DoesPlayerNeedToPick(unsigned int pad);  // 0x00846600
+	void GetPlayerScreenInfo(unsigned int pad, char** sceneName, unsigned int& screen, bool& secondary, unsigned int& loaderSlot);  // 0x00846640
+	bool IsCharacterMii(unsigned int cell);  // 0x00846740
+	bool IsCharacterAvailable(unsigned int cell);  // 0x00846770
 	void SortOutSelctability();  // 0x00846950
-	void ShowCharacter(int);  // 0x00846A80
-	void FlashMods(RacerInfo*, RacerModsInfo*, RacerModsInfo*, unsigned int);  // 0x00846C00
-	void FixUpPips(unsigned int);  // 0x00847330
+	void ShowCharacter(int pad);  // 0x00846A80
+	void FlashMods(RacerInfo* racer, RacerModsInfo* oldMod, RacerModsInfo* newMod, unsigned int pad);  // 0x00846C00
+	void FixUpPips(unsigned int pad);  // 0x00847330
 	static int FindVirtualGamepadPad();  // 0x00847A40
-	void SelectMod(unsigned int, unsigned int);  // 0x00848040
-	void TriggerFlash(unsigned int);  // 0x00848400
+	void SelectMod(unsigned int pad, unsigned int direction);  // 0x00848040
+	void TriggerFlash(unsigned int pad);  // 0x00848400
 	void CharactersLayoutChange();  // 0x00848A70
 	void SetUpGrid();  // 0x00848B90
-	void UpdateStats(unsigned int, bool, bool, bool);  // 0x00849D80
-	static int GetSelectedRacerHash(unsigned int);  // 0x0084B110
-	void ConfirmMod(unsigned int);  // 0x0084B190
-	void SortOutHighlighters(bool);  // 0x0084B7C0
-	void SetHighlighters(unsigned int, unsigned int, bool, bool);  // 0x0084E0C0
+	void UpdateStats(unsigned int pad, bool fromCurrent, bool jump, bool showJoin);  // 0x00849D80
+	static int GetSelectedRacerHash(unsigned int pad);  // 0x0084B110
+	void ConfirmMod(unsigned int pad);  // 0x0084B190
+	void SortOutHighlighters(bool animate);  // 0x0084B7C0
+	void SetHighlighters(unsigned int pad, unsigned int direction, bool updateStats, bool showJoin);  // 0x0084E0C0
 	void SwitchToSinglePlayer();  // 0x0084E920
 	void SwitchToMultiPlayer();  // 0x0084EE30
 	cCharacterSelectMulti();  // 0x0084F460
-	void ConfirmCharacter(unsigned int);  // 0x00850320
+	void ConfirmCharacter(unsigned int pad);  // 0x00850320
 
 	char m_confirmed[5]; // +0x1C
 	char m_choosingMod[5]; // +0x21
@@ -81,4 +82,7 @@ public:
 	SePtr<SeWindowNode> m_characterNode; // +0x4B4
 	int m_unknown4BC; // +0x4BC
 	char m_unknown4C0[0x4]; // up to the class size 0x4C4
+	static std::vector<RacerInfo*> m_allchars;  // 0x00C51C18
+	static unsigned int m_uiNumChars;  // 0x00C51BC0
+	static unsigned int m_allcharsize;  // 0x00C51BC4
 };

@@ -14,8 +14,8 @@ public:
 	virtual void Read(SumoNet::NetInPacket&) override; // 0x007AFF40
 
 	NetMessage_HandleCollision(RaceNetMessageFactory::EMessageType messageType);  // 0x007AFE30
-	void SetObjects(NetCollidable::NetCollidableObject*, NetCollidable::NetCollidableObject*);
-	void GetParameters(NetCollidable::NetCollidableObject*& a, NetCollidable::NetCollidableObject*& b);
+	void SetObjects(NetCollidable::NetCollidableObject* objectA, NetCollidable::NetCollidableObject* objectB);
+	void GetObjects(NetCollidable::NetCollidableObject*& a, NetCollidable::NetCollidableObject*& b);
 
 	NetCollidable::NetCollidableObject* m_pCollidableA; // +0x8
 	NetCollidable::NetCollidableObject* m_pCollidableB; // +0xC

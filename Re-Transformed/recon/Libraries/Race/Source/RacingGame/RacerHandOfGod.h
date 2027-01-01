@@ -7,21 +7,21 @@ class RacerHandOfGod : public ServiceBase
 {
 public:
 	virtual void InitialiseService(); // 0x007BBC70
-	virtual void SetServiceObject(void*); // 0x00609E50
-	virtual void UpdateService(float); // 0x007BC4D0
+	virtual void SetServiceObject(void* object); // 0x00609E50
+	virtual void UpdateService(float dt); // 0x007BC4D0
 	virtual void Render(); // 0x0075B850
 
-	void UpdateGroundedTime(float dt);  // 0x007BBFB0
-	void UpdateInvertedTime(float dt);  // 0x007BBD00
+	void HandOfGodBoat(float dt);  // 0x007BBFB0
+	void HandOfGodCar(float dt);  // 0x007BBD00
 	unsigned int TestDrivingWrongWay();  // 0x007BBE30
-	void UpdateRespotChecks(float dt);  // 0x007BC0B0
+	void UpdateHandOfGod(float dt);  // 0x007BC0B0
 	static int ms_bForceHandOfGodOn;  // 0x00C4BDF8
 
 	void Reset();  // 0x007BBBF0
 	RacerHandOfGod();  // 0x007BBC90
-	int TestBoatGrounded(float);  // 0x007BBD90
-	static int TestBoatInAir(Racer&);  // 0x007BBDE0
-	static unsigned int TestSurfaceVehicleInAir(Racer&);  // 0x007BC030
+	int TestBoatGrounded(float maxSpeed);  // 0x007BBD90
+	static int TestBoatInAir(Racer& racer);  // 0x007BBDE0
+	static unsigned int TestSurfaceVehicleInAir(Racer& racer);  // 0x007BC030
 
 	Racer* m_pRacer; // +0x14
 	float m_groundedTime; // +0x18

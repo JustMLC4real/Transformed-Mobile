@@ -16,6 +16,7 @@
 #include <string.h>
 #include <new>
 #include <xmmintrin.h>
+#include "SlMaths/Common/SlMathsConstants.h"
 
 namespace
 {
@@ -98,7 +99,7 @@ void SlParticleContainer::DeleteBuffers()
 // pending; whether it could be
 int SlParticleContainer::Tick()
 {
-	const LONG current = g_SlParticle_BufferIndex.Get();
+	const LONG current = SlParticle::ms_ContainerWriteBuffer.Get();
 	int result = 1;
 	if (m_buffers[current ^ 1].m_streams[0] != 0)
 	{
@@ -214,7 +215,8 @@ SlParticleContainer::SlParticleContainer()
 
 // a spawn event from an emitter (dropped, with a warning, when the events are full; they grow
 // at the next frame's ClearCaches)
-void SlParticleContainer::AddSpawnEvent(unsigned int count, SlInstanceParticleEmitter* emitter, const SlSimdMath::SlMatrix4& world, const SlSimdMath::SlMatrix4& previousWorld, float dt)
+void SlParticleContainer::AddSpawnEvent(unsigned int count, SlInstanceParticleEmitter* emitter, const SlSimdMath::SlMatrix4& world,
+	const SlSimdMath::SlMatrix4& previousWorld, float dt)
 {
 	const SlMutexLock lock(g_SlParticleContainer_SpawnLock);  // not in the original
 	const unsigned int capacity = m_events.m_capacity;
@@ -300,8 +302,8 @@ void SlParticleContainer::Init(SlInstanceParticleSystem* system, SlParticleStyle
 		m_buffers[buffer].m_capacity = count;
 		m_buffers[buffer].m_count = 0;
 		m_buffers[buffer].m_spawned = 0;
-		SlSimdMath::SlVec::Splat(10000000.0f).Store(m_buffers[buffer].m_min);
-		SlSimdMath::SlVec::Splat(-10000000.0f).Store(m_buffers[buffer].m_max);
+		SlSimdMath::SlVec::Splat(SL_F32_AABB_MAX).Store(m_buffers[buffer].m_min);
+		SlSimdMath::SlVec::Splat(-SL_F32_AABB_MAX).Store(m_buffers[buffer].m_max);
 	}
 	m_events.Reserve(4);
 	m_events.m_step = 4;

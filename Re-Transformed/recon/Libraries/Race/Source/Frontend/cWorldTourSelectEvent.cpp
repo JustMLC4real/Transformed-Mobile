@@ -102,10 +102,10 @@ bool cWorldTourSelectEvent::m_bReturnToWorldTourSelectEvent;  // 0x00C4E616
 
 bool cWorldTourSelectEvent::m_bResetAssets;  // 0x00C4E614
 
-c3dManager::ObjectAnimation g_cWorldTourSelectEvent_PadlockAnimation; // 0x00C4E658
+c3dManager::ObjectAnimation cWorldTourSelectEvent::m_UpgradeAnimation; // 0x00C4E658
 
 // The 3D unlock animations
-unsigned int g_cWorldTourSelectEvent_UnlockAnimationNode;  // 0x00C4E610
+unsigned int cWorldTourSelectEvent::m_UnlockedEvent;  // 0x00C4E610
 
 bool cWorldTourSelectEvent::m_bGoToChapterSelect;  // 0x00C4E615
 
@@ -319,7 +319,7 @@ void cWorldTourSelectEvent::ClearData()
 // the next screen: the credits, the chapter select, the warp gate or the event details
 void cWorldTourSelectEvent::Finish()
 {
-	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->ShowIslandJoins(false);
+	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->WTShowJoins(false);
 	if (m_credits != 0)
 	{
 		cFrontEndManager::ms_pSE_RTTI_SINGLETON->AddScene("cOptionsCredits", new ::cOptionsCredits(), 3);
@@ -351,13 +351,13 @@ void cWorldTourSelectEvent::PlayCameraZoom(bool zoomIn)
 // screen after the next race stopped the last session's, writing into freed memory)
 void cWorldTourSelectEvent_ForgetAnimations()
 {
-	g_cWorldTourSelectEvent_PadlockAnimation.m_pStream = 0;
+	cWorldTourSelectEvent::m_UpgradeAnimation.m_pStream = 0;
 }
 
 void cWorldTourSelectEvent::PlayUnlockAnimations(unsigned int node)
 {
-	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->PlayObjectAnimationOnNode(g_cWorldTourSelectEvent_PadlockAnimation, "se_animator_unlocklarge", "idle02", true, true);
-	g_cWorldTourSelectEvent_UnlockAnimationNode = node;
+	cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->PlayObjectAnimationOnNode(m_UpgradeAnimation, "se_animator_unlocklarge", "idle02", true, true);
+	m_UnlockedEvent = node;
 }
 
 // a racer has been unlocked: their model goes onto the character island and both play "unlock"
@@ -561,16 +561,16 @@ void cWorldTourSelectEvent::ResetPadlockUnlockAnimation(bool unlocked)
 {
 	const SePtr<SeGraphNode> root(static_cast<SeGraphNode*>(SeSceneManager::ms_pSE_RTTI_SINGLETON->GetRootNode().Get()));
 	SePtr<SeInstanceAnimatorNode> animator(static_cast<SeInstanceAnimatorNode*>(
-		root->FindNodeByName("se_animator_unlock_padlock").Get()));
+		root->FindFirstDecendantByPartialName("se_animator_unlock_padlock").Get()));
 	if (unlocked)
 	{
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(g_cWorldTourSelectEvent_PadlockAnimation, animator, "padlockunlock", true, true, false);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(g_cWorldTourSelectEvent_PadlockAnimation, animator, "idle", true, true, true);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(m_UpgradeAnimation, animator, "padlockunlock", true, true, false);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(m_UpgradeAnimation, animator, "idle", true, true, true);
 	}
 	else
 	{
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(g_cWorldTourSelectEvent_PadlockAnimation, animator, "idle", true, true, false);
-		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(g_cWorldTourSelectEvent_PadlockAnimation, animator, "padlockunlock", true, false, true);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(m_UpgradeAnimation, animator, "idle", true, true, false);
+		cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_p3dManager->SetupAnimation(m_UpgradeAnimation, animator, "padlockunlock", true, false, true);
 	}
 }
 
@@ -671,12 +671,12 @@ void cWorldTourSelectEvent::PlayAppropriate3dPadlockAnim(bool checkEvents)
 	}
 	else
 	{
-		SeInstanceAnimationStreamNode* const stream = g_cWorldTourSelectEvent_PadlockAnimation.m_pStream;
+		SeInstanceAnimationStreamNode* const stream = m_UpgradeAnimation.m_pStream;
 		if (stream != 0)
 		{
 			stream->Stop();
-			g_cWorldTourSelectEvent_PadlockAnimation.m_pStream->m_weight = 0.0f;
-			g_cWorldTourSelectEvent_PadlockAnimation.m_pStream = 0;
+			m_UpgradeAnimation.m_pStream->m_weight = 0.0f;
+			m_UpgradeAnimation.m_pStream = 0;
 		}
 	}
 }
@@ -2025,7 +2025,8 @@ void cWorldTourSelectEvent::Update()
 		if (m_warpUnlocking != 0)
 		{
 			// a warp gate's unlock animation: on to the next chapter once it has played
-			sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d", GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
+			sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d",
+				GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
 			if (ToolSceneManager()->IsObjectAnimFinished(Hash(name)) != 0)
 			{
 				if (g_ASNProfile->m_allStarDifficultyUnlocked == 0 && cWorldTourChapterSelect::m_uiSelectedChapter == 4)
@@ -2182,7 +2183,8 @@ void cWorldTourSelectEvent::Update()
 					NextState();
 					return;
 				}
-				sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d", GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
+				sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d",
+					GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
 				const unsigned int end = Hash("UNLOCK_ANIM_END");
 				const unsigned int start = Hash("UNLOCK_ANIM_START");
 				const unsigned int hash = Hash(name);
@@ -2200,7 +2202,8 @@ void cWorldTourSelectEvent::Update()
 							cWorldTourChapterSelect::m_uiSelectedChapter,
 							m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter], false))
 					{
-						sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d", GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
+						sprintf_s(name, sizeof(name), "EVENT_SELECT_NEW\\NODE_GROUP_%d",
+							GameDatabase::m_pWTChapterInfo[cWorldTourChapterSelect::m_uiSelectedChapter]->m_nodes[cWorldTourSelectEvent::m_uiSelectedEvent[cWorldTourChapterSelect::m_uiSelectedChapter]].m_index + 1);
 						const unsigned int end = Hash("UNLOCK_ANIM_END");
 						const unsigned int start = Hash("UNLOCK_ANIM_START");
 						const unsigned int hash = Hash(name);

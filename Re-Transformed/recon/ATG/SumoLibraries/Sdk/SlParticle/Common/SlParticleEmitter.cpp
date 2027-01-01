@@ -7,13 +7,14 @@
 #include "SlParticleContainer.h"
 #include "SlParticleAllocator.h"
 #include "SlCore/Common/SlDebug.h"
-#include "SlParticleAffector.h"
+#include "SlParticle.h"
 #include <stdlib.h>
 #include <math.h>
 #include <float.h>
 #include <new>
+#include "SlParticle/Common/SlParticle.h"
 
-float g_SlParticle_RateScale = 1.0f;  // 0x00B15468
+float SlParticle::ms_fSpawnRateMultiplier = 1.0f;  // 0x00B15468
 
 void SlInstanceParticleEmitter::SetPreviousWorld(const SlSimdMath::SlMatrix4& world)
 {
@@ -214,7 +215,7 @@ void SlInstanceParticleEmitter::Update(float dt)
 		}
 	}
 	const float modifiedRate = (flags & kFlag_RateAsIs) != 0 ? m_fSpawnRateModifier : timing.m_fSpawnRate * m_fSpawnRateModifier;
-	float perSecond = modifiedRate * g_SlParticle_RateScale;
+	float perSecond = modifiedRate * SlParticle::ms_fSpawnRateMultiplier;
 	if ((timing.m_uiFlags & SlParticleEmitterTimingParams::kFlag_SpawnRateNoise) != 0)
 	{
 		// smoothed gradient noise over the noise table, between the definition's noise rate and
@@ -225,8 +226,8 @@ void SlInstanceParticleEmitter::Update(float dt)
 		const float fraction = t - base;
 		const float smooth = 3.0f * fraction * fraction - 2.0f * pow(fraction, 3.0f);
 		const float behind = t - next;
-		const float upper = behind * g_SlParticle_NoiseTable[static_cast<unsigned int>(static_cast<int>(next)) & 0xFF];
-		const float lower = g_SlParticle_NoiseTable[static_cast<unsigned int>(static_cast<int>(base)) & 0xFF] * fraction;
+		const float upper = behind * SlNoise::m_Values[static_cast<unsigned int>(static_cast<int>(next)) & 0xFF];
+		const float lower = SlNoise::m_Values[static_cast<unsigned int>(static_cast<int>(base)) & 0xFF] * fraction;
 		const float noise = smooth * upper + lower * (1.0f - smooth);
 		const float mix = (1.0f - (1.0f - noise) * (1.0f - noise)) * 0.5f + 0.5f;
 		perSecond = mix * timing.m_fSpawnRateNoiseAdd + perSecond * (1.0f - mix);
@@ -332,7 +333,7 @@ void SlInstanceParticleEmitter::Update(float dt)
 	m_carried = spawn - count;
 }
 
-SlInstanceParticleEmitter* SlDefinitionParticleEmitter::CreateInstance(SlInstanceParticleSystem* system)
+SlInstanceParticleEmitter* SlDefinitionParticleEmitter::Instance(SlInstanceParticleSystem* system)
 {
 	void* const memory = g_SlParticleAllocator.m_pAllocLow(sizeof(SlInstanceParticleEmitter), 16);
 	SlInstanceParticleEmitter* emitter = 0;
@@ -343,7 +344,7 @@ SlInstanceParticleEmitter* SlDefinitionParticleEmitter::CreateInstance(SlInstanc
 	return emitter;
 }
 
-void SlInstanceParticleEmitter::RemoveFromSystem()
+void SlInstanceParticleEmitter::RemoveFromOwnerSystem()
 {
 	if (m_pSystem != 0)
 	{

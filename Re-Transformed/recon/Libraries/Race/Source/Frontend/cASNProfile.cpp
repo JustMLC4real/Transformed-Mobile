@@ -127,11 +127,11 @@ void cASNProfile::ReInitialiseGamedatabase()
 			// its 24 nodes
 			for (unsigned int node = 0; node < 24; ++node)
 			{
-				WTBaseNodeInfo& n = chapter->m_nodes[node];
-				n.m_unlocked = n.m_initialUnlocked;
-				n.m_played = n.m_initialPlayed;
-				n.m_new = n.m_initialNew;
-				n.m_stars = n.m_initialStars;
+				WTBaseNodeInfo& info = chapter->m_nodes[node];
+				info.m_unlocked = info.m_initialUnlocked;
+				info.m_played = info.m_initialPlayed;
+				info.m_new = info.m_initialNew;
+				info.m_stars = info.m_initialStars;
 			}
 		}
 	}
@@ -192,7 +192,8 @@ bool cASNProfile::WriteGhostData(unsigned int track, float time, unsigned int ch
 				m_ghosts[i].m_track = track;
 				m_ghosts[i].m_time = time;
 				m_ghosts[i].m_character = character;
-				m_ghosts[i].m_flags = (static_cast<unsigned int>(mirrored) & kGhostFlag_Mirrored) | (m_ghosts[i].m_flags & ~(kGhostFlag_Mirrored | (kGhostFlag_FormatMask & ~kGhostFlag_Format))) | kGhostFlag_Format;
+				m_ghosts[i].m_flags = (static_cast<unsigned int>(mirrored) & kGhostFlag_Mirrored) |
+					(m_ghosts[i].m_flags & ~(kGhostFlag_Mirrored | (kGhostFlag_FormatMask & ~kGhostFlag_Format))) | kGhostFlag_Format;
 				m_ghosts[i].m_rank = rank;
 				memcpy(m_ghosts[i].m_data, data, size);
 				return true;
@@ -223,7 +224,8 @@ bool cASNProfile::GetGhostTime(unsigned int track, float& time, bool mirrored)
 {
 	for (unsigned int i = 0; i < kNumGhosts; ++i)
 	{
-		if (track == m_ghosts[i].m_track && (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) && (m_ghosts[i].m_flags & kGhostFlag_FormatMask) == 8)
+		if (track == m_ghosts[i].m_track && (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) &&
+			(m_ghosts[i].m_flags & kGhostFlag_FormatMask) == 8)
 		{
 			time = m_ghosts[i].m_time;
 			return true;
@@ -236,7 +238,8 @@ bool cASNProfile::GetGhostCharacter(unsigned int track, unsigned int& character,
 {
 	for (unsigned int i = 0; i < kNumGhosts; ++i)
 	{
-		if (track == m_ghosts[i].m_track && (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) && (m_ghosts[i].m_flags & kGhostFlag_FormatMask) == 8)
+		if (track == m_ghosts[i].m_track && (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) &&
+			(m_ghosts[i].m_flags & kGhostFlag_FormatMask) == 8)
 		{
 			character = m_ghosts[i].m_character;
 			return true;
@@ -255,7 +258,8 @@ bool cASNProfile::ReadGhostLeaderboardRank(unsigned int track, unsigned int& ran
 	for (unsigned int i = 0; i < kNumGhosts; ++i)
 	{
 		const ProfileGhost& slot = m_ghosts[i];
-		if (track == slot.m_track && (static_cast<unsigned char>(slot.m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) && (slot.m_flags & kGhostFlag_FormatMask) == 8)
+		if (track == slot.m_track && (static_cast<unsigned char>(slot.m_flags) & kGhostFlag_Mirrored) == static_cast<unsigned char>(mirrored) &&
+			(slot.m_flags & kGhostFlag_FormatMask) == 8)
 		{
 			rank = m_ghosts[i].m_rank;
 			return 1;
@@ -268,7 +272,8 @@ bool cASNProfile::ReadGhostLeaderboardRank(unsigned int track, unsigned int& ran
 bool cASNProfile::WriteGhostLeaderboardRank(unsigned int track, unsigned int rank, bool mirrored)
 {
 	unsigned int i = 0;
-	while ((track != m_ghosts[i].m_track || (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) != static_cast<unsigned char>(mirrored)) && m_ghosts[i].m_track != 0)
+	while ((track != m_ghosts[i].m_track || (static_cast<unsigned char>(m_ghosts[i].m_flags) & kGhostFlag_Mirrored) != static_cast<unsigned char>(mirrored)) &&
+		m_ghosts[i].m_track != 0)
 	{
 		++i;
 		if (i >= 48)
@@ -731,7 +736,7 @@ void cASNProfile::OnLoad()
 	{
 		rows = sheet->m_columnCount;
 	}
-	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice);
+	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice);
 	if (user != 0)
 	{
 		for (unsigned int i = 0; i < rows; ++i)
@@ -881,7 +886,7 @@ void cASNProfile::InitialiseOptions()
 	SlAudio_Wwise::SetRTPCValue(SlStringT<char>("Slider_Announcer").AsChar(), static_cast<float>(m_announcerVolume), 0xFFFFFFFF);
 	SlAudio_Wwise::SetRTPCValue(SlStringT<char>("Slider_Audience").AsChar(), static_cast<float>(m_audienceVolume), 0xFFFFFFFF);
 	SlGamepad::ms_bDisableRumble = m_userFlags == 0;
-	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice);
+	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice);
 	user->m_controlOptions.m_invertFlight = m_invertFlight;
 	user->m_controlOptions.m_rumble = m_userFlags;
 	user->m_controlOptions.m_invertStunts = m_invertStunts;
@@ -1185,7 +1190,7 @@ void cASNProfile::OnSave()
 	{
 		rows = sheet->m_columnCount;
 	}
-	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice);
+	::User* const user = GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice);
 	if (user != 0)
 	{
 		for (unsigned int i = 0; i < rows; ++i)

@@ -153,7 +153,7 @@ namespace Siff
 		// at m_objectCount; the two floats give the scene's aspect (m_width / m_height)
 		struct SceneDefinition
 		{
-			// m_fitMode (CSceneEntry::FitToScreen): by the design width, by the design height with the border, or
+			// m_fitMode (CSceneEntry::CalculateWidescreenSettings): by the design width, by the design height with the border, or
 			// stretched; the Visible ones clip to the visible part, the others to the whole view (StretchB is
 			// Stretch). Guessed: the names.
 			enum
@@ -287,8 +287,9 @@ namespace Siff
 class CKeyFrameEntry
 {
 public:
-	void GetKeyFrameFromIndex(Siff::KeyFrame::KeyFrameData&, Siff::KeyFrame::GouraudKeyFrameData&, float, int, OverrideType, unsigned int) const;
-	void GetKeyFrameFromIndex(Siff::KeyFrame::KeyFrameData&, float, int, OverrideType, unsigned int) const;
+	void GetKeyFrameFromIndex(Siff::KeyFrame::KeyFrameData& data, Siff::KeyFrame::GouraudKeyFrameData& gouraud, float time, int playback, OverrideType flags,
+		unsigned int listId) const;
+	void GetKeyFrameFromIndex(Siff::KeyFrame::KeyFrameData& data, float time, int playback, OverrideType flags, unsigned int listId) const;
 	const Siff::KeyFrame::GouraudKeyFrameData* GetGouraudKeyFrameDataByFrame(unsigned int frame) const;  // 0x00498EA0 (this in EAX)
 	// the key frame with the id, or none
 	Siff::KeyFrame::KeyFrameData* GetKeyFrameDataByHash(unsigned int id) const

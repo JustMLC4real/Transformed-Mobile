@@ -4,15 +4,15 @@
 // holds the bytes. Not const: they are kept writable.
 #include "SlInputShaders.h"
 
-unsigned int g_SlUserDefaultMaterial_size = 0xD00;  // 0x00B127A0
-unsigned int g_SlUserDefaultMaterial_size2 = 0x1300;  // 0x00B127A4
+unsigned int _deferredgilight_material_cpu_size = 0xD00;  // 0x00B127A0
+unsigned int _deferredgilight_material_gpu_size = 0x1300;  // 0x00B127A4
 // deferredgilight.material
-__declspec(align(16)) unsigned char g_SlUserDefaultMaterial_data[0xD00] =
+__declspec(align(16)) unsigned char _deferredgilight_material_cpu_ptr[0xD00] =
 {
 #include "program_tables/g_SlUserDefaultMaterial_data.inc"
 };  // 0x00B127B0
 
-__declspec(align(16)) unsigned char g_SlUserDefaultMaterial_data2[0x1300] =
+__declspec(align(16)) unsigned char _deferredgilight_material_gpu_ptr[0x1300] =
 {
 #include "program_tables/g_SlUserDefaultMaterial_data2.inc"
 };  // 0x00B134B0

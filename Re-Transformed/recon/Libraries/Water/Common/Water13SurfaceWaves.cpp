@@ -84,7 +84,7 @@ namespace
 
 // Everything the wave shader needs from the amplitudes, frequencies and steepnesses. A wave's
 // steepness 1, 2, 4 or 8 comes out of the lanes as a power of two.
-void Water13SurfaceWaves::Splash::UpdateWaveConstants()
+void Water13SurfaceWaves::Splash::UpdateConstants()
 {
 	typedef SlSimdMath::SlVec Vec;
 	Vec(kWaveLaneMasks[m_steepnessMasks[0]].m_floats).Store(m_steepnessLanes[0]);
@@ -151,7 +151,7 @@ void Water13SurfaceWaves::Splash::OnUpdateDefinition(const Water13SurfaceWaves::
 		const Vec zero = Vec::Zero();
 		zero.Store(m_blendRate);
 		zero.Store(m_blendTimers);
-		UpdateWaveConstants();
+		UpdateConstants();
 		return;
 	}
 	const float rate = static_cast<float>(5.0 / blendTime);
@@ -194,12 +194,13 @@ bool Water13SurfaceWaves::Splash::PreIntergrate(const SlSimdMath::SlVector4& ste
 			m_steepnessMasks[i] = (m_targetSteepnessMasks[i] & ~waitingBits) | (m_steepnessMasks[i] & waitingBits);
 		}
 		(SlSimdMath::Min(SlSimdMath::SlVec(g_SlVector4_One), SlSimdMath::Abs(left)) * m_amplitude).Store(m_renderData);
-		UpdateWaveConstants();
+		UpdateConstants();
 	}
 	SlSimdMath::SplatX(Vec(m_time)).Store(m_phase);
 	(Vec(m_phaseSpeed) * m_phase).Store(m_phase);
 	const WaterTaskLock lock;  // not in the original
-	ClassWaterTaskHeader* const header = static_cast<ClassWaterTaskHeader*>(WaterManager::ms_pSE_RTTI_SINGLETON->AllocTask(sizeof(ClassWaterTaskHeader) + sizeof(SurfaceWavesUpdateTask)));
+	ClassWaterTaskHeader* const header = static_cast<ClassWaterTaskHeader*>(WaterManager::ms_pSE_RTTI_SINGLETON->AllocTask(sizeof(ClassWaterTaskHeader)
+		+ sizeof(SurfaceWavesUpdateTask)));
 	SurfaceWavesUpdateTask* const task = new (header + 1) SurfaceWavesUpdateTask(this);
 	header->m_dataOffset = offsetof(SurfaceWavesUpdateTask, m_phase);
 	header->m_size = sizeof(ClassWaterTaskHeader) + sizeof(SurfaceWavesUpdateTask);

@@ -25,7 +25,7 @@ namespace
 	const int kWaveCount = 16;
 }
 
-int g_WaveAudio_NextId;  // 0x00BCF8B4
+int WaterSplashId;  // 0x00BCF8B4
 
 int WaveAudio::GetCircularWaveDimensions()
 {
@@ -176,7 +176,7 @@ void WaterSplashAudioManager::Update(float)
 		}
 		wave->UpdateNodePosition();
 		const int state = wave->m_state;
-		const WaveSoundParams& params = wave->m_pManager->m_params[state];
+		const WaterNoiseParams& params = wave->m_pManager->m_params[state];
 		if (state == 1 && wave->m_definition.m_range > 0.0f)
 		{
 			const float ratio = static_cast<const Water13CircularSplash::Splash*>(wave->m_pSplash)->m_range.X() / wave->m_definition.m_range;
@@ -207,7 +207,7 @@ WaveAudio::WaveAudio(WaterSplashAudioManager* manager)
 	m_volume->m_environmental = 1;
 	m_volume->m_simultaneousPlay = 1;
 	SlStringT<char> name;
-	name.Sprintf("WaterSplash_Audio_%i_", g_WaveAudio_NextId++);
+	name.Sprintf("WaterSplash_Audio_%i_", WaterSplashId++);
 	m_volume->SetUidName(name.AsChar(), 1);
 	for (int i = 0; i < 2; ++i)
 	{
@@ -244,7 +244,7 @@ void WaterSplashAudioManager::AddSplash(Water13Splash* splash, Water13Simulation
 		wave->m_definition = *static_cast<const Water13CircularSplash::Definition*>(definition);
 		wave->m_events[0]->m_attenuationOverride = wave->m_definition.m_amplitude * 10.0f;
 		wave->m_position = position;
-		const WaveSoundParams& params = wave->m_pManager->m_params[wave->m_state];
+		const WaterNoiseParams& params = wave->m_pManager->m_params[wave->m_state];
 		SlAudio_Wwise::SetRTPCValue(params.m_rtpcUnset, params.m_rtpcScale * 0.5f, wave->m_events[0]->m_gameObject);
 		SlAudio_Wwise::SetRTPCValue(params.m_rtpcHeight, params.m_rtpcScale * 0.5f, wave->m_events[0]->m_gameObject);
 		SlAudio_Wwise::SetRTPCValue(params.m_rtpcVolume, params.m_rtpcScale * 0.5f, wave->m_events[0]->m_gameObject);
@@ -275,7 +275,7 @@ WaterSplashAudioManager::~WaterSplashAudioManager()
 	{
 		for (int k = 0; k < 2; ++k)
 		{
-			SeAudio_WwiseManager::ms_pSE_RTTI_SINGLETON->RemoveSoundNode(m_waves[i]->m_events[k]);
+			SeAudio_WwiseManager::ms_pSE_RTTI_SINGLETON->RemoveFromWorld(m_waves[i]->m_events[k]);
 		}
 	}
 	m_waves.DeleteAll();

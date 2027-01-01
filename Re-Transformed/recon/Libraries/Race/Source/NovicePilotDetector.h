@@ -11,7 +11,7 @@ public:
 	virtual ~NovicePilotDetector(); // 0x008B76D0
 	virtual void InitialiseService(); // 0x008B6FE0
 	virtual void SetServiceObject(void* value) { m_pRacer = static_cast<Racer*>(value); } // 0x00609E60
-	virtual void UpdateService(float); // 0x008B77F0
+	virtual void UpdateService(float dt); // 0x008B77F0
 
 	// guessed names, in the order of the states' update functions
 	enum State
@@ -30,16 +30,16 @@ public:
 	void SetFlightAssist(unsigned int yes);
 	void SetFlightAssistInfo();
 
-	void WaitForPlane(float);  // 0x008B6E70
-	void Finish(float);  // 0x008B6ED0
+	void UpdateState_Inactive(float);  // 0x008B6E70
+	void UpdateState_Done(float);  // 0x008B6ED0
 	void UpdateState_ChooseInvertY(float);  // 0x008B70B0
 	void UpdateState_ChooseResetY(float);  // 0x008B7240
 	void UpdateState_ChooseFlightAssist(float);  // 0x008B7310
-	int MeasureWindow(float, float, int&, int&);  // 0x008B7520
-	static void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x008B7680
+	int UpdateInputDetection(float dt, float share, int& exceeded, int& improved);  // 0x008B7520
+	static void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x008B7680
 	NovicePilotDetector();  // 0x008B76A0
-	void DetectInvertY(float);  // 0x008B7710
-	void DetectFlightAssist(float);  // 0x008B7790
+	void UpdateState_DetectingInvertY(float dt);  // 0x008B7710
+	void UpdateState_DetectingFlightAssist(float dt);  // 0x008B7790
 
 	const NovicePilotDetectorSetup* m_pSetup; // +0x14
 	Racer* m_pRacer; // +0x18
@@ -58,7 +58,7 @@ public:
 			unsigned int m_resetNo : 1;
 			unsigned int m_assistYes : 1;
 			unsigned int m_assistNo : 1;
-			unsigned int m_hardNoticed : 1;
+			unsigned int m_flightAssistInfo : 1;
 			unsigned int m_invertAsked : 1;
 			unsigned int m_resetAsked : 1;
 			unsigned int m_assistAsked : 1;
@@ -72,17 +72,17 @@ public:
 class NovicePilotDetectorFuncs
 {
 public:
-	static void OnDisplayedInvertYChoice(void*, int);  // 0x008B7010
-	static void OnDisplayedResetYChoice(void*, int);  // 0x008B7040
-	static void OnDisplayedFlightAssistChoice(void*, int);  // 0x008B7070
-	static void OnDisplayedFlightAssistInfo(void*, int);  // 0x008B70A0
+	static void OnDisplayedInvertYChoice(void* data, int button);  // 0x008B7010
+	static void OnDisplayedResetYChoice(void* data, int button);  // 0x008B7040
+	static void OnDisplayedFlightAssistChoice(void* data, int button);  // 0x008B7070
+	static void OnDisplayedFlightAssistInfo(void* data, int);  // 0x008B70A0
 };
 
 class NovicePilotDetectorSetup
 {
 public:
 	static NovicePilotDetectorSetup m_defaultSetup;  // 0x00BB047C
-	void Serialise(SlXMLAttribute*, unsigned int);  // 0x008B6F10
+	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x008B6F10
 
 	float m_stickInputThreshold; // +0x0
 	float m_inputDetectionDuration; // +0x4

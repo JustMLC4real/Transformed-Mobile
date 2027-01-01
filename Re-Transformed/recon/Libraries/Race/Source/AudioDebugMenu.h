@@ -38,7 +38,7 @@ public:
 	void Reset();  // 0x00858140
 	AudioDebugMenu();  // 0x00858720
 	int UpdateControls();  // 0x00858CE0
-	void UpdateMenu(float);  // 0x00859350
+	void UpdateMenu(float elapsed);  // 0x00859350
 
 	unsigned int m_selectedPage; // +0x0
 	unsigned int m_pad; // +0x4
@@ -49,5 +49,3 @@ public:
 	unsigned int m_enabled[9]; // +0x38
 	int m_line; // +0x5C
 };
-
-extern int g_AudioDistanceMixing_DrawOn;  // 0x00C4E838

@@ -1,5 +1,5 @@
 #pragma once
-#include "NetPeerListEntry.h"
+#include "PeerInfo.h"
 #include "string.h"
 #include "HostState.h"
 
@@ -28,12 +28,12 @@ public:
 
 	typedef void (*PeerAddedFn)(const SumoNet::NetAddr&, const SumoNet::NetId&, void*);
 	typedef void (*PeerRemovedFn)(const SumoNet::NetId&, void*);
-	int FindPeerIndex(const SumoNet::NetId&);
+	int FindPeerIndex(const SumoNet::NetId& id);
 	bool ContainsPeer(const SumoNet::NetId& id) { return FindPeerIndex(id) != -1; }
-	void AddPeer(const SumoNet::NetId&, const SumoNet::NetAddr&);  // 0x00477D20
-	void RemovePeer(const SumoNet::NetId&);  // 0x00477E40
-	bool AddPeerToList(const SumoNet::NetAddr&, const SumoNet::NetId&);  // 0x00477F30
-	void RemovePeerFromList(const SumoNet::NetId&);  // 0x00477FA0
+	void AddPeer(const SumoNet::NetId& id, const SumoNet::NetAddr& address);  // 0x00477D20
+	void RemovePeer(const SumoNet::NetId& id);  // 0x00477E40
+	bool AddPeerToList(const SumoNet::NetAddr& address, const SumoNet::NetId& id);  // 0x00477F30
+	void RemovePeerFromList(const SumoNet::NetId& id);  // 0x00477FA0
 	void Reset()
 	{
 		m_uPeerCount = 0;
@@ -49,7 +49,7 @@ public:
 	}
 
 	unsigned int m_uPeerCount; // +0x8
-	SumoNet::NetPeerListEntry m_peers[13]; // +0x10
+	SumoNet::PeerInfo m_peers[13]; // +0x10
 	PeerAddedFn m_pfnPeerAdded; // +0x148
 	void* m_pPeerAddedContext; // +0x14C
 	PeerRemovedFn m_pfnPeerRemoved; // +0x150

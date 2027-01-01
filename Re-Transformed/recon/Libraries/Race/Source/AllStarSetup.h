@@ -1,5 +1,5 @@
 #pragma once
-#include "AllStarRacerSetup.h"
+#include "CharacterOverrides.h"
 #include "SlCore/Common/SlColourf.h"
 
 class SlXMLAttribute;
@@ -11,7 +11,7 @@ class AllStarSetup
 public:
 	AllStarSetup();  // 0x006D01A0
 	static __declspec(align(16)) AllStar::AllStarSetup m_defaultSetup;  // 0x00BCFA70
-	void Serialise(SlXMLAttribute*, unsigned int);  // 0x006CF4A0
+	void Serialise(SlXMLAttribute* parent, unsigned int flags);  // 0x006CF4A0
 
 	unsigned int m_unknown0; // +0x0
 	unsigned int m_unknown4; // +0x4
@@ -46,6 +46,6 @@ public:
 	float m_topSpeedMulLand; // +0x98
 	float m_topSpeedMulWater; // +0x9C
 	float m_topSpeedMulAir; // +0xA0
-	AllStar::AllStarRacerSetup m_racers[35]; // +0xB0
+	AllStar::CharacterOverrides m_racers[35]; // +0xB0
 };
 }

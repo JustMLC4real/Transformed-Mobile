@@ -30,11 +30,11 @@ void NavLoader::SetupNavData(void* data, unsigned int size)
 	{
 		return;
 	}
-	NavFileHandle* const file = new NavFileHandle(m_pData, size);
+	KSiffFileHandle* const file = new KSiffFileHandle(m_pData, size);
 	m_pFile = file;
 	KSiffLoader_LinkFile(*file);
-	const std::multimap<unsigned int, char*>::iterator found = g_NavigationDataLoader_Chunks.find(Hash("NavData"));
-	char* const navigation = found == g_NavigationDataLoader_Chunks.end() ? 0 : found->second;
+	const std::multimap<unsigned int, char*>::iterator found = g_navigationDataManager.find(Hash("NavData"));
+	char* const navigation = found == g_navigationDataManager.end() ? 0 : found->second;
 	m_pNavigation = navigation;
 	if (navigation != 0)
 	{
@@ -45,7 +45,7 @@ void NavLoader::SetupNavData(void* data, unsigned int size)
 void NavLoader::CleanUpNavData()
 {
 	NavRacingLineTracker::DetachAll();  // not in the original
-	NavFileHandle* const file = m_pFile;
+	KSiffFileHandle* const file = m_pFile;
 	if (file != 0)
 	{
 		KSiffLoader_UnlinkFile(*file);
@@ -70,9 +70,9 @@ template <typename T>
 void KSiffLoader::RegisterChunkHandler()
 {
 	const unsigned int id = 0x4B415254;
-	if (g_KSiffLoader_ChunkHandlers.find(id) == g_KSiffLoader_ChunkHandlers.end())
+	if (g_ksiff_loader.find(id) == g_ksiff_loader.end())
 	{
-		g_KSiffLoader_ChunkHandlers[id] = new T;
+		g_ksiff_loader[id] = new T;
 	}
 }
 

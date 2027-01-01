@@ -885,7 +885,8 @@ void Cache::DoCleanUpdate()
 				CacheLine& line = lines[u];
 				SeGraphNode* const node = line.m_pNode;
 				const unsigned int flags = node->m_nodeFlags;
-				if (((~flags & kFlags_Excluded) | (flags & (SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableUpdate))) == ((SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableUpdate) | kFlags_Excluded))
+				if (((~flags & kFlags_Excluded) | (flags & (SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled |
+					SeNodeBaseFlag_EnableUpdate))) == ((SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableUpdate) | kFlags_Excluded))
 				{
 					// active: open it; its own entry follows its children (post-order)
 					activate.PushBack(end);
@@ -1117,7 +1118,8 @@ void Cache::DoCleanRender()
 				CacheLine& line = lines[u];
 				SeGraphNode* const node = line.m_pNode;
 				const unsigned int flags = node->m_nodeFlags;
-				if (((~flags & kFlags_Excluded) | (flags & (SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableRender))) == ((SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableRender) | kFlags_Excluded))
+				if (((~flags & kFlags_Excluded) | (flags & (SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled |
+					SeNodeBaseFlag_EnableRender))) == ((SeNodeBaseFlag_InGraph | SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableRender) | kFlags_Excluded))
 				{
 					activate.PushBack(end);
 					activate.PushBack(u);
@@ -1440,7 +1442,7 @@ void Cache::UpdateNodes()
 	// Not in the original: the window manager updates at every tick (SeWindowManager::OnUpdate), and so does every
 	// node. The animation jobs the last pass queued are waited for and their scratch memory freed
 	// first (once a display frame in the original, which evaluated once a 60 Hz tick).
-	SlAnimManager::EndSync();
+	SlAnimManager::Sync();
 	for (SeNodeBase** node = nodes.begin(); node != end; ++node)
 	{
 		SceneNodes_Update(*node);

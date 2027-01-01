@@ -112,7 +112,7 @@ void RacerLives::UpdatePanicStatus()
 	unsigned int numThreats = 0;
 	RaceHandler::m_pWorld->m_pWeaponManager
 		->GetClosestWeaponsTargetedAtPlayer(m_pRacer, incomingWeapons, 8, numThreats);
-	float closestSq = 3.4028235e+37f;
+	float closestSq = SL_F32_MAX;
 	for (unsigned int i = 0; i < numThreats; ++i)
 	{
 		const SlSimdMath::SlVector4 weaponPosition = SlSimdMath::SlVec(incomingWeapons[i]->m_position);
@@ -155,7 +155,7 @@ void RacerLives::UpdatePanicStatus()
 	const SlSimdMath::SlVector4 myPosition = SlSimdMath::SlVec(m_pRacer->GetPhysPosition());
 	const SlSimdMath::SlVector4 myHeading = SlSimdMath::SlVec(*static_cast<const SlSimdMath::SlVector4*>(m_pRacer->GetPhysHeading()));
 
-	closestSq = 3.4028235e+37f;
+	closestSq = SL_F32_MAX;
 	const unsigned int numRacers = RaceHandler::m_iNumActiveRacers;
 	for (unsigned int i = 0; i < numRacers; ++i)
 	{
@@ -456,7 +456,7 @@ void RacerLives::UpdateTransform()
 		r3 = r3 + SlVec(x, 0.0f, z, -0.0f);
 
 		SlMatrix4A world;
-		CopyMatrix(world, g_SlMatrix4_Identity);
+		CopyMatrix(world, sSlMatrix4Identity);
 		SlVec(SlVec(world.r3) + SlVec::Splat(m_heartsRise) * SlVec(static_cast<SeInstanceTransformNode*>(m_pRacer->GetNode().Get())->m_local.row[1])).Store(&world.r3.X());
 
 		SeInstanceTransformNode* const heart = static_cast<SeInstanceTransformNode*>(m_hearts[i].Get());

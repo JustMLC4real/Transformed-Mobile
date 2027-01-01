@@ -19,28 +19,28 @@ public:
 	SeManagerBase* GetManager() const;  // 0x00523410
 	int GetManagerListVisible();  // 0x00523430
 	unsigned int GetMetaFileSerialise() const;  // 0x00523440
-	void SetMetaFileSerialise(unsigned int);  // 0x0051F9E0
+	void SetMetaFileSerialise(unsigned int serialise);  // 0x0051F9E0
 	~SeDefinitionParticleStyleNode();
 	SE_RTTI* GetSE_RTTIPtr() const;
 	static SE_RTTI m_SE_RTTI;  // 0x00EB60B0
 	SePtr<SeInstanceNode> Instance(const char*, SeInstanceNode*, unsigned int);  // 0x005295A0 (vtable slot 74)
 	int OnCreatedObjectFromFile();  // 0x0051F9C0
-	void OnRegisterAttributes(SeAttribute*, SeMenu*);  // 0x0051F9F0
+	void OnRegisterAttributes(SeAttribute* attributes, SeMenu*);  // 0x0051F9F0
 	int OnCreate();  // 0x00523450
-	SeOnGameResult OnGameStart(unsigned int);  // 0x00523510
-	SeOnGameResult OnGameStop(unsigned int);  // 0x00523530
+	SeOnGameResult OnGameStart(unsigned int restart);  // 0x00523510
+	SeOnGameResult OnGameStop(unsigned int type);  // 0x00523530
 	void OnRemoveFromProject();  // 0x00523890
 	int OnScheduledForDeletion();  // 0x00523920
 	void OnDelete();  // 0x005239B0
 	SeDefinitionParticleStyleNode();  // 0x00523A80
-	void UpdateStyle();  // 0x00523CF0
-	int ResolveTextureNames();  // 0x00524020
+	void ReflectAttributeChanges();  // 0x00523CF0
+	int FixupPointers();  // 0x00524020
 	int OnPostLoadResolve();  // 0x00524420
 	void OnAddedToGraph();  // 0x00524440
 
 	SlParticleStyleBasics m_basics; // +0x80
 	SlParticleStyleParams m_params; // +0xD0
-	SeParticleStyleRenderParams m_render; // +0x140
+	SeParticleStyleUserData m_render; // +0x140
 	SlSimdMath::SlVector4 m_cameraOffset; // +0x1A0
 	int m_maxParticlesPerContainer; // +0x1B0
 	unsigned int m_affectorSets; // +0x1B4

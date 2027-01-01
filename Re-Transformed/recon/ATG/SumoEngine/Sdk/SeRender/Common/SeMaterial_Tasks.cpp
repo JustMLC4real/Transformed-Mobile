@@ -26,16 +26,16 @@
 // the opposite order, and the two debug materials are dropped.
 void SeMaterialManager::OnDeleteObjects_RT_Task(SlRenderContext& context, void*)
 {
-	SlMaterialRegistration::UnregisterUserDefaultMaterial(context, g_SeUserDefaultMaterial3_Data, g_SeUserDefaultMaterial3_Size,
-		g_SeUserDefaultMaterial3_Data2, g_SeUserDefaultMaterial3_Size2);
-	SlMaterialRegistration::UnregisterUserDefaultMaterial(context, g_SeUserDefaultMaterial2_Data, g_SeUserDefaultMaterial2_Size,
-		g_SeUserDefaultMaterial2_Data2, g_SeUserDefaultMaterial2_Size2);
-	SlMaterialRegistration::UnregisterUserDefaultMaterial(context, g_SeUserDefaultMaterial1_Data, g_SeUserDefaultMaterial1_Size,
-		g_SeUserDefaultMaterial1_Data2, g_SeUserDefaultMaterial1_Size2);
-	SlMaterialRegistration::UnregisterUserDefaultMaterial(context, g_SeUserDefaultMaterial0_Data, g_SeUserDefaultMaterial0_Size,
-		g_SeUserDefaultMaterial0_Data2, g_SeUserDefaultMaterial0_Size2);
-	g_SeMaterialManager_DebugMaterial = static_cast<SeDefinitionMaterialNode*>(0);
-	g_SeMaterialManager_DebugPosColMaterial = static_cast<SeDefinitionMaterialNode*>(0);
+	SlMaterialRegistration::UnRegisterUserDefaultMaterial(context, _sesimplecolour_material_cpu_ptr, _sesimplecolour_material_cpu_size,
+		_sesimplecolour_material_gpu_ptr, _sesimplecolour_material_gpu_size);
+	SlMaterialRegistration::UnRegisterUserDefaultMaterial(context, _sesimpletex_alphatest_material_cpu_ptr, _sesimpletex_alphatest_material_cpu_size,
+		_sesimpletex_alphatest_material_gpu_ptr, _sesimpletex_alphatest_material_gpu_size);
+	SlMaterialRegistration::UnRegisterUserDefaultMaterial(context, _sesimpletex_material_cpu_ptr, _sesimpletex_material_cpu_size,
+		_sesimpletex_material_gpu_ptr, _sesimpletex_material_gpu_size);
+	SlMaterialRegistration::UnRegisterUserDefaultMaterial(context, _sesimple_material_cpu_ptr, _sesimple_material_cpu_size,
+		_sesimple_material_gpu_ptr, _sesimple_material_gpu_size);
+	m_pDebugTextureMaterialDef = static_cast<SeDefinitionMaterialNode*>(0);
+	m_pDebug_PosColMaterialDef = static_cast<SeDefinitionMaterialNode*>(0);
 }
 
 // Render thread: the four user default materials registered; the debug material instanced from
@@ -43,14 +43,14 @@ void SeMaterialManager::OnDeleteObjects_RT_Task(SlRenderContext& context, void*)
 // pos/col debug material "sesimple.material" with the same first pass.
 void SeMaterialManager::OnCreateObjects_RT_Task(SlRenderContext& context, void*)
 {
-	SlMaterialRegistration::RegisterUserDefaultMaterial(context, g_SeUserDefaultMaterial0_Data, g_SeUserDefaultMaterial0_Size,
-		g_SeUserDefaultMaterial0_Data2, g_SeUserDefaultMaterial0_Size2);
-	SlMaterialRegistration::RegisterUserDefaultMaterial(context, g_SeUserDefaultMaterial1_Data, g_SeUserDefaultMaterial1_Size,
-		g_SeUserDefaultMaterial1_Data2, g_SeUserDefaultMaterial1_Size2);
-	SlMaterialRegistration::RegisterUserDefaultMaterial(context, g_SeUserDefaultMaterial2_Data, g_SeUserDefaultMaterial2_Size,
-		g_SeUserDefaultMaterial2_Data2, g_SeUserDefaultMaterial2_Size2);
-	SlMaterialRegistration::RegisterUserDefaultMaterial(context, g_SeUserDefaultMaterial3_Data, g_SeUserDefaultMaterial3_Size,
-		g_SeUserDefaultMaterial3_Data2, g_SeUserDefaultMaterial3_Size2);
+	SlMaterialRegistration::RegisterUserDefaultMaterial(context, _sesimple_material_cpu_ptr, _sesimple_material_cpu_size,
+		_sesimple_material_gpu_ptr, _sesimple_material_gpu_size);
+	SlMaterialRegistration::RegisterUserDefaultMaterial(context, _sesimpletex_material_cpu_ptr, _sesimpletex_material_cpu_size,
+		_sesimpletex_material_gpu_ptr, _sesimpletex_material_gpu_size);
+	SlMaterialRegistration::RegisterUserDefaultMaterial(context, _sesimpletex_alphatest_material_cpu_ptr, _sesimpletex_alphatest_material_cpu_size,
+		_sesimpletex_alphatest_material_gpu_ptr, _sesimpletex_alphatest_material_gpu_size);
+	SlMaterialRegistration::RegisterUserDefaultMaterial(context, _sesimplecolour_material_cpu_ptr, _sesimplecolour_material_cpu_size,
+		_sesimplecolour_material_gpu_ptr, _sesimplecolour_material_gpu_size);
 
 	SlSamplerState sampler;
 	sampler.SetMagFilter(SlTextureFilter_Point);
@@ -75,7 +75,7 @@ void SeMaterialManager::OnCreateObjects_RT_Task(SlRenderContext& context, void*)
 		SlStringIdHash<21>::Calc("sesimpletex.material", kFnvOffsetBasis), SlStringIdHash<12>::Calc("SlMaterial2", kFnvOffsetBasis) >> 4, 1);
 	material = SlMaterial2_Allocate();
 	material->Instance(context, source);
-	g_SeMaterialManager_DebugMaterial->SetMaterial(material);
+	m_pDebugTextureMaterialDef->SetMaterial(material);
 	if (material->m_stateCount != 0)
 	{
 		material->m_pStates[0].Set(state);
@@ -94,6 +94,6 @@ void SeMaterialManager::OnCreateObjects_RT_Task(SlRenderContext& context, void*)
 		{
 			material->m_pStates[0].Set(state);
 		}
-		g_SeMaterialManager_DebugPosColMaterial->SetMaterial(material);
+		m_pDebug_PosColMaterialDef->SetMaterial(material);
 	}
 }

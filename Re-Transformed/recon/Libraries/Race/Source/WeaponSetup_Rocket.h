@@ -1,7 +1,7 @@
 #pragma once
 #include "WeaponObjectSetup.h"
 #include "Libraries/Race/Source/RacingGame/WeaponHomingChaseMode.h"
-#include "Libraries/Race/Source/RacingGame/WeaponAutoAimSetup.h"
+#include "Libraries/Race/Source/RacingGame/WeaponTargetLocatorSetup.h"
 #include "WeaponLaunchSetupData.h"
 
 class SlXMLAttribute;
@@ -10,7 +10,7 @@ class WeaponSetup_Rocket
 {
 public:
 	WeaponSetup_Rocket();  // 0x008B2220
-	void Serialise(SlXMLAttribute*, const char*, unsigned int);  // 0x008B11A0
+	void Serialise(SlXMLAttribute* parent, const char* name, unsigned int flags);  // 0x008B11A0
 
 	const char* m_pDebugName; // +0x0
 	WeaponObjectSetup m_objectSetup; // +0x4
@@ -96,7 +96,7 @@ public:
 	float m_matchSpeedDuration; // +0x194
 	float m_matchSpeedMod; // +0x198
 	WeaponSetupChaseMode m_chaseMode; // +0x19C
-	WeaponAutoAimSetup m_autoAim; // +0x1DC
+	WeaponTargetLocatorSetup m_autoAim; // +0x1DC
 	WeaponLaunchSetupData m_launchVectors; // +0x234
 	int m_driverStatusEffect; // +0x258
 	float m_driverStatusDuration; // +0x25C

@@ -97,11 +97,11 @@ unsigned int g_ButtonBarObjects[] =
 	Hash("BUTTON_BAR\\BACK_BUTTON_POINTER"),
 	Hash("BUTTON_BAR\\FRIENDS_POINTER")
 };  // 0x00BDF6CC
-unsigned int g_ButtonBar_buttonWidths[2][8];  // 0x00BDF558  the buttons' widths (1000 per scene width)
-unsigned int g_ButtonBar_replacedButtons[2][8];  // 0x00BDF598  the buttons of the glyphs ReplaceText put in
+unsigned int s_TextButtonWidths[2][8];  // 0x00BDF558  the buttons' widths (1000 per scene width)
+unsigned int s_TextButtonButt[2][8];  // 0x00BDF598  the buttons of the glyphs ReplaceText put in
 int s_TextButtonStartPoints[2][8];  // 0x00BDF5D8  and their character positions
 
-unsigned int g_ButtonBar_replacedCounts[2];  // 0x00BDF618
+unsigned int s_NumTextButtonAreas[2];  // 0x00BDF618
 
 unsigned int g_ButtonBar_defaultRenderList;  // 0x00BDF6C8
 
@@ -286,7 +286,7 @@ int cButtonBar::GetReplacedButtonPosition(int slot, int index)
 
 unsigned int cButtonBar::GetReplacedButton(int slot, int index)
 {
-	return g_ButtonBar_replacedButtons[slot][index];
+	return s_TextButtonButt[slot][index];
 }
 
 // The constructor: the bar's string generators (the last one short), the party prompt shown, no
@@ -388,16 +388,16 @@ void cButtonBar::SetupTouchAreas(cTouchAreaList* areas, int line)
 	if (text != 0)
 	{
 		const float pixelWidth = text->m_pScene->m_pixelWidth;
-		if (static_cast<int>(g_ButtonBar_replacedCounts[line]) > 0)
+		if (static_cast<int>(s_NumTextButtonAreas[line]) > 0)
 		{
 			const double scale = 1000.0 / pixelWidth;
 			unsigned int measured = 0;
-			for (int i = 0; i < static_cast<int>(g_ButtonBar_replacedCounts[line]); ++i)
+			for (int i = 0; i < static_cast<int>(s_NumTextButtonAreas[line]); ++i)
 			{
 				const unsigned int width = text->GetStringPixelWidth(s_TextButtonStartPoints[line][i + 1] - i * 2 - 2) - measured;
 				measured += width;
-				g_ButtonBar_buttonWidths[line][i] = width;
-				g_ButtonBar_buttonWidths[line][i] = static_cast<unsigned int>(static_cast<float>(g_ButtonBar_buttonWidths[line][i]) * scale);
+				s_TextButtonWidths[line][i] = width;
+				s_TextButtonWidths[line][i] = static_cast<unsigned int>(static_cast<float>(s_TextButtonWidths[line][i]) * scale);
 			}
 		}
 		if (areas != 0)
@@ -407,9 +407,9 @@ void cButtonBar::SetupTouchAreas(cTouchAreaList* areas, int line)
 			position.x = position.x * 1000.0f;
 			const float y = position.y * 1000.0f;
 			position.y = y - 45.0f;
-			for (int i = 0; i < static_cast<int>(g_ButtonBar_replacedCounts[line]); ++i)
+			for (int i = 0; i < static_cast<int>(s_NumTextButtonAreas[line]); ++i)
 			{
-				const float right = position.x + static_cast<float>(g_ButtonBar_buttonWidths[line][i]);
+				const float right = position.x + static_cast<float>(s_TextButtonWidths[line][i]);
 				const CSceneEntry* const scene = text->m_pScene;
 				const SiffTransform& transform = scene->m_transforms[2];
 				const float* const matrix = transform.m_matrix;
@@ -425,7 +425,7 @@ void cButtonBar::SetupTouchAreas(cTouchAreaList* areas, int line)
 				rect.m_right = rect.m_right * matrix[0] + matrix[1] + matrix[2];
 				rect.m_bottom = bottom;
 				areas->AddArea(rect, static_cast<const TouchAreaTransform&>(transform),
-					static_cast<const TouchAreaTransform&>(scene->m_transforms[3]), g_ButtonBar_replacedButtons[line][i], 3,
+					static_cast<const TouchAreaTransform&>(scene->m_transforms[3]), s_TextButtonButt[line][i], 3,
 					TouchArea::kFlag_OwnEdges | TouchArea::kFlag_WhileShown | TouchArea::kFlag_Group);
 				position.x = right;
 			}
@@ -452,9 +452,9 @@ void cButtonBar::ReplaceText(unsigned char* out, const unsigned char* text, int 
 	const unsigned int length = static_cast<unsigned int>(strlen(reinterpret_cast<const char*>(text)));
 	if (line < 2)
 	{
-		g_ButtonBar_replacedCounts[line] = 0;
+		s_NumTextButtonAreas[line] = 0;
 		s_TextButtonStartPoints[line][0] = 0;
-		g_ButtonBar_replacedButtons[line][0] = 0;
+		s_TextButtonButt[line][0] = 0;
 	}
 	if (gamepad == 0)
 	{
@@ -462,7 +462,7 @@ void cButtonBar::ReplaceText(unsigned char* out, const unsigned char* text, int 
 		if (gamepad == 0)
 		{
 			const unsigned int member = PartyManager::IsInitialised() != 0 ? static_cast<unsigned int>(PartyManager::GetMasterMember()) : 0;
-			const unsigned int count = static_cast<unsigned int>(g_pInputDevices->size());
+			const unsigned int count = static_cast<unsigned int>(SlInput::m_Gamepad->size());
 			if (count == 0)
 			{
 				gamepad = 0;
@@ -473,7 +473,7 @@ void cButtonBar::ReplaceText(unsigned char* out, const unsigned char* text, int 
 			}
 			else
 			{
-				gamepad = static_cast<SlGamepad*>((*g_pInputDevices)[member]);
+				gamepad = static_cast<SlGamepad*>((*SlInput::m_Gamepad)[member]);
 			}
 		}
 	}
@@ -508,10 +508,10 @@ void cButtonBar::ReplaceText(unsigned char* out, const unsigned char* text, int 
 			}
 			if (line < 2)
 			{
-				const unsigned int slot = g_ButtonBar_replacedCounts[line];
-				g_ButtonBar_replacedButtons[line][slot] = button;
+				const unsigned int slot = s_NumTextButtonAreas[line];
+				s_TextButtonButt[line][slot] = button;
 				s_TextButtonStartPoints[line][slot] = written;
-				g_ButtonBar_replacedCounts[line] = slot + 1;
+				s_NumTextButtonAreas[line] = slot + 1;
 			}
 			if (found)
 			{
@@ -527,7 +527,7 @@ void cButtonBar::ReplaceText(unsigned char* out, const unsigned char* text, int 
 	}
 	if (line < 2)
 	{
-		s_TextButtonStartPoints[line][g_ButtonBar_replacedCounts[line]] = written - 1;
+		s_TextButtonStartPoints[line][s_NumTextButtonAreas[line]] = written - 1;
 	}
 	out[written] = 0;
 }
@@ -662,7 +662,7 @@ void cButtonBar::RemapTexureObjButton(unsigned int object, char letter, SlGamepa
 // are rebuilt for the bar's pad and button set (or the one given); a shown bar (flag 1 of its state word)
 // also refreshes the scene's prompt objects; without a given set the popup's prompts follow; and the
 // prompt texts of the licence, sticker grid, lobby, menu and leaderboard scenes are remapped.
-void cButtonBar::RefreshButtonPrompts(unsigned int, unsigned int buttonSet)
+void cButtonBar::UpdateAfterPadChange(unsigned int, unsigned int buttonSet)
 {
 	const unsigned int set = buttonSet != 0xFFFFFFFF ? buttonSet : m_gamepadIndex;
 	ReplaceText(reinterpret_cast<unsigned char*>(m_pGen1->m_pBuffer), reinterpret_cast<const unsigned char*>(m_text1), 0xFF, m_pGamepad, set, false);
@@ -717,7 +717,7 @@ void cButtonBar::UpdatePartyMemberGfx(bool reset)
 		{
 			bool loops[5] = {};
 			unsigned int pads = 0;
-			if (g_pInputDevices != 0)
+			if (SlInput::m_Gamepad != 0)
 			{
 				pads = SlInput::GetNumInputDevices();
 				if (static_cast<int>(pads) >= 4)
@@ -1057,9 +1057,9 @@ void cButtonBar::SetText(unsigned int scene, unsigned int helpText, bool party, 
 		length += static_cast<int>(strlen(piece));
 	}
 	strncpy_s(m_text2, sizeof(m_text2), m_text1, 256);
-	const int count3 = va_arg(args, int);
+	const int text3Count = va_arg(args, int);
 	length = 0;
-	for (int i = 0; i < count3; ++i)
+	for (int i = 0; i < text3Count; ++i)
 	{
 		const char* const prefix = va_arg(args, const char*);
 		const unsigned int hash = va_arg(args, unsigned int);
@@ -1094,9 +1094,9 @@ void cButtonBar::SetText(unsigned int scene, unsigned int helpText, bool party, 
 	}
 	for (unsigned int line = 0; line < 2; ++line)
 	{
-		for (unsigned int i = 0; i < g_ButtonBar_replacedCounts[line]; ++i)
+		for (unsigned int i = 0; i < s_NumTextButtonAreas[line]; ++i)
 		{
-			if ((g_ButtonBar_replacedButtons[line][i] & cFrontEndManager::Button_Cancel) != 0)
+			if ((s_TextButtonButt[line][i] & cFrontEndManager::Button_Cancel) != 0)
 			{
 				m_extraPrompt = 1;
 				return;

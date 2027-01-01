@@ -18,7 +18,7 @@ namespace
 {
 	User* GetUser()
 	{
-		return GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetOrAddUser(cFrontEndManager::m_MasterPlayerDevice);
+		return GameManager::ms_pSE_RTTI_SINGLETON->m_pUserManager->GetUser(cFrontEndManager::m_MasterPlayerDevice);
 	}
 
 	bool IsWanted()

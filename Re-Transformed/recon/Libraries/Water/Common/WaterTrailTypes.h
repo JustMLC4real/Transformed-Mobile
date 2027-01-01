@@ -16,7 +16,7 @@ namespace SlSimdMath { class SlVector4; }
 class BoatPhysics;
 class Water13Simulation;
 class SlRenderContext;
-class WaterRenderNode;
+class WaterTrailSceneObject;
 class WaterTrailDefinitionNode;
 const unsigned int kWaterTrailSegmentRows = 48;
 
@@ -61,7 +61,7 @@ struct __declspec(align(16)) WaterTrailEmitData
 	float m_sideSpeed; // +0x148
 	float m_foam; // +0x14C
 	unsigned int m_active; // +0x150
-	float m_timeAhead; // +0x154 not in the original: the water's time stepped since it was last handed on (OnEmit)
+	float m_timeAhead; // +0x154 not in the original: the water's time stepped since it was last handed on (OnUpdateBoatTrail)
 	char m_unknown158[0x8];
 };
 
@@ -85,6 +85,8 @@ struct WaterTrail_Platform
 	unsigned int m_vertexCount; // +0x04
 	unsigned int m_firstVertex; // +0x08
 	unsigned int m_firstIndex; // +0x0C
+	static SlResPtr<SlVertexStream> sm_pVertexStream;  // 0x00EC0590
+	static SlResPtr<SlIndexStream> sm_pIndexStream;  // 0x00EC0594
 };
 
 class WaterTrail
@@ -93,16 +95,16 @@ public:
 	explicit WaterTrail(const char* tag);  // 0x00462600
 	~WaterTrail();  // 0x004640E0
 
-	static void OnCreateStaticData(SlRenderContext&, void*);  // 0x00462350
+	static void OnCreateStaticData(SlRenderContext& context, void*);  // 0x00462350
 	static void OnDestroyStaticData(SlRenderContext&, void*);  // 0x00462510
 	void Destroy();  // 0x00462870
-	void OnCreateTrail(SlRenderContext&, void*);  // 0x004628D0
+	void OnCreateTrail(SlRenderContext& context, void*);  // 0x004628D0
 	void OnDestroyTrail(SlRenderContext&, void*);  // 0x004629A0
 	void DeleteTask(void*);  // 0x00462A90
-	void Update(const BoatPhysics*, float);  // 0x00462BB0
-	void OnEmit(void*);  // 0x00462E40
+	void Update(const BoatPhysics* boat, float);  // 0x00462BB0
+	void OnUpdateBoatTrail(void* taskData);  // 0x00462E40
 	void OnUpdate(void*);  // 0x00463460
-	void EndSegment(void*);  // 0x004634E0
+	void OnHide(void*);  // 0x004634E0
 
 	SlSimdMath::SlVector4 m_lastLeft; // +0x00 of the last finished cross-section
 	SlSimdMath::SlVector4 m_lastRight; // +0x10
@@ -114,7 +116,7 @@ public:
 	SePtr<WaterTrailDefinitionNode> m_pDefinition; // +0x60
 	WaterTrailSegment* m_pFirstSegment; // +0x68
 	WaterTrailSegment* m_pCurrentSegment; // +0x6C
-	SlSceneRef<WaterRenderNode> m_node; // +0x70
+	SlSceneRef<WaterTrailSceneObject> m_node; // +0x70
 	SlResPtr<SlMaterial2> m_pMaterial; // +0x74
 	WaterTrail* m_pNext; // +0x78
 	char m_unknown7C[0x4];
@@ -122,4 +124,8 @@ public:
 	bool m_emitting; // +0x90
 	char m_pad91[0x3];
 	char m_unknown94[0xC];
+	static WaterTrailSegment* sm_pSegmentStorage;  // 0x00E9A938
+	static WaterTrailSegment* sm_pFreeSegments;  // 0x00E9A93C
+	static SlResPtr<SlVertexDeclaration> sm_pVertexDeclaration;  // 0x00EC009C
+	static SlSimdMath::SlVector4 sm_vTime;  // 0x00EC00A0
 };

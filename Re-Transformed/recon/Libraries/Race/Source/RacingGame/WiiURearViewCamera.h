@@ -30,7 +30,7 @@ public:
 	virtual unsigned int GetMetaFileSerialise() const override; // 0x0069C9C0
 	virtual void SetMetaFileSerialise(unsigned int) override; // 0x0069C9D0
 
-	void SetJumboMapHUD(SePtr<JumboMapHUD>);  // 0x0069CA00
+	void SetJumboMapHUD(SePtr<JumboMapHUD> hud);  // 0x0069CA00
 	void Disable();  // 0x0069CB50
 	SePtr<SeDefinitionMaterialNode> GetMaterial() const;  // 0x0069C680
 	static SE_RTTI m_SE_RTTI;  // 0x00EBBD68
@@ -45,6 +45,7 @@ public:
 	SePtr<SeDefinitionMaterialNode> m_material; // +0x94
 	SePtr<SeDefinitionTextureNode> m_texture; // +0x9C
 	unsigned char m_windowOn; // +0xA4
+	static unsigned char alreadyExists;  // 0x00BC8C8C
 };
 
 class CCallbackObject;

@@ -42,7 +42,7 @@ unsigned int FileSize(const DataConvert::Member& m)
 }
 
 // every byte of a class belongs to one member, in the files and (but for padding) in this build
-static void CheckLayouts(const DataConvert::Layout* const* all, unsigned int count)
+static void CheckLayouts(const DataConvert::SetupPointerTable* const* all, unsigned int count)
 {
 	for (unsigned int i = 0; i < count; ++i)
 	{
@@ -69,7 +69,7 @@ static Chunks Walk(void* data, unsigned int size)
 	for (unsigned int at = 0; at < size;)
 	{
 		SlResourceChunk* const chunk = reinterpret_cast<SlResourceChunk*>(static_cast<char*>(data) + at);
-		SlResourceChunk* const relocs = reinterpret_cast<SlResourceChunk*>(reinterpret_cast<char*>(chunk) + chunk->m_size);
+		SlResourceChunk* const relocs = chunk->Next();
 		chunks.push_back(chunk);
 		at += chunk->m_size + relocs->m_size;
 	}
@@ -79,24 +79,24 @@ static Chunks Walk(void* data, unsigned int size)
 static unsigned int Word(const SlResourceChunk* chunk, unsigned int offset)
 {
 	unsigned int value;
-	memcpy(&value, reinterpret_cast<const char*>(chunk->m_data) + offset, 4);
+	memcpy(&value, chunk->m_data + offset, 4);
 	return value;
 }
 static const char* Text(const SlResourceChunk* chunk, unsigned int slot)
 {
-	return reinterpret_cast<const char*>(chunk->m_data) + Word(chunk, slot);
+	return chunk->m_data + Word(chunk, slot);
 }
 
 // the offsets into the data made pointers; what leads elsewhere stays a number
 static void Relocate(SlResourceChunk* chunk)
 {
-	SlResourceChunk* const relocs = reinterpret_cast<SlResourceChunk*>(reinterpret_cast<char*>(chunk) + chunk->m_size);
-	const SlResourceReloc* const list = reinterpret_cast<const SlResourceReloc*>(&relocs->m_data[1]);
-	for (unsigned int i = 0; i < relocs->m_data[0]; ++i)
+	SlResourceChunk* const relocs = chunk->Next();
+	const SlResourceReloc* const list = relocs->m_relocations;
+	for (unsigned int i = 0; i < relocs->m_relocationCount; ++i)
 	{
 		if ((list[i].m_flags & kReloc_KindMask) == kReloc_Offset && (list[i].m_flags & kReloc_TypeMask) == 0)
 		{
-			*reinterpret_cast<size_t*>(reinterpret_cast<char*>(chunk->m_data) + list[i].m_offset) += reinterpret_cast<size_t>(chunk->m_data);
+			*reinterpret_cast<size_t*>(chunk->m_data + list[i].m_offset) += reinterpret_cast<size_t>(chunk->m_data);
 		}
 	}
 }
@@ -144,7 +144,7 @@ static void CheckDesc(const SlResourceChunk* file, const SlResourceChunk* chunk,
 		{
 			const unsigned int member = Word(file, at) + k * 0x20;
 			const SlShaderConstantDesc& c = b.m_pMembers[k];
-			CHECK(memcmp(&c.m_nameOffset, reinterpret_cast<const char*>(file->m_data) + member + 4, 0x1C) == 0 && c.m_nameHash == b.m_pNameHashes[k]);
+			CHECK(memcmp(&c.m_nameOffset, file->m_data + member + 4, 0x1C) == 0 && c.m_nameHash == b.m_pNameHashes[k]);
 			CHECK((c.m_pStructDesc == 0) == (Word(file, member) == 0));
 			CHECK(c.m_pStructDesc == 0 || c.m_pStructDesc == &d.m_descs[(Word(file, member) - 0x20) / 0x20]);
 		}
@@ -244,7 +244,7 @@ static void CheckBlock(const char* where, unsigned char* data, unsigned int size
 int main(int argc, char** argv)
 {
 	unsigned int count;
-	const DataConvert::Layout* const* layouts = DataConvert::GetAllLayouts(&count);
+	const DataConvert::SetupPointerTable* const* layouts = DataConvert::GetAllLayouts(&count);
 	CheckLayouts(layouts, count);
 	layouts = DataConvert::GetSumoToolLayouts(&count);
 	CheckLayouts(layouts, count);

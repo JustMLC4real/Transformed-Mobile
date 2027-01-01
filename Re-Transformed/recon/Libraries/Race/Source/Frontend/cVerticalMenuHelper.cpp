@@ -7,7 +7,7 @@
 #include "cTouchAreaList.h"
 #include "cMouseMenuHelper.h"
 #include "Libraries/Race/Source/ToolSceneManager.h"
-#include "SlInput/Common/SlInputDevices.h"
+#include "SlInput/Common/SlInput.h"
 #include "SlInput/Common/SlInputDevice.h"
 #include "SlMemory/Common/SlMemory.h"
 #include "Libraries/Race/Source/CSizedStringGen.h"
@@ -50,7 +50,7 @@ namespace
 // object name formats per menu size (big, small): POS_POINTER, LEFT_POINTER, RIGHT_POINTER,
 // SLIDER_BACK, then the three-way toggle's object, touch area and two texts (all DUMMY_%d in
 // the big menu)
-extern const char* g_VerticalMenuObjectNames[2][8] = { { "VERTICAL_MENU\\POS_POINTER_%d", "VERTICAL_MENU\\LEFT_POINTER_%d", "VERTICAL_MENU\\RIGHT_POINTER_%d", "VERTICAL_MENU\\SLIDER_BACK_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d" },{ "VERTICAL_MENU_SMALL\\POS_POINTER_%d", "VERTICAL_MENU_SMALL\\LEFT_POINTER_%d", "VERTICAL_MENU_SMALL\\RIGHT_POINTER_%d", "VERTICAL_MENU_SMALL\\SLIDER_BACK_%d", "VERTICAL_MENU_SMALL\\TOGGLE_3_OPTION_%d", "VERTICAL_MENU_SMALL\\TOGGLE_POINTER_%d", "VERTICAL_MENU_SMALL\\TOGGLE_TEXT_1_%d", "VERTICAL_MENU_SMALL\\TOGGLE_TEXT_2_%d" } }; // 0x00B7C908
+const char* TouchAreaStrings[2][8] = { { "VERTICAL_MENU\\POS_POINTER_%d", "VERTICAL_MENU\\LEFT_POINTER_%d", "VERTICAL_MENU\\RIGHT_POINTER_%d", "VERTICAL_MENU\\SLIDER_BACK_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d", "VERTICAL_MENU\\DUMMY_%d" },{ "VERTICAL_MENU_SMALL\\POS_POINTER_%d", "VERTICAL_MENU_SMALL\\LEFT_POINTER_%d", "VERTICAL_MENU_SMALL\\RIGHT_POINTER_%d", "VERTICAL_MENU_SMALL\\SLIDER_BACK_%d", "VERTICAL_MENU_SMALL\\TOGGLE_3_OPTION_%d", "VERTICAL_MENU_SMALL\\TOGGLE_POINTER_%d", "VERTICAL_MENU_SMALL\\TOGGLE_TEXT_1_%d", "VERTICAL_MENU_SMALL\\TOGGLE_TEXT_2_%d" } }; // 0x00B7C908
 
 void cVerticalMenuHelper::SetThreeOptionText(unsigned int row, unsigned int option, unsigned int text)
 {
@@ -60,7 +60,7 @@ void cVerticalMenuHelper::SetThreeOptionText(unsigned int row, unsigned int opti
 	}
 }
 
-void cVerticalMenuHelper::HideRow(unsigned int row)
+void cVerticalMenuHelper::HideOption(unsigned int row)
 {
 	char name[100];
 	const char* const path = m_sceneName;
@@ -77,43 +77,43 @@ void cVerticalMenuHelper::ShowRow(unsigned int row)
 {
 	char name[100];
 	const char* const path = m_sceneName;
-	const unsigned int n = row + 1;
-	sprintf_s(name, sizeof(name), "%s\\%d", path, n);
+	const unsigned int number = row + 1;
+	sprintf_s(name, sizeof(name), "%s\\%d", path, number);
 	ToolSceneManager()->ShowObject(Hash(name), true);
 	const int kind = m_types[row];
 	if (kind == PauseMenuOptionType_Toggle || kind == PauseMenuOptionType_OnOff)
 	{
-		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, n);
+		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, number);
 		ToolSceneManager()->HideObject(Hash(name), true);
-		sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, n);
+		sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, number);
 		ToolSceneManager()->ShowObject(Hash(name), true);
-		sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, n);
+		sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, number);
 		ToolSceneManager()->HideObject(Hash(name), true);
 		return;
 	}
 	if (kind == PauseMenuOptionType_Slider)
 	{
-		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, n);
+		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, number);
 		ToolSceneManager()->ShowObject(Hash(name), true);
 	}
 	else
 	{
 		if (kind == PauseMenuOptionType_Three)
 		{
-			sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, n);
+			sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, number);
 			ToolSceneManager()->HideObject(Hash(name), true);
-			sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, n);
+			sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, number);
 			ToolSceneManager()->HideObject(Hash(name), true);
-			sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, n);
+			sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, number);
 			ToolSceneManager()->ShowObject(Hash(name), true);
 			return;
 		}
-		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, n);
+		sprintf_s(name, sizeof(name), "%s\\SLIDER_GROUP_%d", path, number);
 		ToolSceneManager()->HideObject(Hash(name), true);
 	}
-	sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, n);
+	sprintf_s(name, sizeof(name), "%s\\TOGGLE_GROUP_%d", path, number);
 	ToolSceneManager()->HideObject(Hash(name), true);
-	sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, n);
+	sprintf_s(name, sizeof(name), "%s\\TOGGLE_3_OPTION_%d", path, number);
 	ToolSceneManager()->HideObject(Hash(name), true);
 }
 
@@ -390,9 +390,9 @@ void cVerticalMenuHelper::SetThreeOptionValue(unsigned int row, unsigned int val
 	char text1[50];
 	char text2[50];
 	char object[50];
-	sprintf(text1, g_VerticalMenuObjectNames[size][kName_ThreeWayText1], row + 1);
-	sprintf(text2, g_VerticalMenuObjectNames[size][kName_ThreeWayText2], row + 1);
-	sprintf(object, g_VerticalMenuObjectNames[size][kName_ThreeWayObject], row + 1);
+	sprintf(text1, TouchAreaStrings[size][kName_ThreeWayText1], row + 1);
+	sprintf(text2, TouchAreaStrings[size][kName_ThreeWayText2], row + 1);
+	sprintf(object, TouchAreaStrings[size][kName_ThreeWayObject], row + 1);
 	ToolSceneManager()->ChangeTextObjectString(Hash(text1), oldText, m_textScene);
 	ToolSceneManager()->ChangeTextObjectString(Hash(text2), newText, m_textScene);
 	if (instant)
@@ -807,7 +807,7 @@ void cVerticalMenuHelper::SetDetails(cVerticalMenuHelper* menu, unsigned int vie
 	menu->m_pAreas = areas;
 	menu->m_pMouseHelper = cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pMouseHelper;
 	areas->Clear();
-	menu->m_pAreas->AddAreas(const_cast<char*>(g_VerticalMenuObjectNames[menu->m_small != 0 ? 1 : 0][kName_PosPointer]), 0, 1, ::cTouchMenuArea::AreaType_Touch, count,
+	menu->m_pAreas->AddAreas(const_cast<char*>(TouchAreaStrings[menu->m_small != 0 ? 1 : 0][kName_PosPointer]), 0, 1, ::cTouchMenuArea::AreaType_Touch, count,
 		TouchArea::kFlag_WhileShown | TouchArea::kFlag_Group);
 	menu->m_pMouseHelper->m_pAreas = menu->m_pAreas;
 	menu->m_pMouseHelper->m_pListener = menu;
@@ -819,19 +819,19 @@ void cVerticalMenuHelper::SetDetails(cVerticalMenuHelper* menu, unsigned int vie
 		const int type = menu->m_types[row];
 		if (type == PauseMenuOptionType_Toggle || type == PauseMenuOptionType_OnOff)
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[menu->m_small != 0 ? 1 : 0][kName_LeftPointer], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[menu->m_small != 0 ? 1 : 0][kName_LeftPointer], row + 1);
 			menu->m_pAreas->AddArea(Hash(object), row | kArea_Left << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[menu->m_small != 0 ? 1 : 0][kName_RightPointer], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[menu->m_small != 0 ? 1 : 0][kName_RightPointer], row + 1);
 			menu->m_pAreas->AddArea(Hash(object), row | kArea_Right << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
 		}
 		else if (type == PauseMenuOptionType_Slider)
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[menu->m_small != 0 ? 1 : 0][kName_SliderBack], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[menu->m_small != 0 ? 1 : 0][kName_SliderBack], row + 1);
 			menu->m_pAreas->AddArea(Hash(object), row | kArea_Slider << 8, ::cTouchMenuArea::AreaType_Slider, kRowOptionFlags);
 		}
 		else if (type == PauseMenuOptionType_Three)
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[menu->m_small != 0 ? 1 : 0][kName_ThreeWayArea], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[menu->m_small != 0 ? 1 : 0][kName_ThreeWayArea], row + 1);
 			menu->m_pAreas->AddArea(Hash(object), row | kArea_ThreeWay << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
 		}
 	}
@@ -847,7 +847,7 @@ void cVerticalMenuHelper::SetOption(unsigned int row, unsigned int text, unsigne
 	m_values[row] = static_cast<int>(value);
 	sprintf_s(object, sizeof(object), "%s\\%d", m_sceneName, row + 1);
 	ToolSceneManager()->ShowObject(Hash(object), true);
-	sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[m_small != 0 ? 1 : 0][kName_PosPointer], row + 1);
+	sprintf_s(object, sizeof(object), TouchAreaStrings[m_small != 0 ? 1 : 0][kName_PosPointer], row + 1);
 	if (m_pAreas != 0)  // not in the original: the test (made for the other areas below)
 	{
 		m_pAreas->AddArea(Hash(object), row, ::cTouchMenuArea::AreaType_Touch, TouchArea::kFlag_WhileShown | TouchArea::kFlag_Group);
@@ -869,9 +869,9 @@ void cVerticalMenuHelper::SetOption(unsigned int row, unsigned int text, unsigne
 		}
 		if (m_pAreas != 0)
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[m_small != 0 ? 1 : 0][kName_LeftPointer], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[m_small != 0 ? 1 : 0][kName_LeftPointer], row + 1);
 			m_pAreas->AddArea(Hash(object), row | kArea_Left << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[m_small != 0 ? 1 : 0][kName_RightPointer], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[m_small != 0 ? 1 : 0][kName_RightPointer], row + 1);
 			m_pAreas->AddArea(Hash(object), row | kArea_Right << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
 		}
 	}
@@ -885,7 +885,7 @@ void cVerticalMenuHelper::SetOption(unsigned int row, unsigned int text, unsigne
 		ToolSceneManager()->HideObject(Hash(object), true);
 		if (m_pAreas != 0)
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[m_small != 0 ? 1 : 0][kName_SliderBack], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[m_small != 0 ? 1 : 0][kName_SliderBack], row + 1);
 			m_pAreas->AddArea(Hash(object), row | kArea_Slider << 8, ::cTouchMenuArea::AreaType_Slider, kRowOptionFlags);
 		}
 	}
@@ -900,7 +900,7 @@ void cVerticalMenuHelper::SetOption(unsigned int row, unsigned int text, unsigne
 		SetThreeOptionValue(row, static_cast<unsigned int>(m_values[row]), true);
 		if (m_pTouchHelper != 0 && m_pAreas != 0)  // not in the original: the test of the areas
 		{
-			sprintf_s(object, sizeof(object), g_VerticalMenuObjectNames[m_small != 0 ? 1 : 0][kName_ThreeWayArea], row + 1);
+			sprintf_s(object, sizeof(object), TouchAreaStrings[m_small != 0 ? 1 : 0][kName_ThreeWayArea], row + 1);
 			m_pAreas->AddArea(Hash(object), row | kArea_ThreeWay << 8, ::cTouchMenuArea::AreaType_Touch, kRowOptionFlags);
 		}
 	}
@@ -940,9 +940,9 @@ void cVerticalMenuHelper::SetThreeOptionTexts(cVerticalMenuHelper* menu, int row
 	char text1[50];
 	char text2[50];
 	char object[50];
-	sprintf(text1, g_VerticalMenuObjectNames[size][kName_ThreeWayText1], row + 1);
-	sprintf(text2, g_VerticalMenuObjectNames[size][kName_ThreeWayText2], row + 1);
-	sprintf(object, g_VerticalMenuObjectNames[size][kName_ThreeWayObject], row + 1);
+	sprintf(text1, TouchAreaStrings[size][kName_ThreeWayText1], row + 1);
+	sprintf(text2, TouchAreaStrings[size][kName_ThreeWayText2], row + 1);
+	sprintf(object, TouchAreaStrings[size][kName_ThreeWayObject], row + 1);
 	ToolSceneManager()->ChangeTextObjectString(Hash(text1), oldText, menu->m_textScene);
 	ToolSceneManager()->ChangeTextObjectString(Hash(text2), newText, menu->m_textScene);
 	ToolSceneManager()->PlayObjectAnimByHash(Hash(object), Hash("TOGGLE_END"), Hash("TOGGLE_END"), PLAYBACK_LINEAR, true);
@@ -988,9 +988,9 @@ void cVerticalMenuHelper::TriggerOn(bool back, bool backer)
 		ToolSceneManager()->HideObject(Hash("VERTICAL_MENU\\HI_LIGHT"), true);
 	}
 	// the first connected pad drives the menu
-	if (g_pInputDevices->size() > 0)
+	if (SlInput::m_Gamepad->size() > 0)
 	{
-		SlInputDevice* const device = (*g_pInputDevices)[0];
+		SlInputDevice* const device = (*SlInput::m_Gamepad)[0];
 		if (device != 0 && static_cast<SlGamepad*>(device)->m_touchConnected != 0 && static_cast<SlGamepad*>(device)->m_pTouchPads[0] != 0)
 		{
 			m_pTouchHelper->m_pPad = static_cast<SlGamepad*>(device)->m_pTouchPads[0];

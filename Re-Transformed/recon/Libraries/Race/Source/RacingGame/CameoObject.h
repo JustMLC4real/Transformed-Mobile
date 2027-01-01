@@ -70,7 +70,7 @@ public:
 		kCameoFlag_Cooldown = 0x80
 	};
 
-	// behaviour types (m_initialBehaviour, GoToBehaviour); enumerator names from g_CameoBehaviours, type name guessed
+	// behaviour types (m_initialBehaviour, GoToBehaviour); enumerator names from behaviourList, type name guessed
 	enum EBehaviour
 	{
 		Behaviour_StaticFidgetFacePlayer, Behaviour_AnimatedHazard, Behaviour_AnimatedDropper,
@@ -94,20 +94,21 @@ public:
 	virtual unsigned int GetMetaFileSerialise() const override; // 0x006641F0
 	virtual void SetMetaFileSerialise(unsigned int) override; // 0x00664200
 
-	float SetSplinePosition(float, unsigned int, const Se_TDataArray<float>*);  // 0x00663C30
+	float SetSplinePosition(float distance, unsigned int align, const Se_TDataArray<float>* frameData);  // 0x00663C30
 	static SE_RTTI m_SE_RTTI;  // 0x00E9C6E0
 
-	void AlignCameoToSpline(const SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&, const SlSimdMath::SlVector4&, SlSimdMath::SlMatrix4&);  // 0x00663560
-	void GoToBehaviour(unsigned int);  // 0x006637E0
+	void AlignCameoToSpline(const SlSimdMath::SlVector4& direction, const SlSimdMath::SlVector4& up, const SlSimdMath::SlVector4& fallback,
+		SlSimdMath::SlMatrix4& out);  // 0x00663560
+	void GoToBehaviour(unsigned int type);  // 0x006637E0
 	void CleanDropItems();  // 0x00663820
 	CameoBehaviourBase* GetBehaviour();  // 0x006638E0
-	SePtr<SeNodeBase> GetDropItem(unsigned int);  // 0x00663BE0
-	SeInstanceAnimationStreamNode* PlayAnimation(SeInstanceAnimationStreamNode*, unsigned int, float);  // 0x00663E40
-	SeInstanceAnimationStreamNode* PlayAnimation(unsigned int, unsigned int, float);  // 0x00663F20
+	SePtr<SeNodeBase> GetItemToDrop(unsigned int index);  // 0x00663BE0
+	SeInstanceAnimationStreamNode* PlayAnimation(SeInstanceAnimationStreamNode* stream, unsigned int loops, float blendTime);  // 0x00663E40
+	SeInstanceAnimationStreamNode* PlayAnimation(unsigned int index, unsigned int loops, float blendTime);  // 0x00663F20
 	CameoObjectInstanceNode();  // 0x00664020
-	int ResolveLinks();  // 0x00664500
+	int FindPtrsFromUids();  // 0x00664500
 	void CreateDropItems();  // 0x00664700
-	void FindAudioEvent();  // 0x006648C0
+	void InitAudio();  // 0x006648C0
 	void Init();  // 0x00664990
 
 	SlSimdMath::SlVector4 m_splineState[2]; // +0x160

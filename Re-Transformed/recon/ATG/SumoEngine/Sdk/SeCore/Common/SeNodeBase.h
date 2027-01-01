@@ -6,6 +6,8 @@
 #include "SeBaseClass.h"
 #include <stddef.h>
 
+class SlMutex;
+class SlSceneLock;
 class SE_RTTI;
 class SeAttribute;
 class SeDefinitionNode;
@@ -152,7 +154,7 @@ public:
 		ModifyNodeBaseFlags(0, SeNodeBaseFlag_Enabled | SeNodeBaseFlag_EnableRender | SeNodeBaseFlag_EnableUpdate);
 	}
 	virtual void OnStop() {} // 0x0075B850
-	virtual void OnMessage(SeMessageBase*); // 0x00501220
+	virtual void OnMessage(SeMessageBase* message); // 0x00501220
 	virtual int OnSendingMessage(SeMessageBase*) { return 1; } // 0x006A7780
 	virtual void OnDestroy(); // 0x00501170
 	virtual void OnChildRemoveFromGraph(const SePtr<SeNodeBase>&) {} // 0x0068CB30
@@ -179,11 +181,11 @@ public:
 	virtual int GetManagerListVisible(); // 0x004016A0 inline (SeNodeBase.inl)
 	virtual int GetNodeNameIsAFilename() const; // 0x0054A640 inline (SeNodeBase.inl)
 	virtual int DerivesFrom(const SE_RTTI&) const; // 0x004F0420 inline (SeApp.h: needs SeApp)
-	virtual int DerivesFrom(const unsigned int&) const; // 0x00537130 inline (SeNodeBase.inl)
-	virtual int DerivesFrom(const char*) const; // 0x00675B70 inline (SeNodeBase.inl)
-	virtual int IsA(const SE_RTTI&) const; // 0x00459CC0 inline (SeNodeBase.inl)
+	virtual int DerivesFrom(const unsigned int& classId) const; // 0x00537130 inline (SeNodeBase.inl)
+	virtual int DerivesFrom(const char* className) const; // 0x00675B70 inline (SeNodeBase.inl)
+	virtual int IsA(const SE_RTTI& rtti) const; // 0x00459CC0 inline (SeNodeBase.inl)
 	virtual unsigned int GetMetaFileSerialise() const; // 0x004016B0 inline (SeNodeBase.inl)
-	virtual void SetMetaFileSerialise(unsigned int); // 0x004016C0 inline (SeNodeBase.inl)
+	virtual void SetMetaFileSerialise(unsigned int serialise); // 0x004016C0 inline (SeNodeBase.inl)
 
 	static int ms_SystemIsInEditMode;  // 0x00BC3D04
 	static SE_RTTI m_SE_RTTI;  // 0x00EAE9D8
@@ -196,19 +198,21 @@ public:
 	// Guessed name: a PC-only hook after a node re-reads its definition (an empty function in the PC platform
 	// code, called by OnMessage)
 	static void SyncDataFromDefinitionPlatform();  // 0x0075B850 (folded empty body)
-	static void SetOwnerFile(SeFile*);  // 0x00500280
-	static void SetOwnerProject(SeProject*);  // 0x005002A0
-	static void SetOwnerWorkspace(SeWorkspace*);  // 0x005002C0
-	void RegisterWithOwner();  // 0x005002E0
-	void SetUidName(const char*, unsigned int);  // 0x00500550
-	void SetNameWithTimestampInternal(const char*, unsigned int);  // 0x005006E0
-	void SetTag(const char*);  // 0x00500880
+	static void SetOwnerFile(SeFile* file);  // 0x00500280
+	static void SetOwnerProject(SeProject* project);  // 0x005002A0
+	static void SetOwnerWorkspace(SeWorkspace* workspace);  // 0x005002C0
+	void RegisterWithOwnerResource();  // 0x005002E0
+	void SetUidName(const char* name, unsigned int reregister);  // 0x00500550
+	void SetNameWithTimestampInternal(const char* name, unsigned int hash);  // 0x005006E0
+	void SetTag(const char* tag);  // 0x00500880
 	SeNodeBase();  // 0x005009B0
-	void SetNameInternal(const char*);  // 0x00500AD0
-	static void AppendTimeStamp(SlStringT<char>&);  // 0x00500BC0
-	static void AddToResolveList(SeNodeBase*);  // 0x00500D40
+	void SetNameInternal(const char* name);  // 0x00500AD0
+	static void AppendTimeStamp(SlStringT<char>& name);  // 0x00500BC0
+	static void ClearResolveList();  // 0x00500350
+	static void AddToResolveList(SeNodeBase* node);  // 0x00500D40
+	static void RemoveFromResolveList(SeNodeBase* node);  // 0x00500E30
 	static void ResolveNodes();  // 0x00500EE0
-	void FinishInstance();  // 0x00501030
+	void Resolve();  // 0x00501030
 	void OnRefCount0();  // 0x005011A0
 	// Not in the original (plain reads and writes): the flags changed in one step, the only way they may be written once
 	// a node is made. While a file loads, the render thread registers its nodes and the main thread's cache rebuild flags
@@ -218,9 +222,9 @@ public:
 	bool ExchangeFlags(unsigned int from, unsigned int to);
 	void SetFlagBits(unsigned int bits);
 	void ClearFlagBits(unsigned int bits);
-	SeExtraData* GetExtraData(unsigned int, int);  // 0x005013F0
-	void AddExtraDataTail(SeExtraData*);  // 0x005027A0
-	SeExtraData* FindExtraData(unsigned int);  // 0x005027E0
+	SeExtraData* GetExtraData(unsigned int hash, int create);  // 0x005013F0
+	void AddExtraDataTail(SeExtraData* data);  // 0x005027A0
+	SeExtraData* FindExtraData(unsigned int hash);  // 0x005027E0
 	void RemoveAllExtraData();  // 0x00502810
 
 	int m_unknown4; // +0x4
@@ -239,6 +243,7 @@ public:
 	unsigned int m_cacheIndex; // +0x34
 	void* m_pOwner; // +0x38
 	int m_unknown3C; // +0x3C
+	static SlSceneLock s_NodesRequiringResolvingListMutex;  // 0x00BC3D08 (an SlMutex in the original)
 };
 static_assert(offsetof(SeNodeBase, m_refCount) == kSeNodeRefCountOffset, "SePtr counts references without the class");
 // SeNodeBase.cpp: its free functions (SeNodeBase.inl calls it)
@@ -249,5 +254,3 @@ void SeNode_OnFlagsChanged(SeNodeBase* node, unsigned int oldFlags, unsigned int
 #ifdef GetClassName
 #undef GetClassName  // a <windows.h> A/W macro; here a member name
 #endif
-
-void SeNodeBase_ClearUnresolved();  // 0x00500350

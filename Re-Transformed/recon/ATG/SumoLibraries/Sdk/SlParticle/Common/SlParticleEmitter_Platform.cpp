@@ -13,12 +13,13 @@
 #include "SlParticleEmitterParams.h"
 #include <math.h>
 #include <stdlib.h>
+#include "SlCore/PcDx9/SlClock.h"
 
-extern const __declspec(align(16)) float g_SlParticle_RandomFloats[512] =
+__declspec(align(16)) const float SlParticleTable::ms_RandomTableF32[512] =
 {
 #include "program_tables/g_SlParticle_RandomFloats.inc"
 }; // 0x009F0300
-unsigned int g_SlParticle_ColourPalette[256] =
+unsigned int hsv_table[256] =
 {
 #include "program_tables/g_SlParticle_ColourPalette.inc"
 };  // 0x00B154F0
@@ -43,7 +44,7 @@ namespace
 	// The name is a guess
 	void PaletteColour(float* hsv)
 	{
-		const unsigned int rgb = g_SlParticle_ColourPalette[static_cast<int>(hsv[0] * 256.0f) & 0xFF];
+		const unsigned int rgb = hsv_table[static_cast<int>(hsv[0] * 256.0f) & 0xFF];
 		const float saturation = hsv[1];
 		const float brightness = hsv[2];
 		const float grey = 1.0f - saturation;
@@ -54,7 +55,7 @@ namespace
 	}
 }
 
-unsigned int SlParticle_SpawnParticles(void* data)
+unsigned int SLP::EmitterSpawn_Basic_ThreadFunc_Platform(void* data)
 {
 	using namespace SlSimdMath;
 	SlParticleSpawnTaskData& task = *static_cast<SlParticleSpawnTaskData*>(data);
@@ -92,7 +93,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		}
 		container = eventContainer;
 	}
-	SlParticleContainerBuffer& buffer = container->m_buffers[g_SlParticle_BufferIndex.Get()];
+	SlParticleContainerBuffer& buffer = container->m_buffers[SlParticle::ms_ContainerWriteBuffer.Get()];
 	if (buffer.m_streams[kStream_Age] == 0)
 	{
 		task.m_pEvent = reinterpret_cast<SlParticleSpawnEvent*>(static_cast<size_t>(kDoneFill));
@@ -103,11 +104,11 @@ unsigned int SlParticle_SpawnParticles(void* data)
 
 	for (Vec4* age = buffer.m_streams[kStream_Age] + event.m_first, *end = age + event.m_granted; age != end; ++age)
 	{
-		const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-		const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
+		const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+		const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
 		random += 2;
 		const float life = (style->m_lifetimeRandom * a + style->m_lifetime) * emitter->m_fLifeMul;
-		const float born = static_cast<float>(g_SlFrameCounter);
+		const float born = static_cast<float>(SlClock::ms_uiLogicTicks);
 		SlVec(0.0f, life, born, b * 256.0f).Store(*age);
 	}
 
@@ -115,7 +116,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 	{
 		for (Vec4* size = buffer.m_streams[kStream_Size] + event.m_first, *end = size + event.m_granted; size != end; ++size)
 		{
-			(SlVec::Splat(g_SlParticle_RandomFloats[random & 0x1FF]) * style->m_scaleRandom + style->m_scale).Store(*size);
+			(SlVec::Splat(SlParticleTable::ms_RandomTableF32[random & 0x1FF]) * style->m_scaleRandom + style->m_scale).Store(*size);
 			(SlVec(*size) * SlVec(emitter->m_scaleMul)).Store(*size);
 			++random;
 		}
@@ -124,8 +125,8 @@ unsigned int SlParticle_SpawnParticles(void* data)
 	{
 		for (Vec4* size = buffer.m_streams[kStream_Size] + event.m_first, *end = size + event.m_granted; size != end; ++size)
 		{
-			const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-			const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
+			const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+			const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
 			random += 2;
 			(SlVec(a, b, 0.0f, 0.0f) * style->m_scaleRandom + style->m_scale).Store(*size);
 			(SlVec(*size) * SlVec(emitter->m_scaleMul)).Store(*size);
@@ -145,12 +146,12 @@ unsigned int SlParticle_SpawnParticles(void* data)
 			Vec4* velocity = buffer.m_streams[kStream_Velocity] + event.m_first;
 			for (Vec4* position = buffer.m_streams[kStream_Position] + event.m_first, *end = position + event.m_granted; position != end; ++position, ++velocity)
 			{
-				const float w = g_SlParticle_RandomFloats[random & 0x1FF];
+				const float w = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
 				const float x = static_cast<float>(rand() % 4096) * 0.00024414062f;
 				const float y = static_cast<float>(rand() % 4096) * 0.00024414062f;
 				const float z = static_cast<float>(rand() % 4096) * 0.00024414062f;
-				const float s = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-				const float spin = g_SlParticle_RandomFloats[(random + 2) & 0x1FF];
+				const float s = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+				const float spin = SlParticleTable::ms_RandomTableF32[(random + 2) & 0x1FF];
 				random += 3;
 				const SlVec local = SlVec(x, y, z, w) * spawn.m_positionAngleRandom + spawn.m_positionAngle;
 				const SlVec speed = SlVec(s, s, s, spin) * spawn.m_velocitySpinRandom + spawn.m_velocitySpin;
@@ -169,7 +170,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* position = buffer.m_streams[kStream_Position] + event.m_first, *end = position + event.m_granted; position != end; ++position)
 			{
-				const float w = g_SlParticle_RandomFloats[random & 0x1FF];
+				const float w = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
 				++random;
 				const float x = static_cast<float>(rand() % 4096) * 0.00024414062f;
 				const float y = static_cast<float>(rand() % 4096) * 0.00024414062f;
@@ -190,16 +191,16 @@ unsigned int SlParticle_SpawnParticles(void* data)
 				SlVec direction;
 				if (!partial)
 				{
-					const float x = g_SlParticle_RandomFloats[random & 0x1FF];
-					const float y = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-					const float z = g_SlParticle_RandomFloats[(random + 2) & 0x1FF];
+					const float x = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+					const float y = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+					const float z = SlParticleTable::ms_RandomTableF32[(random + 2) & 0x1FF];
 					random += 3;
 					direction = Normalise3(SlVec(x, y, z, 0.5f) * SlVec(2.0f, 2.0f, 2.0f, 2.0f) + SlVec(-1.0f, -1.0f, -1.0f, -1.0f));
 				}
 				else
 				{
-					const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-					const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
+					const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+					const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
 					random += 2;
 					const float theta = (spawn.m_radialSize * a + spawn.m_radialStart) * kTwoPi;
 					const float phi = (spawn.m_polarSize * b + spawn.m_polarStart) * kPi;
@@ -211,10 +212,10 @@ unsigned int SlParticle_SpawnParticles(void* data)
 				}
 				const SlVec n = Normalise3(direction);
 				const float inner = spawn.m_radiusA;
-				const float radius = (1.0f - inner) * g_SlParticle_RandomFloats[random & 0x1FF] + inner;
-				const float w = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-				const float s = g_SlParticle_RandomFloats[(random + 2) & 0x1FF];
-				const float spin = g_SlParticle_RandomFloats[(random + 3) & 0x1FF];
+				const float radius = (1.0f - inner) * SlParticleTable::ms_RandomTableF32[random & 0x1FF] + inner;
+				const float w = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+				const float s = SlParticleTable::ms_RandomTableF32[(random + 2) & 0x1FF];
+				const float spin = SlParticleTable::ms_RandomTableF32[(random + 3) & 0x1FF];
 				random += 4;
 				const SlVec local = SetW(n * SlVec::Splat(radius) * SlVec(0.5f, 0.5f, 0.5f, 0.5f) + SlVec(0.5f, 0.5f, 0.5f, 0.5f), SlVec::Splat(w))
 					* spawn.m_positionAngleRandom + spawn.m_positionAngle;
@@ -235,16 +236,16 @@ unsigned int SlParticle_SpawnParticles(void* data)
 				SlVec direction;
 				if (!partial)
 				{
-					const float x = g_SlParticle_RandomFloats[random & 0x1FF];
-					const float y = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-					const float z = g_SlParticle_RandomFloats[(random + 2) & 0x1FF];
+					const float x = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+					const float y = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+					const float z = SlParticleTable::ms_RandomTableF32[(random + 2) & 0x1FF];
 					random += 3;
 					direction = Normalise3(SlVec(x, y, z, 0.5f) * SlVec(2.0f, 2.0f, 2.0f, 2.0f) + SlVec(-1.0f, -1.0f, -1.0f, -1.0f));
 				}
 				else
 				{
-					const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-					const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
+					const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+					const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
 					random += 2;
 					const float theta = (spawn.m_radialSize * a + spawn.m_radialStart) * kTwoPi;
 					const float phi = (spawn.m_polarSize * b + spawn.m_polarStart) * kPi;
@@ -255,8 +256,8 @@ unsigned int SlParticle_SpawnParticles(void* data)
 					direction = SlVec(x, y, z, 0.0f);
 				}
 				const float inner = spawn.m_radiusA;
-				const float radius = (1.0f - inner) * g_SlParticle_RandomFloats[random & 0x1FF] + inner;
-				const float w = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
+				const float radius = (1.0f - inner) * SlParticleTable::ms_RandomTableF32[random & 0x1FF] + inner;
+				const float w = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
 				random += 2;
 				const SlVec local = SetW(SlVec::Splat(radius) * direction * SlVec(0.5f, 0.5f, 0.5f, 0.5f) + SlVec(0.5f, 0.5f, 0.5f, 0.5f), SlVec::Splat(w))
 					* spawn.m_positionAngleRandom + spawn.m_positionAngle;
@@ -270,10 +271,10 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* position = buffer.m_streams[kStream_Position] + event.m_first, *end = position + event.m_granted; position != end; ++position)
 			{
-				const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-				const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-				const float side = (g_SlParticle_RandomTable[(random + 2) & 0x1FF] & 1) != 0 ? 1.0f : 0.0f;
-				const float w = g_SlParticle_RandomFloats[(random + 3) & 0x1FF];
+				const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+				const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+				const float side = (SlParticleTable::ms_RandomTableInt[(random + 2) & 0x1FF] & 1) != 0 ? 1.0f : 0.0f;
+				const float w = SlParticleTable::ms_RandomTableF32[(random + 3) & 0x1FF];
 				random += 4;
 				float u = a;
 				float v = side;
@@ -291,10 +292,10 @@ unsigned int SlParticle_SpawnParticles(void* data)
 			Vec4* velocity = buffer.m_streams[kStream_Velocity] + event.m_first;
 			for (Vec4* position = buffer.m_streams[kStream_Position] + event.m_first, *end = position + event.m_granted; position != end; ++position, ++velocity)
 			{
-				const float a = g_SlParticle_RandomFloats[random & 0x1FF];
-				const float b = g_SlParticle_RandomFloats[(random + 1) & 0x1FF];
-				const float side = (g_SlParticle_RandomTable[(random + 2) & 0x1FF] & 1) != 0 ? 1.0f : 0.0f;
-				const float w = g_SlParticle_RandomFloats[(random + 3) & 0x1FF];
+				const float a = SlParticleTable::ms_RandomTableF32[random & 0x1FF];
+				const float b = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF];
+				const float side = (SlParticleTable::ms_RandomTableInt[(random + 2) & 0x1FF] & 1) != 0 ? 1.0f : 0.0f;
+				const float w = SlParticleTable::ms_RandomTableF32[(random + 3) & 0x1FF];
 				float u = a;
 				float v = side;
 				if (fabsf(b) < fabsf(a))
@@ -303,8 +304,8 @@ unsigned int SlParticle_SpawnParticles(void* data)
 					v = b;
 				}
 				const SlVec local = SlVec(u, v, 0.0f, w) * spawn.m_positionAngleRandom + spawn.m_positionAngle;
-				const float s = g_SlParticle_RandomFloats[(random + 4) & 0x1FF];
-				const float spin = g_SlParticle_RandomFloats[(random + 5) & 0x1FF];
+				const float s = SlParticleTable::ms_RandomTableF32[(random + 4) & 0x1FF];
+				const float spin = SlParticleTable::ms_RandomTableF32[(random + 5) & 0x1FF];
 				random += 6;
 				const SlVec speed = SlVec(s, s, s, spin) * spawn.m_velocitySpinRandom + spawn.m_velocitySpin;
 				local.Store(*velocity);
@@ -330,7 +331,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* velocity = buffer.m_streams[kStream_Velocity] + event.m_first, *end = velocity + event.m_granted; velocity != end; ++velocity)
 			{
-				const SlVec v = SlVec(&g_SlParticle_RandomFloats[(random * 4) & 0x7F]) * spawn.m_velocitySpinRandom + spawn.m_velocitySpin;
+				const SlVec v = SlVec(&SlParticleTable::ms_RandomTableF32[(random * 4) & 0x7F]) * spawn.m_velocitySpinRandom + spawn.m_velocitySpin;
 				++random;
 				const SlVec turned = SetW(TransformNormal(v, world), v);
 				turned.Store(*velocity);
@@ -341,11 +342,11 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* velocity = buffer.m_streams[kStream_Velocity] + event.m_first, *end = velocity + event.m_granted; velocity != end; ++velocity)
 			{
-				const float theta = g_SlParticle_RandomFloats[random & 0x1FF] * kTwoPi;
-				const float phi = g_SlParticle_RandomFloats[(random + 1) & 0x1FF] * kPi;
+				const float theta = SlParticleTable::ms_RandomTableF32[random & 0x1FF] * kTwoPi;
+				const float phi = SlParticleTable::ms_RandomTableF32[(random + 1) & 0x1FF] * kPi;
 				const float sinPhi = sinf(phi);
 				const SlVec direction = SlVec(sinf(theta), cosf(phi), cosf(theta), 0.0f) * SlVec(sinPhi, 1.0f, sinPhi, 0.0f);
-				const float spin = g_SlParticle_RandomFloats[(random + 2) & 0x1FF];
+				const float spin = SlParticleTable::ms_RandomTableF32[(random + 2) & 0x1FF];
 				random += 3;
 				const SlVec v = SetW(direction * SlVec(0.5f, 0.5f, 0.5f, 0.5f) + SlVec(0.5f, 0.5f, 0.5f, 0.5f), SlVec::Splat(spin))
 					* spawn.m_velocitySpinRandom + spawn.m_velocitySpin;
@@ -393,7 +394,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* colour = buffer.m_streams[kStream_Colour] + event.m_first, *end = colour + event.m_granted; colour != end; ++colour)
 			{
-				const SlVec c = SlVec::Splat(g_SlParticle_RandomFloats[random & 0x1FF]) * style->m_colourRandom + style->m_colour;
+				const SlVec c = SlVec::Splat(SlParticleTable::ms_RandomTableF32[random & 0x1FF]) * style->m_colourRandom + style->m_colour;
 				c.Store(*colour);
 				(SlVec(emitter->m_colourMul) * c).Store(*colour);
 				++random;
@@ -403,7 +404,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 		{
 			for (Vec4* colour = buffer.m_streams[kStream_Colour] + event.m_first, *end = colour + event.m_granted; colour != end; ++colour)
 			{
-				const SlVec c = SlVec(&g_SlParticle_RandomFloats[(random * 4) & 0x7F]) * style->m_colourRandom + style->m_colour;
+				const SlVec c = SlVec(&SlParticleTable::ms_RandomTableF32[(random * 4) & 0x7F]) * style->m_colourRandom + style->m_colour;
 				c.Store(*colour);
 				(SlVec(emitter->m_colourMul) * c).Store(*colour);
 				++random;
@@ -417,7 +418,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 			for (Vec4* colour = buffer.m_streams[kStream_Colour] + event.m_first, *end = colour + event.m_granted; colour != end; ++colour)
 			{
 				__declspec(align(16)) float hsv[4];
-				(SlVec::Splat(g_SlParticle_RandomFloats[random & 0x1FF]) * style->m_colourRandom + style->m_colour).Store(hsv);
+				(SlVec::Splat(SlParticleTable::ms_RandomTableF32[random & 0x1FF]) * style->m_colourRandom + style->m_colour).Store(hsv);
 				++random;
 				PaletteColour(hsv);
 				const SlVec c = SlVec::LoadUnaligned(hsv);
@@ -430,7 +431,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 			for (Vec4* colour = buffer.m_streams[kStream_Colour] + event.m_first, *end = colour + event.m_granted; colour != end; ++colour)
 			{
 				__declspec(align(16)) float hsv[4];
-				(SlVec(&g_SlParticle_RandomFloats[(random * 4) & 0x7F]) * style->m_colourRandom + style->m_colour).Store(hsv);
+				(SlVec(&SlParticleTable::ms_RandomTableF32[(random * 4) & 0x7F]) * style->m_colourRandom + style->m_colour).Store(hsv);
 				++random;
 				PaletteColour(hsv);
 				const SlVec c = SlVec::LoadUnaligned(hsv);
@@ -469,7 +470,7 @@ unsigned int SlParticle_SpawnParticles(void* data)
 				const SlVec extent(tiles.Z(), tiles.W(), tiles.Z(), tiles.W());
 				for (Vec4* rect = buffer.m_streams[kStream_TexRect] + event.m_first, *end = rect + event.m_granted; rect != end; ++rect)
 				{
-					const unsigned int frame = g_SlParticle_RandomTable[random & 0x1FF] % frames;
+					const unsigned int frame = SlParticleTable::ms_RandomTableInt[random & 0x1FF] % frames;
 					++random;
 					const unsigned int column = frame % params.m_numTilesX;
 					const unsigned int row = frame / params.m_numTilesX;

@@ -124,7 +124,7 @@ namespace
 		if (file.m_pData != 0)
 		{
 			// (its data stays for as long as the game runs; the list of addresses is done with)
-			g_SiffLoader_ChunkHandlers.LinkFile(file.m_pData, file.m_size, file.m_pRelocs, file.m_relocsSize, false, loadSet, SiffScreenFit::kMobileFile);
+			g_siff_loader.LinkFile(file.m_pData, file.m_size, file.m_pRelocs, file.m_relocsSize, false, loadSet, SiffScreenFit::kMobileFile);
 			delete[] file.m_pRelocs;
 		}
 	}

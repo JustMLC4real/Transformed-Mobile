@@ -25,7 +25,7 @@ public:
 	static bool m_bTriggeredUnlockPopup;  // 0x00C560B8
 
 	void HideAllObjects();  // 0x008BBF80
-	void StartFocus(unsigned int, unsigned int, float, float, bool);  // 0x008BC160
+	void StartFocus(unsigned int column, unsigned int row, float x, float y, bool toPosition);  // 0x008BC160
 	void UpdateFocus();  // 0x008BC320
 	cUnlockPopupHelper();  // 0x008BC420
 	void OverrideData();  // 0x008BC880
@@ -48,7 +48,7 @@ public:
 	unsigned char m_cupOpening; // +0x3E
 	int m_eventsDone; // +0x40
 	int m_cupsDone; // +0x44
-	FeUnlock* m_pUnlock; // +0x48
+	cProgressUnlockHelpers::UnlockStruct* m_pUnlock; // +0x48
 	unsigned char m_hasExtraAnim; // +0x4C
 	char m_extraAnimStart[50]; // +0x4D
 	char m_extraAnimEnd[50]; // +0x7F

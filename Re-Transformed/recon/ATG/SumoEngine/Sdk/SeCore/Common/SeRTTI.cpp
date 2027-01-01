@@ -28,8 +28,8 @@ namespace
 	};
 }
 
-SE_RTTI* SE_RTTI::ms_pFirstRTTI = 0;  // 0x00BC3D28 (descriptive name)
-int g_RttiSlRegisterHandler_count = 0;  // 0x00BC3D30 (descriptive name)
+SE_RTTI* SE_RTTI::ms_pFirstRTTI = 0;  // 0x00BC3D28
+int uiCount = 0;  // 0x00BC3D30
 // Not in the original: the file objects refused because their class's size is not the file's (a reconstruction
 // that changed a loaded class's layout; tests\run_game_tests.ps1 fails on the report)
 int g_RttiSlRegisterHandler_sizeMismatches = 0;
@@ -155,7 +155,7 @@ int SE_RTTI::DerivesFrom(const char* name) const
 // succeeded. The handled resources are counted.
 unsigned int RttiSlRegisterHandler(void* resource, unsigned int, void*, unsigned int, void*, unsigned int size, SE_RTTI* rtti)
 {
-	++g_RttiSlRegisterHandler_count;
+	++uiCount;
 	*static_cast<void***>(resource) = rtti->m_pObjectVtable;
 	SeNodeBase* const object = static_cast<SeNodeBase*>(resource);
 	if (object->GetFileClassSize() == 0 || object->GetFileClassSize() != size)
@@ -170,7 +170,7 @@ unsigned int RttiSlRegisterHandler(void* resource, unsigned int, void*, unsigned
 	SeNodeBase* registered = 0;
 	if (object->IsANode() != 0)
 	{
-		object->RegisterWithOwner();
+		object->RegisterWithOwnerResource();
 		registered = object;
 	}
 	const SE_RTTI* chain[20];
@@ -303,7 +303,7 @@ void SE_RTTI::Init(const SE_RTTI* base)
 	}
 	m_pObjectVtable = *reinterpret_cast<void***>(object);
 	SeAttribute* const attributes = &m_attributes;
-	attributes->Setup(SlStringT<char>(m_pName), SeDataType(0, 0, 0x7FFFFFFF), object, -1);
+	attributes->Set(SlStringT<char>(m_pName), SeDataType(0, 0, 0x7FFFFFFF), object, -1);
 	m_pTemporary = object;
 	object->OnRegisterAttributes(attributes, 0);
 	if (temporary)
@@ -320,33 +320,33 @@ void SE_RTTI::Init(const SE_RTTI* base)
 // Construct puts the record at the head of the type list, takes the name, parent, class id, size, manager
 // slot and the four callbacks, and resets the flags (manager list visible, the other words set; index -1).
 SE_RTTI::SE_RTTI(const char* name, const SE_RTTI* parent, SeClassId id, SeManagerBase** ppManager, unsigned int size,
-	unsigned int unknown, const char* description, SeNodeBase*, SeRttiCreateFn create,
+	unsigned int parentSize, const char* description, SeNodeBase*, SeRttiCreateFn create,
 	SeRttiPlacementCreateFn placementCreate, SeRttiRegisterHandlerFn registerHandler,
 	SeRttiOnCreateObjectFromFileFn onCreateObjectFromFile)
 	: m_unknown64(0), m_unknown68(0),
 	m_classId(0xFFFFFFFF), m_size(0), m_pObjectVtable(0)
 {
-	Construct(name, parent, id, ppManager, size, unknown, description, kKind_Node, create, placementCreate, registerHandler, onCreateObjectFromFile);
+	Construct(name, parent, id, ppManager, size, parentSize, description, kKind_Node, create, placementCreate, registerHandler, onCreateObjectFromFile);
 }
 
 SE_RTTI::SE_RTTI(const char* name, const SE_RTTI* parent, SeClassId id, SeManagerBase** ppManager, unsigned int size,
-	unsigned int unknown, const char* description, SeBaseClass*, SeRttiCreateFn create,
+	unsigned int parentSize, const char* description, SeBaseClass*, SeRttiCreateFn create,
 	SeRttiPlacementCreateFn placementCreate, SeRttiRegisterHandlerFn registerHandler,
 	SeRttiOnCreateObjectFromFileFn onCreateObjectFromFile)
 	: m_unknown64(0), m_unknown68(0),
 	m_classId(0xFFFFFFFF), m_size(0), m_pObjectVtable(0)
 {
-	Construct(name, parent, id, ppManager, size, unknown, description, kKind_Class, create, placementCreate, registerHandler, onCreateObjectFromFile);
+	Construct(name, parent, id, ppManager, size, parentSize, description, kKind_Class, create, placementCreate, registerHandler, onCreateObjectFromFile);
 }
 
 SE_RTTI::SE_RTTI(const char* name, const SE_RTTI* parent, SeClassId id, SeManagerBase** ppManager, unsigned int size,
-	unsigned int unknown, const char* description, SeManagerBase*, SeRttiCreateFn create,
+	unsigned int parentSize, const char* description, SeManagerBase*, SeRttiCreateFn create,
 	SeRttiPlacementCreateFn placementCreate, SeRttiRegisterHandlerFn registerHandler,
 	SeRttiOnCreateObjectFromFileFn onCreateObjectFromFile)
 	: m_unknown64(0), m_unknown68(0),
 	m_classId(0xFFFFFFFF), m_size(0), m_pObjectVtable(0)
 {
-	Construct(name, parent, id, ppManager, size, unknown, description, kKind_Singleton, create, placementCreate, registerHandler, onCreateObjectFromFile);
+	Construct(name, parent, id, ppManager, size, parentSize, description, kKind_Singleton, create, placementCreate, registerHandler, onCreateObjectFromFile);
 }
 
 // a class with an id adds its record to its manager's list.

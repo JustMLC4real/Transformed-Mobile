@@ -2,6 +2,7 @@
 #include "cTouchMenuHelper.h"
 #include "vector"
 #include "cFrontEndScene.h"
+#include <vector>
 
 class CSizedStringGen;
 class PPEventInfo;
@@ -27,12 +28,12 @@ public:
 	static unsigned int m_uiSelectedPos;  // 0x00C51A00
 
 	cLobby();  // 0x0083FD20
-	void ChangeLobbyText(unsigned int, ...);  // 0x0083FFC0
+	void ChangeLobbyText(unsigned int count, ...);  // 0x0083FFC0
 	void HideLobbyText();  // 0x00840190
 	void SortPlayersBySessionScore();  // 0x008403D0
-	unsigned int GetSortedPlayerId(unsigned int);  // 0x00840500
-	void HidePlayersDetails(unsigned int);  // 0x00840520
-	void HandleSelectingPlayers(unsigned int);  // 0x00840680
+	unsigned int GetSortedPlayerId(unsigned int row);  // 0x00840500
+	void HidePlayersDetails(unsigned int row);  // 0x00840520
+	void HandleSelectingPlayers(unsigned int direction);  // 0x00840680
 	void SortOutButtonBar();  // 0x00840CD0
 	void HideAllPlayersDetails();  // 0x00841120
 	void UpdateLobbyTextAreas();  // 0x008416E0
@@ -57,7 +58,8 @@ public:
 	int m_glyphPositions[8]; // +0x2C4
 	int m_glyphCount; // +0x2E4
 	cTouchMenuHelper m_touchHelper; // +0x2E8
+	static TrackInfo* m_PartyTrack;  // 0x00C519FC
+	static int m_playednormalracescount;  // 0x00C51A08
 };
 
 extern unsigned int g_LobbyRecentTracks[3];  // 0x00C51A0C
-extern TrackInfo* g_PartyPlaySelectedTrack;  // 0x00C519FC  the chosen track record

@@ -4,6 +4,9 @@
 #include "sGameFile.h"
 #include "SeCore/Common/SeManagerBase.h"
 
+class ExcelData;
+class ResourceList;
+
 class SE_RTTI;
 class SeAttribute;
 class SeMenu;
@@ -43,16 +46,16 @@ public:
 
 	static SeManagerBase* ms_pSE_RTTI_SINGLETON;  // 0x00E9A414
 	static SE_RTTI m_SE_RTTI;  // 0x00EB3AA0
-	int IsTransitionFinished() const;  // 0x006829C0 (the transition and every item anim finished)
+	int IsSceneTransitionFinished() const;  // 0x006829C0 (the transition and every item anim finished)
 
-	void AddFrontEndResources(sGameFile*);  // 0x006828B0
-	void StartSceneTransition(bool);  // 0x00682920
-	void CharSel_SelectCharacter(CollisionInfo&);  // 0x00682A50
-	void TrackSel_SelectTrack(CollisionInfo&);  // 0x00682AC0
+	void AddFrontEndResources(sGameFile* resources);  // 0x006828B0
+	void StartSceneTransition(bool closing);  // 0x00682920
+	void CharSel_SelectCharacter(CollisionInfo& info);  // 0x00682A50
+	void TrackSel_SelectTrack(CollisionInfo& info);  // 0x00682AC0
 	FrontEndManager();  // 0x00682B90
-	void SetupScene(unsigned int);  // 0x00682C90
+	void SetupScene(unsigned int name);  // 0x00682C90
 	void Start_Game(CollisionInfo&);  // 0x006830B0
-	void Call(CollisionInfo&);  // 0x00683200
+	void Call(CollisionInfo& info);  // 0x00683200
 
 	SceneRecord* m_pScene; // +0xD0
 	SlSingleTouchTracker m_tracker; // +0xD4
@@ -63,4 +66,6 @@ public:
 	unsigned int m_nextScene; // +0x11C
 	unsigned int m_car; // +0x120
 	unsigned int m_track; // +0x124
+	static ResourceList m_FrontEndResources;  // 0x00BC7870
+	static ExcelData m_FrontEndExcelData;  // 0x00BC7874
 };

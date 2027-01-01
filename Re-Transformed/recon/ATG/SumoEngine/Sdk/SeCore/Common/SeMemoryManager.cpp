@@ -1,8 +1,7 @@
 // Stores the CPU heap pointer in a global. The parameter's real type is a pointer to a templated
 // heap (SlHeap_ListSmbCombined<...>).
-//
-// g_SeMemoryManager_cpuHeap is a descriptive guess.
 #include "SeMemoryManager.h"
+#include "SlParticle/Common/SlInterlockedS32.h"
 #include "SlMemory/Common/SlHeapListSmbCombined.h"
 #include "SlMemory/Common/SlMemory.h"
 #include "SeRTTI.h"
@@ -18,13 +17,11 @@ SlDebugHeap<SlMutex>* SeMemoryManager::ms_ptDebugMemory;  // 0x00BC3E38
 SeManagerBase* SeMemoryManager::ms_pSE_RTTI_SINGLETON;  // 0x00E9A368
 int SeMemoryManager::ms_bCreated;  // 0x00BC3E40
 
-SlCpuHeap* g_SeMemoryManager_cpuHeap;  // 0x00BC3E3C
-LONG g_SeMemoryManager_ls_bCreated;  // 0x00BC3E4C (CreateMemoryManager's once-only flag)
-unsigned int g_SeMemoryManager_ls_bCreated_Guard;  // 0x00BC3E50 (its static local guard)
+SlCpuHeap* SeMemoryManager::ms_ptCpuMemory;  // 0x00BC3E3C
 
 void SeMemoryManager::SetCpuMemoryPtr(SlCpuHeap* heap)
 {
-	g_SeMemoryManager_cpuHeap = heap;
+	ms_ptCpuMemory = heap;
 }
 
 SE_RTTI* SeMemoryManager::GetSE_RTTI() const  // 0x0050C7F0
@@ -92,9 +89,9 @@ void SeMemoryManager::OnRegisterAttributes(SeAttribute*, SeMenu*)
 bool SeMemoryManager::ValidateHeaps()
 {
 	bool valid = true;
-	if (g_SeMemoryManager_cpuHeap != 0)
+	if (ms_ptCpuMemory != 0)
 	{
-		SlCpuHeap& heap = *g_SeMemoryManager_cpuHeap;
+		SlCpuHeap& heap = *ms_ptCpuMemory;
 		heap.m_tMutex.Lock();
 		bool heapValid = heap.m_tSmallBlock.FullSanityCheck();
 		heapValid &= heap.m_tList.FullSanityCheck();
@@ -121,12 +118,8 @@ bool SeMemoryManager::ValidateHeaps()
 // once only: the memory is made, then the engine's allocation hooks are installed
 void SeMemoryManager::CreateMemoryManager()
 {
-	if ((g_SeMemoryManager_ls_bCreated_Guard & 1) == 0)
-	{
-		g_SeMemoryManager_ls_bCreated_Guard |= 1;
-		InterlockedExchange(&g_SeMemoryManager_ls_bCreated, 0);
-	}
-	if (InterlockedExchange(&g_SeMemoryManager_ls_bCreated, 1) != 0)
+	static SlInterlockedS32 ls_bCreated;  // 0x00BC3E4C
+	if (ls_bCreated.Set(1) != 0)
 	{
 		return;
 	}
@@ -134,7 +127,7 @@ void SeMemoryManager::CreateMemoryManager()
 	SeMemoryManager_Platform::CreateDebugMemory();
 	SeMemoryManager_Platform::CreateCpuMemory();
 	ms_bCreated = 1;
-	if (g_SeMemoryManager_UseSystemAllocator == 0)
+	if (g_SeMemorySetup.m_useSystemAllocator == 0)
 	{
 		Sl_SML::SetSlGlobalMalloc(&SeMemoryManager::CpuAllocate);
 		Sl_SML::SetSlGlobalFree(&SeMemoryManager::CpuFree);

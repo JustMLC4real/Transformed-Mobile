@@ -27,6 +27,7 @@
 #include "Libraries/Race/Source/GenHashTable_ServiceHashes.h"
 #include "Libraries/Race/Source/StatusEffect.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
+#include "SlMaths/Common/SlMathsConstants.h"
 
 namespace
 {
@@ -65,7 +66,7 @@ TargetingSystem::TargetingSystem()
 
 // 1 when something stops a ray from one point to another more than 5 short of its end. The
 // distance between the points comes back either way.
-int TargetingSystem::IsBlockedBetween(const SlSimdMath::SlVector4& from, const SlSimdMath::SlVector4& to, float* distance)
+int TargetingSystem::CheckTargetOccluded(const SlSimdMath::SlVector4& from, const SlSimdMath::SlVector4& to, float* distance)
 {
 	using namespace SlSimdMath;
 	int blocked = 0;
@@ -86,7 +87,7 @@ int TargetingSystem::IsBlockedBetween(const SlSimdMath::SlVector4& from, const S
 }
 
 // The screen rectangle around a box's eight corners; false when a corner is behind the camera.
-bool TargetingSystem::ProjectBoxToWindow(SeWindowNode* window, const SlAABB_CE& box, SlSimdMath::SlVector4* minOut, SlSimdMath::SlVector4* maxOut)
+bool TargetingSystem::CalcScreenSpaceCoords(SeWindowNode* window, const SlAABB_CE& box, SlSimdMath::SlVector4* minOut, SlSimdMath::SlVector4* maxOut)
 {
 	using namespace SlSimdMath;
 	SlVector4 flipX;
@@ -118,10 +119,10 @@ bool TargetingSystem::ProjectBoxToWindow(SeWindowNode* window, const SlAABB_CE& 
 	SlVec((centre + extentXZ * SlVec(flipY)).m).Store(corners[6]);
 	SlVec((centre + extentZ * SlVec(flipY)).m).Store(corners[7]);
 
-	float minX = 3.4028235e+37f;
-	float minY = 3.4028235e+37f;
-	float maxX = -3.4028235e+37f;
-	float maxY = -3.4028235e+37f;
+	float minX = SL_F32_MAX;
+	float minY = SL_F32_MAX;
+	float maxX = -SL_F32_MAX;
+	float maxY = -SL_F32_MAX;
 	SlMatrix4 view;
 	SlMatrix4 projection;
 	SlMatrix4 viewProjection;
@@ -142,7 +143,7 @@ bool TargetingSystem::ProjectBoxToWindow(SeWindowNode* window, const SlAABB_CE& 
 		const float depth = clip.Z() + window->m_pCamera->m_nearPlane;
 		float x = clip.X() / depth;
 		float y = -clip.Y() / depth;
-		window->ToMouseRange(&x, &y);
+		window->ConvertClipToVirtualCoordinates(&x, &y);
 		const SeWindowRect rect = window->m_rect;
 		x = (x / 1000.0f) * rect.m_width;
 		y = (y / 1000.0f) * rect.m_height;
@@ -181,7 +182,7 @@ bool TargetingSystem::ProjectBoxToWindow(SeWindowNode* window, const SlAABB_CE& 
 }
 
 // The screen rectangle around a racer's physics shape; false when the racer cannot be seen.
-int TargetingSystem::GetTargetBox(SeWindowNode* window, Racer* racer, SlSimdMath::SlVector4* minOut, SlSimdMath::SlVector4* maxOut, float* distance)
+int TargetingSystem::CalcCenterTLBR(SeWindowNode* window, Racer* racer, SlSimdMath::SlVector4* minOut, SlSimdMath::SlVector4* maxOut, float* distance)
 {
 	using namespace SlSimdMath;
 	SlAABB_CE box;
@@ -191,7 +192,7 @@ int TargetingSystem::GetTargetBox(SeWindowNode* window, Racer* racer, SlSimdMath
 		SlVector4 to;
 		SlVec(SlVec(window->m_pCamera->m_world.row[3]).m).Store(from);
 		SlVec(SlVec(RacerMarkers_DrawnPosition(racer)).m).Store(to);
-		if (IsBlockedBetween(from, to, distance) == 1)
+		if (CheckTargetOccluded(from, to, distance) == 1)
 		{
 			m_boxVisible = 0;
 			return false;
@@ -200,7 +201,7 @@ int TargetingSystem::GetTargetBox(SeWindowNode* window, Racer* racer, SlSimdMath
 		SlVec(SlVec(RacerMarkers_DrawnPosition(racer, bounds.m_centre)).m).Store(box.m_centre);
 		SlVec(SlVec(bounds.m_extent).m).Store(box.m_extent);
 	}
-	return ProjectBoxToWindow(window, box, minOut, maxOut);
+	return CalcScreenSpaceCoords(window, box, minOut, maxOut);
 }
 
 TargetingSystem::~TargetingSystem()
@@ -248,7 +249,7 @@ void TargetingSystem::UpdateService(float dt)
 	}
 	if (RaceHandler::m_pWorld != 0)
 	{
-		const WeaponAutoAimSetup* const setup = RaceHandler::m_pWorld->m_pWeaponManager->GetAimAssistSetupPtr(static_cast<WeaponType>(weapon), m_pRacer);
+		const WeaponTargetLocatorSetup* const setup = RaceHandler::m_pWorld->m_pWeaponManager->GetAimAssistSetupPtr(static_cast<WeaponType>(weapon), m_pRacer);
 		if (setup != 0)
 		{
 			m_targetLocator.m_pSetup = setup;
@@ -284,7 +285,7 @@ void TargetingSystem::UpdateRenderData(ViewportOverlayNodeRenderTaskData* data)
 	float distance = 0.0f;
 	SlVector4 boxMin;
 	SlVector4 boxMax;
-	if (!GetTargetBox(window, m_pTargetRacer, &boxMin, &boxMax, &distance))
+	if (!CalcCenterTLBR(window, m_pTargetRacer, &boxMin, &boxMax, &distance))
 	{
 		data->m_targeting.m_active = 0;
 		return;

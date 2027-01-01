@@ -5,16 +5,16 @@
 #include "MoviePlayer2Shaders.h"
 
 // the byte counts the registration passes
-unsigned int g_MoviePlayer2_MaterialDataSize = 0xC00u;  // 0x00BBC150
-unsigned int g_MoviePlayer2_MaterialData2Size = 0x200u;  // 0x00BBC154
+unsigned int _movie_material_cpu_size = 0xC00u;  // 0x00BBC150
+unsigned int _movie_material_gpu_size = 0x200u;  // 0x00BBC154
 
 // movie.material
-__declspec(align(16)) unsigned char g_MoviePlayer2_MaterialData[0xC00] =
+__declspec(align(16)) unsigned char _movie_material_cpu_ptr[0xC00] =
 {
 #include "program_tables/g_MoviePlayer2_MaterialData.inc"
 };  // 0x00BBC160
 
-__declspec(align(16)) unsigned char g_MoviePlayer2_MaterialData2[0x200] =
+__declspec(align(16)) unsigned char _movie_material_gpu_ptr[0x200] =
 {
 #include "program_tables/g_MoviePlayer2_MaterialData2.inc"
 };  // 0x00BBCD60

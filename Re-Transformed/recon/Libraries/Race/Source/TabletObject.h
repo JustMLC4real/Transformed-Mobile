@@ -14,8 +14,9 @@ public:
 	virtual void Release(); // 0x00712A90
 	virtual unsigned int GetTexture(); // 0x00711F40
 
-	TabletObject(const char*, unsigned int, HUD::ObjectID, int, int, int, GenHashTable_HUDHashes, GenHashTable_HUDHashes, GenHashTable_HUDHashes, GenHashTable_HUDHashes);  // 0x00711ED0
-	void ShowTouchFeedback(int);  // 0x00712820
+	TabletObject(const char* name, unsigned int index, HUD::ObjectID object, int baseObject, int button, int stickObject, GenHashTable_HUDHashes showA,
+		GenHashTable_HUDHashes showB, GenHashTable_HUDHashes hideA, GenHashTable_HUDHashes hideB);  // 0x00711ED0
+	void ShowTouchFeedback(int row);  // 0x00712820
 	void ApplyPosition();  // 0x007129B0
 #ifdef SASRT_MOBILE
 	// not in the original: the button as the iOS version has it (TouchButtons.cpp)
@@ -50,8 +51,8 @@ public:
 	float m_movedY;
 #endif
 
-	int m_object2C; // +0x2C
-	int m_object30; // +0x30
+	int m_baseObject; // +0x2C
+	int m_stickObject; // +0x30
 	int m_buttonObject; // +0x34
 	int m_pressed; // +0x38
 	float m_x; // +0x3C
@@ -68,7 +69,7 @@ class HUDObject_TabletAcceleration : public HUD::TabletObject
 public:
 	virtual unsigned int GetTexture() override; // 0x00721B40
 
-	HUDObject_TabletAcceleration(unsigned int);  // 0x00721AF0
+	HUDObject_TabletAcceleration(unsigned int index);  // 0x00721AF0
 };
 }
 
@@ -79,7 +80,7 @@ class HUDObject_TabletRearView : public HUD::TabletObject
 public:
 	virtual unsigned int GetTexture() override; // 0x00721A90
 
-	HUDObject_TabletRearView(unsigned int);  // 0x00721A40
+	HUDObject_TabletRearView(unsigned int index);  // 0x00721A40
 };
 }
 
@@ -94,9 +95,9 @@ public:
 	virtual void Enable() override; // 0x00712CD0
 	virtual unsigned int GetTexture() override; // 0x00712B60
 
-	HUDObject_TabletSteering(unsigned int);  // 0x00712B00
-	int IsPointInside(float, float);  // 0x00712C10
-	void SetStickPosition(float, float);  // 0x00712DC0
+	HUDObject_TabletSteering(unsigned int index);  // 0x00712B00
+	int IsPointInside(float x, float y);  // 0x00712C10
+	void SetStickPosition(float x, float y);  // 0x00712DC0
 
 	int m_areaObject; // +0x4C
 	float m_stickX; // +0x50
@@ -113,7 +114,7 @@ class HUDObject_TabletStunt : public HUD::TabletObject
 public:
 	virtual unsigned int GetTexture() override; // 0x00721A30
 
-	HUDObject_TabletStunt(unsigned int);  // 0x007219E0
+	HUDObject_TabletStunt(unsigned int index);  // 0x007219E0
 };
 }
 
@@ -124,6 +125,6 @@ class HUDObject_TabletWeapon : public HUD::TabletObject
 public:
 	virtual unsigned int GetTexture() override; // 0x00721980
 
-	HUDObject_TabletWeapon(unsigned int);  // 0x00721990
+	HUDObject_TabletWeapon(unsigned int index);  // 0x00721990
 };
 }

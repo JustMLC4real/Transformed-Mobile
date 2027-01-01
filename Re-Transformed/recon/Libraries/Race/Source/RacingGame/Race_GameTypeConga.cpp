@@ -187,10 +187,10 @@ extern const char* g_Conga_TuningFile = "GameData\\CrazyConga_Tuning.dat";  // 0
 int Race_GameTypeConga::m_TimeLimit = 300;  // 0x00B899C4  "Time_limit"
 int Race_GameTypeConga::m_ScoreLimit = 1000;  // 0x00B89A40  "Score_target"
 int Race_GameTypeConga::m_TargetZoneSwitchTime = 30;  // 0x00B89A44
-int g_Conga_MaxChainLength = 32;  // 0x00B89A48
-int g_Conga_ScorePerDancer = 100;  // 0x00B89A4C
-int g_Conga_DancersMultiplier = 5;  // 0x00B89A50
-int g_Conga_ScoreMultiplier = 2;  // 0x00B89A54
+int Race_GameTypeConga::m_MaxChainLength = 32;  // 0x00B89A48
+int Race_GameTypeConga::m_ScorePerDancer = 100;  // 0x00B89A4C
+int Race_GameTypeConga::m_MultiplierThresh = 5;  // 0x00B89A50
+int Race_GameTypeConga::m_ScoreMultiplier = 2;  // 0x00B89A54
 
 void Race_GameTypeConga::PopulateSetup(ExcelData* data, const char* sheetName, unsigned int columnIndex)
 {
@@ -205,10 +205,10 @@ void Race_GameTypeConga::PopulateSetup(ExcelData* data, const char* sheetName, u
 				m_TimeLimit = column->GetInt("Time_limit", 0);
 				m_ScoreLimit = column->GetInt("Score_target", 0);
 				m_TargetZoneSwitchTime = column->GetInt("Target_zone_switch_timer", 0);
-				g_Conga_ScorePerDancer = column->GetInt("Score_per_dancer", 0);
-				g_Conga_DancersMultiplier = column->GetInt("Dancers_multiplier", 0);
-				g_Conga_ScoreMultiplier = column->GetInt("Score_multiplier", 0);
-				g_Conga_MaxChainLength = column->GetInt("Max_chain_length", 0);
+				m_ScorePerDancer = column->GetInt("Score_per_dancer", 0);
+				m_MultiplierThresh = column->GetInt("Dancers_multiplier", 0);
+				m_ScoreMultiplier = column->GetInt("Score_multiplier", 0);
+				m_MaxChainLength = column->GetInt("Max_chain_length", 0);
 			}
 		}
 	}
@@ -460,13 +460,13 @@ void Race_GameTypeConga::ResetCounters(int racerIndex, unsigned int release)
 			mask |= 1u << index;
 		}
 	}
-	int steps = m_pendingDancers[racerIndex] / g_Conga_DancersMultiplier;
+	int steps = m_pendingDancers[racerIndex] / m_MultiplierThresh;
 	int multiplier = 1;
 	for (; 0 < steps; --steps)
 	{
-		multiplier = multiplier * g_Conga_ScoreMultiplier;
+		multiplier = multiplier * m_ScoreMultiplier;
 	}
-	RaceHandler::GetCar(racerIndex)->SendNetMessage_Score(0, m_chainLength[racerIndex] * g_Conga_ScorePerDancer * multiplier);
+	RaceHandler::GetCar(racerIndex)->SendNetMessage_Score(0, m_chainLength[racerIndex] * m_ScorePerDancer * multiplier);
 	if (m_longestChain[racerIndex] < m_chainLength[racerIndex])
 	{
 		m_longestChain[racerIndex] = m_chainLength[racerIndex];
@@ -672,13 +672,13 @@ void Race_GameTypeConga::Touchdown(int bot)
 		m_chainTimers[owner] = 1.0f;
 		const int dancers = ++m_pendingDancers[owner];
 		int multiplier = 1;
-		for (int steps = dancers / g_Conga_DancersMultiplier; 0 < steps; --steps)
+		for (int steps = dancers / m_MultiplierThresh; 0 < steps; --steps)
 		{
-			multiplier *= g_Conga_ScoreMultiplier;
+			multiplier *= m_ScoreMultiplier;
 		}
 		char text[256];
-		sprintf_s(text, sizeof(text), "DANCERS: %d x MULT: %d x %d = %d", dancers, multiplier, g_Conga_ScorePerDancer,
-			dancers * g_Conga_ScorePerDancer * multiplier);
+		sprintf_s(text, sizeof(text), "DANCERS: %d x MULT: %d x %d = %d", dancers, multiplier, m_ScorePerDancer,
+			dancers * m_ScorePerDancer * multiplier);
 		Race_GameTypeBase::ShowMessageText(text, kChainMessageTime, -1, 0, 0, 1);
 		m_bots[bot].m_teleportEffect.Start(0.0f);
 		m_bots[bot].m_teleportEffect.Restart();
@@ -796,7 +796,7 @@ void Race_GameTypeConga::SetupLoadInit()
 		return;
 	}
 	excel.Load(data);
-	PopulateSetup(&excel, "CrazyConga_Events", g_GameConfig.m_difficulty);
+	PopulateSetup(&excel, "CrazyConga_Events", GameManager::m_GameConfig.m_difficulty);
 }
 
 // the node (when there is one) leaves the phantom, is told to go with 1
@@ -1296,8 +1296,8 @@ void Race_GameTypeConga::MoveGoal(int active)
 		{
 			{
 				const SePtr<SeNodeBase> node = goal->GetNode();
-				SeNodeBase* const n = node.Get();
-				n->ModifyNodeBaseFlags(SeNodeBaseFlag_Enabled, 0);
+				SeNodeBase* const goalNode = node.Get();
+				goalNode->ModifyNodeBaseFlags(SeNodeBaseFlag_Enabled, 0);
 			}
 			if (goal->GetNode().Get() != 0)
 			{
@@ -1313,8 +1313,8 @@ void Race_GameTypeConga::MoveGoal(int active)
 		{
 			{
 				const SePtr<SeNodeBase> node = goal->GetNode();
-				SeNodeBase* const n = node.Get();
-				n->ModifyNodeBaseFlags(0, SeNodeBaseFlag_Enabled);
+				SeNodeBase* const goalNode = node.Get();
+				goalNode->ModifyNodeBaseFlags(0, SeNodeBaseFlag_Enabled);
 			}
 			goal->m_targetZone.Stop();
 		}
@@ -1475,10 +1475,10 @@ Race_GameTypeConga::Race_GameTypeConga()
 	Race_GameTypeConga::m_TimeLimit = 300;
 	Race_GameTypeConga::m_ScoreLimit = 1000;
 	Race_GameTypeConga::m_TargetZoneSwitchTime = 90;
-	g_Conga_ScorePerDancer = 100;
-	g_Conga_DancersMultiplier = 5;
-	g_Conga_ScoreMultiplier = 2;
-	g_Conga_MaxChainLength = 32;
+	Race_GameTypeConga::m_ScorePerDancer = 100;
+	Race_GameTypeConga::m_MultiplierThresh = 5;
+	Race_GameTypeConga::m_ScoreMultiplier = 2;
+	Race_GameTypeConga::m_MaxChainLength = 32;
 	m_finished = 0;
 	Reset();
 	SePhysicsManager::ms_pSE_RTTI_SINGLETON->m_pPhysicsManager->m_world.Add(&m_ray);
@@ -1512,7 +1512,8 @@ void Race_GameTypeConga::CreateGoal(int index)
 	goal->m_despawnEffect.OnInstance(0, "SeDefinitionParticleSystem_CONGA_UFO_DESPAWN_01", 0, 1);
 	goal->m_despawnEffect.Reparent(trackRoot);
 	goal->m_despawnEffect.Stop();
-	const SePtr<SeInstanceEntityNode > instance = InstanceModel(SlStringIdHash<84>::Calc("assets/default/gamemodes/scenes/morolianship_entity.mb:se_entity_morolianship.model", kFnvOffsetBasis));
+	const SePtr<SeInstanceEntityNode > instance =
+		InstanceModel(SlStringIdHash<84>::Calc("assets/default/gamemodes/scenes/morolianship_entity.mb:se_entity_morolianship.model", kFnvOffsetBasis));
 	if (instance.Get() == 0)
 	{
 		return;
@@ -1541,7 +1542,8 @@ void Race_GameTypeConga::CreateBot(int index)
 	{
 		bot->Destroy();
 	}
-	const SePtr<SeInstanceEntityNode > instance = InstanceModel(SlStringIdHash<81>::Calc("assets/default/gamemodes/scenes/morolian_entity.mb:se_entity_root_morolian.model", kFnvOffsetBasis));
+	const SePtr<SeInstanceEntityNode > instance =
+		InstanceModel(SlStringIdHash<81>::Calc("assets/default/gamemodes/scenes/morolian_entity.mb:se_entity_root_morolian.model", kFnvOffsetBasis));
 	if (instance.Get() != 0)
 	{
 		// the spawn point dropped onto the world below it

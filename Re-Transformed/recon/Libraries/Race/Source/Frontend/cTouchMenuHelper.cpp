@@ -25,7 +25,7 @@
 #include "SeCore/Common/SeApp.h"
 #include "SlInput/Common/SlMouse_Platform.h"
 #include "Libraries/Race/Source/SoftResetManager.h"
-#include "SeCore/PcDx9/SeAppPlatform.h"
+#include "SeCore/PcDx9/SeApp_Platform.h"
 #include "Libraries/Race/Source/SumoPlatformPlatform.h"
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include "SeRender/Common/SeWindow.h"
@@ -54,7 +54,7 @@ namespace
 	const double kTouchRange = 1000.0;              // the pad's touch area (Start)
 }
 
-SlSingleTouchTracker g_FrontEndTouchTracker;  // 0x00BDFF98
+SlSingleTouchTracker cTouchMenuHelper::s_DefaultTouchTracker;  // 0x00BDFF98
 unsigned int g_MouseCursorSceneHash = Hash("CURSOR");  // 0x00BE0034
 
 // cTouchMenuHelper
@@ -185,11 +185,11 @@ void cTouchMenuHelper::Stop(bool powerDown)
 void cTouchMenuHelper::SetDefaultPadAndTracker()
 {
 	m_pAreas = cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pTouchAreaList;
-	m_pTracker = &g_FrontEndTouchTracker;
+	m_pTracker = &s_DefaultTouchTracker;
 	SlInputDevice* device = 0;
-	if (g_pInputDevices->size() > 0)
+	if (SlInput::m_Gamepad->size() > 0)
 	{
-		device = (*g_pInputDevices)[0];
+		device = (*SlInput::m_Gamepad)[0];
 	}
 	if (device == 0 || static_cast<SlGamepad*>(device)->m_touchConnected == 0 || static_cast<SlGamepad*>(device)->m_pTouchPads[0] == 0)
 	{
@@ -827,9 +827,9 @@ int cMouseMenuHelper::UpdateArea(TouchArea* area, unsigned int index, float x, f
 
 void cMouseMenuHelper::SetDefaultMouse()
 {
-	if (g_pMouseDevices != 0 && g_pMouseDevices->size() > 0)
+	if (SlInput::m_Mouse != 0 && SlInput::m_Mouse->size() > 0)
 	{
-		m_pMouse = (*g_pMouseDevices)[0];
+		m_pMouse = (*SlInput::m_Mouse)[0];
 		m_hideCursor = 1;
 		return;
 	}
@@ -843,9 +843,9 @@ cMouseMenuHelper::cMouseMenuHelper()
 	: m_pListener(0), m_pAreas(0), m_pMouse(0), m_lastHeld(0), m_hovering(0), m_x(0.0f), m_y(0.0f), m_hideCursor(0)
 {
 	SlInputDevice* mouse = 0;
-	if (g_pMouseDevices != 0 && g_pMouseDevices->size() > 0)
+	if (SlInput::m_Mouse != 0 && SlInput::m_Mouse->size() > 0)
 	{
-		mouse = (*g_pMouseDevices)[0];
+		mouse = (*SlInput::m_Mouse)[0];
 	}
 	m_pMouse = mouse;
 	m_hideCursor = 1;
@@ -886,8 +886,8 @@ void cMouseMenuHelper::Update(unsigned int force)
 	const unsigned int released = (m_pMouse->GetChannelHeld(kMouseChannel) ^ m_lastHeld) & ~m_pMouse->GetChannelHeld(kMouseChannel);
 	float x = 0.0f;
 	float y = 0.0f;
-	const float rangeY = g_MouseRangeY;
-	const float rangeX = g_MouseRangeX;
+	const float rangeY = SeWindowManager::ms_vcDimensions[1];
+	const float rangeX = SeWindowManager::ms_vcDimensions[0];
 	int cursorShown = cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pMouseCursor->m_shown;
 	static_cast<SlMouse_Platform*>(m_pMouse)->GetPosition(kMouseChannel, &x, &y);
 	x = x / rangeX;

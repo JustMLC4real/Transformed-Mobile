@@ -24,11 +24,22 @@ enum SlSceneSize : unsigned int
 class SlSceneTonalBloomColourGradingTask : public SlSceneTask
 {
 public:
-	void SetTargets(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x0062F160
-	void Init(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x006349A0
-	void GetTextureCoords(const SlResPtr<SlTexture>&, const unsigned int*, const SlResPtr<SlTexture>&, const unsigned int*, float*);  // 0x0062E7E0
+	void SetTargets(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&,
+		const SlResPtr<SlTexture>&);  // 0x0062F160
+	void Init(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&,
+		const SlResPtr<SlTexture>&);  // 0x006349A0
+	// a rectangle in texels. Guessed: the member names.
+	struct IntRect
+	{
+		int m_left; // +0x00
+		int m_top; // +0x04
+		int m_right; // +0x08
+		int m_bottom; // +0x0C
+	};
+	void GetTextureCoords(const SlResPtr<SlTexture>&, const IntRect*, const SlResPtr<SlTexture>&, const IntRect*, float*);  // 0x0062E7E0
 	void DrawFullScreenQuad(SlRenderContext&, const SlResPtr<SlTexture>&, const float*);  // 0x0062F730
-	void FinalComposite(SlRenderContext&, unsigned int, const SlViewport&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, float);  // 0x0062FAF0
+	void FinalComposite(SlRenderContext&, unsigned int, const SlViewport&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&,
+		float);  // 0x0062FAF0
 	void Downsample4x4TextureFilter(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x0062FF90
 	void Downsample4x4Texture(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x006303A0
 	void SampleLuminanceInitial(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x00630760
@@ -42,8 +53,8 @@ public:
 	void FinalCompositeWithMotionBlur(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, float);  // 0x00632560
 	void ApplyFXAA(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&, unsigned int);  // 0x00632770
 	void ResolveToTarget(SlRenderContext&, const SlResPtr<SlTexture>&, const SlResPtr<SlTexture>&);  // 0x00632CA0
-	void SetColourGradingTexture(SlRenderContext&, const SlResPtr<SlTexture>&);  // 0x0062ECD0
-	SlResPtr<SlTexture> GetColourGradingTexture(SlRenderContext&) const;  // 0x0062ED30
+	void SetColourGradeTexture(SlRenderContext&, const SlResPtr<SlTexture>&);  // 0x0062ECD0
+	SlResPtr<SlTexture> GetColourGradeTexture(SlRenderContext&) const;  // 0x0062ED30
 	void CreateReadbackSurfaces(SlRenderContext& context);  // 0x0062DC80
 	void ReleaseReadbackSurfaces(SlRenderContext& context);  // 0x0062DCC0
 	static int s_bMultiViewportLowQualityEnabled;  // 0x00BC6A3C
@@ -52,19 +63,19 @@ public:
 	static float s_motionBlurLength;  // not in the original: the motion blur's length, 1 the original's
 	void SetupViewport(const SlResPtr<SlTexture>&, SlViewport&);
 	static int ClassId() { static int s_id = SlSceneRtti::CreateId(); return s_id; }
-	void GetSampleOffsetsDownScale4x4(unsigned int, unsigned int, float*);  // 0x0062DCF0
-	void GetSampleOffsetsDownScale3x3(unsigned int, unsigned int, float*);  // 0x0062DDE0
-	float GaussianDistribution(float, float, float);  // 0x0062DEB0
-	void GetSampleOffsetsDownScale2x2(unsigned int, unsigned int, float*);  // 0x0062DF30
-	void GetSampleOffsetsBloom(unsigned int, unsigned int, float, float*, float*, float, float);  // 0x0062DFE0
-	void SetInverseToneMappingValue(SlRenderContext&);  // 0x0062E640
-	static float FilmicToneMap(float, const SlColourf<0, 1, 2, 3>&, SlColourf<0, 1, 2, 3>);  // 0x0062E950
-	void GetSampleOffsetsGaussBlur5x5(unsigned int, unsigned int, float*, float*, float);  // 0x0062E9C0
+	void GetSampleOffsetsDownScale4x4(unsigned int width, unsigned int height, float* offsets);  // 0x0062DCF0
+	void GetSampleOffsetsDownScale3x3(unsigned int width, unsigned int height, float* offsets);  // 0x0062DDE0
+	float GaussianDistribution(float x, float y, float rho);  // 0x0062DEB0
+	void GetSampleOffsetsDownScale2x2(unsigned int width, unsigned int height, float* offsets);  // 0x0062DF30
+	void GetSampleOffsetsBloom(unsigned int width, unsigned int height, float angle, float* offsets, float* weights, float deviation, float multiplier);  // 0x0062DFE0
+	void SetInverseToneMappingValue(SlRenderContext& context);  // 0x0062E640
+	static float FilmicToneMap(float x, const SlColourf<0, 1, 2, 3>& curve, SlColourf<0, 1, 2, 3> toe);  // 0x0062E950
+	void GetSampleOffsetsGaussBlur5x5(unsigned int width, unsigned int height, float* offsets, float* weights, float multiplier);  // 0x0062E9C0
 	void ReleaseRenderTargetsForResize();  // 0x0062ED60
-	void Process(SlRenderContext&, SlSceneManager*);  // 0x00633070
+	void Process(SlRenderContext& context, SlSceneManager*);  // 0x00633070
 	~SlSceneTonalBloomColourGradingTask();  // 0x006334F0
 	int Id() const;  // 0x00633B40
-	int Is(unsigned int);  // 0x00633B70
+	int Is(unsigned int id);  // 0x00633B70
 	void OnRefCount0();  // 0x00633BE0
 	SlSceneTonalBloomColourGradingTask();  // 0x006345E0
 
@@ -88,8 +99,8 @@ public:
 	SlColourf<0, 1, 2, 3> m_grade; // +0x1A0
 	SlResPtr<SlTexture> m_colourGrading; // +0x1B0
 	SlResPtr<SlTexture> m_scene; // +0x1B4
-	SlResPtr<SlTexture> m_target1B8; // +0x1B8
-	SlResPtr<SlTexture> m_target1BC; // +0x1BC
+	SlResPtr<SlTexture> m_depth; // +0x1B8
+	SlResPtr<SlTexture> m_gBuffer2; // +0x1BC
 	SlResPtr<SlTexture> m_quarter; // +0x1C0
 	SlResPtr<SlTexture> m_brightPass; // +0x1C4
 	SlResPtr<SlTexture> m_lum64; // +0x1C8

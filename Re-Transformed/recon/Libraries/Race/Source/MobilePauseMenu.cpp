@@ -117,14 +117,14 @@ namespace
 	void Menu::Open(PauseHandler* handler)
 	{
 		m_pHandler = handler;
-		MobilePauseScenes::Create(kBackerScene, PauseHandler::GetPauseRenderList());
+		MobilePauseScenes::Create(kBackerScene, PauseHandler::GetRenderListHash());
 		Play(kBackerGroup, kAnimOnStart, kAnimOnEnd, true);
 		OpenButtons();
 	}
 
 	void Menu::OpenButtons()
 	{
-		MobilePauseScenes::Create(kMenuScene, PauseHandler::GetPauseRenderList());
+		MobilePauseScenes::Create(kMenuScene, PauseHandler::GetRenderListHash());
 		for (unsigned int object : kLeftOut)
 		{
 			ToolSceneManager()->HideObject(object, true);
@@ -216,7 +216,7 @@ namespace
 		{
 		case Button_Options:
 			MobilePauseScenes::Kill(kMenuScene);
-			MobileOptions::Open(RaceHandler::GetCar(handler->m_racer)->m_pUser, PauseHandler::GetPauseRenderList(), true);
+			MobileOptions::Open(RaceHandler::GetCar(handler->m_racer)->m_pUser, PauseHandler::GetRenderListHash(), true);
 			m_state = State_Options;
 			break;
 		case Button_Restart:

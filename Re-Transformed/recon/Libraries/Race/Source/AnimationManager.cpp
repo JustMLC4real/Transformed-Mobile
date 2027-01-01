@@ -24,26 +24,32 @@ namespace
 	};
 }
 
-// The animation database: a std::vector of AnimationDatabaseEntry (AnimStateInfo.h), one per
+// The animation database: a std::vector of sAnimDatabaseEntry (AnimStateInfo.h), one per
 // racer, vehicle type and animation file prefix, holding the state definitions made for it.
 // AddStream fills one stream's description from the animation sheet's row (its name hash,
 // "AnimName") and the optional parameter row (priority, looping, queue time). The vector's
 // helpers are the MSVC 2010 library's, instantiated here.
-std::vector<AnimationDatabaseEntry> g_AnimationManager_Database;  // 0x00C4C74C
+std::vector<sAnimDatabaseEntry> AnimationManager::m_AnimDatabase;  // 0x00C4C74C
 
 // the states: hash, two priorities, the stream column hashes (ended by ::HASH_Anim_Unknown); the ::HASH_AnimStateUnknown row ends it
-AnimStateTableRow g_AnimationManager_StateTable[27] =
+AnimStateTableRow s_AnimStates[27] =
 {
 	{ HASH_AnimStateGo, 0, 0,{ HASH_Anim_Go, HASH_Anim_Unknown } },
-	{ HASH_AnimStateDriving, 0, 0,{ HASH_Anim_Drive, HASH_Anim_Startline_Idle, HASH_Anim_Drive_DriftLeft, HASH_Anim_Drive_DriftRight, HASH_Anim_Drive_SteerLeft, HASH_Anim_Drive_SteerRight, HASH_Anim_Unknown } },
+	{ HASH_AnimStateDriving, 0, 0,{ HASH_Anim_Drive, HASH_Anim_Startline_Idle, HASH_Anim_Drive_DriftLeft, HASH_Anim_Drive_DriftRight,
+		HASH_Anim_Drive_SteerLeft, HASH_Anim_Drive_SteerRight, HASH_Anim_Unknown } },
 	{ HASH_AnimStateReverse, 0, 0,{ HASH_Anim_IntoReverse, HASH_Anim_Reverse, HASH_Anim_OutOfReverse, HASH_Anim_Unknown } },
 	{ HASH_AnimStateBoost, 1, 0,{ HASH_Anim_Boost, HASH_Anim_Unknown } },
-	{ HASH_AnimStateFidget, 0, 1,{ HASH_Anim_DriveIdle_Fidget01, HASH_Anim_DriveIdle_Fidget02, HASH_Anim_DriveIdle_Fidget03, HASH_Anim_DriveIdle_Fidget04, HASH_Anim_Startline_Idle_01, HASH_Anim_Startline_Idle_02, HASH_Anim_Startline_Idle_03, HASH_Anim_Unknown } },
-	{ HASH_AnimStateTransform, 3, 3,{ HASH_Anim_Transform_Car_Plane, HASH_Anim_Transform_Car_Boat, HASH_Anim_Transform_Plane_Car, HASH_Anim_Transform_Plane_Boat, HASH_Anim_Transform_Boat_Plane, HASH_Anim_Transform_Boat_Car, HASH_Anim_Unknown } },
+	{ HASH_AnimStateFidget, 0, 1,{ HASH_Anim_DriveIdle_Fidget01, HASH_Anim_DriveIdle_Fidget02, HASH_Anim_DriveIdle_Fidget03, HASH_Anim_DriveIdle_Fidget04,
+		HASH_Anim_Startline_Idle_01, HASH_Anim_Startline_Idle_02, HASH_Anim_Startline_Idle_03, HASH_Anim_Unknown } },
+	{ HASH_AnimStateTransform, 3, 3,{ HASH_Anim_Transform_Car_Plane, HASH_Anim_Transform_Car_Boat, HASH_Anim_Transform_Plane_Car,
+		HASH_Anim_Transform_Plane_Boat, HASH_Anim_Transform_Boat_Plane, HASH_Anim_Transform_Boat_Car, HASH_Anim_Unknown } },
 	{ HASH_AnimStateAllStar, 3, 3,{ HASH_Anim_PowerUp, HASH_Anim_Unknown } },
 	{ HASH_AnimStateSuperSonic, 3, 3,{ HASH_Anim_Happy_04, HASH_Anim_Unknown } },
 	{ HASH_AnimStateAllStarAttack, 3, 3,{ HASH_Anim_Attack, HASH_Anim_Unknown } },
-	{ HASH_AnimStateCollision, 2, 1,{ HASH_Anim_Spinout_Left, HASH_Anim_Spinout_Right, HASH_Anim_Flipout, HASH_Anim_Shunt_Left_Soft, HASH_Anim_Shunt_Right_Soft, HASH_Anim_Shunt_Front_Soft, HASH_Anim_Shunt_Back_Soft, HASH_Anim_Shunt_Left_Medium, HASH_Anim_Shunt_Right_Medium, HASH_Anim_Shunt_Front_Medium, HASH_Anim_Shunt_Back_Medium, HASH_Anim_Shunt_Left_Hard, HASH_Anim_Shunt_Right_Hard, HASH_Anim_Shunt_Front_Hard, HASH_Anim_Shunt_Back_Hard, HASH_Anim_Unknown } },
+	{ HASH_AnimStateCollision, 2, 1,{ HASH_Anim_Spinout_Left, HASH_Anim_Spinout_Right, HASH_Anim_Flipout, HASH_Anim_Shunt_Left_Soft,
+		HASH_Anim_Shunt_Right_Soft, HASH_Anim_Shunt_Front_Soft, HASH_Anim_Shunt_Back_Soft, HASH_Anim_Shunt_Left_Medium, HASH_Anim_Shunt_Right_Medium,
+		HASH_Anim_Shunt_Front_Medium, HASH_Anim_Shunt_Back_Medium, HASH_Anim_Shunt_Left_Hard, HASH_Anim_Shunt_Right_Hard, HASH_Anim_Shunt_Front_Hard,
+		HASH_Anim_Shunt_Back_Hard, HASH_Anim_Unknown } },
 	{ HASH_AnimStateLanding, 0, 1,{ HASH_Anim_Land01, HASH_Anim_Land02, HASH_Anim_Land03, HASH_Anim_Land04, HASH_Anim_Unknown } },
 	{ HASH_AnimStateDizzy, 0, 2,{ HASH_Anim_In_Dizzy, HASH_Anim_Dizzy, HASH_Anim_Out_Dizzy, HASH_Anim_Unknown } },
 	{ HASH_AnimStateDancing, 0, 2,{ HASH_Anim_In_Dancing, HASH_Anim_Dancing, HASH_Anim_Out_Dancing, HASH_Anim_Unknown } },
@@ -58,17 +64,21 @@ AnimStateTableRow g_AnimationManager_StateTable[27] =
 	{ HASH_AnimStatePreRace, 0, 0,{ HASH_Anim_PreRace_Idle, HASH_Anim_PreRace_Anim_01, HASH_Anim_PreRace_Anim_02,
 		HASH_Anim_PreRace_Anim_03, HASH_Anim_Unknown } },
 	{ HASH_AnimStateStartLine, 0, 0,{ HASH_Anim_Startline_Idle, HASH_Anim_Startline_Idle_01, HASH_Anim_Startline_Idle_02, HASH_Anim_Startline_Idle_03, HASH_Anim_Unknown } },
-	{ HASH_AnimStateExplosion, 2, 0,{ HASH_Anim_Explosion_Left, HASH_Anim_Explosion_Right, HASH_Anim_Shunt_Front_Medium, HASH_Anim_Shunt_Back_Medium, HASH_Anim_Flipout, HASH_Anim_Unknown } },
-	{ HASH_AnimStateTwoWheels, 2, 0,{ HASH_Anim_Into_Explosion_Left, HASH_Anim_Explosion_Left, HASH_Anim_Outof_Explosion_Left, HASH_Anim_Into_Explosion_Right, HASH_Anim_Explosion_Right, HASH_Anim_Outof_Explosion_Right, HASH_Anim_Unknown } },
+	{ HASH_AnimStateExplosion, 2, 0,{ HASH_Anim_Explosion_Left, HASH_Anim_Explosion_Right, HASH_Anim_Shunt_Front_Medium, HASH_Anim_Shunt_Back_Medium,
+		HASH_Anim_Flipout, HASH_Anim_Unknown } },
+	{ HASH_AnimStateTwoWheels, 2, 0,{ HASH_Anim_Into_Explosion_Left, HASH_Anim_Explosion_Left, HASH_Anim_Outof_Explosion_Left, HASH_Anim_Into_Explosion_Right,
+		HASH_Anim_Explosion_Right, HASH_Anim_Outof_Explosion_Right, HASH_Anim_Unknown } },
 	{ HASH_AnimStateSpinOut, 2, 0,{ HASH_Anim_Spinout_Left, HASH_Anim_Out_Spinout_Left, HASH_Anim_Spinout_Right, HASH_Anim_Out_Spinout_Right, HASH_Anim_Unknown } },
 	{ HASH_AnimStateSquash, 2, 0,{ HASH_Anim_Squash_Into_Squash, HASH_Anim_Squash_Squash, HASH_Anim_Squash_Out_Of_Squash, HASH_Anim_Unknown } },
 	{ HASH_AnimStateRaceEnd, 4, 4,{ HASH_Anim_RaceEndStart, HASH_Anim_RaceEndLoop, HASH_Anim_Unknown } },
 	{ HASH_AnimStateRaceEndApplause, 4, 4,{ HASH_Anim_RaceEndApplause, HASH_Anim_Unknown } },
-	{ HASH_AnimStateRaceEndLose, 3, 3,{ HASH_Anim_Startline_Idle, HASH_Anim_Startline_Idle_01, HASH_Anim_Startline_Idle_02, HASH_Anim_Startline_Idle_03, HASH_Anim_Drive, HASH_Anim_DriveIdle_Fidget01, HASH_Anim_DriveIdle_Fidget02, HASH_Anim_DriveIdle_Fidget03, HASH_Anim_DriveIdle_Fidget04, HASH_Anim_Sad_01, HASH_Anim_Sad_02, HASH_Anim_Sad_03, HASH_Anim_Sad_04, HASH_Anim_LoseRace_01, HASH_Anim_Unknown } },
+	{ HASH_AnimStateRaceEndLose, 3, 3,{ HASH_Anim_Startline_Idle, HASH_Anim_Startline_Idle_01, HASH_Anim_Startline_Idle_02, HASH_Anim_Startline_Idle_03,
+		HASH_Anim_Drive, HASH_Anim_DriveIdle_Fidget01, HASH_Anim_DriveIdle_Fidget02, HASH_Anim_DriveIdle_Fidget03, HASH_Anim_DriveIdle_Fidget04,
+		HASH_Anim_Sad_01, HASH_Anim_Sad_02, HASH_Anim_Sad_03, HASH_Anim_Sad_04, HASH_Anim_LoseRace_01, HASH_Anim_Unknown } },
 	{ HASH_AnimStateUnknown },
 };  // 0x00B901E8
 
-sAnimStateInfo g_AnimationManager_StateDefs[9];  // 0x00C4C6C0
+sAnimStateInfo AnimationManager::m_AnimStateInfo[9];  // 0x00C4C6C0
 
 bool AnimationManager::m_bAnimDefsCreated;  // 0x00C4C708
 
@@ -113,7 +123,7 @@ sAnimStateInfo AnimationManager::CreateAnimStateDefsFor(const char* sheetName, c
 		return result;
 	}
 	unsigned int states = 0;
-	while (g_AnimationManager_StateTable[states].m_hash != HASH_AnimStateUnknown)
+	while (s_AnimStates[states].m_hash != HASH_AnimStateUnknown)
 	{
 		++states;
 	}
@@ -121,10 +131,10 @@ sAnimStateInfo AnimationManager::CreateAnimStateDefsFor(const char* sheetName, c
 	if (defs != 0)
 	{
 		unsigned int total = 0;
-		for (unsigned int i = 0; g_AnimationManager_StateTable[i].m_hash != HASH_AnimStateUnknown; ++i)
+		for (unsigned int i = 0; s_AnimStates[i].m_hash != HASH_AnimStateUnknown; ++i)
 		{
 			unsigned int count = 0;
-			for (const unsigned int* column = g_AnimationManager_StateTable[i].m_columns; *column != HASH_Anim_Unknown; ++column)
+			for (const unsigned int* column = s_AnimStates[i].m_columns; *column != HASH_Anim_Unknown; ++column)
 			{
 				if (sheet->GetColumnByName(*column) != 0)
 				{
@@ -140,10 +150,10 @@ sAnimStateInfo AnimationManager::CreateAnimStateDefsFor(const char* sheetName, c
 		AnimationControllerStreamInfo* const streams = new AnimationControllerStreamInfo[total + 1];
 		unsigned int used = 0;
 		unsigned int i = 0;
-		for (; g_AnimationManager_StateTable[i].m_hash != HASH_AnimStateUnknown; ++i)
+		for (; s_AnimStates[i].m_hash != HASH_AnimStateUnknown; ++i)
 		{
 			unsigned int count = 0;
-			for (const unsigned int* column = g_AnimationManager_StateTable[i].m_columns; *column != HASH_Anim_Unknown; ++column)
+			for (const unsigned int* column = s_AnimStates[i].m_columns; *column != HASH_Anim_Unknown; ++column)
 			{
 				if (sheet->GetColumnByName(*column) != 0)
 				{
@@ -162,7 +172,7 @@ sAnimStateInfo AnimationManager::CreateAnimStateDefsFor(const char* sheetName, c
 				if (info != 0)
 				{
 					unsigned int k = 0;
-					for (const unsigned int* column = g_AnimationManager_StateTable[i].m_columns; *column != HASH_Anim_Unknown; ++column)
+					for (const unsigned int* column = s_AnimStates[i].m_columns; *column != HASH_Anim_Unknown; ++column)
 					{
 						Column* const param = params->GetColumnByName(*column);
 						if (param == 0)
@@ -190,10 +200,10 @@ sAnimStateInfo AnimationManager::CreateAnimStateDefsFor(const char* sheetName, c
 				}
 			}
 			AnimStateDef& def = defs[i];
-			def.m_hash = g_AnimationManager_StateTable[i].m_hash;
-			def.m_priority = static_cast<unsigned char>(g_AnimationManager_StateTable[i].m_priority);
+			def.m_hash = s_AnimStates[i].m_hash;
+			def.m_priority = static_cast<unsigned char>(s_AnimStates[i].m_priority);
 			def.m_pStreams = info;
-			def.m_altPriority = static_cast<unsigned char>(g_AnimationManager_StateTable[i].m_altPriority);
+			def.m_altPriority = static_cast<unsigned char>(s_AnimStates[i].m_altPriority);
 			def.m_streamCount = static_cast<short>(count);
 		}
 		AnimStateDef& end = defs[i];
@@ -215,11 +225,11 @@ AnimationManager::~AnimationManager()
 
 sAnimStateInfo* AnimationManager::GetAnimDefs(const char* type, const char* prefix)
 {
-	for (unsigned int i = 0; i < g_AnimationManager_Database.size(); ++i)
+	for (unsigned int i = 0; i < m_AnimDatabase.size(); ++i)
 	{
-		if (strcmp(type, g_AnimationManager_Database[i].m_type) == 0 && strcmp(prefix, g_AnimationManager_Database[i].m_pFilePrefix) == 0)
+		if (strcmp(type, m_AnimDatabase[i].m_type) == 0 && strcmp(prefix, m_AnimDatabase[i].m_pFilePrefix) == 0)
 		{
-			return &g_AnimationManager_Database[i].m_info;
+			return &m_AnimDatabase[i].m_info;
 		}
 	}
 	return 0;
@@ -229,15 +239,15 @@ sAnimStateInfo* AnimationManager::GetAnimDefs(const char* type, const char* pref
 // with the entry's animation file prefix.
 void AnimationManager::CreateDatabaseEntry(int set, unsigned int racerHash, const char* type, const char* scenePath, const char* prefix)
 {
-	AnimationDatabaseEntry entry;
+	sAnimDatabaseEntry entry;
 	entry.m_racerHash = racerHash;
 	entry.m_type = type;
 	entry.m_scenePath = scenePath;
 	entry.m_pFilePrefix = prefix;
-	entry.m_info = g_AnimationManager_StateDefs[set];
+	entry.m_info = m_AnimStateInfo[set];
 	entry.m_info.m_pFilePrefix = prefix;
 	entry.m_loaded = false;
-	g_AnimationManager_Database.push_back(entry);
+	m_AnimDatabase.push_back(entry);
 }
 
 // the shared state definitions are made once: the character over car, boat and plane, the transform, the car, boat,
@@ -247,15 +257,15 @@ void AnimationManager::CreateCharacterAnimations(RacerInfo* info, ExcelData* dat
 {
 	if (!m_bAnimDefsCreated)
 	{
-		g_AnimationManager_StateDefs[0] = CreateAnimStateDefsFor("Character", "Car", database, "");
-		g_AnimationManager_StateDefs[1] = CreateAnimStateDefsFor("Character", "Boat", database, "");
-		g_AnimationManager_StateDefs[2] = CreateAnimStateDefsFor("Character", "Plane", database, "");
-		g_AnimationManager_StateDefs[3] = CreateAnimStateDefsFor("Transform", 0, database, "");
-		g_AnimationManager_StateDefs[4] = CreateAnimStateDefsFor("Car", 0, database, "");
-		g_AnimationManager_StateDefs[5] = CreateAnimStateDefsFor("Boat", 0, database, "");
-		g_AnimationManager_StateDefs[6] = CreateAnimStateDefsFor("Plane", 0, database, "");
-		g_AnimationManager_StateDefs[7] = CreateAnimStateDefsFor("Transform", 0, database, "");
-		g_AnimationManager_StateDefs[8] = CreateAnimStateDefsFor("Real", 0, database, "");
+		m_AnimStateInfo[0] = CreateAnimStateDefsFor("Character", "Car", database, "");
+		m_AnimStateInfo[1] = CreateAnimStateDefsFor("Character", "Boat", database, "");
+		m_AnimStateInfo[2] = CreateAnimStateDefsFor("Character", "Plane", database, "");
+		m_AnimStateInfo[3] = CreateAnimStateDefsFor("Transform", 0, database, "");
+		m_AnimStateInfo[4] = CreateAnimStateDefsFor("Car", 0, database, "");
+		m_AnimStateInfo[5] = CreateAnimStateDefsFor("Boat", 0, database, "");
+		m_AnimStateInfo[6] = CreateAnimStateDefsFor("Plane", 0, database, "");
+		m_AnimStateInfo[7] = CreateAnimStateDefsFor("Transform", 0, database, "");
+		m_AnimStateInfo[8] = CreateAnimStateDefsFor("Real", 0, database, "");
 		m_bAnimDefsCreated = true;
 	}
 	SlStringT<char> scenes;

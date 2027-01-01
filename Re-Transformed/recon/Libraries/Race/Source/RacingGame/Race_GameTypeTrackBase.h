@@ -30,7 +30,7 @@ public:
 
 	GameEffectAnimation m_animation; // +0x0
 	SePtr<SeInstanceTransformNode> m_pEffectNode; // +0x210
-	SePtr<TriggerPhantomInstanceNode> m_node218; // +0x218
+	SePtr<TriggerPhantomInstanceNode> m_pTriggerNode; // +0x218
 	PoolObjectState m_state; // +0x220
 	unsigned int m_unknown224; // +0x224
 	SePtr<SeAudio_Wwise_Event_InstanceNode> m_pAudio; // +0x228
@@ -47,10 +47,10 @@ public:
 	virtual void ModeUpdate(float) override; // 0x0068CB30
 
 	int GetLeaderCurrentLap();  // 0x007633D0
-	bool GetTrackBeyondRacer(unsigned int, float, NavRacingLineLocation&, SlSimdMath::SlVector4&);  // 0x00763400
-	int GetRacerLaunchedWeapon(TriggerPhantomInstanceNode*);  // 0x007634B0
-	bool IsPlayerBoosting(unsigned int);  // 0x007634D0
-	SlSimdMath::SlMatrix4A GetTrackIntersect(SlSimdMath::SlVector4&, SlSimdMath::SlVector4&, SlSimdMath::SlVector4&, SlSimdMath::SlVector4&);  // 0x00763510
+	bool GetTrackBeyondRacer(unsigned int racerIndex, float distance, NavRacingLineLocation& location, SlSimdMath::SlVector4& position);  // 0x00763400
+	int GetRacerLaunchedWeapon(TriggerPhantomInstanceNode* trigger);  // 0x007634B0
+	bool IsPlayerBoosting(unsigned int index);  // 0x007634D0
+	SlSimdMath::SlMatrix4A GetTrackIntersect(SlSimdMath::SlVector4& position, SlSimdMath::SlVector4& row0, SlSimdMath::SlVector4& row1, SlSimdMath::SlVector4& row2);  // 0x00763510
 	Race_GameTypeTrackBase();  // 0x00763850
 
 	char m_gameOverSent; // +0x110
@@ -67,7 +67,7 @@ public:
 		kPlayState_Hit = 2
 	};
 
-	void SetupPhantom(int id, unsigned int definition, unsigned int message, int numActivations, unsigned int link);  // 0x007638F0
+	void AddCollisionNode(int id, unsigned int definition, unsigned int message, int numActivations, unsigned int link);  // 0x007638F0
 	void SetObjectMatrix(SlSimdMath::SlMatrix4& matrix)  // 0x00763880
 	{
 		SeInstanceTransformNode* const node = static_cast<SeInstanceTransformNode*>(m_node.Get());

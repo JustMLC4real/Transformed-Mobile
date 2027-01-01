@@ -14,8 +14,9 @@ public:
 
 	static float m_fRoll;  // 0x00C540F8
 
-	void SetParameters(bool, bool, bool, float, float, float, float, float, float, float, float, float, float, float);  // 0x0088AFD0
-	CameraApprovalViewerSubject(Racer*);  // 0x0088B060
+	void SetParameters(bool zoomEnabled, bool rollEnabled, bool panButtonEnabled, float deadZone, float minZoom, float maxZoom, float zoomSpeed,
+		float minPitch, float maxPitch, float turnSpeed, float minPan, float maxPan, float panSpeed, float rollSpeed);  // 0x0088AFD0
+	CameraApprovalViewerSubject(Racer* racer);  // 0x0088B060
 
 	Racer* m_pRacer; // +0x130
 	bool m_zoomEnabled; // +0x134
@@ -32,4 +33,9 @@ public:
 	float m_maxPan; // +0x158
 	float m_panSpeed; // +0x15C
 	float m_rollSpeed; // +0x160
+	static float m_fYaw;  // 0x00BA7894
+	static float m_fPitch;  // 0x00BA7954
+	static float m_fZoom;  // 0x00BA79C0
+	static float m_fHeight;  // 0x00BA79C4
+	static float m_fWidth;  // 0x00BA79C8
 };

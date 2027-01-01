@@ -9,7 +9,7 @@ class SlAeroplaneGeneralSetup
 {
 public:
 	SlAeroplaneGeneralSetup();  // 0x004B8A50
-	void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x004B8AF0
+	void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x004B8AF0
 
 	SlSimdMath::SlVector4 m_centerOfMass; // +0x0
 	SlSimdMath::SlVector4 m_inertia; // +0x10
@@ -18,16 +18,16 @@ public:
 	SlSimdMath::SlVector4 m_collisionBodyMax; // +0x40
 	SlSimdMath::SlVector4 m_collisionWingMin; // +0x50
 	SlSimdMath::SlVector4 m_collisionWingMax; // +0x60
-	int m_collisionFilter70; // +0x70
-	int m_collisionFilter74; // +0x74
-	int m_collisionFilter78; // +0x78
+	int m_collisionFlags; // +0x70
+	int m_collisionType; // +0x74
+	int m_bulletCollisionMask; // +0x78
 	float m_restitution; // +0x7C
 	float m_friction; // +0x80
 	float m_waterCollisionDistance; // +0x84
 	float m_waterPokeAmount; // +0x88
 	float m_waterPokeRadius; // +0x8C
-	int m_collisionFilter90; // +0x90
-	int m_collisionFilter94; // +0x94
+	int m_waterMaterial; // +0x90 the collision material of a contact with the water
+	int m_wallMaterial; // +0x94 never read  Guessed: the name.
 };
 
 #include "SlPhysics/Common/SlCoreDataCurve.h"
@@ -36,7 +36,7 @@ class SlAeroplaneMainSetup
 {
 public:
 	SlAeroplaneMainSetup();  // 0x004B8480
-	void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x004B8620
+	void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x004B8620
 
 	float m_pitchRate; // +0x0
 	float m_rollRate; // +0x4
@@ -67,7 +67,7 @@ class SlAeroplaneControlSetup
 {
 public:
 	SlAeroplaneControlSetup();  // 0x004B7F90
-	void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x004B8000
+	void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x004B8000
 
 	float m_rudderSpeed; // +0x0
 	float m_rudderRestoreSpeed; // +0x4
@@ -89,7 +89,7 @@ class SlAeroplaneDriftSetup
 {
 public:
 	SlAeroplaneDriftSetup();  // 0x004B8D70
-	void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x004B8E40
+	void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x004B8E40
 
 	unsigned int m_allow; // +0x0
 	float m_enterTime; // +0x4
@@ -118,7 +118,7 @@ class SlAeroplaneSetup
 public:
 	typedef void (*GetWaterPropertiesBatchFn)(const SlSimdMath::SlVector4*, const SlSimdMath::SlSimdFloat*, WaterSurfaceProperties**, unsigned int);
 	SlAeroplaneSetup();  // 0x004B7F00
-	void SerialiseSetup(SlXMLAttribute*, unsigned int);  // 0x004B7F40
+	void SerialiseSetup(SlXMLAttribute* parent, unsigned int flags);  // 0x004B7F40
 
 	SlAeroplaneGeneralSetup m_general; // +0x0
 	SlAeroplaneMainSetup m_main; // +0xA0
