@@ -19,6 +19,7 @@ namespace menu
 		};
 
 		void DrawVersion(Canvas& canvas, Items& items, float left, float right, const Version& version) const;
+		void DrawSaveButtons(Canvas& canvas, Items& items) const;
 		void DrawDeletesCopies(Canvas& canvas, Items& items, float middle, float half) const;
 		void AskToDelete() const;
 		std::string Message() const;

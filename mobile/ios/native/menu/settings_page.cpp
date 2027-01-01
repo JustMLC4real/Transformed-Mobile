@@ -149,11 +149,7 @@ namespace menu
 		constexpr float kSpace = 8, kBesideName = 24;
 		const float left = PanelLeft() + kListSide, step = (m_layout.right - kListSide - left + kSpace) / kParts;
 		const float room = step - kSpace - kBesideName;
-		float textHeight = kPanelButtonText; // as high as fits the longest
-		for (const Part& part : parts)
-		{
-			textHeight = std::min(textHeight, kPanelButtonText * room / m_parts.bold.Width(part.name, kPanelButtonText));
-		}
+		const float textHeight = HeightOfTexts({parts[0].name, parts[1].name, parts[2].name, parts[3].name}, kPanelButtonText, room);
 		for (int i = 0; i < kParts; ++i)
 		{
 			const float partLeft = left + float(i) * step;

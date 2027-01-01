@@ -37,7 +37,7 @@ namespace menu
 		AddTab(canvas, items, row, 3, names[3], "card", Say("Your own copies of the game"),
 			[&host] { host.show(Page::kFiles); });
 		const std::string updates = Say("UPDATES"), saveLog = Say("SAVE LOG");
-		const float textHeight = std::min(row.nameHeight, HeightOfButtonTexts({updates, saveLog}));
+		const float textHeight = HeightOfTexts({updates, saveLog}, std::min(row.nameHeight, 17.f), kButtonWidth - 28);
 		const float right = m_layout.right, left = m_layout.left;
 		AddButton(canvas, items, {right - kButtonWidth, 46, right, 98}, updates,
 			Say("Looks whether there is a new version of this app"), host.lookForUpdate, false, textHeight);
@@ -63,18 +63,6 @@ namespace menu
 		const float beyond = std::clamp((kTabs * (widest + beside) - room) / 2, 0.f, kMostBeyond);
 		const float step = (room + 2 * beyond) / kTabs;
 		return {m_layout.left - beyond, step, kLargestName * std::min(1.f, (step - beside) / widest)};
-	}
-
-	// As high as fits the longest.
-	float HomePage::HeightOfButtonTexts(const std::vector<std::string>& texts) const
-	{
-		constexpr float kLargest = 17, kRoom = kButtonWidth - 28;
-		float height = kLargest;
-		for (const std::string& text : texts)
-		{
-			height = std::min(height, kLargest * kRoom / m_parts.bold.Width(text, kLargest));
-		}
-		return height;
 	}
 
 	void HomePage::AddTab(Canvas& canvas, Items& items, const Row& row, int number, const std::string& text,

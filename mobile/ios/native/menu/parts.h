@@ -26,7 +26,7 @@ namespace menu
 
 		void DrawBackground(Canvas& canvas, const Box& screen) const;
 		void DrawClearBackground(Canvas& canvas, const Box& screen) const; // without the haze over it
-		// room: a wider title is made smaller.
+		// room: what is wider is made smaller.
 		void DrawHeading(
 			Canvas& canvas, float left, const std::string& title, const std::string& about, float room = 1e9f) const;
 

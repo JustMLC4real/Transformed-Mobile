@@ -193,6 +193,7 @@ namespace
 	host.lookForUpdate = [me] { [me lookForUpdate]; };
 	host.exportSave = [me] { [me exportSave]; };
 	host.importSave = [me] { [me importSave]; };
+	host.deleteSave = [me] { [me offerToDeleteSave]; };
 	host.chooseFile = [me] { [me choose:false]; };
 	host.chooseFolder = [me] { [me choose:true]; };
 	host.copyFiles = [me] { [me copyFiles]; };
@@ -794,6 +795,27 @@ namespace
 	const bool isDone = data.empty() ? save.RestorePrevious() : save.ReplaceBy(data);
 	[self tell:Say("LOAD SAVE")
 		  text:isDone ? Say("Your progress is loaded. It is there when you start the game.")
+					  : Say("That did not work: %s", {SaveFile::kName})];
+}
+
+- (void)offerToDeleteSave
+{
+	if (!SaveFile(_setup.files).IsAnyThere())
+	{
+		[self tell:Say("DELETE SAVE") text:Say("There is no progress on this device yet.")];
+		return;
+	}
+	__weak Launcher* const me = self;
+	[_menu ask:{Say("DELETE YOUR SAVE?"),
+				   Say("You start the game from the beginning. LOAD SAVE can bring back the last save that you deleted."),
+				   {Say("DELETE"), Say("KEEP IT")}, {[me] { [me deleteSave]; }}}];
+}
+
+- (void)deleteSave
+{
+	const bool isDone = SaveFile(_setup.files).Delete();
+	[self tell:Say("DELETE SAVE")
+		  text:isDone ? Say("Your progress is deleted. The game starts from the beginning.")
 					  : Say("That did not work: %s", {SaveFile::kName})];
 }
 

@@ -119,7 +119,7 @@ namespace menu
 		Canvas& canvas, float left, const std::string& title, const std::string& about, float room) const
 	{
 		bold.DrawFitted(canvas, title, left + 6, 72, 34, room, Align::kFrom, kWhite);
-		din.Draw(canvas, about, left + 8, 100, 15.5f, Align::kFrom, kSoft);
+		din.DrawFitted(canvas, about, left + 8, 100, 15.5f, room, Align::kFrom, kSoft);
 	}
 
 	// ---- buttons: a narrow kind ("bar"), and one for higher ones ("box")

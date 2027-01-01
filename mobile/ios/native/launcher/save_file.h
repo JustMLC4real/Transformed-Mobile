@@ -10,20 +10,35 @@ public:
 
 	explicit SaveFile(const std::string& files); // the app's own folder
 
-	const std::string& Path() const { return m_current; }
+	// Where the one is that the game goes on with while everything is unlocked (game_screen.mm).
+	static std::string UnlockedFolder(const std::string& files) { return files + "/save_unlocked"; }
+
+	const std::string& Path() const { return m_own.now; }
 
 	bool IsThere() const;
-	bool HasPrevious() const; // one that was replaced by another
+	bool IsAnyThere() const;  // also when it is only the one with everything unlocked
+	bool HasPrevious() const; // one that was replaced by another, or deleted
 
 	// What the game itself looks at before it takes a save.
 	static bool IsGood(const std::string& data);
 
 	// Takes this one; the one that was there is kept. False: it could not be written.
 	bool ReplaceBy(const std::string& data) const;
+	// The previous ones back, and the others kept in their place.
 	bool RestorePrevious() const;
+	// Both away, so that the game starts from the beginning; they are kept as the previous ones.
+	bool Delete() const;
 
 private:
-	const std::string m_current, m_previous;
+	struct Kept
+	{
+		std::string now, before;
+	};
+
+	static bool Swap(const Kept& kept);
+	static bool PutAway(const Kept& kept);
+
+	const Kept m_own, m_unlocked;
 };
 
 // The whole file; nothing when it can't be read.

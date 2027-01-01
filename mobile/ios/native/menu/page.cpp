@@ -51,6 +51,16 @@ namespace menu
 		items.Add(area, help, std::move(press));
 	}
 
+	float PageView::HeightOfTexts(const std::vector<std::string>& texts, float high, float room) const
+	{
+		float height = high;
+		for (const std::string& text : texts)
+		{
+			height = std::min(height, high * room / m_parts.bold.Width(text, high));
+		}
+		return height;
+	}
+
 	void PageView::AddChoice(Canvas& canvas, Items& items, const Box& area, const std::string& name,
 		const std::string& value, float valueWidth, const std::string& help, std::function<void()> press) const
 	{

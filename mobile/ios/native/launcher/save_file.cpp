@@ -1,9 +1,12 @@
 #include "save_file.h"
+#include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iterator>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace
 {
@@ -33,19 +36,26 @@ bool WriteFile(const std::string& path, const std::string& data)
 }
 
 SaveFile::SaveFile(const std::string& files)
-	: m_current(files + "/save/" + kName), m_previous(files + "/save_before.bin")
+	: m_own{files + "/save/" + kName, files + "/save_before.bin"},
+	  m_unlocked{UnlockedFolder(files) + "/" + kName, files + "/save_unlocked_before.bin"}
 {
 	mkdir((files + "/save").c_str(), 0770);
+	mkdir(UnlockedFolder(files).c_str(), 0770);
 }
 
 bool SaveFile::IsThere() const
 {
-	return HasSize(m_current);
+	return HasSize(m_own.now);
+}
+
+bool SaveFile::IsAnyThere() const
+{
+	return IsThere() || HasSize(m_unlocked.now);
 }
 
 bool SaveFile::HasPrevious() const
 {
-	return HasSize(m_previous);
+	return HasSize(m_own.before) || HasSize(m_unlocked.before);
 }
 
 // The size, the kind and the sum of all that follows (SeMemoryCardManager.cpp). The head is four numbers: that sum, the
@@ -77,10 +87,35 @@ bool SaveFile::IsGood(const std::string& data)
 
 bool SaveFile::ReplaceBy(const std::string& data) const
 {
-	return (!IsThere() || WriteFile(m_previous, ReadFile(m_current))) && WriteFile(m_current, data);
+	return (!IsThere() || WriteFile(m_own.before, ReadFile(m_own.now))) && WriteFile(m_own.now, data);
 }
 
 bool SaveFile::RestorePrevious() const
 {
-	return ReplaceBy(ReadFile(m_previous));
+	return Swap(m_own) && Swap(m_unlocked);
+}
+
+bool SaveFile::Swap(const Kept& kept)
+{
+	if (!HasSize(kept.before))
+	{
+		return true;
+	}
+	const std::string wanted = ReadFile(kept.before);
+	return (!HasSize(kept.now) || WriteFile(kept.before, ReadFile(kept.now))) && WriteFile(kept.now, wanted);
+}
+
+bool SaveFile::Delete() const
+{
+	return PutAway(m_own) && PutAway(m_unlocked);
+}
+
+// What isn't a whole save is of no use to get back.
+bool SaveFile::PutAway(const Kept& kept)
+{
+	if (HasSize(kept.now))
+	{
+		return !rename(kept.now.c_str(), kept.before.c_str());
+	}
+	return !unlink(kept.now.c_str()) || errno == ENOENT;
 }

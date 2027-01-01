@@ -117,7 +117,7 @@ namespace menu
 		std::string credits; // the text of android/assets/credits.txt
 
 		std::function<void()> play, saveLog, lookForUpdate, offerTest, exportSave, importSave, chooseFile, chooseFolder, copyFiles,
-			makeShortcut, searchMods;
+			makeShortcut, searchMods, deleteSave;
 		// For racing together with others.
 		std::function<void()> chooseName, joinFriend;
 		std::function<void()> choseWay; // by Wi-Fi, the internet or not at all
@@ -196,6 +196,8 @@ namespace menu
 		// A button with a text on it; lit: as what is chosen.
 		void AddButton(Canvas& canvas, Items& items, const Box& area, const std::string& text, const std::string& help,
 			std::function<void()> press, bool isLit = false, float high = 17) const;
+		// As high as this, or as fits the longest of them in so much room: for buttons that are to have letters alike.
+		float HeightOfTexts(const std::vector<std::string>& texts, float high, float room) const;
 		// A name, and in a bar beside it a value.
 		void AddChoice(Canvas& canvas, Items& items, const Box& area, const std::string& name, const std::string& value,
 			float valueWidth, const std::string& help, std::function<void()> press) const;

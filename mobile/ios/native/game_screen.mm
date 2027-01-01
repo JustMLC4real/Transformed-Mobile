@@ -125,7 +125,7 @@ namespace
 		{
 			return own + "/save";
 		}
-		return FolderFrom(own + "/save_unlocked", SaveFile(own).Path());
+		return FolderFrom(SaveFile::UnlockedFolder(own), SaveFile(own).Path());
 	}
 
 	void SetHasGame(bool has)

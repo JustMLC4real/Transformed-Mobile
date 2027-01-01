@@ -22,7 +22,6 @@ namespace menu
 
 		static constexpr int kTabs = 4;
 
-		float HeightOfButtonTexts(const std::vector<std::string>& texts) const;
 		Row RowOf(const std::string (&names)[kTabs]) const;
 		void AddTab(Canvas& canvas, Items& items, const Row& row, int number, const std::string& text,
 			const std::string& picture, const std::string& help, std::function<void()> press) const;

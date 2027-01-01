@@ -9,6 +9,7 @@ namespace menu
 		constexpr float kBottom = 456;
 		constexpr float kChoiceTop = 468, kChoiceBottom = 514; // the row with what becomes of the player's copies
 		constexpr float kChoiceWide = 210;                     // of it: what it is now
+		constexpr float kSaveWide = 260, kSaveStep = 272;      // the buttons for the player's progress
 	} // namespace
 
 	void FilesPage::Draw(Canvas& canvas, Items& items)
@@ -17,7 +18,8 @@ namespace menu
 		const Files& files = host.files;
 		const bool isLooking = !host.status.looking.empty(), canCopy = files.canCopy && !isLooking;
 		const bool isWrong = !host.status.problem.empty() && !isLooking;
-		m_parts.DrawHeading(canvas, m_layout.left, Say("FILES"), Say("From your own copies of the game"));
+		m_parts.DrawHeading(canvas, m_layout.left, Say("FILES"), Say("From your own copies of the game"),
+			m_layout.right - 3 * kSaveStep - m_layout.left);
 		const float middle = m_layout.screen.MiddleX(), half = std::min(middle - m_layout.left, 560.f);
 		DrawVersion(canvas, items, middle - half, middle - 11,
 			{Say("PC VERSION"),
@@ -46,12 +48,23 @@ namespace menu
 		}
 		if (!isLooking)
 		{
-			const float right = m_layout.right;
-			AddButton(canvas, items, {right - 532, 46, right - 272, 98}, Say("EXPORT SAVE"),
-				Say("Puts your progress in a file, for another device or the PC version"), host.exportSave);
-			AddButton(canvas, items, {right - 260, 46, right, 98}, Say("LOAD SAVE"),
-				Say("Takes your progress from such a file, also from the PC version"), host.importSave);
+			DrawSaveButtons(canvas, items);
 		}
+	}
+
+	void FilesPage::DrawSaveButtons(Canvas& canvas, Items& items) const
+	{
+		const Host& host = m_kit.host;
+		const std::string names[] = {Say("EXPORT SAVE"), Say("LOAD SAVE"), Say("DELETE SAVE")};
+		const float textHeight = HeightOfTexts({names[0], names[1], names[2]}, 17, kSaveWide - 26);
+		const auto add = [&](int place, const std::string& help, const std::function<void()>& press)
+		{
+			const float left = m_layout.right - kSaveWide - float(2 - place) * kSaveStep;
+			AddButton(canvas, items, {left, 46, left + kSaveWide, 98}, names[place], help, press, false, textHeight);
+		};
+		add(0, Say("Puts your progress in a file, for another device or the PC version"), host.exportSave);
+		add(1, Say("Takes your progress from such a file, also from the PC version"), host.importSave);
+		add(2, Say("Deletes your progress, to start the game from the beginning"), host.deleteSave);
 	}
 
 	void FilesPage::DrawDeletesCopies(Canvas& canvas, Items& items, float middle, float half) const
