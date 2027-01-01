@@ -89,6 +89,7 @@ void Network_SetLocalStickers(unsigned int pad, unsigned int first, unsigned int
 void Network_FindNewHost();  // 0x00700B80
 void Network_ShowFriendsUI();  // 0x00700BC0
 void Network_ShowInviteUI(unsigned int);  // 0x00700BE0
+const char* Network_GetInviteText();  // not in the original
 bool Network_IsLicenceReceived();  // 0x00700C00
 bool Network_IsLicenceError();  // 0x00700C20
 FeLicenceInfo* Network_GetReceivedLicence();  // 0x00700C40

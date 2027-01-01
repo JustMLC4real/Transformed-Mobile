@@ -1028,6 +1028,17 @@ void Network_ShowFriendsUI()
 	SumoPlatform::GetInstance()->ShowUI(SumoPlatform::kUI_Friends, 0, 0);
 }
 
+// Not in the original: how a friend comes into the lobby, where the platform has no page of its own to invite one; else empty.
+const char* Network_GetInviteText()
+{
+	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
+	if (match == 0 || match->m_presence.m_lobby.m_lobbyId == 0 || SteamMatchmaking() == 0)
+	{
+		return "";
+	}
+	return SteamMatchmaking()->GetLobbyData(CSteamID(match->m_presence.m_lobby.m_lobbyId), "invite");
+}
+
 // the platform overlay's invite page; the pad is not used
 void Network_ShowInviteUI(unsigned int)
 {

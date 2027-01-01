@@ -7,6 +7,7 @@
 #include "Libraries/SeSumoTool/SumoTool/Hash.h"
 #include "Libraries/Race/Source/SecondaryScreenManager.h"
 #include "Libraries/Race/Source/VehicleAudioTweaks.h"
+#include <string.h>
 
 // The screen header of the front end (title text, the back/forward arrows and a star that lights up when every star of
 // the game has been earned). There are two header layouts, selected by the bits of m_uHeaderMask; a table gives the
@@ -53,6 +54,7 @@ void cHeaderHelper::SetDetails(unsigned int textArgument, unsigned int text1, un
 	unsigned int headerMask, unsigned int layer)
 {
 	m_uHeaderMask = headerMask;
+	m_pText->m_pBuffer[0] = 0;  // (SetSubTitle)
 
 	for (unsigned int i = 0; i < kHeaderCount; ++i)
 	{
@@ -97,6 +99,23 @@ void cHeaderHelper::SetDetails(unsigned int textArgument, unsigned int text1, un
 		else
 		{
 			textScenes2->HideObject(Hashes[i].m_textObject2, true);
+		}
+	}
+}
+
+// not in the original: a text of its own in the place of the second one
+void cHeaderHelper::SetSubTitle(const char* text)
+{
+	if (strcmp(m_pText->m_pBuffer, text) == 0)
+	{
+		return;
+	}
+	strcpy_s(m_pText->m_pBuffer, m_pText->m_uSize, text);
+	for (unsigned int i = 0; i < kHeaderCount; ++i)
+	{
+		if ((m_uHeaderMask & (1u << i)) != 0)
+		{
+			EmSumoToolManager::ms_pSE_RTTI_SINGLETON->GetSceneManager()->ChangeTextObjectString(Hashes[i].m_textObject2, m_pText);
 		}
 	}
 }

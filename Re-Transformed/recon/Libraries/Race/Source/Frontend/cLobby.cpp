@@ -730,6 +730,15 @@ void cLobby::OverrideInfo()
 			ToolSceneManager()->ShowObject(Hash("LOBBYNEW\\MAINGROUP"), true);
 		}
 	}
+	// not in the original: the way in for a friend, under the title
+	if (!cPartyPlayChooseNetType::m_bIsLocal && cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_mode == eFrontEndMode_PartyPlay)
+	{
+		const char* const invite = Network_GetInviteText();
+		if (invite != 0 && invite[0] != 0)
+		{
+			cFrontEndManager::ms_pSE_RTTI_SINGLETON->m_pHeader->SetSubTitle(invite);
+		}
+	}
 	unsigned int index;
 	if (cPartyPlayChooseNetType::m_bIsLocal)
 	{

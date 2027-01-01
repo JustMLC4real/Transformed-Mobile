@@ -8,6 +8,7 @@ public:
 	cHeaderHelper();  // 0x00740DB0
 	~cHeaderHelper();  // 0x00740E70
 	void SetDetails(unsigned int textArgument, unsigned int text1, unsigned int text2, unsigned int headerMask, unsigned int layer);  // 0x00740E90
+	void SetSubTitle(const char* text);  // not in the original
 	void TriggerOnForward();  // 0x00741040
 	void TriggerOnBack();  // 0x00741160
 	bool HasHeaderHelperAnimFinished();  // 0x00741280
