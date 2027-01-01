@@ -13,9 +13,9 @@ import nl.sasrt.common.Words;
  */
 public final class Region {
   private static final String KEY = "region";
-  private static final String[] LABELS = {null, "Europe", "America", "Japan"};
+  private static final String[] LABELS = {null, "PAL (blue)", "Japan/US (orange)"};
   /** A country in each, for the game's own table of countries (SumoPlatformSupport.cpp). */
-  private static final String[] COUNTRIES = {null, "GB", "US", "JP"};
+  private static final String[] COUNTRIES = {null, "GB", "JP"};
 
   private final SharedPreferences store;
   private final String country;
@@ -34,7 +34,7 @@ public final class Region {
   }
 
   private int choice() {
-    return store.getInt(KEY, 0);
+    return Math.min(store.getInt(KEY, 0), LABELS.length - 1);
   }
 
   public String label() {
