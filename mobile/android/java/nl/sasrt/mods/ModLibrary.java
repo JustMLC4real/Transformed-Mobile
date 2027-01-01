@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import nl.sasrt.common.SafeFiles;
+import nl.sasrt.files.ModFiles;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -19,7 +20,9 @@ import org.json.JSONObject;
  * a list of them with which are on. The one that was turned on last is at the end: its files count when two have the same.
  */
 public final class ModLibrary {
+  private static final String FOLDER = "mods";
   private static final String LIST = "mods.json";
+  private static final String CHOSEN = "SASRT_MODS=";
 
   private static final class Kept {
     final Mod mod;
@@ -35,7 +38,7 @@ public final class ModLibrary {
   private final List<Kept> mods = new ArrayList<>();
 
   ModLibrary(File gameFolder) {
-    folder = new File(gameFolder, "mods");
+    folder = new File(gameFolder, FOLDER);
     File list = new File(folder, LIST);
     if (!list.isFile()) {
       return;
@@ -113,7 +116,7 @@ public final class ModLibrary {
     save();
   }
 
-  public void delete(Mod mod) {
+  void delete(Mod mod) {
     mods.remove(find(mod));
     save();
     SafeFiles.wipe(folderOf(mod));
@@ -151,9 +154,23 @@ public final class ModLibrary {
     StringBuilder folders = new StringBuilder();
     for (Kept each : mods) {
       if (each.isOn) {
-        folders.append(folders.length() == 0 ? " SASRT_MODS=" : "/").append(folderOf(each.mod).getName());
+        folders.append(folders.length() == 0 ? " " + CHOSEN : "/").append(folderOf(each.mod).getName());
       }
     }
     return folders.toString();
+  }
+
+  /** The folder of the last mod in these options that is another player's progress, or null. */
+  public static File saveIn(File gameFolder, String options) {
+    File found = null;
+    for (String option : options == null ? new String[0] : options.split("\\s+")) {
+      if (option.startsWith(CHOSEN)) {
+        for (String name : option.substring(CHOSEN.length()).split("/")) {
+          File folder = new File(new File(gameFolder, FOLDER), name);
+          found = new File(folder, ModFiles.SAVE).isFile() ? folder : found;
+        }
+      }
+    }
+    return found;
   }
 }

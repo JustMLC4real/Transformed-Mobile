@@ -58,8 +58,11 @@ public final class Mod {
     public final String about;
     /** What there is to get of it: more than one when the player has to choose. Empty: nothing that the game can use. */
     public final List<Choice> choices;
+    /** Some of it is a program for Windows, or changes the one of the PC version: that part does nothing here. */
+    public final boolean isPartlyForWindows;
 
-    Details(JSONObject page, List<Choice> choices) {
+    Details(JSONObject page, List<Choice> choices, boolean isPartlyForWindows) {
+      this.isPartlyForWindows = isPartlyForWindows;
       about = plain(page.optString("_sText"));
       this.choices = choices;
     }
@@ -72,8 +75,18 @@ public final class Mod {
     final String url;
     final String md5;
     final String version;
+    /** The one character of it that is chosen; "" for all that is in it. */
+    final String character;
+    /** How many race with it; 0 for all other mods. Nothing has to be fetched for this. */
+    public final int racers;
 
     Choice(JSONObject file, String name, String version) {
+      this(file, name, version, "", 0);
+    }
+
+    Choice(JSONObject file, String name, String version, String character, int racers) {
+      this.character = character;
+      this.racers = racers;
       this.name = name;
       this.version = version;
       size = file.optLong("_nFilesize");

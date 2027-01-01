@@ -15,8 +15,10 @@
 #include "engine.h"
 #include "game_sound.h"
 #include "output.h"
+#include "windows/mods.h"
 #include <atomic>
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
@@ -151,17 +153,37 @@ namespace
 		return 1;
 	}
 
+	// Speech in Japanese, as in the PlayStation 3 version. There is none in the PC version; a mod can bring it.
+	const char* const kJapaneseSpeech = "sound/streamsjpn.pck";
+
+	std::string PathOfPackage(const char* name)
+	{
+		std::string lowerCase = name;
+		std::transform(lowerCase.begin(), lowerCase.end(), lowerCase.begin(), [](unsigned char c) { return tolower(c); });
+		const std::string inMods = PathInMods("sound/" + lowerCase);
+		return inMods.empty() ? HostPath((std::string("Data\\sound\\") + name).c_str(), false) : inMods;
+	}
+
+	// What a mod has goes before what the game has, and the library keeps what it had first.
+	void AddPackagesOfMods(sound::Library& library)
+	{
+		if (!library.packageMedia.empty() || !library.banks.empty())
+		{
+			return; // they are there already, or it is too late for them
+		}
+		for (const std::string& path : SoundPackagesOfMods())
+		{
+			Log("sound package %s: %s", path.c_str(), library.AddPackage(path) ? "there" : "not a package");
+		}
+	}
+
 	int h_SndPackage(const char* name)
 	{
 		if (!g_engine)
 		{
 			return 0;
 		}
-		const auto pathOf = [](const char* package)
-		{
-			return HostPath((std::string("Data\\sound\\") + package).c_str(), false);
-		};
-		if (!strncmp(name, "Streams", 7) && access(pathOf(name).c_str(), R_OK))
+		if (!strncmp(name, "Streams", 7) && access(PathOfPackage(name).c_str(), R_OK))
 		{
 			// Speech in a language whose file the player hasn't copied.
 			Log("sound package %s: not there, the English one instead", name);
@@ -169,7 +191,8 @@ namespace
 		}
 		std::lock_guard<std::mutex> hold(g_packagesLock);
 		sound::Library& library = g_engine->GetLibrary();
-		const bool isThere = library.AddPackage(pathOf(name));
+		AddPackagesOfMods(library);
+		const bool isThere = library.AddPackage(PathOfPackage(name));
 		library.Link();
 		Log("sound package %s: %s; %zu objects, %zu streams, %d not understood", name, isThere ? "there" : "not there",
 			library.nodes.size(), library.packageMedia.size(), library.misreadObjects);
@@ -180,7 +203,8 @@ namespace
 	{
 		if (g_engine)
 		{
-			g_engine->SetLanguage(name);
+			// (that speech is in the place of the English)
+			g_engine->SetLanguage(PathInMods(kJapaneseSpeech).empty() ? name : "English(US)");
 		}
 	}
 

@@ -13,13 +13,21 @@ public final class Web {
   private Web() {}
 
   public static HttpURLConnection connect(String url) throws IOException {
+    return connect(url, 0);
+  }
+
+  /** For what comes after the first so many bytes. */
+  public static HttpURLConnection connect(String url, long start) throws IOException {
     HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
     connection.setConnectTimeout(8000);
     connection.setReadTimeout(20000);
     connection.setRequestProperty("User-Agent", "SASRT");
     connection.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream");
+    if (start > 0) {
+      connection.setRequestProperty("Range", "bytes=" + start + "-");
+    }
     int code = connection.getResponseCode();
-    if (code != 200) {
+    if (code != (start > 0 ? HttpURLConnection.HTTP_PARTIAL : HttpURLConnection.HTTP_OK)) {
       connection.disconnect();
       throw new IOException("HTTP " + code);
     }

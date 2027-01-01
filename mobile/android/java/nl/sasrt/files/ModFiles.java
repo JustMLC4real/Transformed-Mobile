@@ -7,6 +7,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -33,25 +35,46 @@ public final class ModFiles {
 
   /** The folders that the PC version's packs have. */
   private static final Set<String> FOLDERS = new HashSet<>(Arrays.asList("characters", "config", "fecharacters",
-      "frontend", "gamedata", "gamemodes", "genericfx", "levels", "localcharacters", "ui", "weapons"));
+      "frontend", "gamedata", "gamemodes", "genericfx", "levels", "localcharacters", "movies", "sound", "ui", "weapons"));
+  /** In these are only files of one kind (host/windows/mods.cpp). */
+  private static final Pattern OF_THE_HOST = Pattern.compile("(movies/|sound/)(.*)");
+  private static final Pattern MOVIE_OR_SOUND = Pattern.compile("movies/[^/]+\\.usm|sound/[^/]+\\.pck");
+  /** Progress to play on with, in a mod's folder: the game starts from a copy of it (GameActivity). */
+  public static final String SAVE = "save/" + SaveFile.NAME;
+  /** How many race, when a mod says so (guest/src/Mods.cpp). */
+  private static final String RACERS = "racers.txt";
   /** A character in a folder of its own, without the folder that this belongs in. */
   private static final Pattern CHARACTER = Pattern.compile("(?:.*/)?((\\w+)/\\2\\.[cg]pu\\.spc)");
   private static final String IN_MENU = "_fe/";
+  /** Settings for ReShade: its own, and presets, of which it names the one that is used. */
+  private static final Pattern PRESET = Pattern.compile("(?:.*/)?((?:reshade|[^/]*preset[^/]*)\\.ini)");
+  private static final String PRESETS = "look/";
+  private static final String USED_PRESET = "(?m)^PresetPath=.*?([^\\\\/\\r\\n]+)\\r?$";
+  /** The preset whose look the game gives its picture (guest/src/scene/SlSceneLook.cpp). */
+  private static final String LOOK = "look.ini";
   private static final Pattern FOR_WINDOWS = Pattern.compile("(?i).*\\.(exe|dll|asi|bat|ps1)");
   private static final long SPACE_TO_LEAVE = 200L << 20;
 
   private ModFiles() {}
 
-  /** Whether a mod with these files does something here: not one that changes Windows' program, or runs one itself. */
+  /** Whether a mod with these files does something here. */
   public static boolean canUse(List<String> paths) {
-    boolean hasFiles = false;
     for (String path : paths) {
-      if (FOR_WINDOWS.matcher(path).matches()) {
-        return false;
+      if (!placesOf(path).isEmpty()) {
+        return true;
       }
-      hasFiles |= !placesOf(path).isEmpty();
     }
-    return hasFiles;
+    return false;
+  }
+
+  /** Whether some of it changes Windows' program, or is one itself: that does nothing here. */
+  public static boolean hasWindowsPart(List<String> paths) {
+    for (String path : paths) {
+      if (FOR_WINDOWS.matcher(path.trim()).matches()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Where a file of a mod goes, seen from the game's Data folder; nowhere when it is not one of the game's. */
@@ -61,10 +84,19 @@ public final class ModFiles {
     if (parts.contains("..")) {
       return Collections.emptyList();
     }
+    if (parts.get(parts.size() - 1).equals(SaveFile.NAME)) {
+      return Collections.singletonList(SAVE);
+    }
     for (int i = 0; i < parts.size() - 1; i++) {
       if (FOLDERS.contains(parts.get(i))) {
-        return Collections.singletonList(String.join("/", parts.subList(i, parts.size())));
+        String place = String.join("/", parts.subList(i, parts.size()));
+        boolean isUnknown = OF_THE_HOST.matcher(place).matches() && !MOVIE_OR_SOUND.matcher(place).matches();
+        return isUnknown ? Collections.emptyList() : Collections.singletonList(place);
       }
+    }
+    Matcher preset = PRESET.matcher(name);
+    if (preset.matches()) {
+      return Collections.singletonList(PRESETS + preset.group(1));
     }
     Matcher character = CHARACTER.matcher(name);
     if (!character.matches()) {
@@ -89,25 +121,34 @@ public final class ModFiles {
     return "";
   }
 
-  /** The folders with other versions of the same files, of which the game can have only one; empty when there are none. */
+  /** The folders of its versions, when some have the same files: the game can have only one then. Else empty. */
   public static List<String> versions(List<String> paths) {
     Map<String, Set<String>> versionsOfPlace = new HashMap<>();
+    Set<String> versions = new TreeSet<>();
+    boolean hasSame = false;
     for (String path : paths) {
       for (String place : placesOf(path)) {
-        versionsOfPlace.computeIfAbsent(place, key -> new HashSet<>()).add(versionOf(path));
+        Set<String> found = versionsOfPlace.computeIfAbsent(place, key -> new HashSet<>());
+        found.add(versionOf(path));
+        versions.add(versionOf(path));
+        hasSame |= found.size() > 1;
       }
     }
-    Set<String> versions = new TreeSet<>();
-    for (Set<String> found : versionsOfPlace.values()) {
-      if (found.size() > 1) {
-        versions.addAll(found);
-      }
-    }
-    return new ArrayList<>(versions);
+    return hasSame ? new ArrayList<>(versions) : new ArrayList<>();
   }
 
-  /** Unpacks what the game can use of a mod to a folder; of one with several versions only this one. */
-  public static void unpack(Context context, File packed, String version, File folder, Progress progress)
+  /** What a mod has that sets how many race. */
+  public static void writeRacers(File folder, int racers) throws IOException {
+    folder.mkdirs();
+    SafeFiles.write(new File(folder, RACERS), String.valueOf(racers).getBytes(StandardCharsets.US_ASCII));
+  }
+
+  /**
+   * Unpacks what the game can use of a mod to a folder; of one with several versions only this one, and of one with
+   * several characters only this one ("" for all).
+   */
+  public static void unpack(
+      Context context, File packed, String version, String character, File folder, Progress progress)
       throws IOException {
     try (Supply supply = Supply.ofFile(context, Uri.fromFile(packed))) {
       List<SuppliedFile> wanted = new ArrayList<>();
@@ -120,7 +161,8 @@ public final class ModFiles {
       for (SuppliedFile file : supply.files) {
         List<String> places = placesOf(file.path);
         String its = versionOf(file.path);
-        if (!places.isEmpty() && (!versions.contains(its) || its.equals(version))) {
+        boolean isChosen = !versions.contains(its) || its.equals(version);
+        if (!places.isEmpty() && isChosen && places.get(0).contains("/" + character)) {
           wanted.add(file);
           size += file.size * places.size();
         }
@@ -138,7 +180,33 @@ public final class ModFiles {
         progress.at(done, size);
       }
     }
+    File save = new File(folder, SAVE);
+    if (save.exists() && !SaveFile.isGood(Files.readAllBytes(save.toPath()))) {
+      throw new IOException(Words.say("the file is damaged"));
+    }
+    chooseLook(folder);
     SafeFiles.settle(folder);
+  }
+
+  /** Of the presets only the one that its maker had on. */
+  private static void chooseLook(File folder) throws IOException {
+    File presets = new File(folder, PRESETS);
+    File[] all = presets.listFiles();
+    if (all == null) {
+      return;
+    }
+    File own = new File(presets, "reshade.ini");
+    File used = all[0].equals(own) ? all[all.length - 1] : all[0];
+    if (own.exists()) {
+      Matcher named = Pattern.compile(USED_PRESET).matcher(
+          new String(Files.readAllBytes(own.toPath()), StandardCharsets.UTF_8));
+      if (named.find()) {
+        File chosen = new File(presets, named.group(1).trim().toLowerCase(Locale.ROOT));
+        used = chosen.exists() ? chosen : used;
+      }
+    }
+    SafeFiles.write(new File(folder, LOOK), Files.readAllBytes(used.toPath()));
+    SafeFiles.wipe(presets);
   }
 
   /** How many bytes it wrote. */

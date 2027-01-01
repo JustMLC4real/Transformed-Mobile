@@ -1,6 +1,7 @@
 package nl.sasrt.game;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -37,12 +38,14 @@ import nl.sasrt.common.SystemBars;
 import nl.sasrt.files.Art;
 import nl.sasrt.files.GameFiles;
 import nl.sasrt.files.GamePlace;
+import nl.sasrt.files.ModFiles;
 import nl.sasrt.files.RunLogs;
 import nl.sasrt.files.SaveFile;
 import nl.sasrt.menu.ExitButton;
 import nl.sasrt.menu.RoundButtons;
 import nl.sasrt.menu.TestBar;
 import nl.sasrt.menu.TestPause;
+import nl.sasrt.mods.ModLibrary;
 import nl.sasrt.settings.Options;
 
 /**
@@ -441,19 +444,33 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     }
   }
 
-  /** The player's own, or one that leaves it alone: for the device's test, and with everything unlocked. */
+  /**
+   * The player's own, or one that leaves it alone: for the device's test, with a mod that is another player's progress,
+   * and with everything unlocked.
+   */
   private File saveFolder() throws IOException {
     File own = new File(getFilesDir(), "save");
     if (isTest()) {
       return made(new File(getFilesDir(), "testsave"));
     }
     String options = getIntent().getStringExtra(OPTIONS);
+    File mod = ModLibrary.saveIn(gameFolder, options);
+    if (mod != null) {
+      File folder = made(saveFolderOf(this, mod));
+      SaveFile.copyIfNew(new File(mod, ModFiles.SAVE).getParentFile(), folder);
+      return folder;
+    }
     if (options == null || !options.contains(Options.ALL_UNLOCKED)) {
       return made(own);
     }
     File unlocked = made(new File(getFilesDir(), "save_unlocked"));
     SaveFile.copyIfNew(own, unlocked); // (with the player's controls, volumes and times)
     return unlocked;
+  }
+
+  /** Where the game goes on with the progress that is in that mod's folder. */
+  public static File saveFolderOf(Context context, File mod) {
+    return new File(context.getFilesDir(), "save_" + mod.getName());
   }
 
   private static File made(File folder) {

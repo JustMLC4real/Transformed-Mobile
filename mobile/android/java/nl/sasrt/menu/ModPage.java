@@ -167,8 +167,12 @@ final class ModPage extends MenuPage {
           say("From the next start of the game on"), () -> turn(mods, !isOn));
       button(canvas, middle + 7, top, right, bottom, say("DELETE"), false,
           say("Removes this mod from the device. The game itself stays as it is."), () -> askToDelete(mods));
-      drawState(canvas, isOn ? say("This mod is on.") : say("This mod is off."), left, right, bottom,
-          isOn ? MenuPainter.GREEN : Color.WHITE);
+      String state = isOn ? say("This mod is on.") : say("This mod is off.");
+      if (mods.isSave(mod)) {
+        state = isOn ? say("You play on with this progress. Your own comes back when you turn this off.")
+                     : say("You play with your own progress.");
+      }
+      drawState(canvas, state, left, right, bottom, isOn ? MenuPainter.GREEN : Color.WHITE);
       return;
     }
     if (mods.problem != null) {
@@ -180,12 +184,19 @@ final class ModPage extends MenuPage {
     } else if (page == null) {
       drawState(canvas, say("Getting the mods..."), left, right, top, Color.WHITE);
     } else if (page.choices.isEmpty()) {
-      drawState(canvas, say("This mod does not work in this app."), left, right, top, MenuPainter.GOLD);
+      drawState(canvas, say("This mod only changes a part of the game that Windows needs. There is nothing for it to do here."), left, right, top, MenuPainter.GOLD);
     } else {
-      button(canvas, left, top, right, bottom, say("DOWNLOAD") + "   " + sizeOf(page.choices.get(0)), true,
+      boolean isNumber = page.choices.get(0).racers > 0;
+      button(canvas, left, top, right, bottom,
+          isNumber ? say("CHOOSE") : say("DOWNLOAD") + "   " + sizeOf(page.choices.get(0)), true,
           say("Gets this mod and turns it on. The game's own files stay as they are."), () -> choose(mods, page));
-      drawState(canvas, say(mods.fetching() != null ? "Another mod is still being downloaded." : "Unpacking goes by itself."),
-          left, right, bottom, Color.WHITE);
+      String about = isNumber ? "The app does this by itself, without a download." : "Unpacking goes by itself.";
+      if (mods.fetching() != null) {
+        about = "Another mod is still being downloaded.";
+      } else if (page.isPartlyForWindows) {
+        about = "A part of this mod is a program for Windows, and does nothing here.";
+      }
+      drawState(canvas, say(about), left, right, bottom, Color.WHITE);
     }
   }
 
@@ -213,7 +224,11 @@ final class ModPage extends MenuPage {
       actions[i] = () -> fetch(mods, choice);
     }
     names[count] = say("BACK");
-    menu.ask(say("WHICH ONE?"), say("This mod comes in more than one version."), names, actions);
+    boolean isNumber = page.choices.get(0).racers > 0;
+    menu.ask(isNumber ? say("HOW MANY RACERS?") : say("WHICH ONE?"),
+        isNumber ? say("Yourself included. In the game itself there are 10.")
+                 : say("This mod comes in more than one version."),
+        names, actions);
   }
 
   private void fetch(Mods mods, Mod.Choice choice) {
@@ -228,9 +243,11 @@ final class ModPage extends MenuPage {
   }
 
   private void askToDelete(Mods mods) {
-    menu.ask(say("DELETE THIS MOD?"), say("You can download it again later."),
+    menu.ask(say("DELETE THIS MOD?"),
+        mods.isSave(mod) ? say("What you reached with it goes too. Your own progress stays.")
+                         : say("You can download it again later."),
         new String[] {say("DELETE"), say("KEEP IT")}, () -> {
-          mods.library.delete(mod);
+          mods.delete(mod);
           menu.invalidate();
         });
   }

@@ -2,6 +2,8 @@ package nl.sasrt.mods;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.util.Log;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -35,8 +37,30 @@ final class ModShop {
   private static final int MOST_CHOICES = 6;
   private static final int LARGEST_PICTURE = 12 << 20;
   private static final long LARGEST_MOD = 2L << 30;
+  /** A lost connection is waited for about a minute: so often, with so many milliseconds in between. */
+  private static final int MOST_FAILURES = 15;
+  private static final int PAUSE = 4000;
   /** Opens a character that costs money, without paying. */
   private static final int NOT_SHOWN = 484893;
+
+  /** A program for Windows that changes one number in the game's files: how many race. The app does that itself. */
+  private static final int RACER_COUNT = 53801;
+  private static final int[] RACER_COUNTS = {2, 3, 4, 5, 6, 8}; // (without it there are 10)
+  /** Its library for Windows gives the game Japanese files, which guest/src/Mods.cpp does here. */
+  private static final int JAPANESE = 749191;
+  /**
+   * Has the two racers that only consoles had, in a folder called converted. The game's select screen has room for one
+   * of them. (Some of its versions have others too, in folders that say little.)
+   */
+  private static final int CONSOLE_RACERS = 753794;
+  private static final String BOTH_CONSOLE_RACERS = "converted";
+  private static final String[][] CONSOLE_RACERS_APART = {{"Xbox Avatar", "avatar"}, {"Mii", "mii"}};
+  private static final Map<String, String> CONSOLE_RACER_NAMES = new HashMap<>();
+
+  static {
+    CONSOLE_RACER_NAMES.put("beef boss", "Beef Boss (Mii)");
+    CONSOLE_RACER_NAMES.put("build", "Mario (Gilius)");
+  }
 
   private ModShop() {}
 
@@ -92,30 +116,54 @@ final class ModShop {
     JSONObject page = new JSONObject(Web.read(API + "Mod/" + mod.id + "/ProfilePage"));
     JSONArray files = page.optJSONArray("_aFiles");
     List<Mod.Choice> choices = new ArrayList<>();
+    boolean isPartlyForWindows = false;
     for (int i = 0; files != null && i < files.length() && choices.size() < MOST_CHOICES; i++) {
-      addChoices(files.getJSONObject(i), choices);
+      if (mod.id == RACER_COUNT) {
+        for (int racers : RACER_COUNTS) {
+          choices.add(new Mod.Choice(files.getJSONObject(i), Words.say("%s racers", racers), "", "", racers));
+        }
+        break;
+      }
+      isPartlyForWindows |= addChoices(mod, files.getJSONObject(i), choices);
     }
-    return new Mod.Details(page, choices);
+    return new Mod.Details(page, choices, isPartlyForWindows && mod.id != JAPANESE);
   }
 
-  private static void addChoices(JSONObject file, List<Mod.Choice> choices) throws IOException, JSONException {
+  /** Whether a file that has something for the game has something for Windows too. */
+  private static boolean addChoices(Mod mod, JSONObject file, List<Mod.Choice> choices)
+      throws IOException, JSONException {
     boolean isClean = !"infected".equals(file.optString("_sAvResult"));
     boolean isTheirs = file.optString("_sDownloadUrl").startsWith(SITE) && file.optLong("_nFilesize") < LARGEST_MOD;
     if (!isClean || !isTheirs) {
-      return;
+      return false;
     }
     List<String> inside = Arrays.asList(Web.read(API + "File/" + file.getInt("_idRow") + "/RawFileList").split("\n"));
     if (!ModFiles.canUse(inside)) {
-      return;
+      return false;
     }
     List<String> versions = ModFiles.versions(inside);
-    if (versions.isEmpty()) {
+    if (mod.id == CONSOLE_RACERS && versions.isEmpty()) {
+      addConsoleRacers(file, "", choices);
+    } else if (versions.isEmpty()) {
       String about = file.optString("_sDescription");
       String name = file.optString("_sFile").replaceFirst("\\.\\w+$", "");
       choices.add(new Mod.Choice(file, about.isEmpty() ? name : about, ""));
     }
     for (String version : versions) {
-      choices.add(new Mod.Choice(file, nameOf(version), version));
+      String name = nameOf(version);
+      if (mod.id == CONSOLE_RACERS && name.equals(BOTH_CONSOLE_RACERS)) {
+        addConsoleRacers(file, version, choices);
+        continue;
+      }
+      String known = mod.id == CONSOLE_RACERS ? CONSOLE_RACER_NAMES.get(name) : null;
+      choices.add(new Mod.Choice(file, known == null ? name : known, version));
+    }
+    return ModFiles.hasWindowsPart(inside);
+  }
+
+  private static void addConsoleRacers(JSONObject file, String version, List<Mod.Choice> choices) {
+    for (String[] racer : CONSOLE_RACERS_APART) {
+      choices.add(new Mod.Choice(file, racer[0], version, racer[1], 0));
     }
   }
 
@@ -144,26 +192,79 @@ final class ModShop {
     } catch (NoSuchAlgorithmException e) {
       throw new IOException(e);
     }
-    HttpURLConnection connection = Web.connect(mod.url);
     long done = 0;
-    try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(to)) {
-      byte[] block = new byte[1 << 16];
-      int count;
-      while (done <= mod.size && (count = in.read(block)) > 0) {
+    int failures = 0;
+    try (OutputStream out = new FileOutputStream(to)) {
+      while (done < mod.size) {
+        long before = done;
+        try {
+          done = fetchFrom(mod, done, out, sum, progress, isStopped);
+        } catch (Broken e) {
+          done = e.done;
+          failures = done > before ? 1 : failures + 1;
+          if (failures == MOST_FAILURES || done == 0) {
+            Log.w("sasrt", "mod", e);
+            throw new IOException(
+                Words.say("GameBanana cannot be reached. Is your device connected to the internet?"), e);
+          }
+          pause();
+        }
         if (isStopped.getAsBoolean()) {
           return false;
         }
-        out.write(block, 0, count);
-        sum.update(block, 0, count);
-        done += count;
-        progress.at(done, mod.size);
       }
-    } finally {
-      connection.disconnect();
     }
     if (done != mod.size || !Bytes.hex(sum.digest()).equalsIgnoreCase(mod.md5)) {
       throw new IOException(Words.say("the file is damaged"));
     }
     return true;
+  }
+
+  /** The connection was lost; what came is kept. */
+  private static final class Broken extends IOException {
+    final long done;
+
+    Broken(IOException cause, long done) {
+      super(cause.getMessage(), cause);
+      this.done = done;
+    }
+  }
+
+  /** Goes on where it was, until the end, the player or a lost connection stops it; gives how far it is then. */
+  private static long fetchFrom(Mod.Choice mod, long start, OutputStream out, MessageDigest sum,
+      ModFiles.Progress progress, BooleanSupplier isStopped) throws IOException {
+    long done = start;
+    byte[] block = new byte[1 << 16];
+    HttpURLConnection connection = null;
+    try {
+      connection = Web.connect(mod.url, start);
+      try (InputStream in = connection.getInputStream()) {
+        while (done < mod.size && !isStopped.getAsBoolean()) {
+          int count = in.read(block, 0, (int) Math.min(block.length, mod.size - done));
+          if (count < 0) {
+            throw new EOFException(mod.url);
+          }
+          out.write(block, 0, count);
+          sum.update(block, 0, count);
+          done += count;
+          progress.at(done, mod.size);
+        }
+      }
+      return done;
+    } catch (IOException e) {
+      throw new Broken(e, done);
+    } finally {
+      if (connection != null) {
+        connection.disconnect();
+      }
+    }
+  }
+
+  private static void pause() throws IOException {
+    try {
+      Thread.sleep(PAUSE);
+    } catch (InterruptedException e) {
+      throw new IOException(e);
+    }
   }
 }

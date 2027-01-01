@@ -63,6 +63,10 @@ def add_all(variants, for_measuring):
     variants.add(grading)
     variants.add(grading, 'MOTION_BLUR=1')
 
+    look = variants.source(b'sampler2D map0 : register(s13);\nsampler2D map1 : register(s14);\nsampler2D map2 : register(s15);\nstatic const')
+    for number in range(9):  # (SlSceneLook.cpp)
+        variants.add(look, f'PROGRAM={number}')
+
     light = variants.source(b'#ifndef TEST\n#define TEST 0')
     for volumes, broad, height, matte in itertools.product('01', '012345', '01', '01'):
         variants.add(light, f'VOLUMES={volumes}', f'BROAD={broad}', f'HEIGHT={height}', f'MATTE={matte}')

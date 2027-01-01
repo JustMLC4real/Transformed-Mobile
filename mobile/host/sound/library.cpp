@@ -165,6 +165,14 @@ namespace sound
 			++misreadObjects;
 			return;
 		}
+		const auto known = packageMedia.equal_range(entry.id);
+		for (auto media = known.first; media != known.second; ++media)
+		{
+			if (media->second.language == entry.language)
+			{
+				return; // (a mod's package came before the game's)
+			}
+		}
 		packageMedia.insert({entry.id, {nullptr, entry.language, entry.size, nullptr, table.file, entry.offset}});
 	}
 

@@ -217,7 +217,7 @@ namespace sound
 		default:
 			in.SetBad();
 		}
-		m_library.actions[id] = std::move(action);
+		m_library.actions.try_emplace(id, std::move(action)); // (a mod's package came before the game's)
 	}
 
 	void BankReader::ReadEvent(Id id, ByteReader& in)

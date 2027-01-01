@@ -7,6 +7,7 @@
 // The Yogscast character stays away: whether an expansion is there is another question than whether it is open
 // (ISteamApps in steam_api.h).
 #include "UnlockEverything.h"
+#include "Mods.h"
 #include "Libraries/Race/Source/Frontend/cASNProfile.h"
 #include "Libraries/Race/Source/Frontend/cGameDatabaseHelpers.h"
 #include "Libraries/Race/Source/GameConfig.h"
@@ -16,6 +17,7 @@
 
 void UnlockEverything(cASNProfile& profile)
 {
+	OpenRacerOfMods();
 	static const char* const s_wanted = getenv("SART_UNLOCKALL");
 	if (s_wanted == 0 || strcmp(s_wanted, "1") != 0)
 	{

@@ -21,6 +21,7 @@ import java.util.function.Consumer;
 import nl.sasrt.common.SafeFiles;
 import nl.sasrt.common.Words;
 import nl.sasrt.files.ModFiles;
+import nl.sasrt.game.GameActivity;
 import org.json.JSONException;
 
 /**
@@ -204,8 +205,12 @@ public final class Mods {
           throw new IOException(Words.say("there is not enough free space on the device."));
         }
         SafeFiles.wipe(unfinished);
-        if (ModShop.fetch(chosen, packed, (bytes, of) -> show(.8f * bytes / of), () -> isStopped)) {
-          ModFiles.unpack(context, packed, chosen.version, unfinished, (bytes, of) -> show(.8f + .2f * bytes / of));
+        if (chosen.racers > 0) {
+          ModFiles.writeRacers(unfinished, chosen.racers);
+          SafeFiles.wipe(library.folderOf(mod));
+          isThere = unfinished.renameTo(library.folderOf(mod));
+        } else if (ModShop.fetch(chosen, packed, (bytes, of) -> show(.8f * bytes / of), () -> isStopped)) {
+          ModFiles.unpack(context, packed, chosen.version, chosen.character, unfinished, (bytes, of) -> show(.8f + .2f * bytes / of));
           SafeFiles.wipe(library.folderOf(mod));
           isThere = unfinished.renameTo(library.folderOf(mod));
         }
@@ -217,6 +222,16 @@ public final class Mods {
       SafeFiles.wipe(unfinished);
       finish(mod, isThere, wrong);
     }).start();
+  }
+
+  /** Whether it is the progress of another player. */
+  public boolean isSave(Mod mod) {
+    return new File(library.folderOf(mod), ModFiles.SAVE).isFile();
+  }
+
+  public void delete(Mod mod) {
+    library.delete(mod);
+    SafeFiles.wipe(GameActivity.saveFolderOf(context, library.folderOf(mod)));
   }
 
   private void show(float part) {

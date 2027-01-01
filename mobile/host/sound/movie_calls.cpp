@@ -3,10 +3,12 @@
 #include "guest.h"
 #include "next_game.h"
 #include "movie/movie.h"
+#include "windows/mods.h"
 #include "run.h"
 #include "game_sound.h"
 #include "sound.h"
 #include <algorithm>
+#include <cctype>
 #include <memory>
 #include <mutex>
 
@@ -56,9 +58,16 @@ namespace
 	{
 		StartSound();
 		std::unique_ptr<movie::Movie> movie(new movie::Movie);
-		const std::string path = HostPath((std::string("Data\\Movies\\") + name + ".usm").c_str(), false);
+		std::string lowerCase = std::string(name) + ".usm";
+		std::transform(lowerCase.begin(), lowerCase.end(), lowerCase.begin(), [](unsigned char c) { return tolower(c); });
+		std::string path = PathInMods("movies/" + lowerCase);
+		const bool isOfMod = !path.empty();
+		if (!isOfMod)
+		{
+			path = HostPath(("Data\\Movies\\" + lowerCase).c_str(), false);
+		}
 		const bool isThere = movie->Open(path.c_str(), isLoop != 0);
-		Log("movie %s: %s", name, isThere ? "opened" : "not there");
+		Log("movie %s: %s%s", name, isThere ? "opened" : "not there", isOfMod ? ", of a mod" : "");
 		if (!isThere)
 		{
 			movie = nullptr;
