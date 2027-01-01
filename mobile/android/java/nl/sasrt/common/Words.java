@@ -58,6 +58,7 @@ public final class Words {
     {"Shows what this mod does", "Laat zien wat deze mod doet", "Montre ce que fait ce mod", "Zeigt, was dieser Mod macht", "Mostra cosa fa questa mod", "Muestra lo que hace este mod"},
     {"Made by %s", "Gemaakt door %s", "Fait par %s", "Gemacht von %s", "Creata da %s", "Hecho por %s"},
     {"Opens the page of this mod in your browser", "Opent de pagina van deze mod in je browser", "Ouvre la page de ce mod dans ton navigateur", "Öffnet die Seite dieses Mods in deinem Browser", "Apre la pagina di questa mod nel browser", "Abre la página de este mod en tu navegador"},
+    {"Left and right: another picture. %s: the whole screen", "Links en rechts: een andere foto. %s: hele scherm", "Gauche et droite : une autre image. %s : plein écran", "Links und rechts: ein anderes Bild. %s: ganzer Bildschirm", "Sinistra e destra: un'altra immagine. %s: tutto schermo", "Izquierda y derecha: otra imagen. %s: pantalla completa"},
     {"Another picture", "Een andere foto", "Une autre image", "Ein anderes Bild", "Un'altra immagine", "Otra imagen"},
     {"Left and right: another picture. %s: the whole screen", "Links en rechts: een andere foto. %s: hele scherm", "Gauche et droite : une autre image. %s : plein écran", "Links und rechts: ein anderes Bild. %s: ganzer Bildschirm", "Sinistra e destra: un'altra immagine. %s: tutto schermo", "Izquierda y derecha: otra imagen. %s: pantalla completa"},
     {"STOP", "STOPPEN", "ARRÊTER", "STOPPEN", "FERMA", "PARAR"},

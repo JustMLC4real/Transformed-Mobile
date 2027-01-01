@@ -19,13 +19,16 @@ namespace menu
 
 		bool HasWholeScreen() const { return m_isLarge; }
 
+		int PictureItem() const { return m_pictureItem; } // where a controller goes back to from the whole screen
+
 	private:
 		float PanelWidth() const; // of the one on the left
 		std::string About() const;
 		void DrawPicture(Canvas& canvas, Items& items, const Box& area);
 		void DrawLargePicture(Canvas& canvas, Items& items);
-		void DrawArrows(Canvas& canvas, Items& items, float left, float right, float bottom);
-		void DrawArrow(Canvas& canvas, Items& items, float left, float y, int way);
+		void DrawArrows(Canvas& canvas, Items& items, float left, float right, float bottom, bool isLit);
+		void DrawArrow(Canvas& canvas, Items& items, float left, float y, int way, bool isLit);
+		void ShowNext(int way);
 		void DrawMainButton(Canvas& canvas, Items& items, const mods::Details* page, float left, float right, float pictureBottom);
 		void DrawState(Canvas& canvas, const std::string& state, float left, float right, float below, Colour colour) const;
 		void Choose(const mods::Details& page);
@@ -35,5 +38,6 @@ namespace menu
 		mods::ModPointer m_mod;
 		size_t m_number = 0;     // of the picture that is shown
 		bool m_isLarge = false; // it has the whole screen
+		int m_pictureItem = 0;
 	};
 } // namespace menu

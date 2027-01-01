@@ -45,6 +45,7 @@ namespace menu
 		std::function<void()> slid;           // when the finger lets go of it
 		float slideFrom = 0, slideTo = 0;
 		bool isInPanel = false; // of a page, which a controller enters with a press and leaves by going back
+		bool isForFingers = false; // a controller has another way to do it, and passes it by
 	};
 
 	// What can be pressed on a page. It is told anew with every picture.
@@ -80,6 +81,8 @@ namespace menu
 		bool isSony = false;
 		bool canShake = false;
 		uint32_t pressed = 0; // a bit for each button of PadChoice
+
+		std::string NameOfPress() const; // of the button that presses something on the start screen
 	};
 
 	// The player's own copies of the game: what is there, and what was chosen and still has to be taken (files/game_files.h).

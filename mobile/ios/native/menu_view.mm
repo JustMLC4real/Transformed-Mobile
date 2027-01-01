@@ -165,6 +165,7 @@ struct ListPiece
 	// a controller
 	uint32_t _padBefore;
 	NSTimer* _repeat;
+	NSTimer* _padScroll; // as long as its right stick is held
 }
 
 - (instancetype)initOver:(UIView*)view
@@ -885,7 +886,10 @@ static constexpr int kPieceLines = 12;
 	const menu::Items& items = [self itemsNow];
 	for (int i = 0; i < int(items.all.size()); ++i)
 	{
-		places.push_back({false, i, items.all[size_t(i)].area, items.all[size_t(i)].isInPanel});
+		if (!items.all[size_t(i)].isForFingers)
+		{
+			places.push_back({false, i, items.all[size_t(i)].area, items.all[size_t(i)].isInPanel});
+		}
 	}
 	if (_pages->IsAsking() || _scroll.hidden)
 	{
@@ -949,7 +953,9 @@ enum PadButton : uint32_t
 	kLeft = 1u << 2 | 1u << 18,
 	kRight = 1u << 3 | 1u << 19,
 	kPress = 1u << 12 | 1u << 4,
-	kBack = 1u << 13
+	kBack = 1u << 13,
+	kScrollDown = 1u << 24,
+	kScrollUp = 1u << 25
 };
 
 - (void)padChanged
@@ -962,6 +968,7 @@ enum PadButton : uint32_t
 		[self renewList];
 	}
 	const uint32_t now = [self padNow];
+	[self scrollAsPadHas:now];
 	const uint32_t fresh = now & ~_padBefore;
 	_padBefore = now;
 	[_repeat invalidate];
@@ -978,6 +985,30 @@ enum PadButton : uint32_t
 		_repeat = [NSTimer scheduledTimerWithTimeInterval:.12 repeats:YES block:^(NSTimer*) { [weakSelf padPressed:ways]; }];
 		_repeat.fireDate = [NSDate dateWithTimeIntervalSinceNow:.45];
 	}
+}
+
+// What the maker of a mod wrote can be longer than there is room for, and there is nothing in it for a controller to go to.
+- (void)scrollAsPadHas:(uint32_t)buttons
+{
+	constexpr double kSpeed = 600, kEvery = 1 / 60.; // units a second
+	const int way = buttons & kScrollDown ? 1 : buttons & kScrollUp ? -1 : 0;
+	[_padScroll invalidate];
+	_padScroll = nil;
+	if (!way || _pages->Current() != menu::Page::kMod || _pages->IsAsking())
+	{
+		return;
+	}
+	__weak MenuView* const weakSelf = self;
+	_padScroll = [NSTimer scheduledTimerWithTimeInterval:kEvery
+												 repeats:YES
+												   block:^(NSTimer*) { [weakSelf scrollBy:way * kSpeed * kEvery]; }];
+}
+
+// down: in the menu's units.
+- (void)scrollBy:(double)down
+{
+	const CGFloat lowest = std::max(_scroll.contentSize.height - _scroll.bounds.size.height, 0.);
+	_scroll.contentOffset = CGPointMake(0, std::clamp(_scroll.contentOffset.y + down * _layout->unit, 0., lowest));
 }
 
 - (uint32_t)padNow
@@ -1042,9 +1073,13 @@ enum PadButton : uint32_t
 - (void)padPress:(bool)isInList number:(int)number
 {
 	const menu::Page page = _pages->Current();
-	const bool wasAsking = _pages->IsAsking();
+	const bool wasAsking = _pages->IsAsking(), hadWholeScreen = _pages->HasWholeScreen();
 	[self press:isInList number:number step:0];
-	if (wasAsking || _pages->IsAsking() || page != _pages->Current())
+	if (page == menu::Page::kMod && hadWholeScreen != _pages->HasWholeScreen())
+	{
+		[self aimAtPicture];
+	}
+	else if (wasAsking || _pages->IsAsking() || page != _pages->Current())
 	{
 		[self aimAtPageMain];
 	}
@@ -1052,6 +1087,13 @@ enum PadButton : uint32_t
 	{
 		[self aimAt:0 inList:true];
 	}
+}
+
+// Of a mod: on its page, or on the whole screen.
+- (void)aimAtPicture
+{
+	[_page.layer displayIfNeeded];
+	[self aimAt:_pages->HasWholeScreen() ? 0 : _pages->mod.PictureItem() inList:false];
 }
 
 // Where a page or a question begins.
@@ -1068,10 +1110,16 @@ enum PadButton : uint32_t
 	MakeMenuSound(kBackSound);
 	const bool isInPanel = _pages->listItems.aimed >= 0 && _pages->Current() == menu::Page::kSettings;
 	const menu::Page from = _pages->Current();
+	const bool wasPicture = from == menu::Page::kMod && _pages->HasWholeScreen() && !_pages->IsAsking();
 	if (!isInPanel)
 	{
 		_pages->GoBack();
 		[self renew];
+	}
+	if (wasPicture)
+	{
+		[self aimAtPicture];
+		return;
 	}
 	if (from == _pages->Current())
 	{
@@ -1103,7 +1151,7 @@ enum PadButton : uint32_t
 }
 
 // ---- for testing: SASRT_MENUTAPS=x,y;x,y;... taps there by itself, in the menu's units, one after another; x,y>x,y drags a touch
-// button, or the list
+// button, or the list; and left, right, up, down, press, back or scroll is done as by a controller
 
 - (void)playTaps
 {
@@ -1112,6 +1160,18 @@ enum PadButton : uint32_t
 	double second = 2;
 	for (std::string tap; std::getline(taps, tap, ';'); second += 1.5)
 	{
+		static const std::map<std::string, uint32_t> s_buttons = {{"left", kLeft}, {"right", kRight}, {"up", kUp}, {"down", kDown},
+			{"press", kPress}, {"back", kBack}, {"scroll", kScrollDown}};
+		const auto button = s_buttons.find(tap);
+		if (button != s_buttons.end())
+		{
+			const uint32_t pressed = button->second;
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(second * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+				[self scrollAsPadHas:pressed];
+				[self padPressed:pressed];
+			});
+			continue;
+		}
 		menu::Finger from = {}, to = {};
 		const int count = sscanf(tap.c_str(), "%f,%f>%f,%f", &from.x, &from.y, &to.x, &to.y);
 		if (count >= 2)
@@ -1127,9 +1187,7 @@ enum PadButton : uint32_t
 {
 	if (![self isMovingButtons])
 	{
-		const CGFloat lowest = _scroll.contentSize.height - _scroll.bounds.size.height;
-		const CGFloat down = _scroll.contentOffset.y + (from.y - to.y) * _layout->unit;
-		_scroll.contentOffset = CGPointMake(0, std::clamp(down, CGFloat(0), std::max(lowest, CGFloat(0))));
+		[self scrollBy:from.y - to.y];
 		return;
 	}
 	_pages->buttons.FingersDown({from});

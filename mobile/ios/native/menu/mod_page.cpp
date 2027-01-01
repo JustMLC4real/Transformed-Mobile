@@ -67,12 +67,24 @@ namespace menu
 		{
 			return;
 		}
-		if (items.IsNextAimed())
+		const bool isAimed = items.IsNextAimed();
+		if (isAimed)
 		{
 			m_parts.DrawEdge(canvas, area);
 		}
-		items.Add(area, Say("Shows the picture on the whole screen"), [this] { m_isLarge = true; });
-		DrawArrows(canvas, items, area.left, area.right, area.bottom);
+		const std::string help =
+			items.usesPad && pictures.size() > 1
+				? Say("Left and right: another picture. %s: the whole screen", {m_kit.host.pad().NameOfPress()})
+				: Say("Shows the picture on the whole screen");
+		m_pictureItem = int(items.all.size());
+		items.Add(area, help, [this] { m_isLarge = true; }).step = [this](int way) { ShowNext(way); };
+		DrawArrows(canvas, items, area.left, area.right, area.bottom, isAimed);
+	}
+
+	void ModPage::ShowNext(int way)
+	{
+		const size_t count = m_mod->pictures.size();
+		m_number = (m_number + count + size_t(way)) % count;
 	}
 
 	void ModPage::DrawLargePicture(Canvas& canvas, Items& items)
@@ -87,11 +99,11 @@ namespace menu
 				{screen.MiddleX() - halfWidth, screen.MiddleY() - halfHeight, screen.MiddleX() + halfWidth,
 					screen.MiddleY() + halfHeight});
 		}
-		items.Add(screen, "", [this] { GoBack(); });
-		DrawArrows(canvas, items, m_layout.left, m_layout.right, 696);
+		items.Add(screen, "", [this] { GoBack(); }).step = [this](int way) { ShowNext(way); };
+		DrawArrows(canvas, items, m_layout.left, m_layout.right, 696, items.usesPad);
 	}
 
-	void ModPage::DrawArrows(Canvas& canvas, Items& items, float left, float right, float bottom)
+	void ModPage::DrawArrows(Canvas& canvas, Items& items, float left, float right, float bottom, bool isLit)
 	{
 		const size_t count = m_mod->pictures.size();
 		if (count < 2)
@@ -99,21 +111,16 @@ namespace menu
 			return;
 		}
 		const float y = bottom - 30;
-		DrawArrow(canvas, items, left + 8, y, -1);
-		DrawArrow(canvas, items, right - 68, y, 1);
+		DrawArrow(canvas, items, left + 8, y, -1, isLit);
+		DrawArrow(canvas, items, right - 68, y, 1, isLit);
 		m_parts.DrawPlate(canvas, std::to_string(m_number + 1) + " / " + std::to_string(count), (left + right) / 2, y + 12, 14, kWhite);
 	}
 
-	void ModPage::DrawArrow(Canvas& canvas, Items& items, float left, float y, int way)
+	void ModPage::DrawArrow(Canvas& canvas, Items& items, float left, float y, int way, bool isLit)
 	{
-		m_parts.DrawBall(canvas, left + 30, y, 23, items.IsNextDown() || items.IsNextAimed());
+		m_parts.DrawBall(canvas, left + 30, y, 23, items.IsNextDown() || isLit);
 		m_parts.DrawArrow(canvas, left + 30, y, way, true);
-		items.Add({left, y - 26, left + 60, y + 26}, Say("Another picture"),
-			[this, way]
-			{
-				const size_t count = m_mod->pictures.size();
-				m_number = (m_number + count + size_t(way)) % count;
-			});
+		items.Add({left, y - 26, left + 60, y + 26}, Say("Another picture"), [this, way] { ShowNext(way); }).isForFingers = true;
 	}
 
 	// What the player most likely wants with it is the page's first item: a controller begins there.

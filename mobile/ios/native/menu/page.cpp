@@ -1,4 +1,5 @@
 #include "page.h"
+#include "words.h"
 #include <algorithm>
 
 namespace menu
@@ -20,6 +21,11 @@ namespace menu
 		};
 		left = margin(first);
 		right = screen.right - margin(second);
+	}
+
+	std::string Pad::NameOfPress() const
+	{
+		return isSony ? Say("Cross") : "A";
 	}
 
 	Item& Items::Add(const Box& area, const std::string& help, std::function<void()> press)
