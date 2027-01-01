@@ -173,7 +173,8 @@ namespace
 		printf("-- by a server, %d%% lost each way\n", lost);
 		Server server(port, lost);
 		Phone a("Anna", port), b("Bo", port), c("Cas", port), other("Other mods", port, 2);
-		Check(Until([&] { return a->IsReady() && b->IsReady() && c->IsReady() && other->IsReady(); }), "all four get in");
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		Check(a->IsReady() && server.GetNumbers().m_players == 0, "who asks nothing doesn't talk to the service");
 		const uint64_t lobby = MakeLobby(a);
 		Check(lobby != 0, "a lobby is made");
 		Check(a->Owner(lobby) == a->Number() && a->GameServer(lobby), "its maker is the owner");
@@ -249,6 +250,14 @@ namespace
 		Check(Until([&] { return c->Owner(lobby) == c->Number(); }, 12000), "and the last one after that, when the app goes to the background");
 		c->Leave(lobby);
 		Check(Until([&] { return server.GetNumbers().m_lobbies == 0; }), "an empty lobby is gone");
+	}
+
+	void TryNobody()
+	{
+		printf("-- by a server that isn't there\n");
+		Phone a("Anna", 28009);
+		Check(a->IsReady(), "the game may try");
+		Check(!a.Answer(a->AskForList(kFilters)).m_isGood && !a->IsReady(), "then it hears that there is none");
 	}
 
 	void TryNearby()
@@ -356,6 +365,7 @@ int main()
 	rubbish.join();
 	TryInternet(28001, 0);
 	TryInternet(28002, 20);
+	TryNobody();
 	TryNearby();
 	printf(g_wrong ? "%d WRONG\n" : "all right\n", g_wrong);
 	return g_wrong != 0;

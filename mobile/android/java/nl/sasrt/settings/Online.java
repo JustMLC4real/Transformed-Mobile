@@ -21,6 +21,7 @@ public final class Online {
 
   private static final String[] WAYS = {"", "wifi", "internet"};
   private static final String[] LABELS = {"Off", "Wi-Fi", "Internet"};
+  private static final int WIFI = 1;
   private static final int INTERNET = 2;
 
   private final SharedPreferences store;
@@ -32,8 +33,8 @@ public final class Online {
   }
 
   private int way() {
-    int way = store.getInt(WAY_KEY, 0);
-    return way == INTERNET && !hasServer() ? 0 : way;
+    int way = store.getInt(WAY_KEY, INTERNET);
+    return way == INTERNET && !hasServer() ? WIFI : way;
   }
 
   /** Without one this version of the app can't play over the internet. */

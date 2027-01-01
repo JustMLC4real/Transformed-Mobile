@@ -3,6 +3,7 @@ package nl.sasrt.menu;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
+import java.util.Arrays;
 import java.util.Locale;
 import nl.sasrt.files.PlayerDriver;
 import nl.sasrt.settings.DeviceTest;
@@ -24,22 +25,32 @@ final class SettingsPage extends MenuPage {
   /** The item after the levels. */
   private static final int GENERAL = LEVEL_COUNT;
 
-  // The rows of the general settings.
-  private static final int LAUNCHER_LANGUAGE = 0;
-  private static final int GAME_LANGUAGE = 1;
-  private static final int CONTROLS = 2;
-  private static final int TOUCH_BUTTONS = 3;
-  private static final int TOUCH_SHAKE = 4;
-  private static final int PAD_BUTTONS = 5;
-  private static final int GRAPHICS_DRIVER = 6;
-  private static final int RENDERER = 7;
-  private static final int TOGETHER = 8;
-  private static final int PLAYER_NAME = 9;
-  private static final int FRIEND_CODE = 10;
-  private static final int QUICK_START = 11;
-  private static final int READOUT = 12;
-  private static final int UNLOCK_ALL = 13;
-  private static final int GENERAL_COUNT = 14;
+  /** A row of the general settings. */
+  private enum General {
+    LAUNCHER_LANGUAGE,
+    GAME_LANGUAGE,
+    QUICK_START,
+    READOUT,
+    UNLOCK_ALL,
+    CONTROLS,
+    TOUCH_BUTTONS,
+    TOUCH_SHAKE,
+    PAD_BUTTONS,
+    GRAPHICS_DRIVER,
+    RENDERER,
+    TOGETHER,
+    PLAYER_NAME,
+    FRIEND_CODE
+  }
+
+  /** What they are in: few enough in each to see all at once. */
+  private static final General[][] PARTS = {
+      {General.LAUNCHER_LANGUAGE, General.GAME_LANGUAGE, General.QUICK_START, General.READOUT, General.UNLOCK_ALL},
+      {General.CONTROLS, General.TOUCH_BUTTONS, General.TOUCH_SHAKE, General.PAD_BUTTONS},
+      {General.GRAPHICS_DRIVER, General.RENDERER}, {General.TOGETHER, General.PLAYER_NAME, General.FRIEND_CODE}};
+  private static final int LANGUAGE_PART = 0;
+  private static final int CONTROLS_PART = 1;
+  private static final int ONLINE_PART = 3;
 
   /** How many buttons are above the settings of a level. */
   private static final int RESETS = 2;
@@ -72,6 +83,8 @@ final class SettingsPage extends MenuPage {
 
   /** The list shows the general settings, not those of the chosen level. */
   private boolean showsGeneral;
+  /** Which of PARTS. */
+  private int part;
   /** What the glowing edge goes round; it is drawn last, as it goes over what is next to it. */
   private final RectF edged = new RectF();
   /** The row that is drawn, filled in anew for each. */
@@ -85,18 +98,23 @@ final class SettingsPage extends MenuPage {
     showsGeneral = on;
   }
 
-  /** The number of the item that is a row of the general settings. */
-  private static int generalItem(int row) {
-    return GENERAL + 1 + row;
+  /** Shows the part with this row; the number of the item that it is. */
+  private int open(int wanted, General row) {
+    part = wanted;
+    return GENERAL + 1 + PARTS.length + Arrays.asList(PARTS[wanted]).indexOf(row);
   }
 
   int languageItem() {
-    return generalItem(LAUNCHER_LANGUAGE);
+    return open(LANGUAGE_PART, General.LAUNCHER_LANGUAGE);
+  }
+
+  int onlineItem() {
+    return open(ONLINE_PART, General.TOGETHER);
   }
 
   /** The row that leads to a page. */
   int itemOf(MenuView.Page page) {
-    return generalItem(page == MenuView.Page.PADS ? PAD_BUTTONS : TOUCH_BUTTONS);
+    return open(CONTROLS_PART, page == MenuView.Page.PADS ? General.PAD_BUTTONS : General.TOUCH_BUTTONS);
   }
 
   @Override
@@ -142,8 +160,8 @@ final class SettingsPage extends MenuPage {
         options.choose(number);
       }
       menu.scroll.position = 0;
-      if (items.usesPad) { // the first setting: before those of a level are the two resets
-        items.focus = showsGeneral ? generalItem(0) : GENERAL + 1 + RESETS;
+      if (items.usesPad) { // the first setting: before it are the parts, or the two resets of a level
+        items.focus = GENERAL + 1 + (showsGeneral ? PARTS.length : RESETS);
       }
       menu.invalidate();
     });
@@ -187,7 +205,7 @@ final class SettingsPage extends MenuPage {
   }
 
   private void drawGeneral(Canvas canvas) {
-    drawChoice(canvas, GENERAL, say("Language, touch controls and quick start"));
+    drawChoice(canvas, GENERAL, say("Language, controls, graphics driver and playing together"));
     float x = layout.left + 58;
     float top = TOP + GENERAL * LEVEL_STEP;
     float middle = top + LEVEL_HEIGHT / 2;
@@ -222,10 +240,42 @@ final class SettingsPage extends MenuPage {
       title = Options.levelName(level);
     }
     painter.drawPanel(canvas, left, TOP, layout.right, BOTTOM, title);
-    if (!showsGeneral) {
+    if (showsGeneral) {
+      drawParts(canvas, left);
+    } else {
       drawResets(canvas, left, test, isChanged, isOptimized);
     }
     drawList(canvas, left);
+  }
+
+  private void drawParts(Canvas canvas, float panelLeft) {
+    String[] names = {say("GENERAL"), say("CONTROLS"), say("GRAPHICS"), say("ONLINE")};
+    String[] helps = {say("Languages, quick start and what is unlocked"), say("Touch buttons, controllers and vibration"),
+        say("What draws the game"), say("Race together with others")};
+    float space = 8;
+    float left = panelLeft + 18;
+    float width = (layout.right - 18 - left + space) / names.length;
+    float high = 14.5f;
+    for (String name : names) {
+      high = Math.min(high, 14.5f * (width - space - 24) / painter.bold.width(name, 14.5f));
+    }
+    for (int i = 0; i < names.length; i++) {
+      int number = i;
+      boolean isOpen = part == i;
+      MenuItem item = items.add(left + i * width, 180, left + (i + 1) * width - space, 230, helps[i], () -> {
+        part = number;
+        menu.scroll.position = 0;
+        menu.invalidate();
+      });
+      item.sound = Sound.NAVIGATE;
+      item.isInPanel = true;
+      painter.drawButton(canvas, item.area, isOpen, items.isDown(item));
+      if (items.usesPad ? items.isAimed(item) : isOpen) {
+        painter.drawEdge(canvas, item.area);
+      }
+      painter.drawFitted(canvas, painter.bold, names[i], item.area.centerX(), 205 + high * .38f, high,
+          width - space - 24, Letters.ROUND_X, Color.WHITE);
+    }
   }
 
   /** Back to the level as it comes, or as it suits this phone; lit when that is how it stands. */
@@ -267,19 +317,19 @@ final class SettingsPage extends MenuPage {
   private void drawList(Canvas canvas, float panelLeft) {
     MenuScroll scroll = menu.scroll;
     RectF list = scroll.list;
-    int count = showsGeneral ? GENERAL_COUNT : options.settings.length;
-    list.set(panelLeft + 4, showsGeneral ? 174 : 236, layout.right - 4, 620);
+    int count = showsGeneral ? PARTS[part].length : options.settings.length;
+    list.set(panelLeft + 4, 236, layout.right - 4, 620);
     scroll.end = Math.max(0, count * ROW_STEP + 12 - list.height());
     scroll.moveTo(scroll.position);
     boolean canScroll = scroll.end > 0;
     float left = panelLeft + 18;
     float right = layout.right - (canScroll ? 40 : 18);
-    float top = list.top + (showsGeneral ? 10 : 4) - scroll.position;
+    float top = list.top + 4 - scroll.position;
     canvas.save();
     canvas.clipRect(list);
     for (int i = 0; i < count; i++) {
       if (showsGeneral) {
-        fillGeneralRow(i);
+        fillGeneralRow(PARTS[part][i]);
       } else {
         fillLevelRow(i);
       }
@@ -308,34 +358,51 @@ final class SettingsPage extends MenuPage {
     row.step = way -> options.step(number, way);
   }
 
-  private void fillGeneralRow(int number) {
+  private void fillGeneralRow(General wanted) {
     row.isChanged = false;
-    if (number == CONTROLS) {
-      fillControlsRow();
-    } else if (number == TOUCH_BUTTONS) {
-      fillTouchButtonsRow();
-    } else if (number == PAD_BUTTONS) {
-      fillPadButtonsRow();
-    } else if (number == GRAPHICS_DRIVER) {
-      fillDriverRow();
-    } else if (number == RENDERER) {
-      fillRendererRow();
-    } else if (number == TOGETHER) {
-      fillTogetherRow();
-    } else if (number == PLAYER_NAME) {
-      fillPlayerNameRow();
-    } else if (number == FRIEND_CODE) {
-      fillFriendCodeRow();
-    } else if (number == QUICK_START) {
-      fillQuickStartRow();
-    } else if (number == READOUT) {
-      fillReadoutRow();
-    } else if (number == TOUCH_SHAKE) {
-      fillTouchShakeRow();
-    } else if (number == UNLOCK_ALL) {
-      fillUnlockAllRow();
-    } else {
-      fillLanguageRow(number == LAUNCHER_LANGUAGE);
+    switch (wanted) {
+      case LAUNCHER_LANGUAGE:
+        fillLanguageRow(true);
+        break;
+      case GAME_LANGUAGE:
+        fillLanguageRow(false);
+        break;
+      case QUICK_START:
+        fillQuickStartRow();
+        break;
+      case READOUT:
+        fillReadoutRow();
+        break;
+      case UNLOCK_ALL:
+        fillUnlockAllRow();
+        break;
+      case CONTROLS:
+        fillControlsRow();
+        break;
+      case TOUCH_BUTTONS:
+        fillTouchButtonsRow();
+        break;
+      case TOUCH_SHAKE:
+        fillTouchShakeRow();
+        break;
+      case PAD_BUTTONS:
+        fillPadButtonsRow();
+        break;
+      case GRAPHICS_DRIVER:
+        fillDriverRow();
+        break;
+      case RENDERER:
+        fillRendererRow();
+        break;
+      case TOGETHER:
+        fillTogetherRow();
+        break;
+      case PLAYER_NAME:
+        fillPlayerNameRow();
+        break;
+      case FRIEND_CODE:
+        fillFriendCodeRow();
+        break;
     }
   }
 

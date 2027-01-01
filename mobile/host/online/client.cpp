@@ -13,6 +13,8 @@ namespace online
 		const int64_t kServiceIsGoneAfter = 8000;
 		const int64_t kPlayerIsGoneAfter = 6000;  // in the background, when others wait for this one
 		const int64_t kAloneIsGoneAfter = 180000; // when nobody does: to send a friend the code
+		const int64_t kWantedFor = 60000;	// the service, after the last that was asked of it outside a lobby
+		const int64_t kVainFor = 20000;		// how long the game hears that there is none, after it was looked for in vain
 		const int kMostPacketsInBox = 1024;
 		const int kFindAtOnce = 24; // packets; more would be lost while the system looks for the devices
 		const int kSweptBits = 24;	// of a large network only the part with these first bits is asked phone by phone
@@ -25,6 +27,7 @@ namespace online
 
 	Client::Client(const Options& options) : m_options(options), m_number(NewNumber())
 	{
+		m_isReady = !IsNear();
 		m_thread = std::thread([this] { Run(); });
 	}
 
@@ -112,8 +115,19 @@ namespace online
 		}
 		else
 		{
-			LookForService(now);
-			m_isReady = m_state == kIsIn;
+			if (m_current.m_number)
+			{
+				m_wantedUntil = now + kWantedFor;
+			}
+			if (now < m_wantedUntil)
+			{
+				LookForService(now);
+			}
+			else if (m_state != kAway)
+			{
+				Lose(nullptr);
+			}
+			m_isReady = m_state == kIsIn || !m_lookedInVain || now - m_lookedInVain > kVainFor;
 		}
 		if (m_state == kKnocks)
 		{
@@ -171,7 +185,15 @@ namespace online
 		m_nextLook = 0;
 	}
 
-	// Over the internet there is one service, and the player is known there as long as the game runs.
+	void Client::Want()
+	{
+		if (!IsNear())
+		{
+			m_wantedUntil = Milliseconds() + kWantedFor;
+		}
+	}
+
+	// Over the internet there is one service. Who plays alone never talks to it.
 	void Client::LookForService(int64_t now)
 	{
 		if (m_addressesAreNew)
@@ -305,6 +327,7 @@ namespace online
 				m_token = packet.Number<uint64_t>();
 				m_state = kIsIn;
 				m_heard = now;
+				m_lookedInVain = 0;
 				for (Writer& message : m_before)
 				{
 					m_mail->Put(std::move(message.m_bytes));
@@ -492,7 +515,7 @@ namespace online
 		{
 			m_mail->Put(message.m_bytes);
 		}
-		else if (m_state == kKnocks)
+		else if (m_state == kKnocks || !IsNear())
 		{
 			m_before.push_back(message);
 		}
@@ -502,6 +525,7 @@ namespace online
 	{
 		// (the question's number goes after the kind of message)
 		const uint32_t question = ++m_lastQuestion;
+		Want();
 		if (!message.m_bytes.empty())
 		{
 			Writer number;
@@ -532,6 +556,13 @@ namespace online
 		{
 			if (now > m_questions[i].m_until)
 			{
+				if (!IsNear() && m_state != kIsIn)
+				{
+					m_lookedInVain = now;
+					m_isReady = false;
+					m_before.clear();
+					Say("online: the service can't be reached");
+				}
 				Answer(m_questions[i].m_number, false, 0, 0);
 			}
 		}

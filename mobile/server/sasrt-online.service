@@ -1,0 +1,39 @@
+# The service for playing over the internet, as a Linux server with systemd runs it: by itself after a start or a fault, with a
+# user of its own that may do nothing but this, and no more of the machine than here.
+#
+#   sudo install -D -m 755 sasrt-online /opt/sasrt-online/sasrt-online
+#   sudo install -m 644 sasrt-online.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now sasrt-online
+#   sudo ufw allow 27462/udp          (or what else the firewall there is)
+#
+# How many players there are: journalctl -u sasrt-online
+[Unit]
+Description=Transformed Mobile: lobbies and races over the internet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/sasrt-online/sasrt-online 27462
+Restart=always
+RestartSec=2
+DynamicUser=yes
+MemoryMax=256M
+CPUQuota=100%
+TasksMax=16
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -58,15 +58,15 @@ int main(int count, char** arguments)
 	}
 	for (auto& lobby : all)
 	{
-		if (!Until([&] { return lobby[0]->IsReady(); }))
+		const uint64_t number = Enter(*lobby[0], lobby[0]->CreateLobby(2, static_cast<uint8_t>(players)));
+		if (!number)
 		{
 			puts("the server doesn't answer, or is full");
 			return 1;
 		}
-		const uint64_t number = Enter(*lobby[0], lobby[0]->CreateLobby(2, static_cast<uint8_t>(players)));
 		for (int i = 1; i < players; ++i)
 		{
-			if (!Until([&] { return lobby[i]->IsReady(); }) || Enter(*lobby[i], lobby[i]->JoinLobby(number)) != number)
+			if (Enter(*lobby[i], lobby[i]->JoinLobby(number)) != number)
 			{
 				puts("one can't get in");
 				return 1;

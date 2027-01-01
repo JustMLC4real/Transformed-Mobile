@@ -202,6 +202,15 @@ public final class MenuView extends View {
     invalidate();
   }
 
+  /** The settings for racing together. */
+  void showOnline() {
+    show(Page.SETTINGS);
+    settingsPage.showGeneral(true);
+    int item = settingsPage.onlineItem();
+    items.focus = items.usesPad ? item : settingsPage.mainItem();
+    invalidate();
+  }
+
   /** The copying goes on in this screen, which took the place of another. */
   public void showCopying(boolean withPad) {
     setPage(Page.FILES);

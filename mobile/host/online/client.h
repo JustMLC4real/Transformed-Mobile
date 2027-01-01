@@ -50,7 +50,8 @@ namespace online
 		explicit Client(const Options& options);
 		~Client();
 
-		// Is there a way to play now: a service that answers, or a network?
+		// Is there a way to play now: a network; or a service, as long as it wasn't looked for in vain? It is only looked
+		// for when the player wants something of it.
 		bool IsReady() const { return m_isReady; }
 
 		uint64_t Number() const { return m_number; } // the player's; the same as long as the game runs
@@ -144,6 +145,7 @@ namespace online
 		void Update(int64_t now);
 		void UpdateAnswers(int64_t now);
 		void UpdateFinding(int64_t now);
+		void Want();
 		void LookForService(int64_t now);
 		void SayHello(int64_t now);
 		void RunService();
@@ -172,6 +174,8 @@ namespace online
 		bool m_addressesAreNew = false;
 		std::unique_ptr<Mail> m_mail;
 		std::vector<Writer> m_before; // messages for when the service knows this player
+		int64_t m_wantedUntil = 0;	  // the service, over the internet
+		int64_t m_lookedInVain = 0;	  // when that was
 
 		uint32_t m_lastQuestion = 0;
 		std::vector<Question> m_questions;
