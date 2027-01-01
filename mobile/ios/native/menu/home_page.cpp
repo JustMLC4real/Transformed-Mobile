@@ -36,16 +36,14 @@ namespace menu
 			[&host] { host.show(Page::kMods); });
 		AddTab(canvas, items, row, 3, names[3], "card", Say("Your own copies of the game"),
 			[&host] { host.show(Page::kFiles); });
-		const std::string credits = Say("CREDITS"), updates = Say("UPDATES"), saveLog = Say("SAVE LOG");
-		const float textHeight = std::min(row.nameHeight, HeightOfButtonTexts({credits, updates, saveLog}));
+		const std::string updates = Say("UPDATES"), saveLog = Say("SAVE LOG");
+		const float textHeight = std::min(row.nameHeight, HeightOfButtonTexts({updates, saveLog}));
 		const float right = m_layout.right, left = m_layout.left;
-		AddButton(canvas, items, {right - kButtonWidth, 46, right, 98}, credits, Say("Who made this app and the game"),
-			[&host] { host.show(Page::kCredits); }, false, textHeight);
-		AddButton(canvas, items, {right - kButtonWidth, 110, right, 162}, updates,
+		AddButton(canvas, items, {right - kButtonWidth, 46, right, 98}, updates,
 			Say("Looks whether there is a new version of this app"), host.lookForUpdate, false, textHeight);
 		if (host.status.hasUpdate)
 		{
-			m_parts.DrawPicture(canvas, "star", right - kButtonWidth + 2, 114, 38);
+			m_parts.DrawPicture(canvas, "star", right - kButtonWidth + 2, 50, 38);
 		}
 		AddButton(canvas, items, {left, 46, left + kButtonWidth, 98}, saveLog,
 			Say("Puts what happened at the last start in a file, for when something goes wrong"), host.saveLog, false, textHeight);

@@ -58,9 +58,10 @@ namespace menu
 		m_keptHelp.clear();
 		++m_listNumber;
 		Shown().Open();
-		if (page == Page::kSettings && (from == Page::kButtons || from == Page::kPads))
+		const bool wasCredits = from == Page::kCredits;
+		if (page == Page::kSettings && (wasCredits || from == Page::kButtons || from == Page::kPads))
 		{
-			m_settings.ShowGeneral(GeneralPart::kControls); // (where these two were opened)
+			m_settings.ShowGeneral(wasCredits ? GeneralPart::kGame : GeneralPart::kControls); // (where these were opened)
 		}
 	}
 
@@ -84,7 +85,8 @@ namespace menu
 		}
 		if (!Shown().GoBack())
 		{
-			const bool isUnderSettings = m_page == Page::kButtons || m_page == Page::kPads || m_page == Page::kTest;
+			const bool isUnderSettings = m_page == Page::kButtons || m_page == Page::kPads || m_page == Page::kTest ||
+										 m_page == Page::kCredits;
 			Show(isUnderSettings ? Page::kSettings : m_page == Page::kMod ? Page::kMods : Page::kHome);
 		}
 		return true;

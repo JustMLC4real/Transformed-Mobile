@@ -8,7 +8,7 @@ namespace menu
 	// The general settings are in parts: few enough in each to see all at once.
 	enum class GeneralPart
 	{
-		kGeneral,
+		kGame,
 		kControls,
 		kGraphics,
 		kOnline
@@ -57,7 +57,7 @@ namespace menu
 		void AddReset(Canvas& canvas, Items& items, float left, float right, const std::string& text,
 			const std::string& help, bool isSo, std::function<void()> press) const;
 		std::vector<Row> Rows() const;
-		std::vector<Row> GeneralRows() const;
+		std::vector<Row> GameRows() const;
 		std::vector<Row> ControlsRows() const;
 		std::vector<Row> GraphicsRows() const;
 		std::vector<Row> OnlineRows() const;
@@ -68,6 +68,6 @@ namespace menu
 		float PanelLeft() const;
 
 		bool m_showsGeneral = false;
-		GeneralPart m_part = GeneralPart::kGeneral;
+		GeneralPart m_part = GeneralPart::kGame;
 	};
 } // namespace menu

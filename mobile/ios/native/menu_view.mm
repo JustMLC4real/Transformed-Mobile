@@ -1159,13 +1159,16 @@ enum PadButton : uint32_t
 		return;
 	}
 	// where that page was opened
-	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kCreditsButton = 4, kButtonsRow = 1, kPadsRow = 3;
+	constexpr int kSettingsTab = 1, kModsTab = 2, kFilesTab = 3, kButtonsRow = 1, kPadsRow = 3, kCreditsRow = 5;
 	[_page.layer displayIfNeeded];
 	switch (from)
 	{
 	case menu::Page::kButtons:
 	case menu::Page::kPads:
 		[self aimAt:from == menu::Page::kPads ? kPadsRow : kButtonsRow inList:true];
+		break;
+	case menu::Page::kCredits:
+		[self aimAt:kCreditsRow inList:true];
 		break;
 	case menu::Page::kTest:
 		[self aimAtPageMain];
@@ -1177,8 +1180,7 @@ enum PadButton : uint32_t
 		[self aimAt:kModsTab inList:false];
 		break;
 	default:
-		[self aimAt:from == menu::Page::kCredits ? kCreditsButton : from == menu::Page::kFiles ? kFilesTab : kSettingsTab
-			 inList:false];
+		[self aimAt:from == menu::Page::kFiles ? kFilesTab : kSettingsTab inList:false];
 	}
 }
 

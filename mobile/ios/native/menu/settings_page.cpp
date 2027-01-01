@@ -224,8 +224,8 @@ namespace menu
 		{
 			switch (m_part)
 			{
-			case GeneralPart::kGeneral:
-				return GeneralRows();
+			case GeneralPart::kGame:
+				return GameRows();
 			case GeneralPart::kControls:
 				return ControlsRows();
 			case GeneralPart::kGraphics:
@@ -268,7 +268,7 @@ namespace menu
 			[this, set](int way) { (m_options.*set)(way > 0); }, {}};
 	}
 
-	std::vector<SettingsPage::Row> SettingsPage::GeneralRows() const
+	std::vector<SettingsPage::Row> SettingsPage::GameRows() const
 	{
 		return {
 			LanguageRow(false, "Launcher language", "The language of this start screen. Device follows your device.",
@@ -281,15 +281,12 @@ namespace menu
 				[this](int way) { m_options.StepLogoColour(way); }, {}},
 			SwitchRow("Quick start", "Skips the logos and the movie: the game goes straight to the title screen.",
 				m_options.HasQuickStart(), &Options::SetQuickStart),
-			{Say("Show numbers"),
-				Say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the "
-					"battery is."),
-				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
-				[this](int way) { m_options.StepReadout(way); }, {}},
 			SwitchRow("Unlock everything",
 				"All characters, tracks and modes are open. Your own progress is kept apart and comes back when you "
 				"turn this off.",
 				m_options.HasAllUnlocked(), &Options::SetAllUnlocked),
+			{Say("Credits"), Say("Who made this app and the game"), Say("Show"), false, false, false, {},
+				[this] { m_kit.host.show(Page::kCredits); }},
 		};
 	}
 
@@ -334,11 +331,18 @@ namespace menu
 	std::vector<SettingsPage::Row> SettingsPage::GraphicsRows() const
 	{
 		const bool usesJustVk = m_options.UsesJustVk();
-		return {{Say("Renderer"),
-			Say("What turns the game's drawing into work for the graphics chip. JustMTL was made for this game on Apple's chips. If "
-				"something looks wrong, try JustVK."),
-			usesJustVk ? "JustVK" : "JustMTL", usesJustVk, !usesJustVk, false,
-			[this](int way) { m_options.SetUsesJustVk(way > 0); }, {}}};
+		return {
+			{Say("Renderer"),
+				Say("What turns the game's drawing into work for the graphics chip. JustMTL was made for this game on Apple's chips. If "
+					"something looks wrong, try JustVK."),
+				usesJustVk ? "JustVK" : "JustMTL", usesJustVk, !usesJustVk, false,
+				[this](int way) { m_options.SetUsesJustVk(way > 0); }, {}},
+			{Say("Show numbers"),
+				Say("At the top of the screen: the frames a second, the memory that the game takes, and how warm the "
+					"battery is."),
+				m_options.ReadoutLabel(), m_options.CanStepReadout(-1), m_options.CanStepReadout(1), false,
+				[this](int way) { m_options.StepReadout(way); }, {}},
+		};
 	}
 
 	std::vector<SettingsPage::Row> SettingsPage::OnlineRows() const
