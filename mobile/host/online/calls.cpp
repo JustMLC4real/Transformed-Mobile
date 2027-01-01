@@ -95,6 +95,30 @@ namespace
 		}
 	}
 
+	// For a test: SASRT_ONLINE_RUBBISH says how many of a hundred packets are spoilt on their way out, and after the ','
+	// from which second on, to see what the others' games do with what a player of bad will may send.
+	std::vector<uint8_t> Spoilt(const void* data, size_t size)
+	{
+		static const int s_percent = atoi(FromEnvironment("SASRT_ONLINE_RUBBISH"));
+		const uint8_t* const first = static_cast<const uint8_t*>(data);
+		std::vector<uint8_t> packet(first, first + size);
+		static const char* const s_after = strchr(FromEnvironment("SASRT_ONLINE_RUBBISH"), ',');
+		static const int64_t s_from = Milliseconds() + (s_after ? atoi(s_after + 1) * 1000 : 0);
+		if (!s_percent || Milliseconds() < s_from || rand() % 100 >= s_percent)
+		{
+			return packet;
+		}
+		for (int left = rand() % 8 + 1; left > 0; --left)
+		{
+			packet[rand() % packet.size()] ^= static_cast<uint8_t>(rand() % 3 ? 1 << rand() % 8 : rand());
+		}
+		if (rand() % 10 == 0)
+		{
+			packet.resize(rand() % 300 + 1, static_cast<uint8_t>(rand()));
+		}
+		return packet;
+	}
+
 	int h_OnlineIsOn()
 	{
 		return GetClient() != nullptr;
@@ -240,8 +264,13 @@ namespace
 	int h_OnlineSend(u64 to, int isFromGameServer, int channel, const void* data, u32 size, int hasToArrive)
 	{
 		Client* const client = GetClient();
-		return client &&
-			   client->Send(to, isFromGameServer != 0, static_cast<uint16_t>(channel), data, size, hasToArrive != 0);
+		if (!client || !size)
+		{
+			return 0;
+		}
+		const std::vector<uint8_t> packet = Spoilt(data, size);
+		return client->Send(to, isFromGameServer != 0, static_cast<uint16_t>(channel), packet.data(), packet.size(),
+			hasToArrive != 0);
 	}
 
 	u32 h_OnlineNextSize(int isForGameServer, int channel)

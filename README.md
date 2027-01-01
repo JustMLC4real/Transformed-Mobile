@@ -42,7 +42,7 @@ New versions come through the app itself. Your files, settings and saves stay.
 - You can load your save from the PC version, and export it again
 - JustVK, a renderer made for this game: faster and lighter than DXVK, which is still there to choose
 - A graphics driver of your own, such as Turnip
-- Racing together: up to ten players with this app in the same Wi-Fi network, or over the internet. The server for the internet is in `server`, for whoever wants to run one
+- Racing together: up to ten players with this app in the same Wi-Fi network, or over the internet. The server for the internet is in `mobile/server`, for whoever wants to run one. What it knows about you is in [Privacy](mobile/PRIVACY.md)
 - Settings for quick start, unlocking everything, an FPS counter and a limit of 30 frames a second
 
 ## Something wrong?
