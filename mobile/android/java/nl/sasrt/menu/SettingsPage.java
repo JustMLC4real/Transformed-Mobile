@@ -421,7 +421,7 @@ final class SettingsPage extends MenuPage {
   private void fillRegionRow() {
     Region region = options.region;
     row.name = say("Region");
-    row.help = say("The colour of the Dreamcast logo on AGES, as on the console itself: blue in Europe, red in America, orange in Japan.");
+    row.help = say("The colour of the Dreamcast logo on AGES: blue in Europe, red in America, orange in Japan.");
     row.label = region.label();
     row.canGoLower = region.canStep(-1);
     row.canGoHigher = region.canStep(1);

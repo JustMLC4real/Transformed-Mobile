@@ -8,7 +8,7 @@ import java.util.Locale;
 import nl.sasrt.common.Words;
 
 /**
- * Where the player lives, which the PC version asks Windows: AGES has the Dreamcast's logo in the colour that it had there.
+ * Where the player lives, which the PC version asks Windows: it gives AGES the Dreamcast's logo in another colour for each region.
  * The player can choose another region.
  */
 public final class Region {
