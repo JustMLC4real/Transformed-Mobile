@@ -9,6 +9,7 @@
 #include "sound.h"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <memory>
 #include <mutex>
 
@@ -27,17 +28,28 @@ namespace
 	std::unique_ptr<movie::Movie> g_movie;
 	bool g_isRunning, g_isHeard;
 	double g_soundMade, g_madeAt; // in seconds; the moment at which the last of it was made
+	double g_time, g_timeAt;      // MovieTime, and when it was that; g_timeAt 0: not yet
 
 	// Which moment of the movie it is; below 0 when it hasn't begun.
 	double MovieTime()
 	{
 		const double kHeardLater = 0.05;  // what is made at this moment comes out of the speaker about so much later
 		const double kMostBetween = 0.03; // so far the clock goes on by itself between two buffers
+		const double kFarOff = 0.1;       // after the sound stood still, for one
+		const double kPull = 2;           // a second: how fast the clock goes to the sound's
 		if (!g_isRunning)
 		{
 			return -1;
 		}
-		return std::max(0.0, g_soundMade + std::min(kMostBetween, Seconds() - g_madeAt) - kHeardLater);
+		const double now = Seconds();
+		const double heard = std::max(0.0, g_soundMade + std::min(kMostBetween, now - g_madeAt) - kHeardLater);
+		// The sound is made some buffers at a time. By its clock alone one picture stayed twice as long as the next, so
+		// the movie has an even clock, which the sound's only pulls at.
+		const double passed = now - g_timeAt, ahead = g_time + passed - heard;
+		const bool isFollowed = g_timeAt > 0 && std::abs(ahead) < kFarOff;
+		g_time = isFollowed ? std::max(g_time, g_time + passed - ahead * std::min(1.0, passed * kPull)) : heard;
+		g_timeAt = now;
+		return g_time;
 	}
 
 	// movie: null for none.
@@ -47,6 +59,7 @@ namespace
 			std::lock_guard<std::mutex> hold(g_lock);
 			std::swap(g_movie, movie);
 			g_soundMade = 0;
+			g_timeAt = 0;
 			g_isRunning = false;
 			g_isHeard = isHeard;
 		}

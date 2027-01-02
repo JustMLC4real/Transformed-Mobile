@@ -148,6 +148,8 @@ void SlSceneOnePass_Begin(SlScenePSSMMaskTask* mask, SlSceneDeferredShadingTask*
 	s_isLit = false;
 }
 
+SlSceneTask* g_SlScene_pCover;
+
 bool SlSceneOnePass_Handle(SlRenderContext& context, SlSceneManager* scene, SlSceneTask* task)
 {
 	if (OnePass::HandleCopy(context, scene, task))

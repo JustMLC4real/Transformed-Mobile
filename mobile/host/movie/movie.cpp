@@ -1,5 +1,6 @@
 // The thread that decodes stays a second of sound and six pictures ahead; the pictures are taken by the thread that
-// draws, and the sound by the one that mixes it.
+// draws, and the sound by the one that mixes it. It also makes the colours: that took the thread that draws up to 20 ms
+// of a picture's 33, so the movie skipped.
 #include "movie.h"
 #include "adx.h"
 #include "threads.h"
@@ -7,10 +8,12 @@
 #include "video.h"
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 
 namespace movie
 {
@@ -19,37 +22,50 @@ namespace movie
 		const size_t kPicturesAhead = 6, kPicturesToStart = 3;
 		const size_t kSecondOfSound = 2 * 48000; // samples, of both sides
 
-		// Shades from 16 to 235 (BT.601, as the movies have them) to colours from 0 to 255; the factors in 65536ths.
-		void ToBgra(const Picture& picture, uint8_t* to, int pitch)
+		// A row of shades from 16 to 235 (BT.601, as the movies have them) to colours from 0 to 255; the factors in
+		// 65536ths. u and v have a value for each pixel here, so that the compiler does sixteen pixels at once.
+		void RowToBgra(const uint8_t* luma, const uint8_t* u, const uint8_t* v, int width, uint8_t* to)
 		{
 			const auto shade = [](int value)
 			{
 				return uint8_t(std::clamp(value >> 16, 0, 255));
 			};
+			for (int x = 0; x < width; ++x)
+			{
+				const int light = (luma[x] - 16) * 76309 + 32768, blue = u[x] - 128, red = v[x] - 128;
+				to[x * 4] = shade(light + 132201 * blue);
+				to[x * 4 + 1] = shade(light - 25675 * blue - 53279 * red);
+				to[x * 4 + 2] = shade(light + 104597 * red);
+				to[x * 4 + 3] = 255;
+			}
+		}
+
+		std::vector<uint8_t> ToBgra(const Picture& picture)
+		{
+			std::vector<uint8_t> bgra(size_t(picture.width) * picture.height * 4);
+			std::vector<uint8_t> u(picture.width + 1), v(picture.width + 1);
 			for (int y = 0; y < picture.height; ++y)
 			{
-				const int colourRow = (y / 2) * (picture.stride / 2);
-				const uint8_t* const lumaRow = &picture.y[y * picture.stride];
-				const uint8_t* const uRow = &picture.u[colourRow];
-				const uint8_t* const vRow = &picture.v[colourRow];
-				uint8_t* pixel = to + y * pitch;
-				for (int x = 0; x < picture.width; ++x, pixel += 4)
+				if (y % 2 == 0) // (two rows have the same)
 				{
-					const int luma = (lumaRow[x] - 16) * 76309 + 32768;
-					const int u = uRow[x >> 1] - 128, v = vRow[x >> 1] - 128;
-					pixel[0] = shade(luma + 132201 * u);
-					pixel[1] = shade(luma - 25675 * u - 53279 * v);
-					pixel[2] = shade(luma + 104597 * v);
-					pixel[3] = 255;
+					const int row = (y / 2) * (picture.stride / 2);
+					for (int x = 0; x < (picture.width + 1) / 2; ++x)
+					{
+						u[x * 2] = u[x * 2 + 1] = picture.u[row + x];
+						v[x * 2] = v[x * 2 + 1] = picture.v[row + x];
+					}
 				}
+				RowToBgra(&picture.y[y * picture.stride], u.data(), v.data(), picture.width, &bgra[size_t(y) * picture.width * 4]);
 			}
+			return bgra;
 		}
 	} // namespace
 
 	struct Movie::Shown
 	{
 		int number;
-		Picture picture;
+		int width, height;
+		std::vector<uint8_t> bgra;
 	};
 
 	Movie::Movie() = default;
@@ -122,7 +138,10 @@ namespace movie
 		m_lastTaken = newest->number;
 		if (to)
 		{
-			ToBgra(newest->picture, to, pitch);
+			for (int y = 0; y < newest->height; ++y)
+			{
+				memcpy(to + y * pitch, &newest->bgra[size_t(y) * newest->width * 4], newest->width * 4);
+			}
 		}
 		return true;
 	}
@@ -216,7 +235,7 @@ namespace movie
 
 	void Movie::Give(const Picture& picture)
 	{
-		std::unique_ptr<Shown> shown(new Shown{m_nextNumber++, picture});
+		std::unique_ptr<Shown> shown(new Shown{m_nextNumber++, picture.width, picture.height, ToBgra(picture)});
 		std::unique_lock<std::mutex> hold(m_pictureLock);
 		m_pictures.push_back(std::move(shown));
 		if (m_pictures.size() >= kPicturesToStart)

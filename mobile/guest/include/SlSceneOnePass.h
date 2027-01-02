@@ -27,6 +27,10 @@ void SlSceneOnePass_BeginCopy(SlSceneCopyRenderTargetTask*, SlSceneTask* water, 
 // (SlSceneTaskList.cpp)
 bool SlSceneOnePass_Handle(SlRenderContext&, SlSceneManager*, SlSceneTask*);
 
+// The task that draws over the whole picture while it is on (a movie's), or 0. What its list has before it isn't done then:
+// nobody would see it, and a phone's chip was so busy with it that the movie skipped pictures.
+extern SlSceneTask* g_SlScene_pCover;
+
 // Whether the light gives things a shine (the setting for the light, SART_LIGHTLEVEL; PcGameSettings.cpp).
 void SlSceneOnePass_SetShine(bool hasShine);
 
