@@ -339,7 +339,7 @@ namespace menu
 				m_options.LogoColourLabel(), m_options.CanStepLogoColour(-1), m_options.CanStepLogoColour(1), false,
 				[this](int way) { m_options.StepLogoColour(way); }, {}},
 			SwitchRow("Hornet shake",
-				"AGES's car rocks as the Hornet in the arcade game Daytona USA, quicker the faster it goes.",
+				"AGES's car shakes like the Hornet in the arcade game Daytona USA. The faster it goes, the faster it shakes.",
 				m_options.HasHornetShake(), &Options::SetHornetShake),
 		};
 	}

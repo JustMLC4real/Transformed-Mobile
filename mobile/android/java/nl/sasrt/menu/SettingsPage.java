@@ -441,7 +441,7 @@ final class SettingsPage extends MenuPage {
   private void fillHornetShakeRow() {
     boolean isOn = options.hasHornetShake();
     row.name = say("Hornet shake");
-    row.help = say("AGES's car rocks as the Hornet in the arcade game Daytona USA, quicker the faster it goes.");
+    row.help = say("AGES's car shakes like the Hornet in the arcade game Daytona USA. The faster it goes, the faster it shakes.");
     row.label = say(isOn ? "On" : "Off");
     row.canGoLower = isOn;
     row.canGoHigher = !isOn;
