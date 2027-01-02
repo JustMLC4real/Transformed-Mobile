@@ -219,6 +219,10 @@ class MoviePostTask : public SlScenePostTask
 public:
 	virtual void Process(SlRenderContext& context, SlSceneManager* scene)
 	{
+#ifdef SASRT_MOBILE
+		// At each frame too: the game's updates aren't even, two of them can be for one frame and none for the next.
+		MoviePlayer2_UpdateHostMovie(context);
+#endif
 		const SlTexture* const target = m_renderTarget.m_colour[0].m_texture.Get();
 		if (target != 0 && (m_viewport.m_width < target->m_width || m_viewport.m_height < target->m_height))
 		{

@@ -24,7 +24,21 @@ void SlSceneTaskList::ClearTasks()
 
 void SlSceneTaskList::Process(SlRenderContext& context, SlSceneManager* manager)
 {
-	for (SlSceneTaskPtrs::const_iterator it = m_tasks.begin(); it != m_tasks.end(); ++it)
+	SlSceneTaskPtrs::const_iterator first = m_tasks.begin();
+#ifdef SASRT_MOBILE
+	if (g_SlScene_pCover != 0 && g_SlScene_pCover->m_enabled != 0)
+	{
+		while (first != m_tasks.end() && *first != g_SlScene_pCover)
+		{
+			++first;
+		}
+		if (first == m_tasks.end()) // it is in another list
+		{
+			first = m_tasks.begin();
+		}
+	}
+#endif
+	for (SlSceneTaskPtrs::const_iterator it = first; it != m_tasks.end(); ++it)
 	{
 		SlSceneTask* const task = *it;
 		if (task->m_enabled != 0)

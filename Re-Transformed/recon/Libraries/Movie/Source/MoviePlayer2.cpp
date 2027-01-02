@@ -1,3 +1,6 @@
+#ifdef SASRT_MOBILE
+#include "SlSceneOnePass.h"
+#endif
 #include "ExternalLibraries/cri/dev_libs/CriMovie/src/CriMvEasy/crimveasy_player.h"
 #include "Libraries/SeSumoTool/SumoTool/Siff/SiffScreenFit.h"
 #include "ExternalLibraries/cri/samples/crimovie/simple_playback/CriSmpMvFileReaderWin32fsLoc.h"
@@ -107,6 +110,9 @@ bool MoviePlayer2::Initialise(bool flag)
 void MoviePlayer2::AddSceneTask(SlRenderContext& context, const SlSceneRef<SlScenePostTask>& task)
 {
 	MoviePlayer2::ms_pRenderTask = task;
+#ifdef SASRT_MOBILE
+	g_SlScene_pCover = task.Get();
+#endif
 	if (MoviePlayer2::m_pWindow.Get()->m_bRenderDeferred != 0)
 	{
 		SeWindowManager::GetDefaultWindow().Get()->AddDeferredRenderTaskAfter(context, task,
@@ -129,6 +135,9 @@ void MoviePlayer2::RemoveSceneTask(SlRenderContext& context, const SlSceneRef<Sl
 	{
 		SeWindowManager::GetDefaultWindow().Get()->RemoveForwardRenderTask(context, SlSceneRef<SlSceneTask>(task));
 	}
+#ifdef SASRT_MOBILE
+	g_SlScene_pCover = 0;
+#endif
 	MoviePlayer2::ms_pRenderTask = SlSceneRef<SlScenePostTask>();
 }
 
