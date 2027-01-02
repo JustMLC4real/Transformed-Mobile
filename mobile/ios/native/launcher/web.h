@@ -7,7 +7,7 @@
 #include <string>
 
 // then: on the main thread, with what JSON says there; nil when it could not be read.
-void ReadPage(const std::string& address, std::function<void(id)> then);
+void ReadPage(std::string address, std::function<void(id)> then);
 
 // Opens it in the player's browser.
 void OpenPage(const std::string& address);

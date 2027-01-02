@@ -38,7 +38,7 @@ namespace
 	}
 } // namespace
 
-void ReadPage(const std::string& address, std::function<void(id)> then)
+void ReadPage(std::string address, std::function<void(id)> then)
 {
 	NSMutableURLRequest* const request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@(address.c_str())]
 																 cachePolicy:NSURLRequestReloadIgnoringLocalCacheData

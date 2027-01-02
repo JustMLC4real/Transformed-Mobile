@@ -260,7 +260,8 @@ namespace mods
 				if (part - shown >= .01f)
 				{
 					shown = part;
-					dispatch_async(dispatch_get_main_queue(), ^{ self->ShowFetched(part); });
+					const auto kept = self; // (a block would only keep the reference, and may run when all of this is done)
+					dispatch_async(dispatch_get_main_queue(), ^{ kept->ShowFetched(part); });
 				}
 			};
 			const std::string packed = std::string(NSTemporaryDirectory().UTF8String) + "/mod", unfinished = folder + kUnfinished;

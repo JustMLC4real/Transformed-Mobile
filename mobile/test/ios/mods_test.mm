@@ -121,6 +121,14 @@ namespace
 			Wait(*all);
 			return all->problem.empty() ? FilesOf(game + "/mods/gb" + std::to_string(id)) : all->problem;
 		};
+		const auto fetchWhileBusy = [&](int id, const Choice& choice) // the main thread hears of it when all is done already
+		{
+			all->Fetch(MakeMod(id), choice);
+			sleep(1);
+			Wait(*all);
+			return all->problem;
+		};
+		Check("while the app is busy", fetchWhileBusy(1, site["character.zip"]), "");
 		Check("a character", fetch(1, site["character.zip"]),
 			"characters/miku/miku.cpu.spc|characters/miku/miku.gpu.spc|fecharacters/miku_fe/miku_fe.cpu.spc|"
 			"localcharacters/miku/miku.cpu.spc|localcharacters/miku/miku.gpu.spc");
@@ -129,7 +137,7 @@ namespace
 		blue.version = "Blue + White/Data/";
 		Check("one version", fetch(3, blue), "ui/car.stz");
 		Check("the right version", ReadStart(game + "/mods/gb3/ui/car.stz"), "Blue + White/Dat");
-		Check("added", std::to_string(added), "3");
+		Check("added", std::to_string(added), "4");
 
 		const std::string own = game + "/own/save_gb10";
 		Check("movies and sound", fetch(9, site["more.zip"]), "movies/intro.usm|sound/b.pck");
