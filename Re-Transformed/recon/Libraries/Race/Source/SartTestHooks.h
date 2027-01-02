@@ -57,6 +57,7 @@
 //   SART_DLC         nonzero, with SART_AUTORACE or SART_AUTOMENU: the downloaded characters and tracks without asking
 //                    Steam. Only in a self-test run (SART_SELFTEST_LOG) that ends by itself within ten minutes
 //                    (SART_SELFTEST_SECONDS): for tests, not a way to play them
+//   SART_NODRIVER    nonzero, with SART_AUTOMENU: the player's car isn't handed to the AI, so it doesn't finish in time
 //   SART_NETRUBBISH  in a race with others: that many messages a second of any kind and with anything in them go to the
 //                    others, for what their games do with it (RaceNetworkManager.cpp)
 #include "SeCore/Common/SeTickRate.h"
@@ -70,6 +71,12 @@ namespace SartTestHooks
 		// the variables are set before the game starts, so the CRT's copy of the environment has them
 		const char* const text = getenv(name);
 		return text != 0 && text[0] != 0 ? atoi(text) : fallback;
+	}
+
+	inline bool HasDriver()
+	{
+		static const bool s_value = ReadEnv("SART_NODRIVER", 0) == 0;
+		return s_value;
 	}
 
 	inline int NetRubbish()

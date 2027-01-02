@@ -230,7 +230,10 @@ void Race_GameTypeBase::UpdateCurrentPositions(RacePosition* positions)
 		stats->m_position = i;
 		if (m_addFinishers != 0 && stats->GetIsMyRaceComplete() != 0)
 		{
-			SlDebugPrintfNoLevel("Adding Racer %u finisher. UpdateCurrentPositions().\n", positions[i].m_racer);
+			if (RaceHandler::GetIsFinished(positions[i].m_racer) == 0)  // not in the original: told at every update from then on
+			{
+				SlDebugPrintfNoLevel("Adding Racer %u finisher. UpdateCurrentPositions().\n", positions[i].m_racer);
+			}
 			RaceHandler::AddFinisher(positions[i].m_racer, eFinishReason_Finished);
 		}
 	}

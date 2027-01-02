@@ -921,7 +921,7 @@ void BehaviourHuman::UpdateControls()
 		// not in the original: a test run (a race from its menu presses too, split screen's every player) hands an idle
 		// car to the AI at once, so it races with the field
 		const bool testRun = SartTestHooks::AutoRace() || SartTestHooks::AutoMenu() != 0;
-		if (game != 0 && (GameManager::ms_pSE_RTTI_SINGLETON->m_takeover != 0 || testRun) &&
+		if (game != 0 && (GameManager::ms_pSE_RTTI_SINGLETON->m_takeover != 0 || testRun) && SartTestHooks::HasDriver() &&
 			(m_pRacer->m_statusController.m_activeStatusMask & status_AutoPilot) == 0)
 		{
 			if (accel == 0.0f && brake == 0.0f && reverse == 0.0f && steer == 0.0f && handbrake == 0.0f && fireB == 0)
@@ -940,7 +940,7 @@ void BehaviourHuman::UpdateControls()
 			}
 		}
 	}
-	else if (SartTestHooks::AutoRace() || SartTestHooks::AutoMenu() != 0)
+	else if ((SartTestHooks::AutoRace() || SartTestHooks::AutoMenu() != 0) && SartTestHooks::HasDriver())
 	{
 		// not in the original: a test run's player with no device (split screen's second player) goes to the AI too
 		m_pRacer->SwitchToAIControl();

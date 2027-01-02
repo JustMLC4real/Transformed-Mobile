@@ -22,6 +22,11 @@ void RaceNetPlay_RecvResultCallback(int channel, SumoNet::NetInPacket& packet, v
 namespace
 {
 	const unsigned int kMaxPacketsPerTurn = 2;
+
+	// Not in the original, where the host waits for the times for ever: it asks once a second, and after this many a
+	// racer without one counts as not finished. Otherwise a player who doesn't answer keeps all in the race.
+	const int kMostRequests = 10;
+	int s_requests;
 }
 
 // Not in the original: whether that one may be the racer's driver: a player's is that player. The computer's racers are
@@ -272,7 +277,8 @@ void RaceNetPlay_RecvResultCallback(int, SumoNet::NetInPacket& packet, void* sen
 			{
 				float time = 0.0f;
 				packet.ReadBytes(reinterpret_cast<unsigned char*>(&time), 4);
-				if (RaceNetPlay::IsDrivenBy(static_cast<int>(i), peer) && time >= 0.0f && time < 1e6f)
+				// (who didn't finish has the longest time that there is)
+				if (RaceNetPlay::IsDrivenBy(static_cast<int>(i), peer) && time >= 0.0f && time <= kNoTime)
 				{
 					play->OnHostReceivedResult(i, time);
 				}
@@ -297,6 +303,14 @@ void RaceNetPlay::RequestResults()
 	SumoNet::NetMatch* const match = SumoNet::g_NetManager.GetMatch();
 	if (match == 0 || !match->IsInitialised() || !match->IsHost())
 	{
+		return;
+	}
+	if (++s_requests > kMostRequests)
+	{
+		for (int i = 0; i < RaceHandler::m_iNumActiveRacers; ++i)
+		{
+			OnHostReceivedResult(i, kNoTime); // (it keeps the times that are there)
+		}
 		return;
 	}
 	SumoNet::NetSizedOutPacket<256> packet;
@@ -365,6 +379,7 @@ void RaceNetPlay::Init(SumoNet::NetMatch* match)
 	}
 	m_nextRacer = -1;
 	m_turnFlags.m_pair = 0;
+	s_requests = 0;
 }
 
 // The grid: the first places (one per human player) go to the humans in a random order, the rest
