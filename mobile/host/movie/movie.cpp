@@ -119,28 +119,28 @@ namespace movie
 		return !m_pictures.empty() && m_pictures.front()->number / m_rate <= when;
 	}
 
-	bool Movie::Take(double when, uint8_t* to, int pitch)
+	bool Movie::Take(double when, double tooLate, uint8_t* to, int pitch)
 	{
-		std::unique_ptr<Shown> newest;
+		std::unique_ptr<Shown> next;
 		{
 			std::lock_guard<std::mutex> hold(m_pictureLock);
-			while (!m_pictures.empty() && m_pictures.front()->number / m_rate <= when)
+			while (!m_pictures.empty() && m_pictures.front()->number / m_rate <= (next ? tooLate : when))
 			{
-				newest = std::move(m_pictures.front());
+				next = std::move(m_pictures.front());
 				m_pictures.pop_front();
 			}
 		}
-		if (!newest)
+		if (!next)
 		{
 			return false;
 		}
 		m_room.notify_all();
-		m_lastTaken = newest->number;
+		m_lastTaken = next->number;
 		if (to)
 		{
-			for (int y = 0; y < newest->height; ++y)
+			for (int y = 0; y < next->height; ++y)
 			{
-				memcpy(to + y * pitch, &newest->bgra[size_t(y) * newest->width * 4], newest->width * 4);
+				memcpy(to + y * pitch, &next->bgra[size_t(y) * next->width * 4], next->width * 4);
 			}
 		}
 		return true;

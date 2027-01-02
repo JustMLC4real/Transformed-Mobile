@@ -5,6 +5,7 @@
 #include "stats.h"
 #include "run.h"
 #include "online/calls.h"
+#include "sound/game_sound.h"
 #include "scene_scale.h"
 #include "small_pictures.h"
 
@@ -34,6 +35,7 @@ namespace d3d9
 		i32 AfterPresent(HRESULT result)
 		{
 			HostFrameShown();
+			MovieFrameShown();
 			StepSceneScale();
 			return i32(result);
 		}

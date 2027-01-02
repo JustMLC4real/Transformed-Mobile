@@ -21,6 +21,7 @@ namespace movie
 	public:
 		std::atomic<bool> m_ready{false}; // the first pictures are there, so it can start
 		int m_width = 0, m_height = 0;    // 0 until the first picture
+		std::atomic<double> m_rate{30};   // pictures a second
 
 		Movie();
 		~Movie();
@@ -30,8 +31,9 @@ namespace movie
 		// Whether there is a new picture to be shown at this moment of the movie (in seconds).
 		bool Due(double when);
 
-		// Writes the newest picture that is due, as BGRA; false when there is no new one. to: nullptr passes it over.
-		bool Take(double when, uint8_t* to, int pitch);
+		// Writes the next picture when it is due, as BGRA; false when it isn't. One is left out only when the one after it
+		// is due at tooLate already. to: nullptr passes it over.
+		bool Take(double when, double tooLate, uint8_t* to, int pitch);
 
 		// Whether everything has been shown.
 		bool Over(double when);
@@ -58,7 +60,6 @@ namespace movie
 
 		std::mutex m_pictureLock;
 		std::deque<std::unique_ptr<Shown>> m_pictures; // in the order in which they are shown
-		double m_rate = 30;                            // pictures a second
 		int m_nextNumber = 0;                          // counts on when the movie starts again
 		int m_lastTaken = -1;
 		bool m_done = false; // all of it is decoded
