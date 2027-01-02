@@ -81,9 +81,12 @@ def own_commits():
     for name, (folder, branch) in SOURCES.items():
         not_ours = [f'^{UPSTREAM}'] if folder == RE_TRANSFORMED else []
         listed = text('log', '--first-parent', '--reverse', '--format=%ct %H', branch, *not_ours, folder=folder)
+        latest = 0
         for position, line in enumerate(listed.splitlines()):
             time, commit = line.split()
-            commits.append(Commit(int(time), name, position, commit))
+            # (never before the one that it follows: that one's files would take the place of this one's)
+            latest = max(latest, int(time))
+            commits.append(Commit(latest, name, position, commit))
     return sorted(commits)
 
 
