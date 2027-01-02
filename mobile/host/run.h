@@ -55,6 +55,7 @@ extern u32 (*g_framesOnScreen)(); // how many frames the device took to show so 
 extern u32 (*g_measurePasses)(
 	u32 frames); // how long each step of drawing takes, to the log; or 0. (0): is it still on?
 extern void (*g_showEvery)(u32 milliseconds); // shows a frame only so long after the last one, or 0. (0): shows all
+extern void (*g_showEachFrame)(bool isWanted); // none is left out for a later one; 0 where that never happens
 
 // ---- app/game_screen.cpp or shell/main.cpp: what the graphics and the sound ask of either
 

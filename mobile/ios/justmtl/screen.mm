@@ -9,9 +9,11 @@
 namespace justmtl
 {
 	std::atomic<u32> g_showEvery{0};
+	std::atomic<bool> g_showsEachFrame{false};
 
 	namespace
 	{
+		constexpr int64_t kLongestWait = 50000000; // nanoseconds, for a frame to come to the screen: three refreshes
 		constexpr u32 kFramesOwn = 60; // after the back buffer was used otherwise: it may be again soon
 
 		// Direct3D's name for the window's pictures.
@@ -86,6 +88,11 @@ namespace justmtl
 			return true;
 		}
 		const u64 start = Nanoseconds();
+		if (m_isBeforeShown)
+		{
+			dispatch_semaphore_wait(m_isBeforeShown, dispatch_time(DISPATCH_TIME_NOW, kLongestWait));
+			m_isBeforeShown = nil;
+		}
 		@autoreleasepool
 		{
 			m_drawable = [Layer() nextDrawable];
@@ -158,6 +165,14 @@ namespace justmtl
 		}
 		m_picture->Store().ShowInstead(nullptr);
 		m_window.reset(); // (the painter forgets it by that)
+		// Of two frames that wait for the screen iOS sometimes shows only the last. So the next one waits for this. (With two
+		// pictures instead of three in the window nextDrawable did that, but at some starts it took a second.) Not in a race:
+		// there the chip draws one frame while the next is made.
+		if (g_showsEachFrame)
+		{
+			dispatch_semaphore_t const isShown = m_isBeforeShown = dispatch_semaphore_create(0);
+			[m_drawable addPresentedHandler:^(id<MTLDrawable>) { dispatch_semaphore_signal(isShown); }];
+		}
 		m_device.Submit(m_drawable);
 		m_drawable = nil;
 		m_lastShown = Nanoseconds();
@@ -198,3 +213,8 @@ namespace justmtl
 		m_isHidden = g_showEvery && Nanoseconds() - m_lastShown < g_showEvery * kMillisecond;
 	}
 } // namespace justmtl
+
+extern "C" __attribute__((visibility("default"))) void SasrtShowEachFrame(bool isWanted)
+{
+	justmtl::g_showsEachFrame = isWanted;
+}

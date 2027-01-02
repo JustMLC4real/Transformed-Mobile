@@ -46,10 +46,13 @@ namespace justmtl
 		bool m_isDirect = false;           // and it went into the window's picture
 		u32 m_framesOwn = 0;               // still to come that aren't drawn straight into the window
 		bool m_isHidden = false;
+		dispatch_semaphore_t m_isBeforeShown = nil; // the frame before came to the screen; nil: that isn't waited for
 		u64 m_lastShown = 0;      // nanoseconds
 		std::deque<u64> m_frames; // their batches
 	};
 
 	// The device test draws without showing: a frame is shown only so many milliseconds after the one before. 0: all are.
 	extern std::atomic<u32> g_showEvery;
+	// None may be left out for a later one, as in a movie.
+	extern std::atomic<bool> g_showsEachFrame;
 } // namespace justmtl

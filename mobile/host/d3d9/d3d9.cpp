@@ -21,6 +21,7 @@ u64 (*g_gpuIdleTime)();
 u32 (*g_framesOnScreen)();
 u32 (*g_measurePasses)(u32 frames);
 void (*g_showEvery)(u32 milliseconds);
+void (*g_showEachFrame)(bool isWanted);
 static u32 (*g_blendsTwo)();
 static u32 (*g_hangsOnMarks)();
 
@@ -111,6 +112,7 @@ namespace d3d9
 			g_framesOnScreen = (u32 (*)())dlsym(library, "SasrtFramesShown");
 			g_measurePasses = (u32 (*)(u32))dlsym(library, "SasrtMeasurePasses");
 			g_showEvery = (void (*)(u32))dlsym(library, "SasrtShowEvery");
+			g_showEachFrame = (void (*)(bool))dlsym(library, "SasrtShowEachFrame");
 			g_blendsTwo = (u32 (*)())dlsym(library, "SasrtBlendsTwo");
 			g_hangsOnMarks = (u32 (*)())dlsym(library, "SasrtHangsOnMarks");
 			if (void* const vulkan = HostVulkan())

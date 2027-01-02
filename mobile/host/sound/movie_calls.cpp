@@ -73,6 +73,7 @@ namespace
 	// movie: null for none.
 	void ChangeMovie(std::unique_ptr<movie::Movie> movie, bool isHeard)
 	{
+		const bool isShown = movie != nullptr;
 		{
 			std::lock_guard<std::mutex> hold(g_lock);
 			std::swap(g_movie, movie);
@@ -81,6 +82,10 @@ namespace
 			g_framesOfPicture = 0;
 			g_isRunning = false;
 			g_isHeard = isHeard;
+		}
+		if (g_showEachFrame)
+		{
+			g_showEachFrame(isShown);
 		}
 		// The one before ends here, outside of the lock: it waits for its thread, and the sound mustn't.
 	}
