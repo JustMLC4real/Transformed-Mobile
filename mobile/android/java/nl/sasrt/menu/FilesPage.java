@@ -31,7 +31,8 @@ final class FilesPage extends MenuPage {
 
   @Override
   void draw(Canvas canvas) {
-    painter.drawHeading(canvas, say("FILES"), say("From your own copies of the game"));
+    painter.drawHeading(canvas, say("FILES"), say("From your own copies of the game"),
+        layout.right - 3 * (SAVE_WIDTH + SAVE_GAP));
     boolean hasPc = files.missing() == null;
     boolean hasIos = files.art.hasIos();
     boolean isLooking = status.looking != null;

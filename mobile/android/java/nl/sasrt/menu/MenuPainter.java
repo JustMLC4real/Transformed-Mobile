@@ -100,11 +100,11 @@ final class MenuPainter {
     drawHeading(canvas, title, about, layout.right);
   }
 
-  /** The same, for a title that may be long: it ends before that place. */
+  /** The same, for texts that may be long: they end before that place. */
   void drawHeading(Canvas canvas, String title, String about, float end) {
     float left = layout.left + 6;
     drawFitted(canvas, bold, title, left, 72, 34, end - left, Letters.FROM_X, Color.WHITE);
-    drawText(canvas, about, layout.left + 8, 100, 15.5f, Letters.FROM_X, SOFT);
+    drawFitted(canvas, din, about, left + 2, 100, 15.5f, end - left, Letters.FROM_X, SOFT);
   }
 
   // ---- pictures and shapes
