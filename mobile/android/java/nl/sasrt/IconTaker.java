@@ -71,7 +71,14 @@ final class IconTaker {
 
   /** What Android's installer says (AppInstaller). When it worked, this app is gone by then. */
   private void onInstaller(String end) {
-    if (end == AppInstaller.IS_ASKING || end.equals(AppInstaller.IS_THERE) || launcher.isDestroyed()) {
+    if (launcher.isDestroyed()) {
+      return;
+    }
+    if (end == AppInstaller.IS_ASKING) {
+      letPlayerInstall(); // (under Android's question: who leaves that and comes back, can have it asked again)
+      return;
+    }
+    if (end.equals(AppInstaller.IS_THERE)) {
       return;
     }
     Log.w("sasrt", "the icon: " + end);
