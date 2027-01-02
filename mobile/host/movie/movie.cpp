@@ -172,6 +172,7 @@ namespace movie
 	void Movie::Run()
 	{
 		NameThread("movie");
+		SetThreadNice(ThreadNumber(), -10); // before the game that loads meanwhile, but after the sound
 		do
 		{
 			PlayOnce();
